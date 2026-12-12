@@ -1,0 +1,56 @@
+import Foundation
+
+/// Your "normal": the average and the usual wobble (standard deviation) over recent days.
+public struct Baseline: Equatable, Sendable, Codable {
+    public var mean: Double
+    public var standardDeviation: Double
+
+    public init(mean: Double, standardDeviation: Double) {
+        self.mean = mean
+        self.standardDeviation = standardDeviation
+    }
+
+    /// Builds a baseline from values. Needs at least two values.
+    public init?(values: [Double]) {
+        guard values.count >= 2, let mean = Statistics.mean(values), let sd = Statistics.standardDeviation(values) else {
+            return nil
+        }
+        self.init(mean: mean, standardDeviation: sd)
+    }
+
+    /// How many "normal wobbles" a value is away from the average. 0 when there is no wobble.
+    public func zScore(_ value: Double) -> Double {
+        guard standardDeviation > 0 else { return 0 }
+        return (value - mean) / standardDeviation
+    }
+}
+
+public enum Statistics {
+    public static func mean(_ values: [Double]) -> Double? {
+        guard !values.isEmpty else { return nil }
+        return values.reduce(0, +) / Double(values.count)
+    }
+
+    /// Sample standard deviation (divides by n − 1).
+    public static func standardDeviation(_ values: [Double]) -> Double? {
+        guard values.count >= 2, let mean = mean(values) else { return nil }
+        let squares = values.reduce(0) { $0 + ($1 - mean) * ($1 - mean) }
+        return (squares / Double(values.count - 1)).squareRoot()
+    }
+
+    /// The lowest average of any `window` values in a row.
+    public static func lowestRollingMean(_ values: [Double], window: Int) -> Double? {
+        guard window > 0, values.count >= window else { return nil }
+        var sum = values[0..<window].reduce(0, +)
+        var lowest = sum
+        for index in window..<values.count {
+            sum += values[index] - values[index - window]
+            lowest = min(lowest, sum)
+        }
+        return lowest / Double(window)
+    }
+
+    public static func clamp(_ value: Double, _ lower: Double, _ upper: Double) -> Double {
+        min(max(value, lower), upper)
+    }
+}

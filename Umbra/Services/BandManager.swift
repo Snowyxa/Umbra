@@ -1,0 +1,277 @@
+import CoreBluetooth
+import Foundation
+import Observation
+import UmbraKit
+
+/// Talks to the WHOOP 5.0 band over Bluetooth.
+///
+/// Iteration 1 reads: live heart rate (+ beat gaps), battery and band events.
+/// It keeps reconnecting by itself, also while Umbra is in the background.
+@MainActor
+@Observable
+final class BandManager: NSObject {
+    private(set) var status = BandStatus()
+    private(set) var lastBeatGapsMs: [Double] = []
+    private(set) var deviceName: String?
+
+    /// Called for every heart-rate reading (bpm, beat gaps in ms).
+    var onHeartRate: ((Int, [Double]) -> Void)?
+
+    let log: PacketLog
+
+    private var central: CBCentralManager?
+    private var band: CBPeripheral?
+    private var commandCharacteristic: CBCharacteristic?
+    private var assemblers: [CBUUID: FrameAssembler] = [:]
+    private var sequencer = CommandSequencer()
+
+    private static let restoreIdentifier = "app.umbra.band-central"
+    private static let savedBandKey = "umbra.savedBandIdentifier"
+
+    private let heartRateService = CBUUID(string: WhoopUUID.heartRateService)
+    private let heartRateMeasurement = CBUUID(string: WhoopUUID.heartRateMeasurement)
+    private let batteryService = CBUUID(string: WhoopUUID.batteryService)
+    private let batteryLevel = CBUUID(string: WhoopUUID.batteryLevel)
+    private let whoopService = CBUUID(string: WhoopUUID.whoop5Service)
+    private let commandToStrap = CBUUID(string: WhoopUUID.commandToStrap)
+    private let notifyingWhoopCharacteristics: Set<CBUUID> = [
+        CBUUID(string: WhoopUUID.commandFromStrap),
+        CBUUID(string: WhoopUUID.eventsFromStrap),
+        CBUUID(string: WhoopUUID.dataFromStrap)
+    ]
+
+    init(log: PacketLog) {
+        self.log = log
+        super.init()
+    }
+
+    /// Creates the Bluetooth manager. iOS shows the Bluetooth permission prompt the first time.
+    func start() {
+        guard central == nil else { return }
+        central = CBCentralManager(
+            delegate: self,
+            queue: .main,
+            options: [CBCentralManagerOptionRestoreIdentifierKey: Self.restoreIdentifier]
+        )
+    }
+
+    func reconnect() {
+        guard let central, central.state == .poweredOn else { return }
+        if let band {
+            central.cancelPeripheralConnection(band)
+        }
+        band = nil
+        findBand()
+    }
+
+    /// Sends one command frame to the band.
+    func send(_ makeFrame: (UInt8) -> WhoopFrame?) {
+        guard let band, let characteristic = commandCharacteristic, let frame = makeFrame(sequencer.take()) else {
+            log.note("command skipped: band not ready")
+            return
+        }
+        let bytes = frame.encoded()
+        log.record("TX", bytes)
+        let type: CBCharacteristicWriteType = characteristic.properties.contains(.write) ? .withResponse : .withoutResponse
+        band.writeValue(Data(bytes), for: characteristic, type: type)
+    }
+
+    // MARK: - Finding the band
+
+    private func findBand() {
+        guard let central else { return }
+        status.connection = .searching
+
+        if let saved = UserDefaults.standard.string(forKey: Self.savedBandKey),
+           let identifier = UUID(uuidString: saved),
+           let known = central.retrievePeripherals(withIdentifiers: [identifier]).first {
+            connect(known)
+            return
+        }
+        // The band is often already connected to iOS (bonded by the WHOOP app).
+        if let connected = central.retrieveConnectedPeripherals(withServices: [whoopService, heartRateService]).first {
+            connect(connected)
+            return
+        }
+        central.scanForPeripherals(withServices: [whoopService, heartRateService])
+        log.note("scanning")
+    }
+
+    private func connect(_ peripheral: CBPeripheral) {
+        guard let central else { return }
+        central.stopScan()
+        band = peripheral
+        deviceName = peripheral.name
+        peripheral.delegate = self
+        status.connection = .connecting
+        UserDefaults.standard.set(peripheral.identifier.uuidString, forKey: Self.savedBandKey)
+        // No timeout: iOS keeps waiting until the band is in range, even in the background.
+        central.connect(peripheral)
+        log.note("connecting to \(peripheral.name ?? peripheral.identifier.uuidString)")
+    }
+
+    // MARK: - Incoming data
+
+    private func handle(_ bytes: [UInt8], from characteristic: CBUUID) {
+        if characteristic == heartRateMeasurement {
+            guard let measurement = HeartRateMeasurement.parse(bytes) else { return }
+            receiveHeartRate(measurement.beatsPerMinute, gaps: measurement.rrIntervalsMs)
+            return
+        }
+        if characteristic == batteryLevel {
+            log.record("BATT", bytes)
+            if let level = BatteryDecoder.decodeStandardLevel(bytes) {
+                status = status.applying(BatteryUpdate(percentage: level))
+            }
+            return
+        }
+        guard notifyingWhoopCharacteristics.contains(characteristic) else { return }
+
+        log.record(String(characteristic.uuidString.prefix(8)), bytes)
+        var assembler = assemblers[characteristic] ?? FrameAssembler()
+        let frames = assembler.feed(bytes)
+        assemblers[characteristic] = assembler
+
+        for frame in frames {
+            if let update = BatteryDecoder.decode(frame) {
+                status = status.applying(update)
+            }
+            if let sample = HeartSampleDecoder.decode(frame), sample.hasReading, sample.timestamp == nil {
+                receiveHeartRate(sample.heartRate, gaps: sample.rrIntervalsMs.map { Double($0) })
+            }
+            if let event = BandEvent(frame: frame) {
+                log.note("event \(event.kind)")
+            }
+        }
+    }
+
+    private func receiveHeartRate(_ bpm: Int, gaps: [Double]) {
+        guard bpm > 0 else { return }
+        status.liveHeartRate = bpm
+        status.lastSync = Date()
+        if !gaps.isEmpty { lastBeatGapsMs = gaps }
+        onHeartRate?(bpm, gaps)
+    }
+
+    private func didBecomeReady() {
+        status.connection = .connected
+        log.note("ready")
+        send { WhoopFrame.command(.getBatteryLevel, sequence: $0) }
+    }
+}
+
+// MARK: - CBCentralManagerDelegate
+
+extension BandManager: CBCentralManagerDelegate {
+    nonisolated func centralManagerDidUpdateState(_ central: CBCentralManager) {
+        MainActor.assumeIsolated {
+            switch central.state {
+            case .poweredOn:
+                if band == nil { findBand() } else if let band { connect(band) }
+            case .poweredOff, .unauthorized, .unsupported:
+                status.connection = .bluetoothOff
+            default:
+                break
+            }
+        }
+    }
+
+    nonisolated func centralManager(_ central: CBCentralManager, willRestoreState dict: [String: Any]) {
+        MainActor.assumeIsolated {
+            if let restored = (dict[CBCentralManagerRestoredStatePeripheralsKey] as? [CBPeripheral])?.first {
+                band = restored
+                restored.delegate = self
+                log.note("restored after relaunch")
+            }
+        }
+    }
+
+    nonisolated func centralManager(_ central: CBCentralManager, didDiscover peripheral: CBPeripheral, advertisementData: [String: Any], rssi RSSI: NSNumber) {
+        MainActor.assumeIsolated {
+            connect(peripheral)
+        }
+    }
+
+    nonisolated func centralManager(_ central: CBCentralManager, didConnect peripheral: CBPeripheral) {
+        MainActor.assumeIsolated {
+            log.note("connected")
+            assemblers.removeAll()
+            peripheral.discoverServices([heartRateService, batteryService, whoopService])
+        }
+    }
+
+    nonisolated func centralManager(_ central: CBCentralManager, didFailToConnect peripheral: CBPeripheral, error: Error?) {
+        MainActor.assumeIsolated {
+            log.note("connect failed: \(error?.localizedDescription ?? "unknown")")
+            status.connection = .disconnected
+            connect(peripheral)
+        }
+    }
+
+    nonisolated func centralManager(_ central: CBCentralManager, didDisconnectPeripheral peripheral: CBPeripheral, error: Error?) {
+        MainActor.assumeIsolated {
+            log.note("disconnected: \(error?.localizedDescription ?? "by request")")
+            status.connection = .disconnected
+            status.liveHeartRate = nil
+            commandCharacteristic = nil
+            if band?.identifier == peripheral.identifier {
+                connect(peripheral)
+            }
+        }
+    }
+}
+
+// MARK: - CBPeripheralDelegate
+
+extension BandManager: CBPeripheralDelegate {
+    nonisolated func peripheral(_ peripheral: CBPeripheral, didDiscoverServices error: Error?) {
+        MainActor.assumeIsolated {
+            if let error { log.note("services error: \(error.localizedDescription)") }
+            for service in peripheral.services ?? [] {
+                peripheral.discoverCharacteristics(nil, for: service)
+            }
+        }
+    }
+
+    nonisolated func peripheral(_ peripheral: CBPeripheral, didDiscoverCharacteristicsFor service: CBService, error: Error?) {
+        MainActor.assumeIsolated {
+            if let error { log.note("characteristics error: \(error.localizedDescription)") }
+            for characteristic in service.characteristics ?? [] {
+                let uuid = characteristic.uuid
+                if uuid == heartRateMeasurement || notifyingWhoopCharacteristics.contains(uuid) {
+                    peripheral.setNotifyValue(true, for: characteristic)
+                } else if uuid == batteryLevel {
+                    if characteristic.properties.contains(.read) { peripheral.readValue(for: characteristic) }
+                    if characteristic.properties.contains(.notify) { peripheral.setNotifyValue(true, for: characteristic) }
+                } else if uuid == commandToStrap {
+                    commandCharacteristic = characteristic
+                }
+            }
+            if service.uuid == whoopService || service.uuid == heartRateService {
+                didBecomeReady()
+            }
+        }
+    }
+
+    nonisolated func peripheral(_ peripheral: CBPeripheral, didUpdateNotificationStateFor characteristic: CBCharacteristic, error: Error?) {
+        MainActor.assumeIsolated {
+            if let error {
+                // "Insufficient authentication" here means the band is not bonded with this iPhone.
+                log.note("subscribe \(characteristic.uuid.uuidString) failed: \(error.localizedDescription)")
+            }
+        }
+    }
+
+    nonisolated func peripheral(_ peripheral: CBPeripheral, didUpdateValueFor characteristic: CBCharacteristic, error: Error?) {
+        MainActor.assumeIsolated {
+            guard error == nil, let data = characteristic.value else { return }
+            handle([UInt8](data), from: characteristic.uuid)
+        }
+    }
+
+    nonisolated func peripheral(_ peripheral: CBPeripheral, didWriteValueFor characteristic: CBCharacteristic, error: Error?) {
+        MainActor.assumeIsolated {
+            if let error { log.note("write failed: \(error.localizedDescription)") }
+        }
+    }
+}

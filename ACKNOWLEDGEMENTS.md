@@ -1,0 +1,28 @@
+# Acknowledgements
+
+Umbra's Bluetooth code is written from scratch, using these public references:
+
+- **WhoopBLE** by Asher Cohen — MIT License — https://github.com/Asherlc/whoop-ble-swift
+  Battery event layout, alarm command layout, realtime packet offsets.
+- **Dofek WHOOP BLE protocol notes** — https://github.com/Asherlc/dofek/blob/main/docs/whoop-ble-protocol.md
+  UUIDs, frame layout, checksums, command and packet numbers, a captured test frame.
+- **OpenWhoop**, **OpenStrap**, **NOOP** and the **reverse-engineering-whoop-post** guide
+  for ideas on formulas and app structure (no code copied).
+
+Formulas: Banister TRIMP, Malik RR filtering, RMSSD, Tanaka max heart rate,
+Keytel and Mifflin-St Jeor calories, Uth VO₂ max, NOAA solar equations.
+
+Fonts in the logo: Crimson Text (SIL OFL) and Noto Serif CJK (SIL OFL).
+
+WhoopBLE MIT notice:
+
+    Copyright (c) 2025-2026 Asher Cohen
+    Permission is hereby granted, free of charge, to any person obtaining a copy
+    of this software and associated documentation files (the "Software"), to deal
+    in the Software without restriction, including without limitation the rights
+    to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+    copies of the Software, and to permit persons to whom the Software is
+    furnished to do so, subject to the following conditions:
+    The above copyright notice and this permission notice shall be included in all
+    copies or substantial portions of the Software.
+    THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND.

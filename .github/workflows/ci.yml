@@ -1,0 +1,81 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  tests-macos:
+    name: UmbraKit tests (macOS)
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Show Swift version
+        run: swift --version
+      - name: Run tests
+        run: swift test --package-path UmbraKit
+
+  tests-linux:
+    name: UmbraKit tests (Linux)
+    runs-on: ubuntu-latest
+    container: swift:6.0
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run tests
+        run: swift test --package-path UmbraKit
+
+  app:
+    name: Build Umbra.ipa
+    runs-on: macos-15
+    needs: [tests-macos]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install XcodeGen
+        run: brew install xcodegen
+      - name: Generate Xcode project
+        run: xcodegen generate
+      - name: Build for iPhone (unsigned)
+        run: |
+          set -o pipefail
+          xcodebuild \
+            -project Umbra.xcodeproj \
+            -scheme Umbra \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            build | tee build.log | grep -E "error:|warning: .*Umbra/|BUILD" || true
+          test -d build/Build/Products/Release-iphoneos/Umbra.app
+      - name: Show errors
+        if: failure()
+        run: grep -E "error:" build.log | head -50 || true
+      - name: Package .ipa
+        run: |
+          mkdir -p Payload
+          cp -R build/Build/Products/Release-iphoneos/Umbra.app Payload/
+          zip -qry Umbra.ipa Payload
+          ls -lh Umbra.ipa
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Umbra-ipa
+          path: Umbra.ipa
+      - name: Publish "latest" release for AltStore
+        if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete latest --yes --cleanup-tag || true
+          gh release create latest Umbra.ipa \
+            --prerelease \
+            --title "Umbra — latest build" \
+            --notes "Built from ${GITHUB_SHA::7}. Open this page on your iPhone, download Umbra.ipa and open it with AltStore."

@@ -1,0 +1,49 @@
+# Xcode project definition. The .xcodeproj is generated from this file:
+#   brew install xcodegen && xcodegen generate
+name: Umbra
+options:
+  bundleIdPrefix: app.umbra
+  deploymentTarget:
+    iOS: "17.0"
+  createIntermediateGroups: true
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    MARKETING_VERSION: "0.1.0"
+    CURRENT_PROJECT_VERSION: "1"
+packages:
+  UmbraKit:
+    path: UmbraKit
+targets:
+  Umbra:
+    type: application
+    platform: iOS
+    deploymentTarget: "17.0"
+    sources:
+      - path: Umbra
+    dependencies:
+      - package: UmbraKit
+    scheme: {}
+    info:
+      path: Umbra/Info.plist
+      properties:
+        CFBundleDisplayName: Umbra
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        UILaunchScreen:
+          UIColorName: LaunchBackground
+        UIUserInterfaceStyle: Dark
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+        UIBackgroundModes:
+          - bluetooth-central
+        NSBluetoothAlwaysUsageDescription: Umbra connects to your band to read heart rate, battery and sleep data.
+        NSLocationWhenInUseUsageDescription: Umbra uses your location to work out today's sundown time. It never leaves your phone.
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: app.umbra.personal
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        TARGETED_DEVICE_FAMILY: "1"
+        CODE_SIGN_STYLE: Automatic
+        ENABLE_PREVIEWS: YES

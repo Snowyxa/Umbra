@@ -1,0 +1,87 @@
+import SwiftUI
+import UmbraKit
+
+/// Umbra's look: sumi ink, rice paper and a vermilion seal.
+/// Recovery keeps the familiar green / yellow / red meaning, in softer tones.
+enum Theme {
+    static let ink = Color(hex: 0x0E0F12)
+    static let card = Color(hex: 0x16181D)
+    static let cardRaised = Color(hex: 0x1E2127)
+    static let hairline = Color(hex: 0x2A2E35)
+    static let paper = Color(hex: 0xEDE6D6)
+    static let mist = Color(hex: 0x8E8A80)
+    static let vermilion = Color(hex: 0xD9472B)
+
+    static let jade = Color(hex: 0x5FB49C)
+    static let amber = Color(hex: 0xE2B04A)
+    static let ember = Color(hex: 0xE0603F)
+    static let moon = Color(hex: 0xB3B8E6)
+    static let indigo = Color(hex: 0x6F86E8)
+
+    static func recovery(_ zone: RecoveryZone?) -> Color {
+        switch zone {
+        case .green: return jade
+        case .yellow: return amber
+        case .red: return ember
+        case nil: return mist
+        }
+    }
+
+    static func ring(_ kind: DashboardState.Ring.Kind) -> Color {
+        switch kind {
+        case .sleep: return moon
+        case .recovery(let zone): return recovery(zone)
+        case .strain: return indigo
+        }
+    }
+
+    static func stress(_ value: Double) -> Color {
+        switch StressMonitor.level(for: value) {
+        case .low: return jade
+        case .medium: return amber
+        case .high: return ember
+        }
+    }
+
+    static let cornerRadius: CGFloat = 18
+    static let spacing: CGFloat = 16
+}
+
+extension Color {
+    init(hex: UInt32) {
+        self.init(
+            red: Double((hex >> 16) & 0xFF) / 255,
+            green: Double((hex >> 8) & 0xFF) / 255,
+            blue: Double(hex & 0xFF) / 255
+        )
+    }
+}
+
+extension Font {
+    /// Roman serif for numbers and titles — the European half of the brand.
+    static func umbraNumber(_ size: CGFloat) -> Font {
+        .system(size: size, weight: .semibold, design: .serif)
+    }
+
+    /// Small spaced-out capitals for labels.
+    static let umbraLabel = Font.system(size: 11, weight: .semibold, design: .default)
+}
+
+extension View {
+    /// The standard card: dark surface, soft corners, thin outline.
+    func umbraCard() -> some View {
+        padding(Theme.spacing)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.cornerRadius, style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: Theme.cornerRadius, style: .continuous)
+                    .stroke(Theme.hairline, lineWidth: 0.5)
+            )
+    }
+
+    func umbraLabelStyle() -> some View {
+        font(.umbraLabel)
+            .tracking(1.6)
+            .foregroundStyle(Theme.mist)
+    }
+}
