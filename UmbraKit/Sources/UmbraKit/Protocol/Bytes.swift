@@ -6,7 +6,7 @@ import Foundation
 public extension Array where Element == UInt8 {
     /// Builds bytes from a hex string such as "aa 01 0c". Spaces are ignored.
     init?(hex: String) {
-        let digits = Array(hex.filter { !$0.isWhitespace })
+        let digits = [Character](hex.filter { !$0.isWhitespace })
         guard digits.count % 2 == 0 else { return nil }
         var bytes: [UInt8] = []
         bytes.reserveCapacity(digits.count / 2)
@@ -21,7 +21,7 @@ public extension Array where Element == UInt8 {
 
     /// Lower-case hex with a space between bytes, e.g. "aa 01 0c".
     var hexString: String {
-        let alphabet = Array("0123456789abcdef")
+        let alphabet = [Character]("0123456789abcdef")
         return map { byte in
             String([alphabet[Int(byte >> 4)], alphabet[Int(byte & 0x0F)]])
         }.joined(separator: " ")
