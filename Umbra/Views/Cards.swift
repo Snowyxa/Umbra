@@ -222,6 +222,7 @@ struct StressCard: View {
                     .interpolationMethod(.catmullRom)
                 }
                 .chartYScale(domain: 0...3)
+                .chartXScale(domain: time(minute: 6 * 60)...time(minute: 24 * 60))
                 .chartYAxis {
                     AxisMarks(values: [0, 1, 2, 3]) { _ in
                         AxisGridLine().foregroundStyle(Theme.hairline)
@@ -229,7 +230,7 @@ struct StressCard: View {
                     }
                 }
                 .chartXAxis {
-                    AxisMarks(values: .stride(by: .hour, count: 4)) { _ in
+                    AxisMarks(values: [time(minute: 9 * 60), time(minute: 15 * 60), time(minute: 21 * 60)]) { _ in
                         AxisValueLabel(format: .dateTime.hour()).foregroundStyle(Theme.mist)
                     }
                 }
@@ -240,7 +241,11 @@ struct StressCard: View {
     }
 
     private func time(of point: StressPoint) -> Date {
-        day.startDate(in: calendar).addingTimeInterval(Double(point.minuteOfDay) * 60)
+        time(minute: point.minuteOfDay)
+    }
+
+    private func time(minute: Int) -> Date {
+        day.startDate(in: calendar).addingTimeInterval(Double(minute) * 60)
     }
 }
 

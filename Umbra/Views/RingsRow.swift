@@ -20,6 +20,9 @@ struct RingView: View {
     let diameter: CGFloat
     let lineWidth: CGFloat
 
+    /// All rings sit in the same height, so their titles line up.
+    static let slotHeight: CGFloat = 118
+
     @State private var shownFraction: Double = 0
 
     var body: some View {
@@ -40,6 +43,7 @@ struct RingView: View {
                     .padding(lineWidth * 2)
             }
             .frame(width: diameter, height: diameter)
+            .frame(height: RingView.slotHeight)
 
             Text(ring.title)
                 .umbraLabelStyle()

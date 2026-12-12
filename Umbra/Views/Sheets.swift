@@ -267,7 +267,20 @@ struct DeviceSheet: View {
 struct AlarmSheet: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
-    @State private var time = Date()
+
+    /// Reads and writes the saved alarm hour and minute directly, so the picker always shows the saved time.
+    private var wakeTime: Binding<Date> {
+        Binding(
+            get: {
+                model.calendar.date(bySettingHour: model.settings.alarmHour, minute: model.settings.alarmMinute, second: 0, of: Date()) ?? Date()
+            },
+            set: { newValue in
+                let parts = model.calendar.dateComponents([.hour, .minute], from: newValue)
+                model.settings.alarmHour = parts.hour ?? 7
+                model.settings.alarmMinute = parts.minute ?? 0
+            }
+        )
+    }
 
     var body: some View {
         @Bindable var model = model
@@ -276,7 +289,7 @@ struct AlarmSheet: View {
             Form {
                 Section {
                     Toggle("Alarm", isOn: $model.settings.alarmIsOn)
-                    DatePicker("Wake at", selection: $time, displayedComponents: .hourAndMinute)
+                    DatePicker("Wake at", selection: wakeTime, displayedComponents: .hourAndMinute)
                         .disabled(!model.settings.alarmIsOn)
                 } footer: {
                     Text("Exact-time alarm. Smart wake windows come in a later iteration.")
@@ -305,21 +318,10 @@ struct AlarmSheet: View {
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Save") {
-                        let parts = model.calendar.dateComponents([.hour, .minute], from: time)
-                        model.settings.alarmHour = parts.hour ?? 7
-                        model.settings.alarmMinute = parts.minute ?? 0
                         model.applyAlarmToBand()
                         dismiss()
                     }
                 }
-            }
-            .onAppear {
-                time = model.calendar.date(
-                    bySettingHour: model.settings.alarmHour,
-                    minute: model.settings.alarmMinute,
-                    second: 0,
-                    of: Date()
-                ) ?? Date()
             }
         }
         .presentationDetents([.medium])
