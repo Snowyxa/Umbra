@@ -56,6 +56,9 @@ final class AppModel {
     /// UI tests launch with "-UITests": no Bluetooth or location prompts, fixed demo data.
     static var isUITesting: Bool { ProcessInfo.processInfo.arguments.contains("-UITests") }
 
+    /// The startup animation plays on every launch, except in UI tests that do not ask for it.
+    static var showsSplash: Bool { !isUITesting || ProcessInfo.processInfo.arguments.contains("-SplashTest") }
+
     func start() {
         refreshToday()
         guard !Self.isUITesting else { return }

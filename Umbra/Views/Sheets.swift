@@ -205,9 +205,15 @@ struct DeviceSheet: View {
             List {
                 Section {
                     HStack(spacing: 16) {
-                        BandBatteryIcon(indicator: battery, isConnected: status.connection == .connected)
-                            .scaleEffect(1.6)
-                            .frame(width: 70)
+                        Group {
+                            if status.connection == .searching || status.connection == .connecting {
+                                UmbraLoader(size: 40)
+                            } else {
+                                BandBatteryIcon(indicator: battery, isConnected: status.connection == .connected)
+                                    .scaleEffect(1.6)
+                            }
+                        }
+                        .frame(width: 70)
                         VStack(alignment: .leading, spacing: 4) {
                             Text(model.band.deviceName ?? "WHOOP 5.0")
                                 .font(.headline)

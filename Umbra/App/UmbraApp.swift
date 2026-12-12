@@ -3,11 +3,21 @@ import SwiftUI
 @main
 struct UmbraApp: App {
     @State private var model = AppModel()
+    @State private var showSplash = AppModel.showsSplash
     @Environment(\.scenePhase) private var scenePhase
 
     var body: some Scene {
         WindowGroup {
-            HomeView()
+            ZStack {
+                HomeView()
+                if showSplash {
+                    SplashView {
+                        withAnimation(.easeInOut(duration: 0.5)) { showSplash = false }
+                    }
+                    .transition(.opacity)
+                    .zIndex(1)
+                }
+            }
                 .environment(model)
                 .preferredColorScheme(.dark)
                 .tint(Theme.violet)

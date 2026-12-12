@@ -22,6 +22,19 @@ final class UmbraUITests: XCTestCase {
         add(attachment)
     }
 
+    func testSplashPlaysThenShowsHome() {
+        app.terminate()
+        app.launchArguments = ["-UITests", "-SplashTest"]
+        app.launch()
+        XCTAssertTrue(element("splash").waitForExistence(timeout: 5), "Splash should show on launch")
+        Thread.sleep(forTimeInterval: 1.0)
+        screenshot("00-splash")
+        XCTAssertTrue(element("dayTitleButton").waitForExistence(timeout: 10))
+        let gone = NSPredicate(format: "exists == false")
+        expectation(for: gone, evaluatedWith: element("splash"))
+        waitForExpectations(timeout: 6)
+    }
+
     func testHomeShowsHeaderAndRings() {
         XCTAssertTrue(element("dayTitleButton").waitForExistence(timeout: 10))
         XCTAssertTrue(element("profileButton").exists)
