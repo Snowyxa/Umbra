@@ -70,6 +70,26 @@ jobs:
         with:
           name: screenshots
           path: screenshots
+      - name: Publish screenshots to the ci-screenshots branch
+        if: always() && github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd screenshots
+          python3 - <<'PY'
+          import json, os
+          manifest = json.load(open("manifest.json"))
+          for test in manifest:
+              for attachment in test.get("attachments", []):
+                  name = attachment["suggestedHumanReadableName"].split("_0_")[0]
+                  os.rename(attachment["exportedFileName"], name + ".png")
+          PY
+          rm -f manifest.json
+          git init -q
+          git checkout -q -b ci-screenshots
+          git add .
+          git -c user.name="umbra-ci" -c user.email="umbra-ci@users.noreply.github.com" commit -qm "Screenshots for ${GITHUB_SHA::7}"
+          git push -qf "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" ci-screenshots
 
   app:
     name: Build Umbra.ipa

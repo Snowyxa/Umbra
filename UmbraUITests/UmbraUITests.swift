@@ -80,10 +80,13 @@ final class UmbraUITests: XCTestCase {
     }
 
     func testAlarmSheetOpensFromSleepCard() {
-        XCTAssertTrue(element("alarmButton").waitForExistence(timeout: 10))
-        element("alarmButton").tap()
-        XCTAssertTrue(app.navigationBars["Alarm"].waitForExistence(timeout: 5))
+        let alarm = element("alarmButton")
+        XCTAssertTrue(alarm.waitForExistence(timeout: 10))
+        XCTAssertTrue(alarm.isHittable, "Alarm button should be on screen")
+        alarm.tap()
+        let opened = app.navigationBars["Alarm"].waitForExistence(timeout: 10)
         screenshot("08-alarm")
+        XCTAssertTrue(opened, "Alarm sheet should open")
         app.buttons["Save"].tap()
     }
 }
