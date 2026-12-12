@@ -12,7 +12,7 @@ Umbra's Bluetooth code is written from scratch, using these public references:
 Formulas: Banister TRIMP, Malik RR filtering, RMSSD, Tanaka max heart rate,
 Keytel and Mifflin-St Jeor calories, Uth VO₂ max, NOAA solar equations.
 
-Fonts in the logo: Crimson Text (SIL OFL) and Noto Serif CJK (SIL OFL).
+Logo typeface: Cinzel by Natanael Gama (SIL Open Font License).
 
 WhoopBLE MIT notice:
 

@@ -119,21 +119,18 @@ struct ProfileSheet: View {
         NavigationStack {
             Form {
                 Section {
-                    HStack(spacing: 16) {
-                        Image("LogoMark")
+                    VStack(spacing: 6) {
+                        Image("Wordmark")
                             .resizable()
                             .scaledToFit()
-                            .frame(width: 64, height: 64)
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text("UMBRA")
-                                .font(.system(size: 22, weight: .semibold, design: .serif))
-                                .tracking(6)
-                                .foregroundStyle(Theme.paper)
-                            Text("know your shadow")
-                                .font(.system(size: 13, design: .serif).italic())
-                                .foregroundStyle(Theme.mist)
-                        }
+                            .frame(width: 220)
+                            .accessibilityLabel("Umbra")
+                        Text("know your shadow")
+                            .font(.system(size: 13, design: .serif).italic())
+                            .foregroundStyle(Theme.mist)
                     }
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 8)
                     .listRowBackground(Theme.card)
                 }
 

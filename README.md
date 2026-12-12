@@ -1,4 +1,4 @@
-<p align="center"><img src="design/logo-lockup.png" alt="Umbra" width="520"></p>
+<p align="center"><img src="design/wordmark.png" alt="Umbra" width="520"></p>
 
 # Umbra
 
