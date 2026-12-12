@@ -12,18 +12,18 @@ struct SplashView: View {
         ZStack {
             Theme.ink.ignoresSafeArea()
 
-            VStack(spacing: 22) {
+            VStack(spacing: 34) {
                 ZStack {
                     VioletGlow()
-                        .frame(width: 280, height: 280)
-                        .offset(y: -40)
+                        .frame(width: 320, height: 320)
+                        .offset(y: -36)
                         .scaleEffect(glow ? 1 : 0.35)
                         .opacity(glow ? 1 : 0)
 
                     Image("LogoMark")
                         .resizable()
                         .scaledToFit()
-                        .frame(width: 150, height: 150)
+                        .frame(width: 128, height: 128)
                         .opacity(showMark ? 1 : 0)
                         .scaleEffect(showMark ? 1 : 0.9)
                         .blur(radius: showMark ? 0 : 8)
@@ -32,7 +32,7 @@ struct SplashView: View {
                 Image("Wordmark")
                     .resizable()
                     .scaledToFit()
-                    .frame(width: 170)
+                    .frame(width: 190)
                     .opacity(showName ? 1 : 0)
                     .offset(y: showName ? 0 : 10)
             }
@@ -60,8 +60,8 @@ struct UmbraLoader: View {
     var body: some View {
         ZStack {
             VioletGlow()
-                .frame(width: size * 1.8, height: size * 1.8)
-                .offset(y: -size * 0.25)
+                .frame(width: size * 2.2, height: size * 2.2)
+                .offset(y: -size * 0.2)
                 .scaleEffect(pulse ? 1 : 0.6)
                 .opacity(pulse ? 1 : 0.3)
             Image("LogoMark")

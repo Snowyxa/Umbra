@@ -120,14 +120,17 @@ struct ProfileSheet: View {
             Form {
                 Section {
                     VStack(spacing: 6) {
-                        Image("LogoMark")
-                            .resizable()
-                            .scaledToFit()
-                            .frame(width: 88, height: 88)
-                            .background(
-                                RadialGradient(colors: [Theme.violet.opacity(0.25), .clear], center: .top, startRadius: 0, endRadius: 70)
-                            )
-                            .accessibilityHidden(true)
+                        ZStack {
+                            VioletGlow()
+                                .frame(width: 150, height: 150)
+                                .offset(y: -18)
+                            Image("LogoMark")
+                                .resizable()
+                                .scaledToFit()
+                                .frame(width: 64, height: 64)
+                        }
+                        .frame(height: 96)
+                        .accessibilityHidden(true)
                         Image("Wordmark")
                             .resizable()
                             .scaledToFit()
