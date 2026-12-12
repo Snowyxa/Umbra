@@ -109,69 +109,82 @@ private struct DayCell: View {
 }
 
 /// Profile: who you are (used for calories, max heart rate and zones) and your streak.
+/// Plain rows, no boxes. Tap a value to pick a new one from a menu.
 struct ProfileSheet: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
         @Bindable var model = model
+        let height = Binding<Int>(
+            get: { Int(model.profile.heightCm.rounded()) },
+            set: { model.profile.heightCm = Double($0) }
+        )
+        let weight = Binding<Int>(
+            get: { Int(model.profile.weightKg.rounded()) },
+            set: { model.profile.weightKg = Double($0) }
+        )
 
         NavigationStack {
-            Form {
-                Section {
-                    VStack(spacing: 6) {
-                        ZStack {
-                            VioletGlow()
-                                .frame(width: 150, height: 150)
-                                .offset(y: -18)
-                            Image("LogoMark")
-                                .resizable()
-                                .scaledToFit()
-                                .frame(width: 64, height: 64)
-                        }
-                        .frame(height: 96)
-                        .accessibilityHidden(true)
+            ScrollView {
+                VStack(spacing: 32) {
+                    VStack(spacing: 16) {
+                        Image("LogoMark")
+                            .resizable()
+                            .scaledToFit()
+                            .frame(width: 72, height: 72)
                         Image("Wordmark")
                             .resizable()
                             .scaledToFit()
-                            .frame(width: 220)
-                            .accessibilityLabel("Umbra")
-                        Text("know your shadow")
-                            .font(.system(size: 13, design: .serif).italic())
+                            .frame(width: 150)
+                    }
+                    .padding(.top, 12)
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel("Umbra")
+
+                    HStack(spacing: 0) {
+                        StreakNumber(value: model.currentStreak, label: "CURRENT STREAK")
+                        Rectangle().fill(Theme.hairline).frame(width: 0.5, height: 40)
+                        StreakNumber(value: model.longestStreak, label: "LONGEST")
+                    }
+
+                    VStack(alignment: .leading, spacing: 0) {
+                        Text("YOU").umbraLabelStyle().padding(.bottom, 6)
+                        ProfileRow(title: "Name") {
+                            TextField("Your name", text: $model.profile.name)
+                                .multilineTextAlignment(.trailing)
+                                .foregroundStyle(Theme.paper)
+                        }
+                        RowDivider()
+                        MenuRow(title: "Born in", selection: $model.profile.birthYear, options: Array((1940...2015).reversed())) { String($0) }
+                        RowDivider()
+                        MenuRow(title: "Sex", selection: $model.profile.sex, options: Sex.allCases) { $0 == .male ? "Male" : "Female" }
+                        RowDivider()
+                        MenuRow(title: "Height", selection: height, options: Array(140...220)) { "\($0) cm" }
+                        RowDivider()
+                        MenuRow(title: "Weight", selection: weight, options: Array(40...150)) { "\($0) kg" }
+                        RowDivider()
+                        ProfileRow(title: "Max heart rate") {
+                            Text("\(Int(model.profile.maxHeartRate(on: Date(), calendar: model.calendar))) bpm")
+                                .foregroundStyle(Theme.mist)
+                        }
+                    }
+
+                    VStack(alignment: .leading, spacing: 0) {
+                        Text("DATA").umbraLabelStyle().padding(.bottom, 6)
+                        ProfileRow(title: "Show demo data") {
+                            Toggle("", isOn: $model.settings.showDemoData).labelsHidden()
+                        }
+                        Text("Demo days fill the screens until Umbra has recorded your own data.")
+                            .font(.caption)
                             .foregroundStyle(Theme.mist)
+                            .padding(.top, 4)
                     }
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 8)
-                    .listRowBackground(Theme.card)
                 }
-
-                Section("Streak") {
-                    LabeledContent("Current", value: "\(model.currentStreak) days")
-                    LabeledContent("Longest", value: "\(model.longestStreak) days")
-                }
-                .listRowBackground(Theme.card)
-
-                Section("You") {
-                    TextField("Name", text: $model.profile.name)
-                    Stepper("Born in \(String(model.profile.birthYear))", value: $model.profile.birthYear, in: 1930...2015)
-                    Picker("Sex", selection: $model.profile.sex) {
-                        Text("Male").tag(Sex.male)
-                        Text("Female").tag(Sex.female)
-                    }
-                    Stepper("Height \(Int(model.profile.heightCm)) cm", value: $model.profile.heightCm, in: 120...230, step: 1)
-                    Stepper("Weight \(Int(model.profile.weightKg)) kg", value: $model.profile.weightKg, in: 35...200, step: 1)
-                    LabeledContent("Max heart rate", value: "\(Int(model.profile.maxHeartRate(on: Date(), calendar: model.calendar))) bpm")
-                }
-                .listRowBackground(Theme.card)
-
-                Section {
-                    Toggle("Show demo data", isOn: $model.settings.showDemoData)
-                } footer: {
-                    Text("Demo days fill the screens until Umbra has recorded your own data.")
-                }
-                .listRowBackground(Theme.card)
+                .padding(.horizontal, 24)
+                .padding(.bottom, 32)
             }
-            .scrollContentBackground(.hidden)
+            .scrollIndicators(.hidden)
             .background(Theme.ink)
             .navigationTitle("Profile")
             .accessibilityIdentifier("profileSheet")
@@ -182,6 +195,79 @@ struct ProfileSheet: View {
                 }
             }
         }
+        .presentationBackground(Theme.ink)
+    }
+}
+
+private struct StreakNumber: View {
+    let value: Int
+    let label: String
+
+    var body: some View {
+        VStack(spacing: 4) {
+            HStack(spacing: 4) {
+                Image(systemName: "flame.fill")
+                    .font(.system(size: 13))
+                    .foregroundStyle(value > 0 ? Theme.violet : Theme.mist)
+                Text("\(value)")
+                    .font(.umbraNumber(26))
+                    .foregroundStyle(Theme.paper)
+            }
+            Text(label).umbraLabelStyle()
+        }
+        .frame(maxWidth: .infinity)
+    }
+}
+
+private struct ProfileRow<Trailing: View>: View {
+    let title: String
+    @ViewBuilder let trailing: () -> Trailing
+
+    var body: some View {
+        HStack {
+            Text(title).foregroundStyle(Theme.paper)
+            Spacer(minLength: 16)
+            trailing()
+        }
+        .font(.system(size: 16))
+        .padding(.vertical, 14)
+    }
+}
+
+/// A row that opens a menu of choices when tapped.
+private struct MenuRow<Value: Hashable>: View {
+    let title: String
+    @Binding var selection: Value
+    let options: [Value]
+    let label: (Value) -> String
+
+    var body: some View {
+        Menu {
+            Picker(title, selection: $selection) {
+                ForEach(options, id: \.self) { option in
+                    Text(label(option)).tag(option)
+                }
+            }
+        } label: {
+            HStack {
+                Text(title).foregroundStyle(Theme.paper)
+                Spacer(minLength: 16)
+                Text(label(selection)).foregroundStyle(Theme.mist)
+                Image(systemName: "chevron.up.chevron.down")
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundStyle(Theme.mist)
+            }
+            .font(.system(size: 16))
+            .padding(.vertical, 14)
+            .contentShape(Rectangle())
+        }
+        .accessibilityIdentifier("menu-\(title)")
+    }
+}
+
+private struct RowDivider: View {
+    var body: some View {
+        Rectangle().fill(Theme.hairline).frame(height: 0.5)
     }
 }
 

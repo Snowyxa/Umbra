@@ -79,6 +79,12 @@ final class UmbraUITests: XCTestCase {
         element("profileButton").tap()
         XCTAssertTrue(app.navigationBars["Profile"].waitForExistence(timeout: 5))
         screenshot("06-profile")
+        // Tapping a value opens a menu to pick from.
+        element("menu-Height").tap()
+        XCTAssertTrue(app.buttons["141 cm"].waitForExistence(timeout: 5))
+        screenshot("06b-profile-menu")
+        app.buttons["141 cm"].tap()
+        XCTAssertTrue(element("menu-Height").label.contains("141"))
         app.buttons["Done"].tap()
     }
 
