@@ -1,7 +1,7 @@
 # Logo
 
 **Mark:** a Roman inscription capital **U** (typeface: Cinzel, SIL Open Font License),
-circled by two dotted orbits, with one small violet moon.
+circled by one dotted orbit, with a small violet moon.
 **Wordmark:** UMBRA in Cinzel, letter-spaced, with a short violet line beneath.
 
 ## What it means
@@ -9,7 +9,7 @@ circled by two dotted orbits, with one small violet moon.
 - **Umbra** is Latin for "shadow". In astronomy it is the darkest part of a shadow:
   during a lunar eclipse the Moon passes through Earth's umbra.
 - **The U** is you, the centre that everything turns around.
-- **The two orbits** are your two daily cycles: day (strain) and night (recovery).
+- **The orbit** is your daily cycle: day (strain) and night (recovery), around and around.
 - **The dots** are days. Each dot is one tracked day, so the orbit is your streak.
 - **The violet moon** is today, moving along your path. Violet recalls Tyrian purple,
   the colour of Roman emperors, and is used only as a small accent.
