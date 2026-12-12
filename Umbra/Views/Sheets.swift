@@ -120,6 +120,14 @@ struct ProfileSheet: View {
             Form {
                 Section {
                     VStack(spacing: 6) {
+                        Image("LogoMark")
+                            .resizable()
+                            .scaledToFit()
+                            .frame(width: 88, height: 88)
+                            .background(
+                                RadialGradient(colors: [Theme.violet.opacity(0.25), .clear], center: .top, startRadius: 0, endRadius: 70)
+                            )
+                            .accessibilityHidden(true)
                         Image("Wordmark")
                             .resizable()
                             .scaledToFit()

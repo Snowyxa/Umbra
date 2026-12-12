@@ -1,6 +1,6 @@
 # Logo
 
-**Mark:** a Roman inscription capital **U** (typeface: Cinzel, SIL Open Font License)
+**Main logo (mark):** a Roman inscription capital **U** (typeface: Cinzel, SIL Open Font License)
 whose tips fade into violet, with a faint violet glow behind them on the app icon.
 **Wordmark:** UMBRA in Cinzel, letter-spaced, with a short violet line beneath.
 
