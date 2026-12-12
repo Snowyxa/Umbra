@@ -80,15 +80,18 @@ struct UmbraLoader: View {
     }
 }
 
-/// Soft violet light, strongest in the middle.
+/// Soft violet light, strongest in the middle, fading to nothing at its edge.
 struct VioletGlow: View {
     var body: some View {
-        Circle()
-            .fill(RadialGradient(
-                colors: [Theme.violet.opacity(0.38), Theme.violet.opacity(0.08), .clear],
-                center: .center,
-                startRadius: 0,
-                endRadius: 140
-            ))
+        GeometryReader { geometry in
+            let radius = min(geometry.size.width, geometry.size.height) / 2
+            Circle()
+                .fill(RadialGradient(
+                    colors: [Theme.violet.opacity(0.38), Theme.violet.opacity(0.08), .clear],
+                    center: .center,
+                    startRadius: 0,
+                    endRadius: radius
+                ))
+        }
     }
 }
