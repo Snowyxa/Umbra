@@ -67,7 +67,7 @@ struct CalendarSheet: View {
                 dismiss()
             }
             .font(.system(size: 14, weight: .semibold))
-            .foregroundStyle(Theme.vermilion)
+            .foregroundStyle(Theme.violet)
 
             Spacer(minLength: 0)
         }
@@ -95,7 +95,7 @@ private struct DayCell: View {
                     .foregroundStyle(isFuture ? Theme.mist.opacity(0.35) : Theme.paper)
                     .frame(width: 32, height: 32)
                     .background(isSelected ? Theme.cardRaised : Color.clear, in: Circle())
-                    .overlay(Circle().stroke(isToday ? Theme.vermilion : Color.clear, lineWidth: 1))
+                    .overlay(Circle().stroke(isToday ? Theme.violet : Color.clear, lineWidth: 1))
                 Circle()
                     .fill(summary?.recoveryZone.map { Theme.recovery($0) } ?? Color.clear)
                     .frame(width: 5, height: 5)

@@ -10,7 +10,7 @@ struct UmbraApp: App {
             HomeView()
                 .environment(model)
                 .preferredColorScheme(.dark)
-                .tint(Theme.vermilion)
+                .tint(Theme.violet)
                 .task { model.start() }
                 .onChange(of: scenePhase) { _, phase in
                     if phase == .active {

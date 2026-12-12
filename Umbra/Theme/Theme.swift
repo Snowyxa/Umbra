@@ -1,28 +1,29 @@
 import SwiftUI
 import UmbraKit
 
-/// Umbra's look: sumi ink, rice paper and a vermilion seal.
+/// Umbra's look: black ink, clean white and small violet accents.
 /// Recovery keeps the familiar green / yellow / red meaning, in softer tones.
 enum Theme {
     static let ink = Color(hex: 0x0E0F12)
     static let card = Color(hex: 0x16181D)
     static let cardRaised = Color(hex: 0x1E2127)
     static let hairline = Color(hex: 0x2A2E35)
-    static let paper = Color(hex: 0xEDE6D6)
-    static let mist = Color(hex: 0x8E8A80)
-    static let vermilion = Color(hex: 0xD9472B)
+    static let paper = Color(hex: 0xEEEEF2)
+    static let mist = Color(hex: 0x8A8C96)
+    /// The one accent colour, used sparingly.
+    static let violet = Color(hex: 0x8B6CF0)
 
     static let jade = Color(hex: 0x5FB49C)
     static let amber = Color(hex: 0xE2B04A)
-    static let ember = Color(hex: 0xE0603F)
-    static let moon = Color(hex: 0xB3B8E6)
-    static let indigo = Color(hex: 0x6F86E8)
+    static let crimson = Color(hex: 0xD64B5A)
+    static let moon = Color(hex: 0xC4C7D4)
+    static let indigo = Color(hex: 0x6F8FE8)
 
     static func recovery(_ zone: RecoveryZone?) -> Color {
         switch zone {
         case .green: return jade
         case .yellow: return amber
-        case .red: return ember
+        case .red: return crimson
         case nil: return mist
         }
     }
@@ -39,7 +40,7 @@ enum Theme {
         switch StressMonitor.level(for: value) {
         case .low: return jade
         case .medium: return amber
-        case .high: return ember
+        case .high: return crimson
         }
     }
 

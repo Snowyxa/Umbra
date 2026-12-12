@@ -1,7 +1,7 @@
 """Generates the Umbra logo mark and app icon as SVG.
 
 Concept: an ink-brush ensō (Zen circle, Japan) around a solar eclipse —
-the umbra is the darkest part of a shadow — with a small vermilion seal
+the umbra is the darkest part of a shadow — with a small violet seal
 carrying 影 ("shadow"). The wordmark uses Roman serif capitals (Europe).
 
 Run: python3 design/make_logo.py  (writes design/*.svg)
@@ -10,8 +10,8 @@ import math
 import random
 
 INK = "#0E0F12"
-PAPER = "#EDE6D6"
-VERMILION = "#D9472B"
+PAPER = "#EEEEF2"
+VIOLET = "#8B6CF0"
 
 
 def smooth(t):
@@ -88,18 +88,18 @@ def mark_group(cx, cy, scale, background):
     """The ensō, eclipse and seal, drawn around (cx, cy). `background` hides the moon."""
     radius = 300 * scale
     parts = []
-    paths, ((capx, capy), capr) = enso_paths(cx, cy, radius, 64 * scale)
+    paths, ((capx, capy), capr) = enso_paths(cx, cy, radius, 40 * scale)
     for pts in paths:
         parts.append(f'<path d="{path_d(pts)}" fill="{PAPER}"/>')
     parts.append(f'<circle cx="{capx:.2f}" cy="{capy:.2f}" r="{capr:.2f}" fill="{PAPER}"/>')
     # Eclipse: a bright sun disc with the moon's shadow covering most of it.
-    sun_r = 132 * scale
+    sun_r = 118 * scale
     parts.append(f'<circle cx="{cx - 6*scale:.2f}" cy="{cy + 4*scale:.2f}" r="{sun_r:.2f}" fill="{PAPER}"/>')
-    parts.append(f'<circle cx="{cx + 30*scale:.2f}" cy="{cy - 6*scale:.2f}" r="{sun_r * 1.0:.2f}" fill="{background}"/>')
-    # Vermilion seal in the gap of the ring.
-    s = 104 * scale
-    sx, sy = cx + 205 * scale, cy - 300 * scale
-    parts.append(f'<rect x="{sx:.2f}" y="{sy:.2f}" width="{s:.2f}" height="{s:.2f}" rx="{s*0.08:.2f}" fill="{VERMILION}"/>')
+    parts.append(f'<circle cx="{cx + 20*scale:.2f}" cy="{cy - 4*scale:.2f}" r="{sun_r * 1.0:.2f}" fill="{background}"/>')
+    # Small violet seal in the gap of the ring.
+    s = 72 * scale
+    sx, sy = cx + 222 * scale, cy - 282 * scale
+    parts.append(f'<rect x="{sx:.2f}" y="{sy:.2f}" width="{s:.2f}" height="{s:.2f}" rx="{s*0.08:.2f}" fill="{VIOLET}"/>')
     parts.append(
         f'<text x="{sx + s/2:.2f}" y="{sy + s*0.78:.2f}" font-family="Noto Serif CJK JP" font-weight="700" '
         f'font-size="{s*0.74:.2f}" text-anchor="middle" fill="{PAPER}">影</text>'
@@ -132,7 +132,7 @@ def lockup():
   <rect width="{w}" height="{h}" fill="{INK}"/>
   {mark_group(330, 345, 0.82, INK)}
   <text x="720" y="378" font-family="Crimson Text" font-weight="600" font-size="150" letter-spacing="34" fill="{PAPER}">UMBRA</text>
-  <rect x="726" y="420" width="660" height="2" fill="{VERMILION}"/>
+  <rect x="726" y="420" width="660" height="2" fill="{VIOLET}"/>
   <text x="726" y="478" font-family="Crimson Text" font-style="italic" font-size="40" letter-spacing="6" fill="#8E8A80">know your shadow</text>
 </svg>
 '''
