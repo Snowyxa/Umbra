@@ -37,6 +37,7 @@ struct HeaderBar: View {
                     }
                 }
                 .accessibilityLabel("Profile, streak \(streak) days")
+                .accessibilityIdentifier("profileButton")
 
                 Spacer()
 
@@ -44,6 +45,7 @@ struct HeaderBar: View {
                     BandBatteryIcon(indicator: battery, isConnected: isConnected)
                 }
                 .accessibilityLabel("Band, battery \(battery.label)")
+                .accessibilityIdentifier("bandButton")
             }
 
             HStack(spacing: 14) {
@@ -53,6 +55,7 @@ struct HeaderBar: View {
                         .frame(width: 28, height: 28)
                 }
                 .accessibilityLabel("Previous day")
+                .accessibilityIdentifier("previousDayButton")
 
                 Button(action: onTitle) {
                     Text(title)
@@ -62,6 +65,7 @@ struct HeaderBar: View {
                         .minimumScaleFactor(0.8)
                 }
                 .accessibilityLabel("\(title). Open calendar")
+                .accessibilityIdentifier("dayTitleButton")
 
                 Button(action: onForward) {
                     Image(systemName: "chevron.right")
@@ -71,6 +75,7 @@ struct HeaderBar: View {
                 .disabled(!canGoForward)
                 .opacity(canGoForward ? 1 : 0.25)
                 .accessibilityLabel("Next day")
+                .accessibilityIdentifier("nextDayButton")
             }
             .foregroundStyle(Theme.paper)
         }

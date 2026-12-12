@@ -53,6 +53,7 @@ struct SleepCardView: View {
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("Alarm \(card.alarmTime). Edit")
+                .accessibilityIdentifier("alarmButton")
             }
         }
         .umbraCard()

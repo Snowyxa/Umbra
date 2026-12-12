@@ -23,7 +23,9 @@ targets:
       - path: Umbra
     dependencies:
       - package: UmbraKit
-    scheme: {}
+    scheme:
+      testTargets:
+        - UmbraUITests
     info:
       path: Umbra/Info.plist
       properties:
@@ -47,3 +49,17 @@ targets:
         TARGETED_DEVICE_FAMILY: "1"
         CODE_SIGN_STYLE: Automatic
         ENABLE_PREVIEWS: YES
+
+  UmbraUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    deploymentTarget: "17.0"
+    sources:
+      - path: UmbraUITests
+    dependencies:
+      - target: Umbra
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        PRODUCT_BUNDLE_IDENTIFIER: app.umbra.personal.uitests
+        TEST_TARGET_NAME: Umbra

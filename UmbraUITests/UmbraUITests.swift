@@ -1,0 +1,89 @@
+import XCTest
+
+/// Opens the real app in the simulator, taps through it and saves screenshots.
+final class UmbraUITests: XCTestCase {
+    private var app: XCUIApplication!
+
+    override func setUpWithError() throws {
+        continueAfterFailure = false
+        app = XCUIApplication()
+        app.launchArguments = ["-UITests"]
+        app.launch()
+    }
+
+    private func element(_ identifier: String) -> XCUIElement {
+        app.descendants(matching: .any)[identifier].firstMatch
+    }
+
+    private func screenshot(_ name: String) {
+        let attachment = XCTAttachment(screenshot: app.screenshot())
+        attachment.name = name
+        attachment.lifetime = .keepAlways
+        add(attachment)
+    }
+
+    func testHomeShowsHeaderAndRings() {
+        XCTAssertTrue(element("dayTitleButton").waitForExistence(timeout: 10))
+        XCTAssertTrue(element("profileButton").exists)
+        XCTAssertTrue(element("bandButton").exists)
+        XCTAssertTrue(element("ring-SLEEP").exists)
+        XCTAssertTrue(element("ring-RECOVERY").exists)
+        XCTAssertTrue(element("ring-STRAIN").exists)
+        XCTAssertTrue(element("demoPill").exists)
+        XCTAssertTrue(element("dayTitleButton").label.hasPrefix("TODAY"))
+        screenshot("01-home-top")
+
+        app.swipeUp()
+        screenshot("02-home-middle")
+        app.swipeUp()
+        screenshot("03-home-bottom")
+    }
+
+    func testArrowsMoveBetweenDays() {
+        let title = element("dayTitleButton")
+        XCTAssertTrue(title.waitForExistence(timeout: 10))
+        XCTAssertFalse(element("nextDayButton").isEnabled, "Cannot go into the future")
+
+        element("previousDayButton").tap()
+        XCTAssertTrue(title.label.hasPrefix("YESTERDAY"))
+        XCTAssertTrue(element("nextDayButton").isEnabled)
+        screenshot("04-yesterday")
+
+        element("nextDayButton").tap()
+        XCTAssertTrue(title.label.hasPrefix("TODAY"))
+    }
+
+    func testCalendarOpensFromTheDate() {
+        XCTAssertTrue(element("dayTitleButton").waitForExistence(timeout: 10))
+        element("dayTitleButton").tap()
+        XCTAssertTrue(app.buttons["Go to today"].waitForExistence(timeout: 5))
+        screenshot("05-calendar")
+        app.buttons["Go to today"].tap()
+        XCTAssertTrue(element("dayTitleButton").label.hasPrefix("TODAY"))
+    }
+
+    func testProfileOpens() {
+        XCTAssertTrue(element("profileButton").waitForExistence(timeout: 10))
+        element("profileButton").tap()
+        XCTAssertTrue(app.navigationBars["Profile"].waitForExistence(timeout: 5))
+        screenshot("06-profile")
+        app.buttons["Done"].tap()
+    }
+
+    func testBandSheetOpens() {
+        XCTAssertTrue(element("bandButton").waitForExistence(timeout: 10))
+        element("bandButton").tap()
+        XCTAssertTrue(app.navigationBars["Band"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Reconnect"].exists)
+        screenshot("07-band")
+        app.buttons["Done"].tap()
+    }
+
+    func testAlarmSheetOpensFromSleepCard() {
+        XCTAssertTrue(element("alarmButton").waitForExistence(timeout: 10))
+        element("alarmButton").tap()
+        XCTAssertTrue(app.navigationBars["Alarm"].waitForExistence(timeout: 5))
+        screenshot("08-alarm")
+        app.buttons["Save"].tap()
+    }
+}

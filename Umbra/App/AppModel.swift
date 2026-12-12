@@ -53,7 +53,12 @@ final class AppModel {
         }
     }
 
+    /// UI tests launch with "-UITests": no Bluetooth or location prompts, fixed demo data.
+    static var isUITesting: Bool { ProcessInfo.processInfo.arguments.contains("-UITests") }
+
     func start() {
+        refreshToday()
+        guard !Self.isUITesting else { return }
         band.start()
         location.refresh()
         refreshToday()

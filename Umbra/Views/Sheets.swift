@@ -72,6 +72,7 @@ struct CalendarSheet: View {
             Spacer(minLength: 0)
         }
         .padding(24)
+        .accessibilityIdentifier("calendarSheet")
         .presentationDetents([.medium, .large])
         .presentationBackground(Theme.ink)
     }
@@ -165,6 +166,7 @@ struct ProfileSheet: View {
             .scrollContentBackground(.hidden)
             .background(Theme.ink)
             .navigationTitle("Profile")
+            .accessibilityIdentifier("profileSheet")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
@@ -250,6 +252,7 @@ struct DeviceSheet: View {
             .scrollContentBackground(.hidden)
             .background(Theme.ink)
             .navigationTitle("Band")
+            .accessibilityIdentifier("deviceSheet")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
@@ -297,6 +300,7 @@ struct AlarmSheet: View {
             .scrollContentBackground(.hidden)
             .background(Theme.ink)
             .navigationTitle("Alarm")
+            .accessibilityIdentifier("alarmSheet")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {

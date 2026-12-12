@@ -46,6 +46,7 @@ struct RingView: View {
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(ring.title.capitalized) \(ring.value)")
+        .accessibilityIdentifier("ring-\(ring.title)")
         .onAppear { animate(to: ring.fraction) }
         .onChange(of: ring.fraction) { _, newValue in animate(to: newValue) }
     }

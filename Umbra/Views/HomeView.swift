@@ -128,5 +128,6 @@ private struct DemoPill: View {
             .padding(.vertical, 6)
             .overlay(Capsule().stroke(Theme.hairline, lineWidth: 0.5))
             .accessibilityLabel("Showing demo data until your band has recorded a day")
+            .accessibilityIdentifier("demoPill")
     }
 }
