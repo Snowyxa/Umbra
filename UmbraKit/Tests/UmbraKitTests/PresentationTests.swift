@@ -60,8 +60,8 @@ final class MonthGridTests: XCTestCase {
         XCTAssertTrue(weeks.allSatisfy { $0.count == 7 })
         XCTAssertNil(weeks[0][0])
         XCTAssertEqual(weeks[0][1], DayKey(year: 2026, month: 12, day: 1))
-        XCTAssertEqual(weeks[4][2], DayKey(year: 2026, month: 12, day: 31))
-        XCTAssertNil(weeks[4][3])
+        XCTAssertEqual(weeks[4][3], DayKey(year: 2026, month: 12, day: 31))
+        XCTAssertNil(weeks[4][4])
         XCTAssertEqual(weeks.flatMap { $0 }.compactMap { $0 }.count, 31)
     }
 
