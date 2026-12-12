@@ -46,7 +46,7 @@ struct SplashView: View {
             withAnimation(.easeInOut(duration: 0.9)) { glow = true }
             try? await Task.sleep(for: .milliseconds(350))
             withAnimation(.easeOut(duration: 0.6)) { showName = true }
-            try? await Task.sleep(for: .milliseconds(1000))
+            try? await Task.sleep(for: .milliseconds(AppModel.splashHoldMilliseconds))
             onFinished()
         }
     }

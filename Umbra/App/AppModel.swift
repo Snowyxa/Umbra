@@ -59,6 +59,10 @@ final class AppModel {
     /// The startup animation plays on every launch, except in UI tests that do not ask for it.
     static var showsSplash: Bool { !isUITesting || ProcessInfo.processInfo.arguments.contains("-SplashTest") }
 
+    /// How long the finished splash stays before the app appears. Longer in the splash UI test,
+    /// because the test runner waits for animations to settle before it looks.
+    static var splashHoldMilliseconds: Int { ProcessInfo.processInfo.arguments.contains("-SplashTest") ? 8000 : 1000 }
+
     func start() {
         refreshToday()
         guard !Self.isUITesting else { return }
