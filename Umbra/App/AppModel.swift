@@ -100,6 +100,25 @@ final class AppModel {
 
     var selectedSummary: DaySummary? { summary(for: selectedDay) }
 
+    // MARK: - Sync
+
+    var syncStatus: SyncStatus {
+        SyncStatus.make(lastSync: band.status.lastSync, now: Date(), calendar: calendar, uses24Hour: Self.uses24HourClock)
+    }
+
+    var lastSyncedLabel: String {
+        SyncStatus.lastSyncedLabel(band.status.lastSync, now: Date(), calendar: calendar, uses24Hour: Self.uses24HourClock)
+    }
+
+    func syncNow() async {
+        await band.syncNow()
+    }
+
+    func setBroadcastHeartRate(_ enabled: Bool) {
+        settings.broadcastHeartRate = enabled
+        band.setBroadcastHeartRate(enabled)
+    }
+
     // MARK: - Streak
 
     var currentStreak: Int {
@@ -180,13 +199,4 @@ final class AppModel {
         guard let data = UserDefaults.standard.data(forKey: key) else { return nil }
         return try? JSONDecoder().decode(type, from: data)
     }
-}
-
-struct AppSettings: Codable, Equatable {
-    var showDemoData = true
-    var alarmIsOn = true
-    var alarmHour = 7
-    var alarmMinute = 0
-    var sleepGoal: SleepGoal = .perform
-    var baselineSleepHours = 8.0
 }

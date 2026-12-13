@@ -6,9 +6,16 @@ struct HomeView: View {
     @Environment(AppModel.self) private var model
     @State private var sheet: Sheet?
     @State private var showProfile = false
+    @State private var showBand = false
+    @State private var pull: CGFloat = 0
+    @State private var bannerPinned = false
+    @State private var syncTriggered = false
+
+    /// How far to pull down before a sync starts.
+    private let syncPullDistance: CGFloat = 90
 
     enum Sheet: String, Identifiable {
-        case calendar, device, alarm
+        case calendar, alarm
         var id: String { rawValue }
     }
 
@@ -19,6 +26,11 @@ struct HomeView: View {
         NavigationStack {
         ScrollView {
             VStack(spacing: Theme.spacing) {
+                GeometryReader { geometry in
+                    Color.clear.preference(key: PullOffsetKey.self, value: geometry.frame(in: .named("homeScroll")).minY)
+                }
+                .frame(height: 0)
+
                 HeaderBar(
                     initials: model.profile.initials,
                     streak: model.currentStreak,
@@ -30,7 +42,7 @@ struct HomeView: View {
                     onBack: { withAnimation(.snappy) { model.goBack() } },
                     onTitle: { sheet = .calendar },
                     onForward: { withAnimation(.snappy) { model.goForward() } },
-                    onBand: { sheet = .device }
+                    onBand: { showBand = true }
                 )
 
                 RingsRow(rings: dashboard.rings)
@@ -72,6 +84,24 @@ struct HomeView: View {
             .padding(.bottom, 32)
         }
         .scrollIndicators(.hidden)
+        .coordinateSpace(name: "homeScroll")
+        .onPreferenceChange(PullOffsetKey.self) { offset in
+            pull = offset
+            if offset > syncPullDistance && !syncTriggered {
+                syncTriggered = true
+                startSync()
+            } else if offset < 10 {
+                syncTriggered = false
+            }
+        }
+        .overlay(alignment: .top) {
+            SyncBanner(status: model.syncStatus, isSyncing: model.band.isSyncing)
+                .padding(.horizontal, 20)
+                .padding(.top, 4)
+                .opacity(bannerPinned ? 1 : Double(min(1, max(0, (pull - 12) / 50))))
+                .offset(y: bannerPinned ? 0 : min(0, pull / 3 - 24))
+                .allowsHitTesting(false)
+        }
         .background(Theme.ink.ignoresSafeArea())
         .simultaneousGesture(
             DragGesture(minimumDistance: 40).onEnded { value in
@@ -84,7 +114,6 @@ struct HomeView: View {
         .sheet(item: $sheet) { sheet in
             switch sheet {
             case .calendar: CalendarSheet()
-            case .device: DeviceSheet()
             case .alarm: AlarmSheet()
             }
         }
@@ -92,6 +121,19 @@ struct HomeView: View {
         .navigationDestination(isPresented: $showProfile) {
             ProfileView()
         }
+        .navigationDestination(isPresented: $showBand) {
+            BandView()
+        }
+        }
+    }
+
+    /// Pull-to-sync: keep the banner on screen while syncing and for a moment after.
+    private func startSync() {
+        withAnimation(.snappy) { bannerPinned = true }
+        Task {
+            await model.syncNow()
+            try? await Task.sleep(for: .seconds(2.5))
+            withAnimation(.easeOut(duration: 0.4)) { bannerPinned = false }
         }
     }
 

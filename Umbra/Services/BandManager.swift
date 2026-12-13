@@ -13,6 +13,9 @@ final class BandManager: NSObject {
     private(set) var status = BandStatus()
     private(set) var lastBeatGapsMs: [Double] = []
     private(set) var deviceName: String?
+    /// Firmware, model, serial… from the standard Device Information service.
+    private(set) var deviceInfo: [String: String] = [:]
+    private(set) var isSyncing = false
 
     /// Called for every heart-rate reading (bpm, beat gaps in ms).
     var onHeartRate: ((Int, [Double]) -> Void)?
@@ -27,6 +30,8 @@ final class BandManager: NSObject {
 
     private static let restoreIdentifier = "app.umbra.band-central"
     private static let savedBandKey = "umbra.savedBandIdentifier"
+    private static let lastSyncKey = "umbra.lastSync"
+    private let deviceInformationService = CBUUID(string: WhoopUUID.deviceInformationService)
 
     private let heartRateService = CBUUID(string: WhoopUUID.heartRateService)
     private let heartRateMeasurement = CBUUID(string: WhoopUUID.heartRateMeasurement)
@@ -43,6 +48,35 @@ final class BandManager: NSObject {
     init(log: PacketLog) {
         self.log = log
         super.init()
+        if let saved = UserDefaults.standard.object(forKey: Self.lastSyncKey) as? Date {
+            status.lastSync = saved
+        }
+    }
+
+    /// The band's Bluetooth identifier on this iPhone, used as the device ID when no serial is available.
+    var savedIdentifier: String? {
+        UserDefaults.standard.string(forKey: Self.savedBandKey)
+    }
+
+    /// Pull-to-sync: ask the band for fresh data and wait briefly for it to arrive.
+    func syncNow() async {
+        guard status.connection == .connected else {
+            reconnect()
+            return
+        }
+        isSyncing = true
+        let before = status.lastSync
+        send { WhoopFrame.command(.getBatteryLevel, sequence: $0) }
+        for _ in 0..<20 where status.lastSync == before {
+            try? await Task.sleep(for: .milliseconds(100))
+        }
+        isSyncing = false
+    }
+
+    /// Lets gym machines and other apps read heart rate straight from the band.
+    func setBroadcastHeartRate(_ enabled: Bool) {
+        send { DeviceInformation.broadcastFrame(enabled: enabled, sequence: $0) }
+        log.note("broadcast heart rate \(enabled ? "on" : "off")")
     }
 
     /// Creates the Bluetooth manager. iOS shows the Bluetooth permission prompt the first time.
@@ -118,6 +152,10 @@ final class BandManager: NSObject {
             receiveHeartRate(measurement.beatsPerMinute, gaps: measurement.rrIntervalsMs)
             return
         }
+        if let key = DeviceInformation.characteristics[characteristic.uuidString.uppercased()] {
+            if let text = DeviceInformation.text(bytes) { deviceInfo[key] = text }
+            return
+        }
         if characteristic == batteryLevel {
             log.record("BATT", bytes)
             if let level = BatteryDecoder.decodeStandardLevel(bytes) {
@@ -148,7 +186,11 @@ final class BandManager: NSObject {
     private func receiveHeartRate(_ bpm: Int, gaps: [Double]) {
         guard bpm > 0 else { return }
         status.liveHeartRate = bpm
-        status.lastSync = Date()
+        let now = Date()
+        if (status.lastSync.map { now.timeIntervalSince($0) } ?? .infinity) > 30 {
+            UserDefaults.standard.set(now, forKey: Self.lastSyncKey)
+        }
+        status.lastSync = now
         if !gaps.isEmpty { lastBeatGapsMs = gaps }
         onHeartRate?(bpm, gaps)
     }
@@ -196,7 +238,7 @@ extension BandManager: CBCentralManagerDelegate {
         MainActor.assumeIsolated {
             log.note("connected")
             assemblers.removeAll()
-            peripheral.discoverServices([heartRateService, batteryService, whoopService])
+            peripheral.discoverServices([heartRateService, batteryService, whoopService, deviceInformationService])
         }
     }
 
@@ -243,6 +285,8 @@ extension BandManager: CBPeripheralDelegate {
                 } else if uuid == batteryLevel {
                     if characteristic.properties.contains(.read) { peripheral.readValue(for: characteristic) }
                     if characteristic.properties.contains(.notify) { peripheral.setNotifyValue(true, for: characteristic) }
+                } else if service.uuid == deviceInformationService, characteristic.properties.contains(.read) {
+                    peripheral.readValue(for: characteristic)
                 } else if uuid == commandToStrap {
                     commandCharacteristic = characteristic
                 }

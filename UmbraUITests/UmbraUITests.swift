@@ -94,13 +94,39 @@ final class UmbraUITests: XCTestCase {
         XCTAssertTrue(element("dayTitleButton").waitForExistence(timeout: 5))
     }
 
-    func testBandSheetOpens() {
+    func testBandPageShowsStatusAndAdvanced() {
         XCTAssertTrue(element("bandButton").waitForExistence(timeout: 10))
         element("bandButton").tap()
         XCTAssertTrue(app.navigationBars["Band"].waitForExistence(timeout: 5))
+        XCTAssertTrue(element("bandHeader").exists)
         XCTAssertTrue(app.buttons["Reconnect"].exists)
-        screenshot("07-band")
-        app.buttons["Done"].tap()
+        XCTAssertTrue(element("broadcastToggle").exists)
+        screenshot("07-band-status")
+
+        element("tab-Advanced").tap()
+        XCTAssertTrue(element("row-Firmware").waitForExistence(timeout: 5))
+        screenshot("07b-band-advanced")
+
+        // Rename the band.
+        element("bandName").tap()
+        let field = app.alerts.textFields.firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        field.tap()
+        field.typeText(" One")
+        app.alerts.buttons["Save"].tap()
+        XCTAssertTrue(element("bandName").label.contains("One"))
+
+        app.navigationBars["Band"].buttons.firstMatch.tap()
+        XCTAssertTrue(element("dayTitleButton").waitForExistence(timeout: 5))
+    }
+
+    func testPullDownShowsSyncBanner() {
+        XCTAssertTrue(element("dayTitleButton").waitForExistence(timeout: 10))
+        let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.3))
+        let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.75))
+        start.press(forDuration: 0.1, thenDragTo: end)
+        XCTAssertTrue(element("syncBanner").waitForExistence(timeout: 5))
+        screenshot("01b-sync-banner")
     }
 
     func testAlarmSheetOpensFromSleepCard() {

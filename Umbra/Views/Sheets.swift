@@ -212,7 +212,7 @@ private struct StreakNumber: View {
     }
 }
 
-private struct ProfileRow<Trailing: View>: View {
+struct ProfileRow<Trailing: View>: View {
     let title: String
     @ViewBuilder let trailing: () -> Trailing
 
@@ -299,101 +299,9 @@ struct WheelPickerSheet<Value: Hashable>: View {
     }
 }
 
-private struct RowDivider: View {
+struct RowDivider: View {
     var body: some View {
         Rectangle().fill(Theme.hairline).frame(height: 0.5)
-    }
-}
-
-/// Band: connection, battery, live heart rate and the raw packet log.
-struct DeviceSheet: View {
-    @Environment(AppModel.self) private var model
-    @Environment(\.dismiss) private var dismiss
-
-    private var connectionText: String {
-        switch model.band.status.connection {
-        case .bluetoothOff: return "Bluetooth is off"
-        case .searching: return "Searching…"
-        case .connecting: return "Connecting…"
-        case .connected: return "Connected"
-        case .disconnected: return "Not connected"
-        }
-    }
-
-    var body: some View {
-        let status = model.band.status
-        let battery = BatteryIndicator(percent: status.batteryPercent, isCharging: status.isCharging)
-
-        NavigationStack {
-            List {
-                Section {
-                    HStack(spacing: 16) {
-                        Group {
-                            if status.connection == .searching || status.connection == .connecting {
-                                UmbraLoader(size: 40)
-                            } else {
-                                BandBatteryIcon(indicator: battery, isConnected: status.connection == .connected)
-                                    .scaleEffect(1.6)
-                            }
-                        }
-                        .frame(width: 70)
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text(model.band.deviceName ?? "WHOOP 5.0")
-                                .font(.headline)
-                                .foregroundStyle(Theme.paper)
-                            Text(connectionText)
-                                .font(.subheadline)
-                                .foregroundStyle(status.connection == .connected ? Theme.jade : Theme.mist)
-                        }
-                    }
-                    .padding(.vertical, 6)
-                }
-                .listRowBackground(Theme.card)
-
-                Section("Now") {
-                    LabeledContent("Battery", value: battery.label + (status.isCharging ? " · charging" : ""))
-                    LabeledContent("Heart rate", value: status.liveHeartRate.map { "\($0) bpm" } ?? Format.missing)
-                    LabeledContent("Beat gaps", value: model.band.lastBeatGapsMs.isEmpty
-                        ? Format.missing
-                        : model.band.lastBeatGapsMs.map { "\(Int($0.rounded())) ms" }.joined(separator: ", "))
-                    LabeledContent("Last data", value: status.lastSync?.formatted(date: .omitted, time: .standard) ?? Format.missing)
-                }
-                .listRowBackground(Theme.card)
-
-                Section {
-                    Button("Reconnect") { model.band.reconnect() }
-                    ShareLink(item: model.packetLog.exportURL) {
-                        Text("Export packet log")
-                    }
-                } footer: {
-                    Text("The packet log holds every raw message from the band. It is how new features get decoded.")
-                }
-                .listRowBackground(Theme.card)
-
-                Section("Latest packets") {
-                    if model.packetLog.recentLines.isEmpty {
-                        Text("Nothing yet").foregroundStyle(Theme.mist)
-                    }
-                    ForEach(Array(model.packetLog.recentLines.suffix(30).reversed().enumerated()), id: \.offset) { _, line in
-                        Text(line)
-                            .font(.system(size: 10, design: .monospaced))
-                            .foregroundStyle(Theme.mist)
-                            .lineLimit(3)
-                    }
-                }
-                .listRowBackground(Theme.card)
-            }
-            .scrollContentBackground(.hidden)
-            .background(Theme.ink)
-            .navigationTitle("Band")
-            .accessibilityIdentifier("deviceSheet")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Done") { dismiss() }
-                }
-            }
-        }
     }
 }
 

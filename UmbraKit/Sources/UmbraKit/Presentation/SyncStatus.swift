@@ -1,0 +1,114 @@
+import Foundation
+
+/// What the pull-down banner and the Band page say about syncing.
+public struct SyncStatus: Equatable, Sendable {
+    public enum State: Equatable, Sendable {
+        /// Synced within the last 15 minutes: cloud with a check mark.
+        case caughtUp
+        /// Synced before, but not recently: cloud with a cross.
+        case behind
+        /// Never synced: cloud with a cross.
+        case never
+    }
+
+    public static let caughtUpWindow: TimeInterval = 15 * 60
+
+    public var state: State
+    public var title: String
+    public var detail: String
+
+    public static func make(lastSync: Date?, now: Date, calendar: Calendar, uses24Hour: Bool) -> SyncStatus {
+        guard let lastSync else {
+            return SyncStatus(state: .never, title: "Not synced yet", detail: "Connect your band to sync")
+        }
+        let label = lastSyncedLabel(lastSync, now: now, calendar: calendar, uses24Hour: uses24Hour)
+        if now.timeIntervalSince(lastSync) <= caughtUpWindow {
+            return SyncStatus(state: .caughtUp, title: "Data caught up", detail: "Synced \(label.lowercasedFirstWord)")
+        }
+        return SyncStatus(state: .behind, title: "Not synced", detail: "Last synced \(label.lowercasedFirstWord)")
+    }
+
+    /// "Today 10:42", "Yesterday 21:40", "Dec 10, 08:15" or "Never".
+    public static func lastSyncedLabel(_ date: Date?, now: Date, calendar: Calendar, uses24Hour: Bool) -> String {
+        guard let date else { return "Never" }
+        let time = Format.clock(date, timeZone: calendar.timeZone, uses24Hour: uses24Hour)
+        let day = DayKey(date, calendar: calendar)
+        let today = DayKey(now, calendar: calendar)
+        if day == today { return "Today \(time)" }
+        if day == today.adding(days: -1, calendar: calendar) { return "Yesterday \(time)" }
+        let formatter = DateFormatter()
+        formatter.calendar = calendar
+        formatter.timeZone = calendar.timeZone
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.dateFormat = "MMM d"
+        return "\(formatter.string(from: date)), \(time)"
+    }
+}
+
+private extension String {
+    /// "Today 10:42" → "today 10:42"; leaves "Dec 10, 08:15" alone.
+    var lowercasedFirstWord: String {
+        if hasPrefix("Today") || hasPrefix("Yesterday") {
+            return prefix(1).lowercased() + dropFirst()
+        }
+        return "on \(self)"
+    }
+}
+
+/// Settings the user changes in the app. Missing keys (from older versions) fall back to defaults,
+/// so adding a setting never wipes the others.
+public struct AppSettings: Codable, Equatable, Sendable {
+    public var showDemoData = true
+    public var alarmIsOn = true
+    public var alarmHour = 7
+    public var alarmMinute = 0
+    public var sleepGoal: SleepGoal = .perform
+    public var baselineSleepHours = 8.0
+    public var bandName = "My band"
+    public var broadcastHeartRate = false
+
+    public init() {}
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        let defaults = AppSettings()
+        showDemoData = try container.decodeIfPresent(Bool.self, forKey: .showDemoData) ?? defaults.showDemoData
+        alarmIsOn = try container.decodeIfPresent(Bool.self, forKey: .alarmIsOn) ?? defaults.alarmIsOn
+        alarmHour = try container.decodeIfPresent(Int.self, forKey: .alarmHour) ?? defaults.alarmHour
+        alarmMinute = try container.decodeIfPresent(Int.self, forKey: .alarmMinute) ?? defaults.alarmMinute
+        sleepGoal = try container.decodeIfPresent(SleepGoal.self, forKey: .sleepGoal) ?? defaults.sleepGoal
+        baselineSleepHours = try container.decodeIfPresent(Double.self, forKey: .baselineSleepHours) ?? defaults.baselineSleepHours
+        bandName = try container.decodeIfPresent(String.self, forKey: .bandName) ?? defaults.bandName
+        broadcastHeartRate = try container.decodeIfPresent(Bool.self, forKey: .broadcastHeartRate) ?? defaults.broadcastHeartRate
+    }
+
+    /// A band name the user typed, cleaned up. Empty becomes the default.
+    public static func cleanBandName(_ name: String) -> String {
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        return trimmed.isEmpty ? AppSettings().bandName : String(trimmed.prefix(24))
+    }
+}
+
+/// Standard Bluetooth Device Information (service 0x180A).
+public enum DeviceInformation {
+    public static let characteristics: [String: String] = [
+        "2A26": "firmware",
+        "2A24": "model",
+        "2A25": "serial",
+        "2A27": "hardware",
+        "2A29": "manufacturer"
+    ]
+
+    /// Reads a text characteristic; strips trailing zero bytes and spaces.
+    public static func text(_ bytes: [UInt8]) -> String? {
+        let trimmed = bytes.reversed().drop(while: { $0 == 0 }).reversed()
+        guard let text = String(bytes: Array(trimmed), encoding: .utf8) else { return nil }
+        let clean = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        return clean.isEmpty ? nil : clean
+    }
+
+    /// Broadcast heart rate on/off, following the same argument layout as other toggles.
+    public static func broadcastFrame(enabled: Bool, sequence: UInt8) -> WhoopFrame {
+        .command(.toggleGenericHRProfile, sequence: sequence, arguments: [0x01, enabled ? 0x01 : 0x00, 0x00, 0x00, 0x00])
+    }
+}
