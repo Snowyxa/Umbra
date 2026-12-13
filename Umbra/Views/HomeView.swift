@@ -13,6 +13,11 @@ struct HomeView: View {
         var id: String { rawValue }
     }
 
+    /// The banner fades in as it comes out from under the status bar.
+    nonisolated static func bannerOpacity(top: CGFloat) -> Double {
+        Double(min(1, max(0, (top - 40) / 40)))
+    }
+
     var body: some View {
         let dashboard = model.dashboard
         let summary = model.selectedSummary
@@ -28,8 +33,7 @@ struct HomeView: View {
                             .padding(.bottom, 14)
                             .fixedSize(horizontal: false, vertical: true)
                             .visualEffect { content, proxy in
-                                let top = proxy.frame(in: .global).minY
-                                return content.opacity(min(1, max(0, (top - 40) / 40)))
+                                content.opacity(Self.bannerOpacity(top: proxy.frame(in: .global).minY))
                             }
                             .allowsHitTesting(false)
                     }
