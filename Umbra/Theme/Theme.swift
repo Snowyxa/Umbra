@@ -67,6 +67,10 @@ extension Font {
 
     /// Small spaced-out capitals for labels.
     static let umbraLabel = Font.system(size: 11, weight: .semibold, design: .default)
+    /// Wide, calm capitals for titles on the device pages.
+    static func umbraWide(_ size: CGFloat, _ weight: Font.Weight = .semibold) -> Font {
+        Font.system(size: size, weight: weight).width(.expanded)
+    }
 }
 
 extension View {

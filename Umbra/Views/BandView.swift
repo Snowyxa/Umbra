@@ -25,8 +25,8 @@ struct BandView: View {
             // Top bar: purple X, title, info.
             ZStack {
                 Text("DEVICE SETTINGS")
-                    .font(.system(size: 15, weight: .semibold))
-                    .tracking(2.4)
+                    .font(.umbraWide(13))
+                    .tracking(1.6)
                     .foregroundStyle(Theme.paper)
                 HStack {
                     Button { dismiss() } label: {
@@ -65,9 +65,8 @@ struct BandView: View {
                         isRenaming = true
                     } label: {
                         HStack(spacing: 8) {
-                            Text(model.settings.bandName.uppercased())
-                                .font(.system(size: 20, weight: .semibold))
-                                .tracking(1.4)
+                            Text(model.settings.bandName)
+                                .font(.umbraWide(19, .medium))
                                 .foregroundStyle(Theme.paper)
                                 .lineLimit(1)
                             Image(systemName: "pencil")
@@ -94,11 +93,11 @@ struct BandView: View {
                 .accessibilityIdentifier("lastSync")
             }
             .padding(.horizontal, 24)
-            .padding(.top, 20)
+            .padding(.top, 28)
 
             TabSwitcher(selection: $tab)
                 .padding(.horizontal, 24)
-                .padding(.top, 20)
+                .padding(.top, 28)
 
             switch tab {
             case .status: StatusTab()
@@ -111,11 +110,8 @@ struct BandView: View {
             Button("Save") { model.settings.bandName = AppSettings.cleanBandName(draftName) }
             Button("Cancel", role: .cancel) {}
         }
-        .sheet(isPresented: $showInfo) {
-            BandInfoSheet()
-                .presentationDetents([.large])
-                .presentationDragIndicator(.visible)
-                .presentationBackground(Theme.ink)
+        .fullScreenCover(isPresented: $showInfo) {
+            BandInfoPage()
         }
     }
 
@@ -179,8 +175,8 @@ private struct TabSwitcher: View {
                     } label: {
                         VStack(spacing: 8) {
                             Text(tab.rawValue.uppercased())
-                                .font(.system(size: 13, weight: .semibold))
-                                .tracking(1.6)
+                                .font(.umbraWide(12))
+                                .tracking(1.2)
                                 .foregroundStyle(selection == tab ? Theme.paper : Theme.mist)
                             Rectangle()
                                 .fill(selection == tab ? Theme.violet : Color.clear)
@@ -237,6 +233,7 @@ private struct StatusTab: View {
                     }
                     BatteryBar(indicator: battery, height: 150)
                 }
+                .padding(.trailing, 14)
                 .padding(.bottom, 30)
                 .accessibilityElement(children: .combine)
             }
@@ -254,8 +251,8 @@ private struct StatusTab: View {
                     .background(Circle().fill(Theme.violet.opacity(0.18)))
                 VStack(alignment: .leading, spacing: 3) {
                     Text("BROADCAST HEART RATE")
-                        .font(.system(size: 13, weight: .semibold))
-                        .tracking(0.8)
+                        .font(.umbraWide(12))
+                        .tracking(0.6)
                         .lineLimit(1)
                         .minimumScaleFactor(0.8)
                         .foregroundStyle(Theme.paper)
@@ -390,8 +387,8 @@ private struct ActionCardLabel: View {
                 .foregroundStyle(Theme.violet)
                 .frame(width: 32)
             Text(title)
-                .font(.system(size: 15, weight: .semibold))
-                .tracking(1.8)
+                .font(.umbraWide(14))
+                .tracking(1.2)
                 .foregroundStyle(Theme.paper)
             Spacer()
         }
@@ -415,8 +412,8 @@ private struct CardDetail: View {
     }
 }
 
-/// The (i) sheet: what the band is and how its battery is doing.
-private struct BandInfoSheet: View {
+/// The (i) page: a full screen like WHOOP's "Device & battery".
+private struct BandInfoPage: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
 
@@ -424,56 +421,102 @@ private struct BandInfoSheet: View {
         let info = model.band.deviceInfo
         let status = model.band.status
         let battery = BatteryIndicator(percent: status.batteryPercent, isCharging: status.isCharging)
-        ScrollView {
-            VStack(alignment: .leading, spacing: 0) {
-                ZStack {
-                    Text("DEVICE & BATTERY")
-                        .font(.system(size: 15, weight: .semibold))
-                        .tracking(2.4)
-                        .foregroundStyle(Theme.paper)
-                    HStack {
-                        Button { dismiss() } label: {
-                            Image(systemName: "xmark")
-                                .font(.system(size: 18, weight: .medium))
-                                .foregroundStyle(Theme.violet)
-                                .frame(width: 44, height: 44)
-                        }
-                        .accessibilityLabel("Close")
-                        .accessibilityIdentifier("closeInfo")
-                        Spacer()
+
+        VStack(spacing: 0) {
+            ZStack {
+                Text("DEVICE & BATTERY")
+                    .font(.umbraWide(13))
+                    .tracking(1.6)
+                    .foregroundStyle(Theme.paper)
+                HStack {
+                    Button { dismiss() } label: {
+                        Image(systemName: "xmark")
+                            .font(.system(size: 20, weight: .medium))
+                            .foregroundStyle(Theme.violet)
+                            .frame(width: 44, height: 44)
                     }
-                    .padding(.leading, -12)
+                    .accessibilityLabel("Close")
+                    .accessibilityIdentifier("closeInfo")
+                    Spacer()
                 }
-                .padding(.top, 20)
-
-                Text("DEVICE").umbraLabelStyle().padding(.top, 20)
-                ProfileRow(title: "Name") { value(model.settings.bandName) }
-                RowDivider()
-                ProfileRow(title: "Model") { value(info["model"] ?? "WHOOP 5.0") }
-                RowDivider()
-                ProfileRow(title: "Firmware") { value(info["firmware"]) }
-                RowDivider()
-                ProfileRow(title: "Serial") { value(info["serial"]) }
-                RowDivider()
-
-                Text("BATTERY").umbraLabelStyle().padding(.top, 24)
-                ProfileRow(title: "Level") { value(status.batteryPercent == nil ? nil : battery.label) }
-                RowDivider()
-                ProfileRow(title: "Charging") { value(status.batteryPercent == nil ? nil : (battery.isCharging ? "Yes" : "No")) }
-                RowDivider()
-                Text("A full charge lasts about 14 days. Below 20% the bar turns red, so charge it soon.")
-                    .font(.caption)
-                    .foregroundStyle(Theme.mist)
-                    .padding(.top, 8)
             }
-            .padding(.horizontal, 24)
-            .padding(.bottom, 24)
+            .padding(.horizontal, 12)
+            .padding(.top, 4)
+
+            ScrollView {
+                VStack(alignment: .leading, spacing: 0) {
+                    Text("Check the battery level")
+                        .font(.umbraWide(24, .medium))
+                        .foregroundStyle(Theme.paper)
+                        .padding(.top, 36)
+
+                    Image("BandArt")
+                        .resizable()
+                        .scaledToFit()
+                        .frame(maxWidth: 300)
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 28)
+                        .accessibilityHidden(true)
+
+                    Text("Double tap the top of your band. Its light shows how full the battery is.")
+                        .font(.system(size: 16))
+                        .foregroundStyle(Theme.mist)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .padding(.bottom, 22)
+
+                    LegendRow(color: Theme.jade, text: "High: 50% to 100%")
+                    LegendRow(color: Theme.orange, text: "Medium: 20% to 50%")
+                    LegendRow(color: Theme.crimson, text: "Low: under 20%")
+
+                    Text("Your band")
+                        .font(.umbraWide(24, .medium))
+                        .foregroundStyle(Theme.paper)
+                        .padding(.top, 48)
+                        .padding(.bottom, 12)
+                    InfoLine(title: "Battery", value: status.batteryPercent == nil ? nil : battery.label + (battery.isCharging ? ", charging" : ""))
+                    RowDivider()
+                    InfoLine(title: "Name", value: model.settings.bandName)
+                    RowDivider()
+                    InfoLine(title: "Model", value: info["model"] ?? "WHOOP 5.0")
+                    RowDivider()
+                    InfoLine(title: "Firmware", value: info["firmware"])
+                    RowDivider()
+                    InfoLine(title: "Serial", value: info["serial"])
+
+                    Text("A full charge lasts about 14 days.")
+                        .font(.footnote)
+                        .foregroundStyle(Theme.mist)
+                        .padding(.top, 16)
+                }
+                .padding(.horizontal, 28)
+                .padding(.bottom, 40)
+            }
+            .scrollIndicators(.hidden)
         }
+        .background(Theme.ink.ignoresSafeArea())
         .accessibilityIdentifier("bandInfo")
     }
+}
 
-    private func value(_ text: String?) -> some View {
-        Text(text ?? Format.missing).foregroundStyle(Theme.mist)
+private struct LegendRow: View {
+    let color: Color
+    let text: String
+    var body: some View {
+        HStack(spacing: 18) {
+            RoundedRectangle(cornerRadius: 3).fill(color).frame(width: 30, height: 14)
+            Text(text).font(.system(size: 16)).foregroundStyle(Theme.paper)
+        }
+        .padding(.vertical, 8)
+    }
+}
+
+private struct InfoLine: View {
+    let title: String
+    let value: String?
+    var body: some View {
+        ProfileRow(title: title) {
+            Text(value ?? Format.missing).foregroundStyle(Theme.mist).textSelection(.enabled)
+        }
     }
 }
 

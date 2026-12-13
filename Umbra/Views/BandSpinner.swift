@@ -15,7 +15,7 @@ struct BandSpinner: View {
             if reduceMotion || AppModel.isUITesting {
                 Canvas { context, size in cloud.draw(in: &context, size: size, degrees: 0) }
             } else {
-                TimelineView(.animation(minimumInterval: 1.0 / 30)) { timeline in
+                TimelineView(.animation) { timeline in
                     Canvas { context, size in
                         let t = timeline.date.timeIntervalSinceReferenceDate
                         let degrees = (t / secondsPerTurn).truncatingRemainder(dividingBy: 1) * 360
@@ -95,7 +95,11 @@ final class BandCloud: @unchecked Sendable {
         let side = Float(min(size.width, size.height))
         let ox: Float = Float(size.width) / 2
         let oy: Float = Float(size.height) / 2
-        let frame = Int((degrees / 360 * Double(frames)).rounded()) % frames
+        // Blend the two nearest precomputed angles so dots fade in and out instead of popping.
+        let position = degrees / 360 * Double(frames)
+        let frameA = Int(position.rounded(.down)) % frames
+        let frameB = (frameA + 1) % frames
+        let blend = Float(position - position.rounded(.down))
 
         // Camera turning around the band (same maths as design/band/vis.py).
         let az: Float = (azimuth + Float(degrees)) * Float.pi / 180
@@ -117,11 +121,15 @@ final class BandCloud: @unchecked Sendable {
         let levels = 6
         var paths = Array(repeating: Path(), count: levels)
         let radius = CGFloat(max(0.45, side / 600 * 1.05))
-        let row = frame * rowBytes
+        let rowA = frameA * rowBytes
+        let rowB = frameB * rowBytes
 
         for i in 0..<count {
-            let byte: UInt8 = visibility[row + (i >> 3)]
-            if byte & (UInt8(1) << UInt8(i & 7)) == 0 { continue }
+            let bit = UInt8(1) << UInt8(i & 7)
+            let inA = visibility[rowA + (i >> 3)] & bit != 0
+            let inB = visibility[rowB + (i >> 3)] & bit != 0
+            if !inA && !inB { continue }
+            let presence: Float = inA && inB ? 1 : (inA ? 1 - blend : blend)
             let v: SIMD3<Float> = positions[i] - eye
             let dz: Float = simd_dot(v, f)
             let sx: Float = simd_dot(v, r) / dz / fov
@@ -144,6 +152,8 @@ final class BandCloud: @unchecked Sendable {
             }
             a += 0.5 * rim
             if isEdge[i] { a = max(a, 0.8) }
+            a *= presence
+            if a < 0.04 { continue }
             let level = min(levels - 1, max(0, Int(a * Float(levels))))
             paths[level].addEllipse(in: CGRect(x: CGFloat(x) - radius, y: CGFloat(y) - radius, width: radius * 2, height: radius * 2))
         }
