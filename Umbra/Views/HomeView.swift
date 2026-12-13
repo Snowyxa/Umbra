@@ -113,6 +113,7 @@ struct HomeView: View {
         .fullScreenCover(isPresented: $showBand) {
             BandView()
         }
+        }
     }
 
     /// For today, only show stress up to now.
