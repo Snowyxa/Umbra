@@ -123,7 +123,9 @@ final class UmbraUITests: XCTestCase {
     func testPullDownShowsSyncBanner() {
         XCTAssertTrue(element("dayTitleButton").waitForExistence(timeout: 10))
         XCTAssertFalse(element("syncBanner").exists, "Banner is hidden until you pull")
-        app.scrollViews.firstMatch.swipeDown(velocity: .slow)
+        let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.35))
+        let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.9))
+        start.press(forDuration: 0.05, thenDragTo: end)
         let shown = element("syncBanner").waitForExistence(timeout: 5)
         screenshot("01b-sync-banner")
         XCTAssertTrue(shown)
