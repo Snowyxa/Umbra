@@ -85,7 +85,7 @@ struct HomeView: View {
         }
         .scrollIndicators(.hidden)
         .coordinateSpace(name: "homeScroll")
-        .onPreferenceChange(PullOffsetKey.self) { offset in
+        .modifier(PullDistanceReader { offset in
             pull = offset
             if offset > syncPullDistance && !syncTriggered {
                 syncTriggered = true
@@ -93,7 +93,7 @@ struct HomeView: View {
             } else if offset < 10 {
                 syncTriggered = false
             }
-        }
+        })
         .overlay(alignment: .top) {
             if bannerPinned || pull > 12 {
                 SyncBanner(status: model.syncStatus, isSyncing: model.band.isSyncing)

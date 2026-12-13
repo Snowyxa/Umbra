@@ -125,7 +125,7 @@ final class UmbraUITests: XCTestCase {
         XCTAssertFalse(element("syncBanner").exists, "Banner is hidden until you pull")
         let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.3))
         let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.75))
-        start.press(forDuration: 0.1, thenDragTo: end)
+        start.press(forDuration: 0.2, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 1.0)
         XCTAssertTrue(element("syncBanner").waitForExistence(timeout: 5))
         screenshot("01b-sync-banner")
         XCTAssertTrue(element("syncBanner").label.contains("Not synced yet"), "No band in the simulator, so it is not synced")
