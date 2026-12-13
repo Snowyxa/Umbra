@@ -9,10 +9,6 @@ struct HomeView: View {
     @State private var showBand = false
     @State private var pull: CGFloat = 0
     @State private var bannerPinned = false
-    @State private var syncTriggered = false
-
-    /// How far to pull down before a sync starts.
-    private let syncPullDistance: CGFloat = 90
 
     enum Sheet: String, Identifiable {
         case calendar, alarm
@@ -87,13 +83,15 @@ struct HomeView: View {
         .coordinateSpace(name: "homeScroll")
         .modifier(PullDistanceReader { offset in
             pull = offset
-            if offset > syncPullDistance && !syncTriggered {
-                syncTriggered = true
-                startSync()
-            } else if offset < 10 {
-                syncTriggered = false
-            }
         })
+        .refreshable {
+            withAnimation(.snappy) { bannerPinned = true }
+            await model.syncNow()
+            Task {
+                try? await Task.sleep(for: .seconds(2.5))
+                withAnimation(.easeOut(duration: 0.4)) { bannerPinned = false }
+            }
+        }
         .overlay(alignment: .top) {
             if bannerPinned || pull > 12 {
                 SyncBanner(status: model.syncStatus, isSyncing: model.band.isSyncing)
@@ -127,16 +125,6 @@ struct HomeView: View {
         .navigationDestination(isPresented: $showBand) {
             BandView()
         }
-        }
-    }
-
-    /// Pull-to-sync: keep the banner on screen while syncing and for a moment after.
-    private func startSync() {
-        withAnimation(.snappy) { bannerPinned = true }
-        Task {
-            await model.syncNow()
-            try? await Task.sleep(for: .seconds(2.5))
-            withAnimation(.easeOut(duration: 0.4)) { bannerPinned = false }
         }
     }
 
