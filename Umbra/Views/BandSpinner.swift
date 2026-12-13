@@ -70,11 +70,13 @@ final class BandCloud: @unchecked Sendable {
         let needed = offset + count * 24 + count + frames * rowBytes
         guard data.count >= needed else { return nil }
 
+        let total = count
+        let start = offset
         var p = [SIMD3<Float>](); var n = [SIMD3<Float>]()
-        p.reserveCapacity(count); n.reserveCapacity(count)
+        p.reserveCapacity(total); n.reserveCapacity(total)
         data.withUnsafeBytes { raw in
-            let floats = raw.baseAddress!.advanced(by: offset)
-            for i in 0..<count {
+            let floats = raw.baseAddress!.advanced(by: start)
+            for i in 0..<total {
                 let base = floats.advanced(by: i * 24)
                 let v = (0..<6).map { base.loadUnaligned(fromByteOffset: $0 * 4, as: Float.self) }
                 p.append(SIMD3(v[0], v[1], v[2])); n.append(SIMD3(v[3], v[4], v[5]))
