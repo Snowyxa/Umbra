@@ -97,14 +97,22 @@ final class UmbraUITests: XCTestCase {
     func testBandPageShowsStatusAndAdvanced() {
         XCTAssertTrue(element("bandButton").waitForExistence(timeout: 10))
         element("bandButton").tap()
-        XCTAssertTrue(app.navigationBars["Band"].waitForExistence(timeout: 5))
+        XCTAssertTrue(element("closeBand").waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["DEVICE SETTINGS"].exists)
         XCTAssertTrue(element("bandHeader").exists)
-        XCTAssertTrue(app.buttons["Reconnect"].exists)
         XCTAssertTrue(element("broadcastToggle").exists)
+        XCTAssertFalse(app.buttons["Reconnect"].exists, "Status stays calm; tools live in Advanced")
         screenshot("07-band-status")
+
+        element("bandInfoButton").tap()
+        XCTAssertTrue(app.staticTexts["Device & battery"].waitForExistence(timeout: 5))
+        screenshot("07c-band-info")
+        app.swipeDown(velocity: .fast)
+        XCTAssertTrue(element("tab-Advanced").waitForExistence(timeout: 5))
 
         element("tab-Advanced").tap()
         XCTAssertTrue(element("row-Firmware").waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Reconnect"].exists)
         screenshot("07b-band-advanced")
 
         // Rename the band.
@@ -114,9 +122,9 @@ final class UmbraUITests: XCTestCase {
         field.tap()
         field.typeText(" One")
         app.alerts.buttons["Save"].tap()
-        XCTAssertTrue(element("bandName").label.contains("One"))
+        XCTAssertTrue(element("bandName").label.uppercased().contains("ONE"))
 
-        app.navigationBars["Band"].buttons.firstMatch.tap()
+        element("closeBand").tap()
         XCTAssertTrue(element("dayTitleButton").waitForExistence(timeout: 5))
     }
 

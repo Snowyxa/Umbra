@@ -110,9 +110,8 @@ struct HomeView: View {
         .navigationDestination(isPresented: $showProfile) {
             ProfileView()
         }
-        .navigationDestination(isPresented: $showBand) {
+        .fullScreenCover(isPresented: $showBand) {
             BandView()
-        }
         }
     }
 
