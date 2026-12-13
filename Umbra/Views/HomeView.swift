@@ -95,12 +95,15 @@ struct HomeView: View {
             }
         }
         .overlay(alignment: .top) {
-            SyncBanner(status: model.syncStatus, isSyncing: model.band.isSyncing)
-                .padding(.horizontal, 20)
-                .padding(.top, 4)
-                .opacity(bannerPinned ? 1 : Double(min(1, max(0, (pull - 12) / 50))))
-                .offset(y: bannerPinned ? 0 : min(0, pull / 3 - 24))
-                .allowsHitTesting(false)
+            if bannerPinned || pull > 12 {
+                SyncBanner(status: model.syncStatus, isSyncing: model.band.isSyncing)
+                    .padding(.horizontal, 20)
+                    .padding(.top, 4)
+                    .opacity(bannerPinned ? 1 : Double(min(1, max(0, (pull - 12) / 50))))
+                    .offset(y: bannerPinned ? 0 : min(0, pull / 3 - 24))
+                    .allowsHitTesting(false)
+                    .transition(.opacity)
+            }
         }
         .background(Theme.ink.ignoresSafeArea())
         .simultaneousGesture(
