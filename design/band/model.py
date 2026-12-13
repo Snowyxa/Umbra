@@ -34,6 +34,9 @@ class Band:
             capd=rbox(np.stack([u+L-0.10,v-(s.T+0.055-s.H*0.6)/2,z],-1),
                       np.array([0.055,(s.T+0.055+s.H*0.6)/2-0.045,Wp-0.045]),0.045)
             d=np.minimum(d,capd)
+            # small hinge under the cap on the near side
+            hinge=rbox(np.stack([u+L+0.03,v+s.H*0.55,z-(Wp-0.05)],-1),np.array([0.03,0.035,0.022]),0.012)
+            d=np.minimum(d,hinge)
         return d
     def tail(s,p):
         # the strap's free end folds back over the left side and ends in a rounded tab
