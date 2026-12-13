@@ -91,40 +91,55 @@ final class BandCloud: @unchecked Sendable {
 
     func draw(in context: inout GraphicsContext, size: CGSize, degrees: Double) {
         let side = Float(min(size.width, size.height))
-        let ox = Float(size.width) / 2, oy = Float(size.height) / 2
+        let ox: Float = Float(size.width) / 2
+        let oy: Float = Float(size.height) / 2
         let frame = Int((degrees / 360 * Double(frames)).rounded()) % frames
 
         // Camera turning around the band (same maths as design/band/vis.py).
-        let az = (azimuth + Float(degrees)) * .pi / 180
-        let el = elevation * .pi / 180, rl = roll * .pi / 180
-        let eye = target + distance * SIMD3(cos(el) * sin(az), sin(el), cos(el) * cos(az))
-        let f = simd_normalize(target - eye)
-        var r = simd_normalize(simd_cross(f, SIMD3(0, 1, 0)))
-        var u = simd_cross(r, f)
-        (r, u) = (r * cos(rl) + u * sin(rl), u * cos(rl) - r * sin(rl))
+        let az: Float = (azimuth + Float(degrees)) * Float.pi / 180
+        let el: Float = elevation * Float.pi / 180
+        let rl: Float = roll * Float.pi / 180
+        let ce: Float = cos(el), se: Float = sin(el), ca: Float = cos(az), sa: Float = sin(az)
+        let offset = SIMD3<Float>(ce * sa, se, ce * ca) * distance
+        let eye: SIMD3<Float> = target + offset
+        let f: SIMD3<Float> = simd_normalize(target - eye)
+        let r0: SIMD3<Float> = simd_normalize(simd_cross(f, SIMD3<Float>(0, 1, 0)))
+        let u0: SIMD3<Float> = simd_cross(r0, f)
+        let cr: Float = cos(rl), sr: Float = sin(rl)
+        let r: SIMD3<Float> = r0 * cr + u0 * sr
+        let u: SIMD3<Float> = u0 * cr - r0 * sr
         // Light stays fixed relative to the viewer: from above, slightly right.
-        let light = simd_normalize(0.35 * r + 0.85 * u - 0.5 * f)
+        let lightRaw: SIMD3<Float> = r * 0.35 + u * 0.85 - f * 0.5
+        let light = simd_normalize(lightRaw)
 
         let levels = 6
         var paths = Array(repeating: Path(), count: levels)
         let radius = CGFloat(max(0.45, side / 600 * 1.05))
         let row = frame * rowBytes
 
-        for i in 0..<count where visibility[row + i >> 3] & (1 << UInt8(i & 7)) != 0 {
-            let v = positions[i] - eye
-            let dz = simd_dot(v, f)
-            let sx = simd_dot(v, r) / dz / fov
-            let sy = simd_dot(v, u) / dz / fov
-            let x = (sx - center.x) / span * side + ox
-            let y = -(sy - center.y) / span * side + oy
+        for i in 0..<count {
+            let byte: UInt8 = visibility[row + (i >> 3)]
+            if byte & (UInt8(1) << UInt8(i & 7)) == 0 { continue }
+            let v: SIMD3<Float> = positions[i] - eye
+            let dz: Float = simd_dot(v, f)
+            let sx: Float = simd_dot(v, r) / dz / fov
+            let sy: Float = simd_dot(v, u) / dz / fov
+            let x: Float = (sx - center.x) / span * side + ox
+            let y: Float = (center.y - sy) / span * side + oy
 
-            let nrm = normals[i]
-            let toEye = -simd_normalize(v)
-            let lambert = max(0, simd_dot(nrm, light))
-            let halfway = simd_normalize(light + toEye)
-            let spec = pow(max(0, simd_dot(nrm, halfway)), 30)
-            let rim = pow(1 - abs(simd_dot(nrm, toEye)), 4)
-            var a = isMetal[i] ? 0.5 + 0.4 * lambert + 0.8 * spec : 0.22 + 0.72 * pow(lambert, 1.3)
+            let nrm: SIMD3<Float> = normals[i]
+            let toEye: SIMD3<Float> = -simd_normalize(v)
+            let lambert: Float = max(0, simd_dot(nrm, light))
+            let halfway: SIMD3<Float> = simd_normalize(light + toEye)
+            let spec: Float = pow(max(0, simd_dot(nrm, halfway)), 30)
+            let facing: Float = abs(simd_dot(nrm, toEye))
+            let rim: Float = pow(1 - facing, 4)
+            var a: Float
+            if isMetal[i] {
+                a = 0.5 + 0.4 * lambert + 0.8 * spec
+            } else {
+                a = 0.22 + 0.72 * pow(lambert, 1.3)
+            }
             a += 0.5 * rim
             if isEdge[i] { a = max(a, 0.8) }
             let level = min(levels - 1, max(0, Int(a * Float(levels))))
