@@ -79,13 +79,19 @@ final class UmbraUITests: XCTestCase {
         element("profileButton").tap()
         XCTAssertTrue(app.navigationBars["Profile"].waitForExistence(timeout: 5))
         screenshot("06-profile")
-        // Tapping a value opens a menu to pick from.
-        element("menu-Height").tap()
-        XCTAssertTrue(app.buttons["141 cm"].waitForExistence(timeout: 5))
-        screenshot("06b-profile-menu")
-        app.buttons["141 cm"].tap()
-        XCTAssertTrue(element("menu-Height").label.contains("141"))
+
+        // Tapping a value slides up a wheel picker.
+        element("row-Height").tap()
+        let wheel = app.pickerWheels.firstMatch
+        XCTAssertTrue(wheel.waitForExistence(timeout: 5))
+        wheel.adjust(toPickerWheelValue: "183 cm")
+        screenshot("06b-profile-wheel")
         app.buttons["Done"].tap()
+        XCTAssertTrue(element("row-Height").label.contains("183"))
+
+        // The back arrow returns to the dashboard.
+        app.navigationBars["Profile"].buttons.firstMatch.tap()
+        XCTAssertTrue(element("dayTitleButton").waitForExistence(timeout: 5))
     }
 
     func testBandSheetOpens() {

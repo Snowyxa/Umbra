@@ -108,11 +108,10 @@ private struct DayCell: View {
     }
 }
 
-/// Profile: who you are (used for calories, max heart rate and zones) and your streak.
-/// Plain rows, no boxes. Tap a value to pick a new one from a menu.
-struct ProfileSheet: View {
+/// Profile: a full page you open from the top-left button and leave with the back arrow.
+/// Plain rows, no boxes. Tap a value and a small wheel picker slides up, like Apple Health.
+struct ProfileView: View {
     @Environment(AppModel.self) private var model
-    @Environment(\.dismiss) private var dismiss
 
     var body: some View {
         @Bindable var model = model
@@ -125,77 +124,71 @@ struct ProfileSheet: View {
             set: { model.profile.weightKg = Double($0) }
         )
 
-        NavigationStack {
-            ScrollView {
-                VStack(spacing: 32) {
-                    VStack(spacing: 16) {
-                        Image("LogoMark")
-                            .resizable()
-                            .scaledToFit()
-                            .frame(width: 72, height: 72)
-                        Image("Wordmark")
-                            .resizable()
-                            .scaledToFit()
-                            .frame(width: 150)
-                    }
-                    .padding(.top, 12)
-                    .accessibilityElement(children: .ignore)
-                    .accessibilityLabel("Umbra")
+        ScrollView {
+            VStack(spacing: 32) {
+                VStack(spacing: 16) {
+                    Image("LogoMark")
+                        .resizable()
+                        .scaledToFit()
+                        .frame(width: 72, height: 72)
+                    Image("Wordmark")
+                        .resizable()
+                        .scaledToFit()
+                        .frame(width: 150)
+                }
+                .padding(.top, 12)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("Umbra")
 
-                    HStack(spacing: 0) {
-                        StreakNumber(value: model.currentStreak, label: "CURRENT STREAK")
-                        Rectangle().fill(Theme.hairline).frame(width: 0.5, height: 40)
-                        StreakNumber(value: model.longestStreak, label: "LONGEST")
-                    }
+                HStack(spacing: 0) {
+                    StreakNumber(value: model.currentStreak, label: "CURRENT STREAK")
+                    Rectangle().fill(Theme.hairline).frame(width: 0.5, height: 40)
+                    StreakNumber(value: model.longestStreak, label: "LONGEST")
+                }
 
-                    VStack(alignment: .leading, spacing: 0) {
-                        Text("YOU").umbraLabelStyle().padding(.bottom, 6)
-                        ProfileRow(title: "Name") {
-                            TextField("Your name", text: $model.profile.name)
-                                .multilineTextAlignment(.trailing)
-                                .foregroundStyle(Theme.paper)
-                        }
-                        RowDivider()
-                        MenuRow(title: "Born in", selection: $model.profile.birthYear, options: Array((1940...2015).reversed())) { String($0) }
-                        RowDivider()
-                        MenuRow(title: "Sex", selection: $model.profile.sex, options: Sex.allCases) { $0 == .male ? "Male" : "Female" }
-                        RowDivider()
-                        MenuRow(title: "Height", selection: height, options: Array(140...220)) { "\($0) cm" }
-                        RowDivider()
-                        MenuRow(title: "Weight", selection: weight, options: Array(40...150)) { "\($0) kg" }
-                        RowDivider()
-                        ProfileRow(title: "Max heart rate") {
-                            Text("\(Int(model.profile.maxHeartRate(on: Date(), calendar: model.calendar))) bpm")
-                                .foregroundStyle(Theme.mist)
-                        }
+                VStack(alignment: .leading, spacing: 0) {
+                    Text("YOU").umbraLabelStyle().padding(.bottom, 6)
+                    ProfileRow(title: "Name") {
+                        TextField("Your name", text: $model.profile.name)
+                            .multilineTextAlignment(.trailing)
+                            .foregroundStyle(Theme.paper)
                     }
-
-                    VStack(alignment: .leading, spacing: 0) {
-                        Text("DATA").umbraLabelStyle().padding(.bottom, 6)
-                        ProfileRow(title: "Show demo data") {
-                            Toggle("", isOn: $model.settings.showDemoData).labelsHidden()
-                        }
-                        Text("Demo days fill the screens until Umbra has recorded your own data.")
-                            .font(.caption)
+                    RowDivider()
+                    WheelRow(title: "Born in", selection: $model.profile.birthYear, options: Array(1940...2015)) { String($0) }
+                    RowDivider()
+                    WheelRow(title: "Sex", selection: $model.profile.sex, options: Sex.allCases) { $0 == .male ? "Male" : "Female" }
+                    RowDivider()
+                    WheelRow(title: "Height", selection: height, options: Array(140...220)) { "\($0) cm" }
+                    RowDivider()
+                    WheelRow(title: "Weight", selection: weight, options: Array(40...150)) { "\($0) kg" }
+                    RowDivider()
+                    ProfileRow(title: "Max heart rate") {
+                        Text("\(Int(model.profile.maxHeartRate(on: Date(), calendar: model.calendar))) bpm")
                             .foregroundStyle(Theme.mist)
-                            .padding(.top, 4)
                     }
                 }
-                .padding(.horizontal, 24)
-                .padding(.bottom, 32)
-            }
-            .scrollIndicators(.hidden)
-            .background(Theme.ink)
-            .navigationTitle("Profile")
-            .accessibilityIdentifier("profileSheet")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Done") { dismiss() }
+
+                VStack(alignment: .leading, spacing: 0) {
+                    Text("DATA").umbraLabelStyle().padding(.bottom, 6)
+                    ProfileRow(title: "Show demo data") {
+                        Toggle("", isOn: $model.settings.showDemoData).labelsHidden()
+                    }
+                    Text("Demo days fill the screens until Umbra has recorded your own data.")
+                        .font(.caption)
+                        .foregroundStyle(Theme.mist)
+                        .padding(.top, 4)
                 }
             }
+            .padding(.horizontal, 24)
+            .padding(.bottom, 32)
         }
-        .presentationBackground(Theme.ink)
+        .scrollIndicators(.hidden)
+        .background(Theme.ink.ignoresSafeArea())
+        .navigationTitle("Profile")
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbarBackground(Theme.ink, for: .navigationBar)
+        .toolbar(.visible, for: .navigationBar)
+        .accessibilityIdentifier("profilePage")
     }
 }
 
@@ -234,34 +227,75 @@ private struct ProfileRow<Trailing: View>: View {
     }
 }
 
-/// A row that opens a menu of choices when tapped.
-private struct MenuRow<Value: Hashable>: View {
+/// A row that slides up a small wheel picker when tapped.
+private struct WheelRow<Value: Hashable>: View {
     let title: String
     @Binding var selection: Value
     let options: [Value]
     let label: (Value) -> String
+    @State private var isPicking = false
 
     var body: some View {
-        Menu {
-            Picker(title, selection: $selection) {
-                ForEach(options, id: \.self) { option in
-                    Text(label(option)).tag(option)
-                }
-            }
-        } label: {
+        Button { isPicking = true } label: {
             HStack {
                 Text(title).foregroundStyle(Theme.paper)
                 Spacer(minLength: 16)
                 Text(label(selection)).foregroundStyle(Theme.mist)
-                Image(systemName: "chevron.up.chevron.down")
+                Image(systemName: "chevron.right")
                     .font(.system(size: 11, weight: .semibold))
-                    .foregroundStyle(Theme.mist)
+                    .foregroundStyle(Theme.mist.opacity(0.6))
             }
             .font(.system(size: 16))
             .padding(.vertical, 14)
             .contentShape(Rectangle())
         }
-        .accessibilityIdentifier("menu-\(title)")
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("row-\(title)")
+        .sheet(isPresented: $isPicking) {
+            WheelPickerSheet(title: title, selection: $selection, options: options, label: label)
+                .presentationDetents([.height(300)])
+                .presentationDragIndicator(.visible)
+                .presentationBackground(Theme.card)
+                .presentationCornerRadius(24)
+        }
+    }
+}
+
+/// The small sheet with the scrolling number wheel.
+struct WheelPickerSheet<Value: Hashable>: View {
+    let title: String
+    @Binding var selection: Value
+    let options: [Value]
+    let label: (Value) -> String
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        VStack(spacing: 0) {
+            HStack {
+                Text(title)
+                    .font(.system(size: 17, weight: .semibold))
+                    .foregroundStyle(Theme.paper)
+                Spacer()
+                Button("Done") { dismiss() }
+                    .font(.system(size: 17, weight: .semibold))
+                    .foregroundStyle(Theme.violet)
+            }
+            .padding(.horizontal, 24)
+            .padding(.top, 24)
+
+            Picker(title, selection: $selection) {
+                ForEach(options, id: \.self) { option in
+                    Text(label(option))
+                        .font(.system(size: 22, weight: .medium, design: .serif))
+                        .foregroundStyle(Theme.paper)
+                        .tag(option)
+                }
+            }
+            .pickerStyle(.wheel)
+            .labelsHidden()
+            .padding(.horizontal, 24)
+        }
+        .accessibilityIdentifier("wheelSheet")
     }
 }
 

@@ -5,9 +5,10 @@ import UmbraKit
 struct HomeView: View {
     @Environment(AppModel.self) private var model
     @State private var sheet: Sheet?
+    @State private var showProfile = false
 
     enum Sheet: String, Identifiable {
-        case calendar, profile, device, alarm
+        case calendar, device, alarm
         var id: String { rawValue }
     }
 
@@ -15,6 +16,7 @@ struct HomeView: View {
         let dashboard = model.dashboard
         let summary = model.selectedSummary
 
+        NavigationStack {
         ScrollView {
             VStack(spacing: Theme.spacing) {
                 HeaderBar(
@@ -24,7 +26,7 @@ struct HomeView: View {
                     canGoForward: model.navigator.canGoForward,
                     battery: BatteryIndicator(percent: model.band.status.batteryPercent, isCharging: model.band.status.isCharging),
                     isConnected: model.band.status.connection == .connected,
-                    onProfile: { sheet = .profile },
+                    onProfile: { showProfile = true },
                     onBack: { withAnimation(.snappy) { model.goBack() } },
                     onTitle: { sheet = .calendar },
                     onForward: { withAnimation(.snappy) { model.goForward() } },
@@ -82,10 +84,14 @@ struct HomeView: View {
         .sheet(item: $sheet) { sheet in
             switch sheet {
             case .calendar: CalendarSheet()
-            case .profile: ProfileSheet()
             case .device: DeviceSheet()
             case .alarm: AlarmSheet()
             }
+        }
+        .toolbar(.hidden, for: .navigationBar)
+        .navigationDestination(isPresented: $showProfile) {
+            ProfileView()
+        }
         }
     }
 
