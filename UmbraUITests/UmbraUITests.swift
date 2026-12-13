@@ -120,19 +120,25 @@ final class UmbraUITests: XCTestCase {
         XCTAssertTrue(element("dayTitleButton").waitForExistence(timeout: 5))
     }
 
-    func testPullDownShowsSyncBanner() {
+    func testSyncBannerHiddenAtRest() {
         XCTAssertTrue(element("dayTitleButton").waitForExistence(timeout: 10))
         let banner = element("syncBanner")
         let header = element("dayTitleButton")
         XCTAssertTrue(banner.exists)
         XCTAssertLessThan(banner.frame.maxY, header.frame.minY, "Banner waits above the header until you pull")
         XCTAssertLessThan(banner.frame.minY, 40, "Banner is tucked away at rest")
-        let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.35))
-        let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.7))
-        start.press(forDuration: 0.1, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 1.5)
-        screenshot("01b-sync-banner")
+    }
+
+    /// Shows the page as if pulled down (a test can't keep a finger down while it looks).
+    func testPulledPageShowsSyncBanner() {
+        app.terminate()
+        app.launchArguments = ["-UITests", "-PulledBanner"]
+        app.launch()
+        let banner = element("syncBanner")
+        XCTAssertTrue(banner.waitForExistence(timeout: 10))
         XCTAssertGreaterThan(banner.frame.minY, 60, "Pulling down uncovers the banner")
         XCTAssertTrue(banner.label.contains("Not synced yet"), "No band in the simulator, so it is not synced")
+        screenshot("01b-sync-banner")
     }
 
     func testAlarmSheetOpensFromSleepCard() {

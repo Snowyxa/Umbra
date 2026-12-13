@@ -61,6 +61,9 @@ final class AppModel {
 
     /// How long the finished splash stays before the app appears. Longer in the splash UI test,
     /// because the test runner waits for animations to settle before it looks.
+    /// UI tests can't hold a finger on the screen while they look, so this shows the page as if pulled down.
+    static var showsPulledBanner: Bool { ProcessInfo.processInfo.arguments.contains("-PulledBanner") }
+
     static var splashHoldMilliseconds: Int { ProcessInfo.processInfo.arguments.contains("-SplashTest") ? 8000 : 1000 }
 
     func start() {

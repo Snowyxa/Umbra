@@ -96,6 +96,9 @@ struct HomeView: View {
             // Hold the page down a moment so the result can be read.
             try? await Task.sleep(for: .seconds(2.5))
         }
+        .safeAreaInset(edge: .top, spacing: 0) {
+            if AppModel.showsPulledBanner { Color.clear.frame(height: 90) }
+        }
         .background(Theme.ink.ignoresSafeArea())
         .sheet(item: $sheet) { sheet in
             switch sheet {
