@@ -494,7 +494,6 @@ private struct BandInfoPage: View {
             .scrollIndicators(.hidden)
         }
         .background(Theme.ink.ignoresSafeArea())
-        .accessibilityIdentifier("bandInfo")
     }
 }
 
