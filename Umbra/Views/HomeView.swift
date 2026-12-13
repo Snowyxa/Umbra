@@ -104,14 +104,6 @@ struct HomeView: View {
             }
         }
         .background(Theme.ink.ignoresSafeArea())
-        .simultaneousGesture(
-            DragGesture(minimumDistance: 40).onEnded { value in
-                guard abs(value.translation.width) > abs(value.translation.height) else { return }
-                withAnimation(.snappy) {
-                    if value.translation.width > 0 { model.goBack() } else { model.goForward() }
-                }
-            }
-        )
         .sheet(item: $sheet) { sheet in
             switch sheet {
             case .calendar: CalendarSheet()
