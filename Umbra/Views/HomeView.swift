@@ -7,8 +7,6 @@ struct HomeView: View {
     @State private var sheet: Sheet?
     @State private var showProfile = false
     @State private var showBand = false
-    @State private var pull: CGFloat = 0
-    @State private var bannerPinned = false
 
     enum Sheet: String, Identifiable {
         case calendar, alarm
@@ -22,10 +20,19 @@ struct HomeView: View {
         NavigationStack {
         ScrollView {
             VStack(spacing: Theme.spacing) {
-                GeometryReader { geometry in
-                    Color.clear.preference(key: PullOffsetKey.self, value: geometry.frame(in: .named("homeScroll")).minY)
-                }
-                .frame(height: 0)
+                // Sits just above the header: pulling the page down uncovers it, like WHOOP.
+                Color.clear
+                    .frame(height: 0)
+                    .overlay(alignment: .bottom) {
+                        SyncBanner(status: model.syncStatus, isSyncing: model.band.isSyncing)
+                            .padding(.bottom, 14)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .visualEffect { content, proxy in
+                                let top = proxy.frame(in: .global).minY
+                                return content.opacity(min(1, max(0, (top - 40) / 40)))
+                            }
+                            .allowsHitTesting(false)
+                    }
 
                 HeaderBar(
                     initials: model.profile.initials,
@@ -80,28 +87,10 @@ struct HomeView: View {
             .padding(.bottom, 32)
         }
         .scrollIndicators(.hidden)
-        .coordinateSpace(name: "homeScroll")
-        .modifier(PullDistanceReader { offset in
-            pull = offset
-        })
         .refreshable {
-            withAnimation(.snappy) { bannerPinned = true }
             await model.syncNow()
-            Task {
-                try? await Task.sleep(for: .seconds(2.5))
-                withAnimation(.easeOut(duration: 0.4)) { bannerPinned = false }
-            }
-        }
-        .overlay(alignment: .top) {
-            if bannerPinned || pull > 12 {
-                SyncBanner(status: model.syncStatus, isSyncing: model.band.isSyncing)
-                    .padding(.horizontal, 20)
-                    .padding(.top, 4)
-                    .opacity(bannerPinned ? 1 : Double(min(1, max(0, (pull - 12) / 50))))
-                    .offset(y: bannerPinned ? 0 : min(0, pull / 3 - 24))
-                    .allowsHitTesting(false)
-                    .transition(.opacity)
-            }
+            // Hold the page down a moment so the result can be read.
+            try? await Task.sleep(for: .seconds(2.5))
         }
         .background(Theme.ink.ignoresSafeArea())
         .sheet(item: $sheet) { sheet in

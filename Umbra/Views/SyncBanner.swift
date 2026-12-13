@@ -44,28 +44,3 @@ struct SyncBanner: View {
         .accessibilityIdentifier("syncBanner")
     }
 }
-
-/// Reports how far the dashboard is pulled down past its top, in points.
-/// iOS 18 reads it from the scroll view directly; iOS 17 uses a position marker in the content.
-struct PullDistanceReader: ViewModifier {
-    let onChange: (CGFloat) -> Void
-
-    func body(content: Content) -> some View {
-        if #available(iOS 18.0, *) {
-            content.onScrollGeometryChange(for: CGFloat.self) { geometry in
-                -(geometry.contentOffset.y + geometry.contentInsets.top)
-            } action: { _, newValue in
-                onChange(newValue)
-            }
-        } else {
-            content.onPreferenceChange(PullOffsetKey.self) { onChange($0) }
-        }
-    }
-}
-
-struct PullOffsetKey: PreferenceKey {
-    static var defaultValue: CGFloat = 0
-    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
-        value = nextValue()
-    }
-}
