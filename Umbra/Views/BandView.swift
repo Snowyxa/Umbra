@@ -212,19 +212,19 @@ private struct StatusTab: View {
 
         VStack(spacing: 0) {
             Spacer(minLength: 12)
-            ZStack(alignment: .bottomTrailing) {
+            HStack(alignment: .bottom, spacing: 0) {
+                // The band bleeds a little off the left edge, like WHOOP's.
                 Image("BandArt")
                     .resizable()
                     .scaledToFit()
-                    .frame(maxWidth: 330, maxHeight: 330)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .offset(x: -18)
+                    .frame(width: 280, height: 280)
+                    .padding(.leading, -44)
                     .accessibilityHidden(true)
-
-                HStack(alignment: .bottom, spacing: 16) {
+                Spacer(minLength: 0)
+                HStack(alignment: .bottom, spacing: 14) {
                     VStack(alignment: .trailing, spacing: 2) {
                         Text(battery.label)
-                            .font(.umbraNumber(48))
+                            .font(.umbraNumber(44))
                             .foregroundStyle(Theme.paper)
                         if battery.isCharging {
                             Label("Charging", systemImage: "bolt.fill")
@@ -232,13 +232,14 @@ private struct StatusTab: View {
                                 .foregroundStyle(Theme.amber)
                         }
                         Text("WHOOP 5.0")
-                            .font(.system(size: 13, weight: .semibold))
-                            .tracking(1.8)
+                            .font(.system(size: 12, weight: .semibold))
+                            .tracking(1.6)
                             .foregroundStyle(Theme.mist)
+                            .fixedSize()
                     }
                     BatteryBar(indicator: battery, height: 150)
                 }
-                .padding(.bottom, 40)
+                .padding(.bottom, 30)
                 .accessibilityElement(children: .combine)
             }
             .padding(.horizontal, 24)
@@ -255,12 +256,16 @@ private struct StatusTab: View {
                     .background(Circle().fill(Theme.violet.opacity(0.18)))
                 VStack(alignment: .leading, spacing: 3) {
                     Text("BROADCAST HEART RATE")
-                        .font(.system(size: 14, weight: .semibold))
-                        .tracking(1.2)
+                        .font(.system(size: 13, weight: .semibold))
+                        .tracking(0.8)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
                         .foregroundStyle(Theme.paper)
                     Text("TO COMPATIBLE APPS & DEVICES")
-                        .font(.system(size: 10, weight: .semibold))
-                        .tracking(1.2)
+                        .font(.system(size: 9, weight: .semibold))
+                        .tracking(0.8)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
                         .foregroundStyle(Theme.mist)
                 }
                 Spacer(minLength: 8)
