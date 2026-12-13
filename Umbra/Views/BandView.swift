@@ -23,7 +23,7 @@ struct BandView: View {
                 // Band art on the left; battery and model on the right.
                 HStack(alignment: .center, spacing: 12) {
                     BandConstellation()
-                        .frame(width: 170, height: 170)
+                        .frame(width: 190, height: 190)
                         .accessibilityHidden(true)
                     Spacer(minLength: 0)
                     VStack(alignment: .trailing, spacing: 8) {
