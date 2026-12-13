@@ -31,6 +31,10 @@ final class BandManager: NSObject {
     private static let restoreIdentifier = "app.umbra.band-central"
     private static let savedBandKey = "umbra.savedBandIdentifier"
     private static let lastSyncKey = "umbra.lastSync"
+    private static let unpairedKey = "umbra.unpaired"
+
+    /// True after "Unpair band": Umbra stays away from the band until you pair again.
+    private(set) var isUnpaired = UserDefaults.standard.bool(forKey: "umbra.unpaired")
     private let deviceInformationService = CBUUID(string: WhoopUUID.deviceInformationService)
 
     private let heartRateService = CBUUID(string: WhoopUUID.heartRateService)
@@ -90,12 +94,39 @@ final class BandManager: NSObject {
     }
 
     func reconnect() {
-        guard let central, central.state == .poweredOn else { return }
+        guard let central, central.state == .poweredOn, !isUnpaired else { return }
         if let band {
             central.cancelPeripheralConnection(band)
         }
         band = nil
         findBand()
+    }
+
+    /// Forget the remembered band and look for one again (the nearest WHOOP wins).
+    func pairNew() {
+        UserDefaults.standard.removeObject(forKey: Self.savedBandKey)
+        isUnpaired = false
+        UserDefaults.standard.set(false, forKey: Self.unpairedKey)
+        log.note("pairing a new band")
+        reconnect()
+    }
+
+    /// Disconnect and forget the band. Recorded data stays on the phone.
+    func unpair() {
+        isUnpaired = true
+        UserDefaults.standard.set(true, forKey: Self.unpairedKey)
+        UserDefaults.standard.removeObject(forKey: Self.savedBandKey)
+        let old = band
+        band = nil
+        commandCharacteristic = nil
+        if let central {
+            central.stopScan()
+            if let old { central.cancelPeripheralConnection(old) }
+        }
+        deviceInfo = [:]
+        status.connection = .disconnected
+        status.liveHeartRate = nil
+        log.note("unpaired")
     }
 
     /// Sends one command frame to the band.
@@ -113,7 +144,7 @@ final class BandManager: NSObject {
     // MARK: - Finding the band
 
     private func findBand() {
-        guard let central else { return }
+        guard let central, !isUnpaired else { return }
         status.connection = .searching
 
         if let saved = UserDefaults.standard.string(forKey: Self.savedBandKey),
@@ -220,7 +251,7 @@ extension BandManager: CBCentralManagerDelegate {
 
     nonisolated func centralManager(_ central: CBCentralManager, willRestoreState dict: [String: Any]) {
         MainActor.assumeIsolated {
-            if let restored = (dict[CBCentralManagerRestoredStatePeripheralsKey] as? [CBPeripheral])?.first {
+            if !isUnpaired, let restored = (dict[CBCentralManagerRestoredStatePeripheralsKey] as? [CBPeripheral])?.first {
                 band = restored
                 restored.delegate = self
                 log.note("restored after relaunch")

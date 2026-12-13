@@ -40,10 +40,10 @@ struct BandView: View {
                     Spacer()
                     Button { showInfo = true } label: {
                         Image(systemName: "info")
-                            .font(.system(size: 15, weight: .semibold))
+                            .font(.system(size: 11, weight: .bold))
                             .foregroundStyle(Theme.paper)
-                            .frame(width: 34, height: 34)
-                            .overlay(Circle().stroke(Theme.paper, lineWidth: 1.5))
+                            .frame(width: 24, height: 24)
+                            .overlay(Circle().stroke(Theme.paper, lineWidth: 1.3))
                             .frame(width: 44, height: 44)
                     }
                     .accessibilityLabel("Device and battery information")
@@ -113,9 +113,9 @@ struct BandView: View {
         }
         .sheet(isPresented: $showInfo) {
             BandInfoSheet()
-                .presentationDetents([.medium, .large])
+                .presentationDetents([.large])
                 .presentationDragIndicator(.visible)
-                .presentationBackground(Theme.card)
+                .presentationBackground(Theme.ink)
         }
     }
 
@@ -214,9 +214,7 @@ private struct StatusTab: View {
             Spacer(minLength: 12)
             HStack(alignment: .bottom, spacing: 0) {
                 // The band bleeds a little off the left edge, like WHOOP's.
-                Image("BandArt")
-                    .resizable()
-                    .scaledToFit()
+                BandSpinner()
                     .frame(width: 280, height: 280)
                     .padding(.leading, -44)
                     .accessibilityHidden(true)
@@ -283,81 +281,144 @@ private struct StatusTab: View {
     }
 }
 
-/// Everything technical: device details, connection tools, packets, and the band actions.
+/// Advanced, like WHOOP's: device ID and firmware up top, then big action cards with a line under each.
 private struct AdvancedTab: View {
     @Environment(AppModel.self) private var model
+    @State private var confirmUnpair = false
 
     var body: some View {
         let info = model.band.deviceInfo
-        let status = model.band.status
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
-                Text("DEVICE").umbraLabelStyle().padding(.top, 20)
-                ProfileRow(title: "Device ID") { value(info["serial"] ?? model.band.savedIdentifier.map { String($0.prefix(8)) }) }
-                RowDivider()
-                ProfileRow(title: "Firmware") { value(info["firmware"]) }
-                    .accessibilityIdentifier("row-Firmware")
-                RowDivider()
-                ProfileRow(title: "Model") { value(info["model"]) }
-                RowDivider()
-                ProfileRow(title: "Hardware") { value(info["hardware"]) }
-                RowDivider()
-
-                Text("LIVE").umbraLabelStyle().padding(.top, 24)
-                ProfileRow(title: "Heart rate") { value(status.liveHeartRate.map { "\($0) bpm" }) }
-                RowDivider()
-                ProfileRow(title: "Beat gaps") {
-                    value(model.band.lastBeatGapsMs.isEmpty ? nil : model.band.lastBeatGapsMs.map { "\(Int($0.rounded())) ms" }.joined(separator: ", "))
+                HStack(alignment: .top, spacing: 0) {
+                    Spacer()
+                    InfoStat(icon: "applewatch.side.right", title: "DEVICE ID",
+                             value: info["serial"] ?? model.band.savedIdentifier.map { String($0.prefix(8)).uppercased() })
+                    Spacer()
+                    InfoStat(icon: "cpu", title: "FIRMWARE", value: info["firmware"])
+                        .accessibilityIdentifier("row-Firmware")
+                    Spacer()
                 }
-                RowDivider()
-                ProfileRow(title: "Last data") { value(status.lastSync?.formatted(date: .omitted, time: .standard)) }
-                RowDivider()
+                .padding(.top, 36)
+                .padding(.bottom, 40)
 
-                Text("BAND").umbraLabelStyle().padding(.top, 24)
-                DisabledAction(title: "Reboot band", icon: "arrow.clockwise")
-                RowDivider()
-                DisabledAction(title: "Erase band data", icon: "trash", isDestructive: true)
-                Text("Not available yet. The band's commands for these haven't been decoded, and Umbra never sends a guessed command to your band.")
-                    .font(.caption)
-                    .foregroundStyle(Theme.mist)
-                    .padding(.top, 6)
-
-                HStack(spacing: 12) {
-                    Button("Reconnect") { model.band.reconnect() }
-                        .buttonStyle(OutlineButtonStyle())
-                    ShareLink(item: model.packetLog.exportURL) {
-                        Text("Export packet log")
-                    }
-                    .buttonStyle(OutlineButtonStyle())
+                ActionCard(icon: "plus.circle", title: "PAIR A BAND",
+                           detail: "Find your WHOOP and connect it to Umbra. This replaces the band Umbra remembers.") {
+                    model.band.pairNew()
                 }
-                .padding(.top, 24)
-
-                Text("LATEST PACKETS").umbraLabelStyle().padding(.top, 24).padding(.bottom, 6)
-                if model.packetLog.recentLines.isEmpty {
-                    Text("Nothing yet").font(.subheadline).foregroundStyle(Theme.mist)
+                ActionCard(icon: "minus.circle", title: "UNPAIR BAND",
+                           detail: "Forget your band in Umbra and end the Bluetooth connection. Your recorded data stays on your phone.") {
+                    confirmUnpair = true
                 }
-                ForEach(Array(model.packetLog.recentLines.suffix(12).reversed().enumerated()), id: \.offset) { _, line in
-                    Text(line)
-                        .font(.system(size: 10, design: .monospaced))
-                        .foregroundStyle(Theme.mist)
-                        .lineLimit(2)
-                        .padding(.vertical, 3)
+                ShareLink(item: model.packetLog.exportURL) {
+                    ActionCardLabel(icon: "square.and.arrow.up", title: "EXPORT PACKET LOG")
                 }
+                .buttonStyle(.plain)
+                CardDetail(text: "Share the raw Bluetooth messages from your band. Useful for decoding new band features.")
+                ActionCard(icon: "arrow.clockwise", title: "REBOOT BAND",
+                           detail: "Coming later. Umbra never sends a command to your band that hasn't been decoded.",
+                           isEnabled: false) {}
+                ActionCard(icon: "trash", title: "ERASE BAND DATA",
+                           detail: "Coming later, for the same reason.", isEnabled: false) {}
             }
             .padding(.horizontal, 24)
             .padding(.bottom, 32)
         }
         .scrollIndicators(.hidden)
+        .confirmationDialog("Unpair your band?", isPresented: $confirmUnpair, titleVisibility: .visible) {
+            Button("Unpair", role: .destructive) { model.band.unpair() }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("Umbra stops connecting to it until you pair again.")
+        }
     }
+}
 
-    private func value(_ text: String?) -> some View {
-        Text(text ?? Format.missing).foregroundStyle(Theme.mist).textSelection(.enabled)
+/// Icon, small caps title and value, centred (Device ID, Firmware).
+private struct InfoStat: View {
+    let icon: String
+    let title: String
+    let value: String?
+
+    var body: some View {
+        VStack(spacing: 10) {
+            Image(systemName: icon)
+                .font(.system(size: 30, weight: .light))
+                .foregroundStyle(Theme.mist)
+                .frame(height: 40)
+            Text(title)
+                .font(.system(size: 12, weight: .semibold))
+                .tracking(1.6)
+                .foregroundStyle(Theme.mist)
+            Text(value ?? Format.missing)
+                .font(.system(size: 15, weight: .semibold))
+                .foregroundStyle(Theme.paper)
+                .textSelection(.enabled)
+        }
+        .frame(minWidth: 130)
+        .accessibilityElement(children: .combine)
+    }
+}
+
+private struct ActionCard: View {
+    let icon: String
+    let title: String
+    let detail: String
+    var isEnabled = true
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            ActionCardLabel(icon: icon, title: title)
+        }
+        .buttonStyle(.plain)
+        .disabled(!isEnabled)
+        .opacity(isEnabled ? 1 : 0.4)
+        .accessibilityIdentifier("card-\(title)")
+        CardDetail(text: detail).opacity(isEnabled ? 1 : 0.6)
+    }
+}
+
+private struct ActionCardLabel: View {
+    let icon: String
+    let title: String
+
+    var body: some View {
+        HStack(spacing: 20) {
+            Image(systemName: icon)
+                .font(.system(size: 24, weight: .light))
+                .foregroundStyle(Theme.violet)
+                .frame(width: 32)
+            Text(title)
+                .font(.system(size: 15, weight: .semibold))
+                .tracking(1.8)
+                .foregroundStyle(Theme.paper)
+            Spacer()
+        }
+        .padding(.horizontal, 24)
+        .frame(height: 68)
+        .background(Theme.card, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+        .contentShape(Rectangle())
+    }
+}
+
+private struct CardDetail: View {
+    let text: String
+    var body: some View {
+        Text(text)
+            .font(.system(size: 14))
+            .foregroundStyle(Theme.mist)
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(.horizontal, 16)
+            .padding(.top, 12)
+            .padding(.bottom, 28)
     }
 }
 
 /// The (i) sheet: what the band is and how its battery is doing.
 private struct BandInfoSheet: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.dismiss) private var dismiss
 
     var body: some View {
         let info = model.band.deviceInfo
@@ -365,10 +426,25 @@ private struct BandInfoSheet: View {
         let battery = BatteryIndicator(percent: status.batteryPercent, isCharging: status.isCharging)
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
-                Text("Device & battery")
-                    .font(.system(size: 20, weight: .semibold))
-                    .foregroundStyle(Theme.paper)
-                    .padding(.top, 28)
+                ZStack {
+                    Text("DEVICE & BATTERY")
+                        .font(.system(size: 15, weight: .semibold))
+                        .tracking(2.4)
+                        .foregroundStyle(Theme.paper)
+                    HStack {
+                        Button { dismiss() } label: {
+                            Image(systemName: "xmark")
+                                .font(.system(size: 18, weight: .medium))
+                                .foregroundStyle(Theme.violet)
+                                .frame(width: 44, height: 44)
+                        }
+                        .accessibilityLabel("Close")
+                        .accessibilityIdentifier("closeInfo")
+                        Spacer()
+                    }
+                    .padding(.leading, -12)
+                }
+                .padding(.top, 20)
 
                 Text("DEVICE").umbraLabelStyle().padding(.top, 20)
                 ProfileRow(title: "Name") { value(model.settings.bandName) }
@@ -398,26 +474,6 @@ private struct BandInfoSheet: View {
 
     private func value(_ text: String?) -> some View {
         Text(text ?? Format.missing).foregroundStyle(Theme.mist)
-    }
-}
-
-private struct DisabledAction: View {
-    let title: String
-    let icon: String
-    var isDestructive = false
-
-    var body: some View {
-        HStack {
-            Image(systemName: icon).frame(width: 20)
-            Text(title)
-            Spacer()
-            Text("Soon").font(.caption).foregroundStyle(Theme.mist)
-        }
-        .font(.system(size: 16))
-        .foregroundStyle((isDestructive ? Theme.crimson : Theme.paper).opacity(0.4))
-        .padding(.vertical, 14)
-        .accessibilityElement(children: .combine)
-        .accessibilityHint("Not available yet")
     }
 }
 

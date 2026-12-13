@@ -12,3 +12,11 @@ How the dotted band on the Band page is made:
    and a dotted outline on every edge.
 
 Scripts expect their files in `/tmp/fit`.
+
+## Turning band (BandCloud.bin)
+
+The Status tab shows the band turning slowly. It's a fixed cloud of dots on the model's surface:
+
+1. `cloud.py` samples the surface, keeps more dots on metal, along a knit/rib pattern, and on edges.
+2. `vis.py 0.75 120` works out which dots are hidden for each of 120 angles (every 3°).
+3. `export.py` writes `Umbra/Resources/BandCloud.bin`, which `BandSpinner.swift` draws.

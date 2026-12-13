@@ -105,14 +105,14 @@ final class UmbraUITests: XCTestCase {
         screenshot("07-band-status")
 
         element("bandInfoButton").tap()
-        XCTAssertTrue(app.staticTexts["Device & battery"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["DEVICE & BATTERY"].waitForExistence(timeout: 5))
         screenshot("07c-band-info")
-        app.swipeDown(velocity: .fast)
+        element("closeInfo").tap()
         XCTAssertTrue(element("tab-Advanced").waitForExistence(timeout: 5))
 
         element("tab-Advanced").tap()
         XCTAssertTrue(element("row-Firmware").waitForExistence(timeout: 5))
-        XCTAssertTrue(app.buttons["Reconnect"].exists)
+        XCTAssertTrue(element("card-PAIR A BAND").exists)
         screenshot("07b-band-advanced")
 
         // Rename the band.
