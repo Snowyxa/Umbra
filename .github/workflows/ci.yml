@@ -93,8 +93,9 @@ jobs:
 
   app:
     name: Build Umbra.ipa
-    runs-on: macos-15
-    needs: [tests-macos]
+    # Intel Macs: GitHub is short on Apple-silicon Macs, and the .ipa is what you install.
+    runs-on: macos-15-intel
+    needs: [tests-linux]
     steps:
       - uses: actions/checkout@v4
       - name: Install XcodeGen
