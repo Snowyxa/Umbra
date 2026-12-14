@@ -13,10 +13,11 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
+# All Mac jobs use Intel Macs: GitHub is short on Apple-silicon (arm64) Mac runners.
 jobs:
   tests-macos:
     name: UmbraKit tests (macOS)
-    runs-on: macos-15
+    runs-on: macos-15-intel
     steps:
       - uses: actions/checkout@v4
       - name: Show Swift version
@@ -35,7 +36,7 @@ jobs:
 
   ui-tests:
     name: UI tests + screenshots (iPhone simulator)
-    runs-on: macos-15
+    runs-on: macos-15-intel
     needs: [tests-macos]
     steps:
       - uses: actions/checkout@v4
@@ -93,7 +94,6 @@ jobs:
 
   app:
     name: Build Umbra.ipa
-    # Intel Macs: GitHub is short on Apple-silicon Macs, and the .ipa is what you install.
     runs-on: macos-15-intel
     needs: [tests-linux]
     steps:
