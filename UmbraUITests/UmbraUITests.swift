@@ -122,7 +122,7 @@ final class UmbraUITests: XCTestCase {
         field.tap()
         field.typeText(" One")
         app.alerts.buttons["Save"].tap()
-        XCTAssertTrue(element("bandName").label.contains("One"))
+        XCTAssertTrue(element("bandName").label.uppercased().contains("ONE"))
 
         element("closeBand").tap()
         XCTAssertTrue(element("dayTitleButton").waitForExistence(timeout: 5))

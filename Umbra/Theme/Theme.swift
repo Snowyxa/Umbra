@@ -67,9 +67,15 @@ extension Font {
 
     /// Small spaced-out capitals for labels.
     static let umbraLabel = Font.system(size: 11, weight: .semibold, design: .default)
-    /// Wide, calm capitals for titles on the device pages.
-    static func umbraWide(_ size: CGFloat, _ weight: Font.Weight = .semibold) -> Font {
-        Font.system(size: size, weight: weight).width(.expanded)
+    /// Montserrat: the free, open-licence look-alike of Proxima Nova, the typeface WHOOP's app uses.
+    static func umbraWide(_ size: CGFloat, _ weight: Font.Weight = .bold) -> Font {
+        let name: String
+        switch weight {
+        case .medium, .regular, .light: name = "Montserrat-Medium"
+        case .semibold: name = "Montserrat-SemiBold"
+        default: name = "Montserrat-Bold"
+        }
+        return Font.custom(name, size: size)
     }
 }
 

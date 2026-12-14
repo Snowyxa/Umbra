@@ -26,3 +26,8 @@ WhoopBLE MIT notice:
     The above copyright notice and this permission notice shall be included in all
     copies or substantial portions of the Software.
     THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND.
+
+## Montserrat
+
+Typeface by Julieta Ulanovsky and the Montserrat Project Authors, SIL Open Font License 1.1
+(`Umbra/Resources/Fonts/Montserrat-OFL.txt`). Used as a free stand-in for the look of WHOOP's app type.

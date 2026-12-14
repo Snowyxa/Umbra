@@ -65,8 +65,9 @@ struct BandView: View {
                         isRenaming = true
                     } label: {
                         HStack(spacing: 8) {
-                            Text(model.settings.bandName)
-                                .font(.umbraWide(19, .medium))
+                            Text(model.settings.bandName.uppercased())
+                                .font(.umbraWide(19))
+                                .tracking(1.9)
                                 .foregroundStyle(Theme.paper)
                                 .lineLimit(1)
                             Image(systemName: "pencil")
@@ -189,7 +190,6 @@ private struct TabSwitcher: View {
                 }
                 Spacer()
             }
-            RowDivider()
         }
     }
 }
@@ -403,7 +403,7 @@ private struct CardDetail: View {
     let text: String
     var body: some View {
         Text(text)
-            .font(.system(size: 14))
+            .font(.umbraWide(14, .semibold))
             .foregroundStyle(Theme.mist)
             .fixedSize(horizontal: false, vertical: true)
             .padding(.horizontal, 16)
@@ -425,7 +425,7 @@ private struct BandInfoPage: View {
         VStack(spacing: 0) {
             ZStack {
                 Text("DEVICE & BATTERY")
-                    .font(.umbraWide(13))
+                    .font(.umbraWide(14))
                     .tracking(1.6)
                     .foregroundStyle(Theme.paper)
                 HStack {
@@ -446,7 +446,7 @@ private struct BandInfoPage: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
                     Text("Check the battery level")
-                        .font(.umbraWide(24, .medium))
+                        .font(.umbraWide(24, .semibold))
                         .foregroundStyle(Theme.paper)
                         .padding(.top, 36)
 
@@ -459,7 +459,7 @@ private struct BandInfoPage: View {
                         .accessibilityHidden(true)
 
                     Text("Double tap the top of your band. Its light shows how full the battery is.")
-                        .font(.system(size: 16))
+                        .font(.umbraWide(16, .semibold))
                         .foregroundStyle(Theme.mist)
                         .fixedSize(horizontal: false, vertical: true)
                         .padding(.bottom, 22)
@@ -469,7 +469,7 @@ private struct BandInfoPage: View {
                     LegendRow(color: Theme.crimson, text: "Low: under 20%")
 
                     Text("Your band")
-                        .font(.umbraWide(24, .medium))
+                        .font(.umbraWide(24, .semibold))
                         .foregroundStyle(Theme.paper)
                         .padding(.top, 48)
                         .padding(.bottom, 12)
@@ -503,7 +503,7 @@ private struct LegendRow: View {
     var body: some View {
         HStack(spacing: 18) {
             RoundedRectangle(cornerRadius: 3).fill(color).frame(width: 30, height: 14)
-            Text(text).font(.system(size: 16)).foregroundStyle(Theme.paper)
+            Text(text).font(.umbraWide(15, .semibold)).foregroundStyle(Theme.paper)
         }
         .padding(.vertical, 8)
     }

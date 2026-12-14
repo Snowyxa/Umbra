@@ -35,6 +35,10 @@ targets:
         UILaunchScreen:
           UIColorName: LaunchBackground
         UIUserInterfaceStyle: Dark
+        UIAppFonts:
+          - Montserrat-Bold.ttf
+          - Montserrat-SemiBold.ttf
+          - Montserrat-Medium.ttf
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationPortrait
         UIBackgroundModes:
