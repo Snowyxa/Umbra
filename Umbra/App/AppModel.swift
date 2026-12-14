@@ -48,6 +48,7 @@ final class AppModel {
         storedSettings = Self.load(AppSettings.self, key: Keys.settings) ?? AppSettings()
         storedTrackedDays = Self.load(Set<DayKey>.self, key: Keys.trackedDays) ?? []
 
+        band.broadcastOnConnect = storedSettings.broadcastHeartRate
         band.onHeartRate = { [weak self] _, _ in
             self?.markTodayTracked()
         }

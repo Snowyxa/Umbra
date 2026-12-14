@@ -32,6 +32,10 @@ final class BandManager: NSObject {
     private static let savedBandKey = "umbra.savedBandIdentifier"
     private static let lastSyncKey = "umbra.lastSync"
     private static let unpairedKey = "umbra.unpaired"
+    private var isReady = false
+    /// Set by the app from the "Broadcast heart rate" switch; re-sent on every connection.
+    var broadcastOnConnect = false
+    private var lastHeartRateLog: [String: Date] = [:]
 
     /// True after "Unpair band": Umbra stays away from the band until you pair again.
     private(set) var isUnpaired = UserDefaults.standard.bool(forKey: "umbra.unpaired")
@@ -79,6 +83,7 @@ final class BandManager: NSObject {
 
     /// Lets gym machines and other apps read heart rate straight from the band.
     func setBroadcastHeartRate(_ enabled: Bool) {
+        broadcastOnConnect = enabled
         send { DeviceInformation.broadcastFrame(enabled: enabled, sequence: $0) }
         log.note("broadcast heart rate \(enabled ? "on" : "off")")
     }
@@ -180,11 +185,15 @@ final class BandManager: NSObject {
     private func handle(_ bytes: [UInt8], from characteristic: CBUUID) {
         if characteristic == heartRateMeasurement {
             guard let measurement = HeartRateMeasurement.parse(bytes) else { return }
+            logHeartRate(measurement.beatsPerMinute, source: "standard")
             receiveHeartRate(measurement.beatsPerMinute, gaps: measurement.rrIntervalsMs)
             return
         }
         if let key = DeviceInformation.characteristics[characteristic.uuidString.uppercased()] {
-            if let text = DeviceInformation.text(bytes) { deviceInfo[key] = text }
+            if let text = DeviceInformation.text(bytes) {
+                deviceInfo[key] = text
+                log.note("info \(key) \(text)")
+            }
             return
         }
         if characteristic == batteryLevel {
@@ -206,6 +215,7 @@ final class BandManager: NSObject {
                 status = status.applying(update)
             }
             if let sample = HeartSampleDecoder.decode(frame), sample.hasReading, sample.timestamp == nil {
+                logHeartRate(sample.heartRate, source: "whoop")
                 receiveHeartRate(sample.heartRate, gaps: sample.rrIntervalsMs.map { Double($0) })
             }
             if let event = BandEvent(frame: frame) {
@@ -226,10 +236,24 @@ final class BandManager: NSObject {
         onHeartRate?(bpm, gaps)
     }
 
+    /// Logs the first reading and then one every 30 seconds, so the packet log shows what arrives.
+    private func logHeartRate(_ bpm: Int, source: String) {
+        let now = Date()
+        if let last = lastHeartRateLog[source], now.timeIntervalSince(last) < 30 { return }
+        lastHeartRateLog[source] = now
+        log.note("heart rate \(bpm) (\(source))")
+    }
+
+    /// Runs once per connection, when the WHOOP command channel has been found.
     private func didBecomeReady() {
         status.connection = .connected
         log.note("ready")
         send { WhoopFrame.command(.getBatteryLevel, sequence: $0) }
+        // Ask for live heart rate on the WHOOP channel. On locked firmware the band answers but sends nothing.
+        send { WhoopFrame.command(.toggleRealtimeHR, sequence: $0) }
+        if broadcastOnConnect {
+            send { DeviceInformation.broadcastFrame(enabled: true, sequence: $0) }
+        }
     }
 }
 
@@ -268,6 +292,7 @@ extension BandManager: CBCentralManagerDelegate {
     nonisolated func centralManager(_ central: CBCentralManager, didConnect peripheral: CBPeripheral) {
         MainActor.assumeIsolated {
             log.note("connected")
+            isReady = false
             assemblers.removeAll()
             peripheral.discoverServices([heartRateService, batteryService, whoopService, deviceInformationService])
         }
@@ -287,6 +312,7 @@ extension BandManager: CBCentralManagerDelegate {
             status.connection = .disconnected
             status.liveHeartRate = nil
             commandCharacteristic = nil
+            isReady = false
             if band?.identifier == peripheral.identifier {
                 connect(peripheral)
             }
@@ -322,7 +348,8 @@ extension BandManager: CBPeripheralDelegate {
                     commandCharacteristic = characteristic
                 }
             }
-            if service.uuid == whoopService || service.uuid == heartRateService {
+            if service.uuid == whoopService, commandCharacteristic != nil, !isReady {
+                isReady = true
                 didBecomeReady()
             }
         }
@@ -333,6 +360,8 @@ extension BandManager: CBPeripheralDelegate {
             if let error {
                 // "Insufficient authentication" here means the band is not bonded with this iPhone.
                 log.note("subscribe \(characteristic.uuid.uuidString) failed: \(error.localizedDescription)")
+            } else if characteristic.isNotifying {
+                log.note("listening on \(characteristic.uuid.uuidString.prefix(8))")
             }
         }
     }
