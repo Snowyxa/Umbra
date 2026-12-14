@@ -113,6 +113,7 @@ jobs:
             -destination 'generic/platform=iOS' \
             -derivedDataPath build \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            MARKETING_VERSION="0.1.${{ github.run_number }}" CURRENT_PROJECT_VERSION="${{ github.run_number }}" \
             build | tee build.log | grep -E "error:|warning: .*Umbra/|BUILD" || true
           test -d build/Build/Products/Release-iphoneos/Umbra.app
       - name: Show errors
@@ -124,6 +125,8 @@ jobs:
           cp -R build/Build/Products/Release-iphoneos/Umbra.app Payload/
           zip -qry Umbra.ipa Payload
           ls -lh Umbra.ipa
+      - name: Write AltStore source (lets AltStore show an Update button)
+        run: python3 scripts/altstore_source.py "0.1.${{ github.run_number }}" "${{ github.run_number }}" Umbra.ipa altstore-source.json
       - uses: actions/upload-artifact@v4
         with:
           name: Umbra-ipa
@@ -134,7 +137,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release delete latest --yes --cleanup-tag || true
-          gh release create latest Umbra.ipa \
+          gh release create latest Umbra.ipa altstore-source.json \
             --prerelease \
             --title "Umbra — latest build" \
-            --notes "Built from ${GITHUB_SHA::7}. Open this page on your iPhone, download Umbra.ipa and open it with AltStore."
+            --notes "Umbra 0.1.${{ github.run_number }}, built from ${GITHUB_SHA::7}. In AltStore add this source once: https://github.com/${GITHUB_REPOSITORY}/releases/download/latest/altstore-source.json"

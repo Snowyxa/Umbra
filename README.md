@@ -6,11 +6,16 @@ An iPhone app for the WHOOP 5.0 band. Private, on your phone, no subscription.
 
 > Personal project. Not made by WHOOP. Not medical advice.
 
-## Install
+## Install (once)
 
-1. Push to `main`. GitHub builds the app (about 10 minutes).
-2. On your iPhone open **Releases → latest** in this repo.
-3. Download **Umbra.ipa** and open it with **AltStore**.
+1. In **AltStore** on your iPhone, open **Sources** → **+**.
+2. Paste: `https://github.com/Snowyxa/Umbra/releases/download/latest/altstore-source.json`
+3. Open the Umbra source and tap **Get**.
+
+## Update
+
+Push to `main`. About 10 minutes later AltStore shows **Update** next to Umbra
+(**My Apps**, pull down to refresh). AltServer needs to be running on your PC.
 
 ## What's where
 
