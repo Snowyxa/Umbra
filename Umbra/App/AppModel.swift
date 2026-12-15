@@ -175,6 +175,34 @@ final class AppModel {
         )
     }
 
+    /// Hours of sleep needed tonight (baseline, plus extra for a hard day).
+    var sleepNeedTonight: Double {
+        SleepPlanner.sleepNeed(.init(
+            baselineHours: settings.baselineSleepHours,
+            dayStrain: summary(for: today)?.dayStrain ?? 0,
+            typicalStrain: 10
+        ))
+    }
+
+    var sleepPlan: SleepPlanState {
+        SleepPlanState.make(
+            wakeAt: nextAlarm,
+            needHours: sleepNeedTonight,
+            goal: settings.sleepGoal,
+            alarmIsOn: settings.alarmIsOn,
+            timeZone: calendar.timeZone,
+            uses24Hour: Self.uses24HourClock
+        )
+    }
+
+    /// Changes the alarm time and saves it to the band.
+    func setAlarm(hour: Int, minute: Int) {
+        settings.alarmHour = hour
+        settings.alarmMinute = minute
+        settings.alarmIsOn = true
+        applyAlarmToBand()
+    }
+
     /// Saves the alarm and programs it on the band when connected.
     func applyAlarmToBand() {
         guard band.status.connection == .connected else { return }
@@ -189,6 +217,79 @@ final class AppModel {
     static var uses24HourClock: Bool {
         let format = DateFormatter.dateFormat(fromTemplate: "j", options: 0, locale: .current) ?? ""
         return !format.contains("a")
+    }
+
+    // MARK: - Health tab
+
+    var healthState: HealthState {
+        let history = (1...28).compactMap { offset in
+            summary(for: today.adding(days: -offset, calendar: calendar))
+        }
+        let parts = calendar.dateComponents([.hour, .minute], from: Date())
+        return HealthState.make(
+            liveHeartRate: band.status.liveHeartRate,
+            today: summary(for: today),
+            history: history,
+            // Demo days count as a fully calibrated month; real nights count from the band.
+            nightsRecorded: settings.showDemoData ? 28 : trackedDays.count,
+            minuteNow: (parts.hour ?? 0) * 60 + (parts.minute ?? 0),
+            uses24Hour: Self.uses24HourClock
+        )
+    }
+
+    // MARK: - Companion tab
+
+    struct ChatMessage: Identifiable, Equatable {
+        let id = UUID()
+        let fromUser: Bool
+        let text: String
+    }
+
+    private(set) var chat: [ChatMessage] = []
+
+    func startChatIfNeeded() {
+        guard chat.isEmpty else { return }
+        chat.append(ChatMessage(fromUser: false, text: CompanionReply.greeting(name: profile.name)))
+    }
+
+    /// Reads a request, carries it out, and answers.
+    func ask(_ text: String) {
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return }
+        startChatIfNeeded()
+        chat.append(ChatMessage(fromUser: true, text: trimmed))
+
+        let intent = CompanionIntent.parse(trimmed)
+        var alarmText: String?
+        switch intent {
+        case .setAlarm(let hour, let minute):
+            setAlarm(hour: hour, minute: minute)
+            alarmText = sleepPlan.wakeTime
+        case .alarm(let on):
+            settings.alarmIsOn = on
+            applyAlarmToBand()
+        case .setGoal(let goal):
+            settings.sleepGoal = goal
+        default:
+            break
+        }
+        chat.append(ChatMessage(fromUser: false, text: CompanionReply.reply(to: intent, context: companionContext, alarmText: alarmText)))
+    }
+
+    private var companionContext: CompanionContext {
+        let state = DashboardState.make(from: summary(for: today), locale: .current)
+        let plan = sleepPlan
+        return CompanionContext(
+            name: profile.name,
+            recovery: state.rings.first { $0.title == "RECOVERY" }?.value ?? Format.missing,
+            sleepLine: state.sleepLine,
+            strain: state.rings.first { $0.title == "STRAIN" }?.value ?? Format.missing,
+            hrv: state.stats.first { $0.title == "HRV" }?.value ?? Format.missing,
+            bedtime: plan.bedtime,
+            alarm: plan.wakeTime,
+            alarmIsOn: settings.alarmIsOn,
+            isDemo: state.isDemo
+        )
     }
 
     // MARK: - Saving

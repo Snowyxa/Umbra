@@ -7,9 +7,10 @@ struct HomeView: View {
     @State private var sheet: Sheet?
     @State private var showProfile = false
     @State private var showBand = false
+    @State private var showPlanner = false
 
     enum Sheet: String, Identifiable {
-        case calendar, alarm
+        case calendar
         var id: String { rawValue }
     }
 
@@ -66,7 +67,7 @@ struct HomeView: View {
 
                 if model.navigator.isShowingToday {
                     SleepCardView(card: model.sleepCard, goal: model.settings.sleepGoal) {
-                        sheet = .alarm
+                        showPlanner = true
                     }
                 }
 
@@ -103,7 +104,6 @@ struct HomeView: View {
         .sheet(item: $sheet) { sheet in
             switch sheet {
             case .calendar: CalendarSheet()
-            case .alarm: AlarmSheet()
             }
         }
         .toolbar(.hidden, for: .navigationBar)
@@ -112,6 +112,9 @@ struct HomeView: View {
         }
         .fullScreenCover(isPresented: $showBand) {
             BandView()
+        }
+        .fullScreenCover(isPresented: $showPlanner) {
+            SleepPlannerView()
         }
         }
     }

@@ -18,6 +18,10 @@ public struct DaySummary: Equatable, Sendable, Codable {
     public var steps: Int?
     public var calories: Double?
     public var vo2Max: Double?
+    /// Blood oxygen during sleep, %.
+    public var bloodOxygen: Double?
+    /// Average skin temperature during sleep, °C.
+    public var skinTemperature: Double?
     public var stress: [StressPoint]
     public var activities: [ActivitySummary]
     /// True when this day was made up by the demo generator, not measured.
@@ -36,6 +40,8 @@ public struct DaySummary: Equatable, Sendable, Codable {
         steps: Int? = nil,
         calories: Double? = nil,
         vo2Max: Double? = nil,
+        bloodOxygen: Double? = nil,
+        skinTemperature: Double? = nil,
         stress: [StressPoint] = [],
         activities: [ActivitySummary] = [],
         isDemo: Bool = false
@@ -52,6 +58,8 @@ public struct DaySummary: Equatable, Sendable, Codable {
         self.steps = steps
         self.calories = calories
         self.vo2Max = vo2Max
+        self.bloodOxygen = bloodOxygen
+        self.skinTemperature = skinTemperature
         self.stress = stress
         self.activities = activities
         self.isDemo = isDemo

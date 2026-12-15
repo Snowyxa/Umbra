@@ -108,10 +108,12 @@ private struct DayCell: View {
     }
 }
 
-/// Profile: a full page you open from the top-left button and leave with the back arrow.
-/// Plain rows, no boxes. Tap a value and a small wheel picker slides up, like Apple Health.
+/// Profile: a full page you open from the top-left button.
+/// Big logo on top, your streaks, then plain rows. Tap a value and a small wheel slides up.
 struct ProfileView: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.dismiss) private var dismiss
+    @State private var appeared = false
 
     var body: some View {
         @Bindable var model = model
@@ -124,71 +126,117 @@ struct ProfileView: View {
             set: { model.profile.weightKg = Double($0) }
         )
 
-        ScrollView {
-            VStack(spacing: 32) {
-                VStack(spacing: 16) {
-                    Image("LogoMark")
-                        .resizable()
-                        .scaledToFit()
-                        .frame(width: 72, height: 72)
-                    Image("Wordmark")
-                        .resizable()
-                        .scaledToFit()
-                        .frame(width: 150)
-                }
-                .padding(.top, 12)
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel("Umbra")
-
-                HStack(spacing: 0) {
-                    StreakNumber(value: model.currentStreak, label: "CURRENT STREAK")
-                    Rectangle().fill(Theme.hairline).frame(width: 0.5, height: 40)
-                    StreakNumber(value: model.longestStreak, label: "LONGEST")
-                }
-
-                VStack(alignment: .leading, spacing: 0) {
-                    Text("YOU").umbraLabelStyle().padding(.bottom, 6)
-                    ProfileRow(title: "Name") {
-                        TextField("Your name", text: $model.profile.name)
-                            .multilineTextAlignment(.trailing)
-                            .foregroundStyle(Theme.paper)
+        VStack(spacing: 0) {
+            ZStack {
+                Text("PROFILE")
+                    .font(.umbraWide(14))
+                    .tracking(1.6)
+                    .foregroundStyle(Theme.paper)
+                HStack {
+                    Button { dismiss() } label: {
+                        Image(systemName: "chevron.left")
+                            .font(.system(size: 20, weight: .medium))
+                            .foregroundStyle(Theme.violet)
+                            .frame(width: 44, height: 44)
                     }
-                    RowDivider()
-                    WheelRow(title: "Born in", selection: $model.profile.birthYear, options: Array(1940...2015)) { String($0) }
-                    RowDivider()
-                    WheelRow(title: "Sex", selection: $model.profile.sex, options: Sex.allCases) { $0 == .male ? "Male" : "Female" }
-                    RowDivider()
-                    WheelRow(title: "Height", selection: height, options: Array(140...220)) { "\($0) cm" }
-                    RowDivider()
-                    WheelRow(title: "Weight", selection: weight, options: Array(40...150)) { "\($0) kg" }
-                    RowDivider()
-                    ProfileRow(title: "Max heart rate") {
-                        Text("\(Int(model.profile.maxHeartRate(on: Date(), calendar: model.calendar))) bpm")
-                            .foregroundStyle(Theme.mist)
-                    }
-                }
-
-                VStack(alignment: .leading, spacing: 0) {
-                    Text("DATA").umbraLabelStyle().padding(.bottom, 6)
-                    ProfileRow(title: "Show demo data") {
-                        Toggle("", isOn: $model.settings.showDemoData).labelsHidden()
-                    }
-                    Text("Demo days fill the screens until Umbra has recorded your own data.")
-                        .font(.caption)
-                        .foregroundStyle(Theme.mist)
-                        .padding(.top, 4)
+                    .accessibilityLabel("Back")
+                    .accessibilityIdentifier("closeProfile")
+                    Spacer()
                 }
             }
-            .padding(.horizontal, 24)
-            .padding(.bottom, 32)
+            .padding(.horizontal, 12)
+            .padding(.top, 4)
+
+            ScrollView {
+                VStack(spacing: 40) {
+                    VStack(spacing: 22) {
+                        Image("LogoMark")
+                            .resizable()
+                            .scaledToFit()
+                            .frame(width: 118, height: 118)
+                            .scaleEffect(appeared ? 1 : 0.85)
+                        Image("Wordmark")
+                            .resizable()
+                            .scaledToFit()
+                            .frame(width: 220)
+                    }
+                    .padding(.top, 28)
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel("Umbra")
+
+                    HStack(spacing: 0) {
+                        StreakNumber(value: model.currentStreak, label: "CURRENT STREAK")
+                        Rectangle().fill(Theme.hairline).frame(width: 1, height: 44)
+                        StreakNumber(value: model.longestStreak, label: "LONGEST STREAK")
+                    }
+
+                    ProfileSection(title: "ABOUT YOU") {
+                        ProfileRow(title: "Name") {
+                            TextField("Your name", text: $model.profile.name)
+                                .multilineTextAlignment(.trailing)
+                                .foregroundStyle(Theme.mist)
+                                .font(.umbraWide(15, .medium))
+                        }
+                        RowDivider()
+                        WheelRow(title: "Born in", selection: $model.profile.birthYear, options: Array(1940...2015)) { String($0) }
+                        RowDivider()
+                        WheelRow(title: "Sex", selection: $model.profile.sex, options: Sex.allCases) { $0 == .male ? "Male" : "Female" }
+                    }
+
+                    ProfileSection(title: "YOUR BODY") {
+                        WheelRow(title: "Height", selection: height, options: Array(140...220)) { "\($0) cm" }
+                        RowDivider()
+                        WheelRow(title: "Weight", selection: weight, options: Array(40...150)) { "\($0) kg" }
+                        RowDivider()
+                        ProfileRow(title: "Max heart rate") {
+                            Text("\(Int(model.profile.maxHeartRate(on: Date(), calendar: model.calendar))) bpm")
+                                .font(.umbraWide(15, .medium))
+                                .foregroundStyle(Theme.mist)
+                        }
+                    }
+
+                    ProfileSection(title: "DATA") {
+                        ProfileRow(title: "Show demo data") {
+                            Toggle("", isOn: $model.settings.showDemoData)
+                                .labelsHidden()
+                                .tint(Theme.violet)
+                        }
+                        Text("Demo days fill the screens until Umbra has recorded your own data.")
+                            .font(.footnote)
+                            .foregroundStyle(Theme.mist)
+                            .padding(.bottom, 6)
+                    }
+                }
+                .padding(.horizontal, 24)
+                .padding(.bottom, 40)
+                .opacity(appeared ? 1 : 0)
+                .offset(y: appeared ? 0 : 14)
+            }
+            .scrollIndicators(.hidden)
         }
-        .scrollIndicators(.hidden)
         .background(Theme.ink.ignoresSafeArea())
-        .navigationTitle("Profile")
-        .navigationBarTitleDisplayMode(.inline)
-        .toolbarBackground(Theme.ink, for: .navigationBar)
-        .toolbar(.visible, for: .navigationBar)
+        .toolbar(.hidden, for: .navigationBar)
+        .onAppear {
+            withAnimation(.spring(response: 0.55, dampingFraction: 0.85)) { appeared = true }
+        }
         .accessibilityIdentifier("profilePage")
+    }
+}
+
+/// A small heading with its rows underneath. No boxes.
+private struct ProfileSection<Content: View>: View {
+    let title: String
+    @ViewBuilder let content: () -> Content
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text(title)
+                .font(.umbraWide(12))
+                .tracking(1.6)
+                .foregroundStyle(Theme.mist)
+                .padding(.bottom, 4)
+            content()
+        }
     }
 }
 
@@ -203,10 +251,13 @@ private struct StreakNumber: View {
                     .font(.system(size: 13))
                     .foregroundStyle(value > 0 ? Theme.violet : Theme.mist)
                 Text("\(value)")
-                    .font(.umbraNumber(26))
+                    .font(.umbraNumber(32))
                     .foregroundStyle(Theme.paper)
             }
-            Text(label).umbraLabelStyle()
+            Text(label)
+                .font(.umbraWide(11))
+                .tracking(1.4)
+                .foregroundStyle(Theme.mist)
         }
         .frame(maxWidth: .infinity)
     }
@@ -218,12 +269,13 @@ struct ProfileRow<Trailing: View>: View {
 
     var body: some View {
         HStack {
-            Text(title).foregroundStyle(Theme.paper)
+            Text(title)
+                .font(.umbraWide(15, .semibold))
+                .foregroundStyle(Theme.paper)
             Spacer(minLength: 16)
             trailing()
         }
-        .font(.system(size: 16))
-        .padding(.vertical, 14)
+        .padding(.vertical, 16)
     }
 }
 
@@ -238,15 +290,18 @@ private struct WheelRow<Value: Hashable>: View {
     var body: some View {
         Button { isPicking = true } label: {
             HStack {
-                Text(title).foregroundStyle(Theme.paper)
+                Text(title)
+                    .font(.umbraWide(15, .semibold))
+                    .foregroundStyle(Theme.paper)
                 Spacer(minLength: 16)
-                Text(label(selection)).foregroundStyle(Theme.mist)
+                Text(label(selection))
+                    .font(.umbraWide(15, .medium))
+                    .foregroundStyle(Theme.mist)
                 Image(systemName: "chevron.right")
                     .font(.system(size: 11, weight: .semibold))
                     .foregroundStyle(Theme.mist.opacity(0.6))
             }
-            .font(.system(size: 16))
-            .padding(.vertical, 14)
+            .padding(.vertical, 16)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -302,70 +357,5 @@ struct WheelPickerSheet<Value: Hashable>: View {
 struct RowDivider: View {
     var body: some View {
         Rectangle().fill(Theme.hairline).frame(height: 0.5)
-    }
-}
-
-/// Alarm settings. The alarm is stored on the band, so it vibrates even if the phone is off.
-struct AlarmSheet: View {
-    @Environment(AppModel.self) private var model
-    @Environment(\.dismiss) private var dismiss
-
-    /// Reads and writes the saved alarm hour and minute directly, so the picker always shows the saved time.
-    private var wakeTime: Binding<Date> {
-        Binding(
-            get: {
-                model.calendar.date(bySettingHour: model.settings.alarmHour, minute: model.settings.alarmMinute, second: 0, of: Date()) ?? Date()
-            },
-            set: { newValue in
-                let parts = model.calendar.dateComponents([.hour, .minute], from: newValue)
-                model.settings.alarmHour = parts.hour ?? 7
-                model.settings.alarmMinute = parts.minute ?? 0
-            }
-        )
-    }
-
-    var body: some View {
-        @Bindable var model = model
-
-        NavigationStack {
-            Form {
-                Section {
-                    Toggle("Alarm", isOn: $model.settings.alarmIsOn)
-                    DatePicker("Wake at", selection: wakeTime, displayedComponents: .hourAndMinute)
-                        .disabled(!model.settings.alarmIsOn)
-                } footer: {
-                    Text("Exact-time alarm. Smart wake windows come in a later iteration.")
-                }
-                .listRowBackground(Theme.card)
-
-                Section {
-                    Picker("Sleep goal", selection: $model.settings.sleepGoal) {
-                        ForEach(SleepGoal.allCases, id: \.self) { goal in
-                            Text(goal.title).tag(goal)
-                        }
-                    }
-                    .pickerStyle(.segmented)
-                } header: {
-                    Text("Sleep goal")
-                } footer: {
-                    Text("Peak = 100% of your sleep need, Perform = 85%, Get by = 70%.")
-                }
-                .listRowBackground(Theme.card)
-            }
-            .scrollContentBackground(.hidden)
-            .background(Theme.ink)
-            .navigationTitle("Alarm")
-            .accessibilityIdentifier("alarmSheet")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Save") {
-                        model.applyAlarmToBand()
-                        dismiss()
-                    }
-                }
-            }
-        }
-        .presentationDetents([.medium])
     }
 }

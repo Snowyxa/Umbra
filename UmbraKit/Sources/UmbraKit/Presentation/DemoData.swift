@@ -45,6 +45,8 @@ public enum DemoData {
             steps: Int(random.double(in: 4000...14000)),
             calories: random.double(in: 2000...3200).rounded(),
             vo2Max: random.double(in: 50...56).rounded(),
+            bloodOxygen: (random.double(in: 95.5...98.5) * 10).rounded() / 10,
+            skinTemperature: (random.double(in: 33.7...34.2) * 100).rounded() / 100,
             stress: stress,
             activities: activities,
             isDemo: true

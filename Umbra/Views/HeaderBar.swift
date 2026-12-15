@@ -44,7 +44,7 @@ struct HeaderBar: View {
                 Button(action: onBand) {
                     BandBatteryIcon(indicator: battery, isConnected: isConnected)
                 }
-                .accessibilityLabel("Band, battery \(battery.label)")
+                .accessibilityLabel(isConnected ? "Band connected, battery \(battery.label)" : "Band not connected")
                 .accessibilityIdentifier("bandButton")
             }
 
@@ -84,7 +84,8 @@ struct HeaderBar: View {
     }
 }
 
-/// A small drawing of the band with its battery level inside, plus the percentage.
+/// Battery percentage, then a small band drawing with a status dot like WHOOP's:
+/// green when the band is connected, red when it isn't.
 struct BandBatteryIcon: View {
     let indicator: BatteryIndicator
     let isConnected: Bool
@@ -98,7 +99,11 @@ struct BandBatteryIcon: View {
     }
 
     var body: some View {
-        HStack(spacing: 6) {
+        HStack(spacing: 8) {
+            Text(isConnected ? indicator.label : "--%")
+                .font(.system(size: 14, weight: .semibold).monospacedDigit())
+                .foregroundStyle(isConnected ? Theme.paper : Theme.mist)
+
             ZStack {
                 // Strap
                 Capsule()
@@ -117,22 +122,26 @@ struct BandBatteryIcon: View {
                     Spacer(minLength: 0)
                     RoundedRectangle(cornerRadius: 1.5)
                         .fill(fillColor)
-                        .frame(width: 9, height: max(1.5, 13 * indicator.fill))
+                        .frame(width: 9, height: isConnected ? max(1.5, 13 * indicator.fill) : 0)
                 }
                 .frame(width: 9, height: 13)
             }
             .overlay(alignment: .topTrailing) {
-                if indicator.isCharging {
+                Circle()
+                    .fill(isConnected ? Theme.connected : Theme.crimson)
+                    .frame(width: 8, height: 8)
+                    .overlay(Circle().stroke(Theme.ink, lineWidth: 1.5))
+                    .offset(x: 5, y: -1)
+                    .accessibilityIdentifier(isConnected ? "dot-connected" : "dot-disconnected")
+            }
+            .overlay(alignment: .bottomTrailing) {
+                if indicator.isCharging && isConnected {
                     Image(systemName: "bolt.fill")
                         .font(.system(size: 8))
                         .foregroundStyle(Theme.amber)
-                        .offset(x: 6, y: -2)
+                        .offset(x: 6, y: 2)
                 }
             }
-
-            Text(indicator.label)
-                .font(.system(size: 13, weight: .semibold).monospacedDigit())
-                .foregroundStyle(isConnected ? Theme.paper : Theme.mist)
         }
     }
 }

@@ -1,0 +1,337 @@
+import SwiftUI
+import UmbraKit
+
+/// The Health tab: heart rate, how far calibration is, the Health Monitor and the Stress Monitor.
+struct HealthView: View {
+    @Environment(AppModel.self) private var model
+    @State private var showMonitor = false
+
+    var body: some View {
+        let state = model.healthState
+
+        NavigationStack {
+            ScrollView {
+                VStack(spacing: Theme.spacing) {
+                    Text("HEALTH")
+                        .font(.umbraWide(14))
+                        .tracking(1.6)
+                        .foregroundStyle(Theme.paper)
+                        .padding(.top, 14)
+                        .padding(.bottom, 6)
+
+                    HeartRateCard(state: state)
+
+                    if !state.umbraAge.isDone {
+                        CalibrationCard(calibration: state.umbraAge)
+                    }
+
+                    Button { showMonitor = true } label: {
+                        HealthMonitorCard(state: state)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("healthMonitorCard")
+
+                    StressMonitorCard(stress: state.stress)
+
+                    if state.isDemo {
+                        Text("DEMO DATA")
+                            .umbraLabelStyle()
+                            .padding(.horizontal, 12)
+                            .padding(.vertical, 6)
+                            .overlay(Capsule().stroke(Theme.hairline, lineWidth: 0.5))
+                    }
+
+                    Text("Umbra · not medical advice")
+                        .font(.caption2)
+                        .foregroundStyle(Theme.mist.opacity(0.6))
+                        .padding(.top, 4)
+                }
+                .padding(.horizontal, 20)
+                .padding(.bottom, 24)
+            }
+            .scrollIndicators(.hidden)
+            .background(Theme.ink.ignoresSafeArea())
+            .toolbar(.hidden, for: .navigationBar)
+            .navigationDestination(isPresented: $showMonitor) {
+                HealthMonitorDetail()
+            }
+        }
+        .accessibilityIdentifier("healthPage")
+    }
+}
+
+private struct HeartRateCard: View {
+    let state: HealthState
+
+    var body: some View {
+        HStack(alignment: .center) {
+            VStack(alignment: .leading, spacing: 6) {
+                Text("HEART RATE")
+                    .font(.umbraWide(12))
+                    .tracking(1.6)
+                    .foregroundStyle(Theme.paper)
+                HStack(alignment: .firstTextBaseline, spacing: 6) {
+                    Text(state.heartRate)
+                        .font(.umbraNumber(52))
+                        .foregroundStyle(Theme.paper)
+                        .contentTransition(.numericText())
+                    Text("BPM")
+                        .font(.umbraWide(13))
+                        .foregroundStyle(Theme.mist)
+                }
+                Text(state.isLive ? "Live from your band" : "Connect your band to see it live")
+                    .font(.footnote)
+                    .foregroundStyle(Theme.mist)
+            }
+            Spacer()
+            Image(systemName: "heart.fill")
+                .font(.system(size: 40))
+                .foregroundStyle(state.isLive ? Theme.violet : Theme.hairline)
+                .symbolEffect(.pulse, isActive: state.isLive)
+        }
+        .umbraCard()
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("heartRateCard")
+    }
+}
+
+/// "16 more days to unlock your Umbra Age", with a progress bar.
+private struct CalibrationCard: View {
+    let calibration: HealthState.Calibration
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Text("UNLOCK UMBRA AGE")
+                .font(.umbraWide(13))
+                .tracking(1.6)
+                .foregroundStyle(Theme.paper)
+            Text("\(calibration.nightsLeft) more \(calibration.nightsLeft == 1 ? "day" : "days") to learn your long-term baseline.")
+                .font(.umbraWide(15, .medium))
+                .foregroundStyle(Theme.paper)
+                .fixedSize(horizontal: false, vertical: true)
+            ProgressBar(fraction: calibration.progress, color: Theme.violet)
+        }
+        .umbraCard()
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("calibrationCard")
+    }
+}
+
+struct ProgressBar: View {
+    let fraction: Double
+    let color: Color
+
+    var body: some View {
+        GeometryReader { proxy in
+            ZStack(alignment: .leading) {
+                Capsule().fill(Theme.hairline)
+                Capsule().fill(color).frame(width: max(6, proxy.size.width * fraction))
+            }
+        }
+        .frame(height: 6)
+    }
+}
+
+private struct HealthMonitorCard: View {
+    let state: HealthState
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 18) {
+            HStack {
+                Text("HEALTH MONITOR")
+                    .font(.umbraWide(13))
+                    .tracking(1.6)
+                    .foregroundStyle(Theme.paper)
+                Spacer()
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 14, weight: .semibold))
+                    .foregroundStyle(Theme.mist)
+            }
+
+            HStack(spacing: 0) {
+                ForEach(Array(state.metrics.enumerated()), id: \.element.id) { index, metric in
+                    if index > 0 {
+                        Rectangle().fill(Theme.hairline).frame(width: 1, height: 64)
+                    }
+                    VStack(spacing: 6) {
+                        Image(systemName: MetricLook.icon(metric.title))
+                            .font(.system(size: 20, weight: .light))
+                            .foregroundStyle(MetricLook.color(metric.status))
+                            .frame(height: 24)
+                        Text(metric.title)
+                            .font(.umbraWide(10))
+                            .tracking(0.8)
+                            .foregroundStyle(Theme.mist)
+                        Text(metric.value)
+                            .font(.umbraNumber(15))
+                            .foregroundStyle(Theme.paper)
+                    }
+                    .frame(maxWidth: .infinity)
+                }
+            }
+
+            if state.monitor.isDone {
+                HStack(spacing: 8) {
+                    Circle().fill(state.metrics.contains(where: { $0.status == .high || $0.status == .low }) ? Theme.amber : Theme.jade)
+                        .frame(width: 8, height: 8)
+                    Text(state.monitorSummary)
+                        .font(.umbraWide(14, .semibold))
+                        .foregroundStyle(Theme.paper)
+                }
+            } else {
+                VStack(alignment: .leading, spacing: 10) {
+                    Text("Wear your band to sleep for \(state.monitor.nightsLeft) more \(state.monitor.nightsLeft == 1 ? "night" : "nights") to unlock.")
+                        .font(.umbraWide(14, .medium))
+                        .foregroundStyle(Theme.mist)
+                    ProgressBar(fraction: state.monitor.progress, color: Theme.violet)
+                }
+            }
+        }
+        .umbraCard()
+    }
+}
+
+/// Icons and colours for the five Health Monitor numbers.
+enum MetricLook {
+    static func icon(_ title: String) -> String {
+        switch title {
+        case "RESP": return "lungs"
+        case "SPO₂": return "drop"
+        case "RHR": return "heart"
+        case "HRV": return "waveform.path.ecg"
+        default: return "thermometer.medium"
+        }
+    }
+
+    static func color(_ status: HealthState.MetricStatus) -> Color {
+        switch status {
+        case .calibrating: return Theme.mist
+        case .inRange: return Theme.paper
+        case .high, .low: return Theme.amber
+        }
+    }
+
+    static func word(_ status: HealthState.MetricStatus) -> String {
+        switch status {
+        case .calibrating: return "Calibrating"
+        case .inRange: return "Within range"
+        case .high: return "Higher than usual"
+        case .low: return "Lower than usual"
+        }
+    }
+}
+
+private struct StressMonitorCard: View {
+    let stress: HealthState.Stress
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            Text("STRESS MONITOR")
+                .font(.umbraWide(13))
+                .tracking(1.6)
+                .foregroundStyle(Theme.paper)
+            HStack(spacing: 14) {
+                Text(stress.value)
+                    .font(.umbraNumber(20))
+                    .foregroundStyle(stress.score.map(Theme.stress) ?? Theme.mist)
+                    .frame(width: 58, height: 48)
+                    .background(Theme.cardRaised, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(stress.level.uppercased())
+                        .font(.umbraWide(14))
+                        .tracking(1.2)
+                        .foregroundStyle(stress.score.map(Theme.stress) ?? Theme.mist)
+                    Text(stress.time)
+                        .font(.umbraNumber(15))
+                        .foregroundStyle(Theme.paper)
+                }
+                Spacer()
+            }
+            Text("0 to 3, from your heart rate and HRV through the day.")
+                .font(.footnote)
+                .foregroundStyle(Theme.mist)
+        }
+        .umbraCard()
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("stressMonitorCard")
+    }
+}
+
+/// The five numbers explained, with your usual range.
+private struct HealthMonitorDetail: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        let state = model.healthState
+        VStack(spacing: 0) {
+            ZStack {
+                Text("HEALTH MONITOR")
+                    .font(.umbraWide(14))
+                    .tracking(1.6)
+                    .foregroundStyle(Theme.paper)
+                HStack {
+                    Button { dismiss() } label: {
+                        Image(systemName: "chevron.left")
+                            .font(.system(size: 20, weight: .medium))
+                            .foregroundStyle(Theme.violet)
+                            .frame(width: 44, height: 44)
+                    }
+                    .accessibilityLabel("Back")
+                    .accessibilityIdentifier("closeMonitor")
+                    Spacer()
+                }
+            }
+            .padding(.horizontal, 12)
+            .padding(.top, 4)
+
+            ScrollView {
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(state.monitor.isDone
+                         ? "Last night compared with your usual range. A number outside it isn't a diagnosis, just worth noticing."
+                         : "Umbra learns what's normal for you over your first \(HealthState.monitorNights) nights.")
+                        .font(.umbraWide(15, .medium))
+                        .foregroundStyle(Theme.mist)
+                        .padding(.top, 24)
+                        .padding(.bottom, 20)
+
+                    ForEach(state.metrics) { metric in
+                        HStack(spacing: 16) {
+                            Image(systemName: MetricLook.icon(metric.title))
+                                .font(.system(size: 22, weight: .light))
+                                .foregroundStyle(MetricLook.color(metric.status))
+                                .frame(width: 30)
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text(metric.name)
+                                    .font(.umbraWide(15, .semibold))
+                                    .foregroundStyle(Theme.paper)
+                                Text(metric.status == .calibrating ? "Calibrating" : metric.range)
+                                    .font(.footnote)
+                                    .foregroundStyle(Theme.mist)
+                            }
+                            Spacer()
+                            VStack(alignment: .trailing, spacing: 4) {
+                                HStack(alignment: .firstTextBaseline, spacing: 3) {
+                                    Text(metric.value).font(.umbraNumber(22)).foregroundStyle(Theme.paper)
+                                    Text(metric.unit).font(.caption).foregroundStyle(Theme.mist)
+                                }
+                                Text(MetricLook.word(metric.status))
+                                    .font(.caption)
+                                    .foregroundStyle(MetricLook.color(metric.status))
+                            }
+                        }
+                        .padding(.vertical, 16)
+                        .accessibilityElement(children: .combine)
+                        .accessibilityIdentifier("metric-\(metric.title)")
+                        RowDivider()
+                    }
+                }
+                .padding(.horizontal, 24)
+                .padding(.bottom, 32)
+            }
+            .scrollIndicators(.hidden)
+        }
+        .background(Theme.ink.ignoresSafeArea())
+        .toolbar(.hidden, for: .navigationBar)
+    }
+}

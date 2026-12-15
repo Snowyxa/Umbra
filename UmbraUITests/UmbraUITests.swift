@@ -42,6 +42,10 @@ final class UmbraUITests: XCTestCase {
         XCTAssertTrue(element("ring-RECOVERY").exists)
         XCTAssertTrue(element("ring-STRAIN").exists)
         XCTAssertTrue(element("demoPill").exists)
+        XCTAssertEqual(element("bandButton").label, "Band not connected", "No band in the simulator: red dot")
+        XCTAssertTrue(element("tab-home").exists)
+        XCTAssertTrue(element("tab-health").exists)
+        XCTAssertTrue(element("tab-companion").exists)
         XCTAssertTrue(element("dayTitleButton").label.hasPrefix("TODAY"))
         screenshot("01-home-top")
 
@@ -77,7 +81,9 @@ final class UmbraUITests: XCTestCase {
     func testProfileOpens() {
         XCTAssertTrue(element("profileButton").waitForExistence(timeout: 10))
         element("profileButton").tap()
-        XCTAssertTrue(app.navigationBars["Profile"].waitForExistence(timeout: 5))
+        XCTAssertTrue(element("closeProfile").waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["PROFILE"].exists)
+        sleep(1)
         screenshot("06-profile")
 
         // Tapping a value slides up a wheel picker.
@@ -90,7 +96,7 @@ final class UmbraUITests: XCTestCase {
         XCTAssertTrue(element("row-Height").label.contains("183"))
 
         // The back arrow returns to the dashboard.
-        app.navigationBars["Profile"].buttons.firstMatch.tap()
+        element("closeProfile").tap()
         XCTAssertTrue(element("dayTitleButton").waitForExistence(timeout: 5))
     }
 
@@ -149,18 +155,81 @@ final class UmbraUITests: XCTestCase {
         screenshot("01b-sync-banner")
     }
 
-    func testAlarmSheetOpensFromSleepCard() {
+    func testSleepPlannerOpensFromSleepCard() {
         let alarm = element("alarmButton")
         XCTAssertTrue(alarm.waitForExistence(timeout: 10))
         let labelBefore = alarm.label
-        XCTAssertTrue(alarm.isHittable, "Alarm button should be on screen")
         alarm.tap()
-        let opened = app.navigationBars["Alarm"].waitForExistence(timeout: 10)
-        screenshot("08-alarm")
-        XCTAssertTrue(opened, "Alarm sheet should open")
-        app.buttons["Save"].tap()
-        // Saving without changes must keep the same alarm time.
+        XCTAssertTrue(element("closePlanner").waitForExistence(timeout: 10), "Sleep planner should open")
+        XCTAssertTrue(app.staticTexts["SLEEP PLANNER"].exists)
+        XCTAssertTrue(element("plannedBedtime").exists)
+        XCTAssertTrue(element("alarmToggle").exists)
+        screenshot("08-sleep-planner")
+
+        // The goal button steps through Peak → Perform → Get by and back.
+        let goal = element("goalButton")
+        let firstGoal = goal.label
+        goal.tap()
+        XCTAssertNotEqual(goal.label, firstGoal)
+        goal.tap()
+        goal.tap()
+        XCTAssertEqual(goal.label, firstGoal)
+
+        // The wake time card slides up a time wheel.
+        element("wakeTimeCard").tap()
+        XCTAssertTrue(element("wakeTimeDone").waitForExistence(timeout: 5))
+        screenshot("08b-wake-time")
+        element("wakeTimeDone").tap()
+
+        element("closePlanner").tap()
+        // Looking without changing keeps the same alarm.
         XCTAssertTrue(alarm.waitForExistence(timeout: 5))
         XCTAssertEqual(alarm.label, labelBefore)
+    }
+
+    func testHealthTab() {
+        XCTAssertTrue(element("tab-health").waitForExistence(timeout: 10))
+        element("tab-health").tap()
+        XCTAssertTrue(element("heartRateCard").waitForExistence(timeout: 5))
+        XCTAssertTrue(element("healthMonitorCard").exists)
+        XCTAssertTrue(element("stressMonitorCard").exists)
+        sleep(1)
+        screenshot("09-health")
+
+        element("healthMonitorCard").tap()
+        XCTAssertTrue(element("metric-RESP").waitForExistence(timeout: 5))
+        XCTAssertTrue(element("metric-TEMP").exists)
+        screenshot("09b-health-monitor")
+        element("closeMonitor").tap()
+        XCTAssertTrue(element("healthMonitorCard").waitForExistence(timeout: 5))
+
+        element("tab-home").tap()
+        XCTAssertTrue(element("dayTitleButton").waitForExistence(timeout: 5))
+    }
+
+    func testCompanionSetsTheAlarm() {
+        XCTAssertTrue(element("tab-companion").waitForExistence(timeout: 10))
+        element("tab-companion").tap()
+        XCTAssertTrue(element("companionInput").waitForExistence(timeout: 5))
+        XCTAssertTrue(element("bubble-companion").exists, "Starts with a greeting")
+
+        element("chip-Set my alarm to 7:30").tap()
+        let done = app.staticTexts.containing(NSPredicate(format: "label CONTAINS 'alarm is set for'")).firstMatch
+        XCTAssertTrue(done.waitForExistence(timeout: 5))
+
+        let input = element("companionInput")
+        input.tap()
+        input.typeText("How did I sleep?")
+        element("companionSend").tap()
+        let answer = app.staticTexts.containing(NSPredicate(format: "label BEGINSWITH 'You slept'")).firstMatch
+        XCTAssertTrue(answer.waitForExistence(timeout: 5))
+        sleep(1)
+        screenshot("10-companion")
+
+        // The alarm really changed: the Home card shows it.
+        element("tab-home").tap()
+        let alarm = element("alarmButton")
+        XCTAssertTrue(alarm.waitForExistence(timeout: 5))
+        XCTAssertTrue(alarm.label.contains("7:30"), alarm.label)
     }
 }

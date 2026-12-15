@@ -9,7 +9,7 @@ struct UmbraApp: App {
     var body: some Scene {
         WindowGroup {
             ZStack {
-                HomeView()
+                RootView()
                 if showSplash {
                     SplashView {
                         withAnimation(.easeInOut(duration: 0.5)) { showSplash = false }

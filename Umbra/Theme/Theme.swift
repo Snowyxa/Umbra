@@ -14,6 +14,8 @@ enum Theme {
     static let violet = Color(hex: 0x8B6CF0)
 
     static let jade = Color(hex: 0x5FB49C)
+    /// Bright green for "band connected" dots, like WHOOP's.
+    static let connected = Color(hex: 0x3DDC84)
     static let amber = Color(hex: 0xE2B04A)
     static let orange = Color(hex: 0xE8893A)
     static let crimson = Color(hex: 0xD64B5A)
