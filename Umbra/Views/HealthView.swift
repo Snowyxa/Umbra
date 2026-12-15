@@ -70,7 +70,7 @@ private struct HeartRateCard: View {
                     .tracking(1.6)
                     .foregroundStyle(Theme.paper)
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
-                    Text(state.heartRate)
+                    Text(state.isLive ? state.heartRate : "--")
                         .font(.umbraNumber(52))
                         .foregroundStyle(Theme.paper)
                         .contentTransition(.numericText())

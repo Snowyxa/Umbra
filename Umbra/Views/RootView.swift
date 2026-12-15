@@ -11,7 +11,7 @@ struct RootView: View {
         func icon(selected: Bool) -> String {
             switch self {
             case .home: return selected ? "house.fill" : "house"
-            case .health: return selected ? "heart.text.square.fill" : "heart.text.square"
+            case .health: return selected ? "heart.fill" : "heart"
             case .companion: return "sparkles"
             }
         }
