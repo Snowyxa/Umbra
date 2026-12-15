@@ -95,7 +95,6 @@ struct CompanionView: View {
         }
         .background(Theme.ink.ignoresSafeArea())
         .onAppear { model.startChatIfNeeded() }
-        .accessibilityIdentifier("companionPage")
     }
 
     private func send(_ text: String) {

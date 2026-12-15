@@ -56,7 +56,6 @@ struct HealthView: View {
                 HealthMonitorDetail()
             }
         }
-        .accessibilityIdentifier("healthPage")
     }
 }
 

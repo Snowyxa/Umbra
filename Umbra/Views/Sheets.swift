@@ -219,7 +219,6 @@ struct ProfileView: View {
         .onAppear {
             withAnimation(.spring(response: 0.55, dampingFraction: 0.85)) { appeared = true }
         }
-        .accessibilityIdentifier("profilePage")
     }
 }
 
