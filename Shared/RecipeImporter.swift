@@ -65,7 +65,7 @@ struct RecipeImporter: Sendable {
 
     // MARK: Reading the post
 
-    private struct Source {
+    fileprivate struct Source {
         var caption = ""
         var draft: RecipeDraft?
         var creatorName = ""
@@ -80,15 +80,15 @@ struct RecipeImporter: Sendable {
             guard let embed = link.embedURL else { throw ImportError.unreadable }
             let post = InstagramEmbedExtractor.extract(try await text(at: embed))
             guard !post.caption.isEmpty || post.imageURL != nil else { throw ImportError.unreadable }
-            return Source(post)
+            return Source.from(post)
         case .tiktok:
             guard let oEmbed = link.oEmbedURL else { throw ImportError.unreadable }
             let data = try await data(at: oEmbed)
             guard let post = TikTokOEmbed.post(from: data) else { throw ImportError.unreadable }
-            return Source(post)
+            return Source.from(post)
         case .youtube:
             let post = YouTubeExtractor.extract(try await text(at: link.url), videoID: link.id)
-            return Source(post)
+            return Source.from(post)
         default:
             let html = try await text(at: link.url)
             if let found = JSONLDRecipeExtractor.extract(html) {
@@ -101,7 +101,7 @@ struct RecipeImporter: Sendable {
                 return source
             }
             let post = OpenGraph.post(from: html, pageURL: link.url)
-            return Source(post)
+            return Source.from(post)
         }
     }
 
@@ -135,12 +135,13 @@ struct RecipeImporter: Sendable {
 }
 
 private extension RecipeImporter.Source {
-    init(_ post: SocialPost) {
-        self.init()
-        caption = post.caption
-        creatorName = post.creatorName
-        creatorHandle = post.username
-        imageURL = post.imageURL
-        avatarURL = post.avatarURL
+    static func from(_ post: SocialPost) -> Self {
+        var source = Self()
+        source.caption = post.caption
+        source.creatorName = post.creatorName
+        source.creatorHandle = post.username
+        source.imageURL = post.imageURL
+        source.avatarURL = post.avatarURL
+        return source
     }
 }
