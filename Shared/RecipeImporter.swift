@@ -37,11 +37,10 @@ struct RecipeImporter: Sendable {
         let source = try await fetch(link)
         let caption = source.caption.trimmingCharacters(in: .whitespacesAndNewlines)
 
+        // The built-in parser is instant, so the recipe is saved straight away.
+        // The app can improve it afterwards with on-device AI (KitchenModel.improveRecipes).
         var draft = source.draft
-        if draft == nil || draft?.isEmpty == true {
-            if let refine, !caption.isEmpty { draft = await refine(caption) }
-            if draft == nil || draft?.isEmpty == true { draft = CaptionParser.parse(caption) }
-        }
+        if draft == nil || draft?.isEmpty == true { draft = CaptionParser.parse(caption) }
         guard let draft, !draft.isEmpty || !caption.isEmpty else { throw ImportError.noRecipe }
 
         async let photo = download(source.imageURL)

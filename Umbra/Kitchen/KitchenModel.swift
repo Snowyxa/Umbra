@@ -11,6 +11,7 @@ final class KitchenModel {
     private(set) var meals: [MealEntry] = []
     var importing = false
     var importError: String?
+    @ObservationIgnored private var improving = false
 
     @ObservationIgnored let file: RecipeFile
     @ObservationIgnored private let calendar: Calendar
@@ -47,10 +48,12 @@ final class KitchenModel {
         importing = true
         importError = nil
         defer { importing = false }
-        let importer = RecipeImporter(file: file, refine: RecipeAI.refiner)
+        let importer = RecipeImporter(file: file)
         do {
             let recipe = try await importer.importRecipe(from: text)
             reload()
+            // Shown right away; the AI tidies it up in the background.
+            Task { await improveRecipes() }
             return recipe
         } catch {
             importError = error.localizedDescription
@@ -77,13 +80,23 @@ final class KitchenModel {
         update(changed)
     }
 
-    /// Recipes saved without ingredients (an older parser, or the AI wasn't ready yet) get one more try.
-    func fixEmptyRecipes() async {
-        let tried = Set(UserDefaults.standard.stringArray(forKey: "umbra.kitchen.reread") ?? [])
-        let empty = recipes.filter { $0.allIngredients.isEmpty && !$0.caption.isEmpty && !tried.contains($0.id.uuidString) }
-        guard !empty.isEmpty else { return }
-        UserDefaults.standard.set(Array(tried.union(empty.map(\.id.uuidString))), forKey: "umbra.kitchen.reread")
-        for recipe in empty { await reread(recipe) }
+    /// New recipes are saved instantly with the built-in parser. When the on-device AI is there,
+    /// it reads each one once more in the background. Without AI, only empty recipes get a second try.
+    func improveRecipes() async {
+        guard !improving else { return }
+        improving = true
+        defer { improving = false }
+        let key = "umbra.kitchen.reread"
+        let hasAI = RecipeAI.refiner != nil
+        var done = Set(UserDefaults.standard.stringArray(forKey: key) ?? [])
+        let waiting = recipes.filter { recipe in
+            !recipe.caption.isEmpty && !done.contains(recipe.id.uuidString) && (hasAI || recipe.allIngredients.isEmpty)
+        }
+        for recipe in waiting {
+            await reread(recipe)
+            done.insert(recipe.id.uuidString)
+            UserDefaults.standard.set(Array(done), forKey: key)
+        }
     }
 
     // MARK: Changing

@@ -59,28 +59,50 @@ final class CompanionAI {
         session = nil
     }
 
-    func respond(to text: String, instructions: String) async throws -> String {
+    /// Loads the model before the first question, so the first answer comes faster.
+    func prewarm(instructions: String) {
         #if canImport(FoundationModels)
         if #available(iOS 26.0, *) {
-            let current: LanguageModelSession
-            if let existing = session as? LanguageModelSession {
-                current = existing
-            } else {
-                current = LanguageModelSession(tools: tools(), instructions: instructions)
-                session = current
-            }
+            currentSession(instructions: instructions).prewarm()
+        }
+        #endif
+    }
+
+    /// Answers, calling `partial` with the text so far while it's being written.
+    func respond(to text: String, instructions: String, partial: @MainActor (String) -> Void) async throws -> String {
+        #if canImport(FoundationModels)
+        if #available(iOS 26.0, *) {
             do {
-                return try await current.respond(to: text).content
+                return try await stream(text, in: currentSession(instructions: instructions), partial: partial)
             } catch LanguageModelSession.GenerationError.exceededContextWindowSize {
                 // Long chat: start fresh and try once more.
-                let fresh = LanguageModelSession(tools: tools(), instructions: instructions)
-                session = fresh
-                return try await fresh.respond(to: text).content
+                session = nil
+                return try await stream(text, in: currentSession(instructions: instructions), partial: partial)
             }
         }
         #endif
         throw CancellationError()
     }
+
+    #if canImport(FoundationModels)
+    @available(iOS 26.0, *)
+    private func currentSession(instructions: String) -> LanguageModelSession {
+        if let existing = session as? LanguageModelSession { return existing }
+        let made = LanguageModelSession(tools: tools(), instructions: instructions)
+        session = made
+        return made
+    }
+
+    @available(iOS 26.0, *)
+    private func stream(_ text: String, in session: LanguageModelSession, partial: @MainActor (String) -> Void) async throws -> String {
+        var latest = ""
+        for try await snapshot in session.streamResponse(to: text) {
+            latest = snapshot.content
+            partial(latest)
+        }
+        return latest
+    }
+    #endif
 
     #if canImport(FoundationModels)
     @available(iOS 26.0, *)

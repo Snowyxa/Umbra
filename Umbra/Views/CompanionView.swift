@@ -149,7 +149,10 @@ struct CompanionView: View {
             }
         }
         .background(Theme.ink.ignoresSafeArea())
-        .onAppear { model.startChatIfNeeded() }
+        .onAppear {
+            model.startChatIfNeeded()
+            model.prewarmAI()
+        }
         .onChange(of: speech.transcript) { _, heard in
             if speech.isRecording { draft = heard }
         }

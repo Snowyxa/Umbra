@@ -21,6 +21,14 @@ public enum CompanionIntent: Equatable, Sendable {
     case help
     case unknown
 
+    /// A command with everything it needs, which the app can do at once without asking the AI.
+    public var isCompleteAction: Bool {
+        switch self {
+        case .setAlarm, .alarm, .setGoal, .logActivity, .deleteActivity: return true
+        default: return false
+        }
+    }
+
     /// Reads a typed or spoken sentence.
     public static func parse(_ text: String) -> CompanionIntent {
         let lower = text.lowercased()

@@ -421,7 +421,7 @@ final class AppModel {
     struct ChatMessage: Identifiable, Equatable {
         let id = UUID()
         let fromUser: Bool
-        let text: String
+        var text: String
     }
 
     private(set) var chat: [ChatMessage] = []
@@ -451,16 +451,39 @@ final class AppModel {
         startChatIfNeeded()
         chat.append(ChatMessage(fromUser: true, text: trimmed))
 
-        if usesAI {
-            isThinking = true
-            defer { isThinking = false }
-            let instructions = CompanionAI.instructions(name: profile.name, now: Date(), calendar: calendar)
-            if let reply = try? await ai.respond(to: trimmed, instructions: instructions), !reply.isEmpty {
-                chat.append(ChatMessage(fromUser: false, text: reply))
-                return
+        // Clear commands ("set my alarm to 7:30", "I slept from 23:30 to 7:15") are done instantly,
+        // without waiting for the AI.
+        if !usesAI || CompanionIntent.parse(trimmed).isCompleteAction {
+            chat.append(ChatMessage(fromUser: false, text: basicAnswer(trimmed)))
+            return
+        }
+
+        isThinking = true
+        defer { isThinking = false }
+        let instructions = CompanionAI.instructions(name: profile.name, now: Date(), calendar: calendar)
+        var index: Int?
+        let reply = try? await ai.respond(to: trimmed, instructions: instructions) { [weak self] text in
+            // Show the answer word by word while it's being written.
+            guard let self, !text.isEmpty else { return }
+            if let index, index < self.chat.count {
+                self.chat[index].text = text
+            } else {
+                self.isThinking = false
+                self.chat.append(ChatMessage(fromUser: false, text: text))
+                index = self.chat.count - 1
             }
         }
-        chat.append(ChatMessage(fromUser: false, text: basicAnswer(trimmed)))
+        if let reply, !reply.isEmpty {
+            if let index, index < chat.count { chat[index].text = reply } else { chat.append(ChatMessage(fromUser: false, text: reply)) }
+        } else if index == nil {
+            chat.append(ChatMessage(fromUser: false, text: basicAnswer(trimmed)))
+        }
+    }
+
+    /// Loads the on-device model when the Companion opens, so the first answer is quicker.
+    func prewarmAI() {
+        guard usesAI else { return }
+        ai.prewarm(instructions: CompanionAI.instructions(name: profile.name, now: Date(), calendar: calendar))
     }
 
     /// The built-in parser: understands a fixed set of requests, works on every iPhone.
