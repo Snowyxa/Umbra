@@ -321,7 +321,7 @@ final class UmbraUITests: XCTestCase {
         element("servingsUp").tap()
         element("servingsUp").tap()
         XCTAssertEqual(element("servingsCount").label, "4")
-        XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label CONTAINS '300 g'")).firstMatch.waitForExistence(timeout: 5),
+        XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label CONTAINS '300g rice'")).firstMatch.waitForExistence(timeout: 5),
                       "150 g rice doubles to 300 g")
         screenshot("12b-recipe-ingredients")
 
