@@ -8,7 +8,7 @@ import FoundationModels
 /// Returns nil when the AI isn't there, so the built-in caption parser takes over.
 enum RecipeAI {
     static var refiner: RecipeImporter.Refiner? {
-        guard !AppModel.isUITesting else { return nil }
+        guard !ProcessInfo.processInfo.arguments.contains("-UITests") else { return nil }
         #if canImport(FoundationModels)
         if #available(iOS 26.0, *), SystemLanguageModel.default.isAvailable {
             return { caption in await read(caption) }
