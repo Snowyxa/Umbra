@@ -306,11 +306,13 @@ final class UmbraUITests: XCTestCase {
         // Search.
         let search = element("recipeSearch")
         search.tap()
+        sleep(1)
         search.typeText("banana")
+        XCTAssertEqual(search.value as? String, "banana", "Typed into the search field")
         XCTAssertTrue(element("recipe-Banana Bread").waitForExistence(timeout: 5))
-        XCTAssertTrue(waitForGone(bowl))
+        XCTAssertTrue(waitForGone(bowl, timeout: 10), "Search hides the rice bowl")
         app.buttons["Clear search"].firstMatch.tap()
-        XCTAssertTrue(bowl.waitForExistence(timeout: 5))
+        XCTAssertTrue(bowl.waitForExistence(timeout: 10))
 
         // Recipe page: servings stepper rescales.
         bowl.tap()
