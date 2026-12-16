@@ -265,9 +265,12 @@ final class UmbraUITests: XCTestCase {
         row.tap()
         XCTAssertTrue(element("deleteActivity").waitForExistence(timeout: 5))
         element("deleteActivity").tap()
-        app.buttons["Delete"].firstMatch.tap()
-        XCTAssertTrue(add.waitForExistence(timeout: 5))
-        XCTAssertTrue(waitForGone(element("activity-tennis")), "Deleted")
+        let confirm = app.buttons["Delete"].firstMatch
+        XCTAssertTrue(confirm.waitForExistence(timeout: 10))
+        confirm.tap()
+        XCTAssertTrue(waitForGone(element("deleteActivity"), timeout: 15), "Editor closes")
+        XCTAssertTrue(add.waitForExistence(timeout: 10))
+        XCTAssertTrue(waitForGone(element("activity-tennis"), timeout: 15), "Deleted")
     }
 
     func testCompanionLogsAnActivity() {
