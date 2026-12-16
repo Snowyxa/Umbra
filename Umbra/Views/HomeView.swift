@@ -8,6 +8,7 @@ struct HomeView: View {
     @State private var showProfile = false
     @State private var showBand = false
     @State private var showPlanner = false
+    @State private var editing: ActivityEditorView.Target?
 
     enum Sheet: String, Identifiable {
         case calendar
@@ -73,7 +74,11 @@ struct HomeView: View {
 
                 SleepSummaryCard(line: dashboard.sleepLine, summary: summary)
 
-                ActivitiesCard(activities: summary?.activities ?? [])
+                ActivitiesCard(
+                    activities: summary?.activities ?? [],
+                    onAdd: { editing = .new(model.selectedDay) },
+                    onSelect: { editing = .existing($0) }
+                )
 
                 StressCard(
                     points: visibleStress(summary),
@@ -115,6 +120,9 @@ struct HomeView: View {
         }
         .fullScreenCover(isPresented: $showPlanner) {
             SleepPlannerView()
+        }
+        .fullScreenCover(item: $editing) { target in
+            ActivityEditorView(target: target)
         }
         }
     }

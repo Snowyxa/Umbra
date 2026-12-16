@@ -45,6 +45,8 @@ targets:
           - bluetooth-central
         NSBluetoothAlwaysUsageDescription: Umbra connects to your band to read heart rate, battery and sleep data.
         NSLocationWhenInUseUsageDescription: Umbra uses your location to work out today's sundown time. It never leaves your phone.
+        NSMicrophoneUsageDescription: Umbra listens while you hold the microphone button, so you can talk to the Companion.
+        NSSpeechRecognitionUsageDescription: Umbra turns what you say to the Companion into text, on your iPhone when possible.
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: app.umbra.personal
@@ -52,6 +54,8 @@ targets:
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
         TARGETED_DEVICE_FAMILY: "1"
         CODE_SIGN_STYLE: Automatic
+        # The on-device AI framework only exists on iOS 26+; weak-linking keeps older iOS launching.
+        OTHER_LDFLAGS: "$(inherited) -weak_framework FoundationModels"
         ENABLE_PREVIEWS: YES
 
   UmbraUITests:

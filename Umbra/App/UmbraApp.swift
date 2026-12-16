@@ -26,6 +26,8 @@ struct UmbraApp: App {
                     if phase == .active {
                         model.refreshToday()
                         model.location.refresh()
+                    } else if phase == .background {
+                        model.readings.flush()
                     }
                 }
         }

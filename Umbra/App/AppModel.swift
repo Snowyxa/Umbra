@@ -10,21 +10,40 @@ final class AppModel {
     let packetLog: PacketLog
     let band: BandManager
     let location: LocationService
+    let readings: ReadingStore
 
     var calendar: Calendar = .current
     private(set) var navigator: DayNavigator
     private var storedProfile: UserProfile
     private var storedSettings: AppSettings
     private var storedTrackedDays: Set<DayKey>
+    private var storedActivityLog: ActivityLog
+
+    /// Bumped whenever recorded data or activities change, so screens read the numbers again.
+    private(set) var dataVersion = 0
+    @ObservationIgnored private var summaryCache: [DayKey: DaySummary?] = [:]
+    @ObservationIgnored private var recordedDays: Set<DayKey> = []
+    @ObservationIgnored private var lastLiveRefresh = Date.distantPast
 
     var profile: UserProfile {
         get { storedProfile }
-        set { storedProfile = newValue; save(newValue, key: Keys.profile) }
+        set { storedProfile = newValue; save(newValue, key: Keys.profile); invalidateAll() }
     }
 
     var settings: AppSettings {
         get { storedSettings }
-        set { storedSettings = newValue; save(newValue, key: Keys.settings) }
+        set {
+            let demoChanged = newValue.showDemoData != storedSettings.showDemoData
+            storedSettings = newValue
+            save(newValue, key: Keys.settings)
+            if demoChanged { invalidateAll() }
+        }
+    }
+
+    /// Your own activity edits on top of what was detected.
+    private(set) var activityLog: ActivityLog {
+        get { storedActivityLog }
+        set { storedActivityLog = newValue; if !Self.isUITesting { save(newValue, key: Keys.activityLog) } }
     }
 
     private(set) var trackedDays: Set<DayKey> {
@@ -36,6 +55,7 @@ final class AppModel {
         static let profile = "umbra.profile"
         static let settings = "umbra.settings"
         static let trackedDays = "umbra.trackedDays"
+        static let activityLog = "umbra.activityLog"
     }
 
     init() {
@@ -43,14 +63,18 @@ final class AppModel {
         packetLog = log
         band = BandManager(log: log)
         location = LocationService()
+        readings = ReadingStore(folderName: Self.isUITesting ? "Readings-UITests" : "Readings")
         navigator = DayNavigator(today: DayKey(Date(), calendar: .current))
         storedProfile = Self.load(UserProfile.self, key: Keys.profile) ?? UserProfile()
         storedSettings = Self.load(AppSettings.self, key: Keys.settings) ?? AppSettings()
         storedTrackedDays = Self.load(Set<DayKey>.self, key: Keys.trackedDays) ?? []
+        storedActivityLog = Self.isUITesting ? ActivityLog() : (Self.load(ActivityLog.self, key: Keys.activityLog) ?? ActivityLog())
+        if Self.isUITesting { readings.eraseAll() }
+        recordedDays = readings.recordedDays()
 
         band.broadcastOnConnect = storedSettings.broadcastHeartRate
-        band.onHeartRate = { [weak self] _, _ in
-            self?.markTodayTracked()
+        band.onHeartRate = { [weak self] bpm, gaps in
+            self?.record(bpm: bpm, gaps: gaps)
         }
     }
 
@@ -92,10 +116,15 @@ final class AppModel {
         navigator.title(calendar: calendar, locale: .current)
     }
 
-    /// Real data is stored from Phase 2 on. Until then, demo days fill the screen.
+    /// A day's numbers: built from your recorded heart rate and activities when there are any,
+    /// otherwise a demo day (if demo data is on). Cached until new data arrives.
     func summary(for day: DayKey) -> DaySummary? {
         guard day <= today else { return nil }
-        return settings.showDemoData ? DemoData.summary(for: day, calendar: calendar) : nil
+        _ = dataVersion
+        if let cached = summaryCache[day] { return cached }
+        let value = buildSummary(for: day)
+        summaryCache[day] = value
+        return value
     }
 
     var dashboard: DashboardState {
@@ -103,6 +132,137 @@ final class AppModel {
     }
 
     var selectedSummary: DaySummary? { summary(for: selectedDay) }
+
+    // MARK: - Recording
+
+    /// Saves a reading from the band. Today's numbers refresh at most once a minute.
+    private func record(bpm: Int, gaps: [Double]) {
+        let now = Date()
+        readings.append(HeartReading(time: now, bpm: bpm, rrMs: gaps.map { Int($0.rounded()) }))
+        let day = DayKey(now, calendar: calendar)
+        recordedDays.insert(day)
+        markTodayTracked()
+        if now.timeIntervalSince(lastLiveRefresh) > 60 {
+            lastLiveRefresh = now
+            invalidate([day])
+        }
+    }
+
+    private func hasRealData(_ day: DayKey) -> Bool {
+        recordedDays.contains(day) || activityLog.manual.contains { $0.day(calendar: calendar) == day }
+    }
+
+    private func buildSummary(for day: DayKey) -> DaySummary? {
+        if hasRealData(day) {
+            return realSummary(for: day)
+        }
+        guard settings.showDemoData else { return nil }
+        var demo = DemoData.summary(for: day, calendar: calendar)
+        // Your own entries and deletions apply to demo days too.
+        let demoActivities = demo.activities.map { activity -> ActivitySummary in
+            var copy = activity
+            copy.wasAutoDetected = true
+            return copy
+        }
+        demo.activities = activityLog.merged(with: demoActivities).filter { $0.day(calendar: calendar) == day }
+        return demo
+    }
+
+    private func realSummary(for day: DayKey) -> DaySummary? {
+        let dayStart = day.startDate(in: calendar)
+        let windowStart = dayStart.addingTimeInterval(-12 * 3600)
+        let dayEnd = calendar.date(byAdding: .day, value: 1, to: dayStart) ?? dayStart
+        let now = Date()
+        let dayReadings = readings.readings(from: windowStart, to: min(dayEnd, now))
+        let minutes = MinuteHeartRate.from(dayReadings)
+
+        // Up to two weeks of earlier real days, for resting heart rate and recovery.
+        let history: [DaySummary] = (1...14).compactMap { offset in
+            let earlier = day.adding(days: -offset, calendar: calendar)
+            guard recordedDays.contains(earlier) else { return nil }
+            return summary(for: earlier).flatMap { $0.isDemo ? nil : $0 }
+        }
+        let resting = history.compactMap(\.restingHeartRate).first
+            ?? Statistics.percentile(minutes.map(\.bpm), 0.05)
+            ?? 60
+        let detectorSettings = ActivityDetector.Settings(
+            restingHeartRate: resting,
+            maxHeartRate: profile.maxHeartRate(on: now, calendar: calendar),
+            weightKg: profile.weightKg,
+            age: profile.age(on: now, calendar: calendar),
+            sex: profile.sex
+        )
+        let detected = ActivityDetector.detect(minutes, settings: detectorSettings, calendar: calendar)
+        let activities = activityLog.merged(with: detected).filter { $0.day(calendar: calendar) == day }
+        return DayBuilder.build(.init(
+            day: day, minutes: minutes, samples: dayReadings, activities: activities,
+            profile: profile, baselineSleepHours: settings.baselineSleepHours, history: history, now: now
+        ), calendar: calendar)
+    }
+
+    private func invalidate(_ days: [DayKey]) {
+        for day in days {
+            summaryCache[day] = nil
+            summaryCache[day.adding(days: 1, calendar: calendar)] = nil
+        }
+        dataVersion += 1
+    }
+
+    private func invalidateAll() {
+        summaryCache.removeAll()
+        dataVersion += 1
+    }
+
+    // MARK: - Activities
+
+    /// Builds an activity for a time range, with heart-rate numbers from what was recorded then.
+    func makeActivity(id: String = "manual-\(UUID().uuidString)", kind: ActivitySummary.Kind, start: Date, end: Date) -> ActivitySummary {
+        let inside = MinuteHeartRate.from(readings.readings(from: start, to: end)).map(\.bpm)
+        let now = Date()
+        var strain = 0.0
+        var calories = 0.0
+        if !kind.isRest, !inside.isEmpty {
+            let resting = summary(for: today)?.restingHeartRate ?? 60
+            let load = Strain.load(heartRates: inside, sampleMinutes: 1, restingHeartRate: resting,
+                                   maxHeartRate: profile.maxHeartRate(on: now, calendar: calendar), sex: profile.sex)
+            strain = (Strain.score(load: load) * 10).rounded() / 10
+            calories = inside.reduce(0) {
+                $0 + Calories.activePerMinute(heartRate: $1, weightKg: profile.weightKg, age: profile.age(on: now, calendar: calendar), sex: profile.sex)
+            }.rounded()
+        }
+        return ActivitySummary(
+            id: id, kind: kind, start: start, end: end, strain: strain,
+            averageHeartRate: Int((Statistics.mean(inside) ?? 0).rounded()),
+            maxHeartRate: Int((inside.max() ?? 0).rounded()),
+            calories: calories, wasAutoDetected: false
+        )
+    }
+
+    @discardableResult
+    func addActivity(kind: ActivitySummary.Kind, start: Date, end: Date) -> ActivitySummary {
+        let activity = makeActivity(kind: kind, start: start, end: end)
+        activityLog.add(activity)
+        invalidate([DayKey(start, calendar: calendar), DayKey(end, calendar: calendar)])
+        return activity
+    }
+
+    func updateActivity(_ original: ActivitySummary, kind: ActivitySummary.Kind, start: Date, end: Date) {
+        let edited = makeActivity(id: original.id, kind: kind, start: start, end: end)
+        activityLog.update(original, to: edited)
+        invalidate([DayKey(original.start, calendar: calendar), DayKey(original.end, calendar: calendar),
+                    DayKey(start, calendar: calendar), DayKey(end, calendar: calendar)])
+    }
+
+    func removeActivity(_ activity: ActivitySummary) {
+        activityLog.remove(activity)
+        invalidate([DayKey(activity.start, calendar: calendar), DayKey(activity.end, calendar: calendar)])
+    }
+
+    /// "23:30–07:15", in the user's clock style.
+    func timeRange(_ start: Date, _ end: Date) -> String {
+        let style = Self.uses24HourClock
+        return Format.clock(start, timeZone: calendar.timeZone, uses24Hour: style) + "–" + Format.clock(end, timeZone: calendar.timeZone, uses24Hour: style)
+    }
 
     // MARK: - Sync
 
@@ -231,7 +391,7 @@ final class AppModel {
             today: summary(for: today),
             history: history,
             // Demo days count as a fully calibrated month; real nights count from the band.
-            nightsRecorded: settings.showDemoData ? 28 : trackedDays.count,
+            nightsRecorded: recordedDays.isEmpty && settings.showDemoData ? 28 : recordedDays.count,
             minuteNow: (parts.hour ?? 0) * 60 + (parts.minute ?? 0),
             uses24Hour: Self.uses24HourClock
         )
@@ -246,21 +406,49 @@ final class AppModel {
     }
 
     private(set) var chat: [ChatMessage] = []
+    /// True while the on-device model is working on an answer.
+    private(set) var isThinking = false
+    @ObservationIgnored private var aiInstance: CompanionAI?
+
+    /// Apple's on-device model when this iPhone has it; otherwise the built-in parser.
+    var usesAI: Bool { !Self.isUITesting && CompanionAI.isAvailable }
+    var companionStatus: String { Self.isUITesting ? "Basic mode" : CompanionAI.statusText }
 
     func startChatIfNeeded() {
         guard chat.isEmpty else { return }
         chat.append(ChatMessage(fromUser: false, text: CompanionReply.greeting(name: profile.name)))
     }
 
+    func clearChat() {
+        chat.removeAll()
+        aiInstance?.reset()
+        startChatIfNeeded()
+    }
+
     /// Reads a request, carries it out, and answers.
-    func ask(_ text: String) {
+    func ask(_ text: String) async {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else { return }
+        guard !trimmed.isEmpty, !isThinking else { return }
         startChatIfNeeded()
         chat.append(ChatMessage(fromUser: true, text: trimmed))
 
-        let intent = CompanionIntent.parse(trimmed)
+        if usesAI {
+            isThinking = true
+            defer { isThinking = false }
+            let instructions = CompanionAI.instructions(name: profile.name, now: Date(), calendar: calendar)
+            if let reply = try? await ai.respond(to: trimmed, instructions: instructions), !reply.isEmpty {
+                chat.append(ChatMessage(fromUser: false, text: reply))
+                return
+            }
+        }
+        chat.append(ChatMessage(fromUser: false, text: basicAnswer(trimmed)))
+    }
+
+    /// The built-in parser: understands a fixed set of requests, works on every iPhone.
+    private func basicAnswer(_ text: String) -> String {
+        let intent = CompanionIntent.parse(text)
         var alarmText: String?
+        var detail: String?
         switch intent {
         case .setAlarm(let hour, let minute):
             setAlarm(hour: hour, minute: minute)
@@ -270,10 +458,94 @@ final class AppModel {
             applyAlarmToBand()
         case .setGoal(let goal):
             settings.sleepGoal = goal
+        case let .logActivity(kind, startHour, startMinute, endHour, endMinute):
+            detail = logActivity(kind, startHour, startMinute, endHour, endMinute)
+        case .deleteActivity(let kind):
+            detail = deleteRecentActivity(kind)
         default:
             break
         }
-        chat.append(ChatMessage(fromUser: false, text: CompanionReply.reply(to: intent, context: companionContext, alarmText: alarmText)))
+        return CompanionReply.reply(to: intent, context: companionContext, alarmText: alarmText, detail: detail)
+    }
+
+    private var ai: CompanionAI {
+        if let aiInstance { return aiInstance }
+        let made = CompanionAI(actions: .init(
+            setAlarm: { [weak self] hour, minute in
+                guard let self else { return "" }
+                self.setAlarm(hour: hour, minute: minute)
+                return "Alarm set for \(self.sleepPlan.wakeTime) and turned on."
+            },
+            setAlarmOn: { [weak self] on in
+                guard let self else { return "" }
+                self.settings.alarmIsOn = on
+                self.applyAlarmToBand()
+                return on ? "Alarm on for \(self.sleepPlan.wakeTime)." : "Alarm off."
+            },
+            setGoal: { [weak self] goal in
+                self?.settings.sleepGoal = goal
+                return "Sleep goal set to \(goal.title)."
+            },
+            logActivity: { [weak self] kind, sh, sm, eh, em in
+                guard let detail = self?.logActivity(kind, sh, sm, eh, em) else { return "Those times don't fit the last day." }
+                return "Added \(kind.title): \(detail)."
+            },
+            editActivity: { [weak self] kind, sh, sm, eh, em in
+                guard let result = self?.editRecentActivity(kind, sh, sm, eh, em) else { return "No matching activity found today or last night." }
+                return "Changed to \(result)."
+            },
+            deleteActivity: { [weak self] kind in
+                guard let detail = self?.deleteRecentActivity(kind) else { return "No matching activity found today or last night." }
+                return "Deleted \(detail)."
+            },
+            today: { [weak self] in self?.todayReport() ?? "" }
+        ))
+        aiInstance = made
+        return made
+    }
+
+    /// Activities from last night and today, newest last.
+    private var recentActivities: [ActivitySummary] {
+        let yesterday = today.adding(days: -1, calendar: calendar)
+        return ((summary(for: yesterday)?.activities ?? []) + (summary(for: today)?.activities ?? [])).sorted { $0.start < $1.start }
+    }
+
+    private func matches(_ activity: ActivitySummary, _ kind: ActivitySummary.Kind?) -> Bool {
+        guard let kind else { return true }
+        return kind == .activity ? !activity.kind.isRest : activity.kind == kind
+    }
+
+    /// Adds an activity from clock times; returns "23:30–07:15", or nil when the times don't fit.
+    private func logActivity(_ kind: ActivitySummary.Kind, _ sh: Int, _ sm: Int, _ eh: Int, _ em: Int) -> String? {
+        guard let range = ActivityTimeResolver.resolve(startHour: sh, startMinute: sm, endHour: eh, endMinute: em, now: Date(), calendar: calendar) else { return nil }
+        addActivity(kind: kind, start: range.start, end: range.end)
+        return timeRange(range.start, range.end)
+    }
+
+    private func editRecentActivity(_ kind: ActivitySummary.Kind?, _ sh: Int, _ sm: Int, _ eh: Int, _ em: Int) -> String? {
+        guard let match = recentActivities.last(where: { matches($0, kind) }),
+              let range = ActivityTimeResolver.resolve(startHour: sh, startMinute: sm, endHour: eh, endMinute: em, now: Date(), calendar: calendar) else { return nil }
+        updateActivity(match, kind: match.kind, start: range.start, end: range.end)
+        return "\(match.kind.title.lowercased()), \(timeRange(range.start, range.end))"
+    }
+
+    private func deleteRecentActivity(_ kind: ActivitySummary.Kind?) -> String? {
+        guard let match = recentActivities.last(where: { matches($0, kind) }) else { return nil }
+        removeActivity(match)
+        return "\(match.kind.title.lowercased()), \(timeRange(match.start, match.end))"
+    }
+
+    /// Today in a few lines, for the AI to answer from.
+    private func todayReport() -> String {
+        let state = DashboardState.make(from: summary(for: today), locale: .current)
+        var lines = state.rings.map { "\($0.title.capitalized): \($0.value)" }
+        lines.append("Sleep: \(state.sleepLine)")
+        lines += state.stats.map { "\($0.title): \($0.value) \($0.unit)" }
+        let activities = recentActivities.map { "\($0.kind.title) \(timeRange($0.start, $0.end))\($0.wasAutoDetected ? " (auto-detected)" : "")" }
+        lines.append("Activities: " + (activities.isEmpty ? "none" : activities.joined(separator: "; ")))
+        lines.append("Alarm: \(settings.alarmIsOn ? sleepPlan.wakeTime : "off"); suggested bedtime \(sleepPlan.bedtime)")
+        if state.isDemo { lines.append("Note: these are demo numbers, not measured.") }
+        return lines.joined(separator: "\n")
     }
 
     private var companionContext: CompanionContext {

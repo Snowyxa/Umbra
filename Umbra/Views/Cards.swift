@@ -106,75 +106,129 @@ struct SleepSummaryCard: View {
     }
 }
 
-/// "My day": activities, auto-detected or logged.
+/// "My day", like WHOOP's Today's Activities: each activity with a duration pill and its times,
+/// and a button to add one. Tap an activity to edit or delete it.
 struct ActivitiesCard: View {
     let activities: [ActivitySummary]
+    let onAdd: () -> Void
+    let onSelect: (ActivitySummary) -> Void
+    @Environment(AppModel.self) private var model
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text("MY DAY").umbraLabelStyle()
             if activities.isEmpty {
-                Text("No activities yet")
+                Text("Nothing yet. Sleep and workouts show up here by themselves.")
                     .font(.subheadline)
                     .foregroundStyle(Theme.mist)
             } else {
                 ForEach(activities) { activity in
-                    ActivityRow(activity: activity)
-                    if activity.id != activities.last?.id {
-                        Divider().overlay(Theme.hairline)
+                    Button { onSelect(activity) } label: {
+                        ActivityRow(activity: activity, times: model.timeRange(activity.start, activity.end))
                     }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("activity-\(activity.kind.rawValue)")
                 }
             }
+            Button(action: onAdd) {
+                HStack(spacing: 10) {
+                    Image(systemName: "plus")
+                        .font(.system(size: 15, weight: .semibold))
+                    Text("ADD ACTIVITY")
+                        .font(.umbraWide(13))
+                        .tracking(1.4)
+                }
+                .foregroundStyle(Theme.paper)
+                .frame(maxWidth: .infinity)
+                .frame(height: 48)
+                .background(Theme.cardRaised, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+            }
+            .buttonStyle(.plain)
+            .padding(.top, 4)
+            .accessibilityIdentifier("addActivityButton")
         }
         .umbraCard()
     }
 }
 
-private struct ActivityRow: View {
-    let activity: ActivitySummary
-
-    private var icon: String {
-        switch activity.kind {
-        case .tennis: return "figure.tennis"
-        case .weightlifting: return "dumbbell"
+/// Icon and colour for each kind of activity.
+enum ActivityLook {
+    static func icon(_ kind: ActivitySummary.Kind) -> String {
+        switch kind {
+        case .sleep: return "moon.fill"
+        case .nap: return "powersleep"
+        case .tennis, .padel: return "figure.tennis"
+        case .weightlifting: return "dumbbell.fill"
         case .running: return "figure.run"
         case .walking: return "figure.walk"
         case .cycling: return "figure.outdoor.cycle"
-        case .activity: return "waveform.path.ecg"
+        case .swimming: return "figure.pool.swim"
+        case .hiking: return "figure.hiking"
+        case .football: return "figure.soccer"
+        case .basketball: return "figure.basketball"
+        case .yoga: return "figure.yoga"
+        case .stretching: return "figure.flexibility"
+        case .activity: return "figure.mixed.cardio"
         }
     }
 
+    static func color(_ kind: ActivitySummary.Kind) -> Color {
+        kind.isRest ? Theme.moon : Theme.violet
+    }
+
+    /// "8:26" for a duration.
+    static func duration(_ activity: ActivitySummary) -> String {
+        let minutes = activity.durationMinutes
+        return "\(minutes / 60):" + String(format: "%02d", minutes % 60)
+    }
+}
+
+private struct ActivityRow: View {
+    let activity: ActivitySummary
+    let times: String
+
     var body: some View {
-        HStack(spacing: 12) {
-            Image(systemName: icon)
-                .font(.system(size: 16))
-                .foregroundStyle(Theme.paper)
-                .frame(width: 36, height: 36)
-                .background(Theme.cardRaised, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-            VStack(alignment: .leading, spacing: 2) {
+        HStack(spacing: 14) {
+            HStack(spacing: 8) {
+                Image(systemName: ActivityLook.icon(activity.kind))
+                    .font(.system(size: 15, weight: .semibold))
+                Text(ActivityLook.duration(activity))
+                    .font(.umbraNumber(18))
+            }
+            .foregroundStyle(Theme.ink)
+            .frame(width: 104, height: 44)
+            .background(ActivityLook.color(activity.kind), in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+
+            VStack(alignment: .leading, spacing: 3) {
+                Text(activity.kind.title.uppercased())
+                    .font(.umbraWide(13))
+                    .tracking(1.2)
+                    .foregroundStyle(Theme.paper)
                 HStack(spacing: 6) {
-                    Text(activity.kind.title)
-                        .font(.system(size: 15, weight: .medium))
-                        .foregroundStyle(Theme.paper)
+                    if !activity.kind.isRest, activity.strain > 0 {
+                        Text("Strain \(Format.oneDecimal(activity.strain))")
+                    }
                     if activity.wasAutoDetected {
                         Text("AUTO")
                             .font(.system(size: 9, weight: .bold))
                             .tracking(1)
-                            .foregroundStyle(Theme.mist)
                             .padding(.horizontal, 5)
                             .padding(.vertical, 2)
                             .overlay(Capsule().stroke(Theme.hairline, lineWidth: 0.5))
                     }
                 }
-                Text("\(activity.start.formatted(date: .omitted, time: .shortened)) · \(activity.durationMinutes) min · \(activity.averageHeartRate) bpm avg")
-                    .font(.caption)
-                    .foregroundStyle(Theme.mist)
+                .font(.caption)
+                .foregroundStyle(Theme.mist)
             }
-            Spacer()
-            Text(Format.oneDecimal(activity.strain))
-                .font(.umbraNumber(18))
-                .foregroundStyle(Theme.indigo)
+            Spacer(minLength: 4)
+            Text(times)
+                .font(.umbraNumber(14))
+                .foregroundStyle(Theme.mist)
+                .multilineTextAlignment(.trailing)
         }
+        .padding(10)
+        .background(Theme.cardRaised.opacity(0.6), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .contentShape(Rectangle())
     }
 }
 
