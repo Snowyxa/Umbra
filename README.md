@@ -25,10 +25,11 @@ Push to `main`. About 10 minutes later AltStore shows **Update** next to Umbra
 
 ## Progress
 
-- ✅ **1. Basics:** Home, Profile, Device settings, live heart rate, battery, logo
-- ⬜ **2. Saving data:** database, recording in the background, pulling history off the band
-- ⬜ **3. Sleep and recovery:** real sleep, HRV, resting heart rate, recovery, alarm
-- ⬜ **4. Effort:** strain, heart rate zones, calories, auto-detected workouts, stress, steps
-- ⬜ **5. Health:** Health tab, VO₂ max, Umbra Age, journal, coach
+- ✅ **1. Basics:** Home, Profile, Device settings, Sleep Planner, live heart rate, battery, logo
+- ✅ **2. Saving data:** every heart-rate reading saved on the phone, recorded in the background
+- ✅ **3. Auto-detection:** sleep, naps and workouts found from heart rate; add, edit or delete them
+- ✅ **4. Companion:** chat or talk; on-device AI (iOS 26 with Apple Intelligence) or a built-in parser
+- ⬜ **5. Band history:** pulling stored data off the band (needs older firmware)
+- ⬜ **6. Sensors:** blood oxygen, skin temperature, breathing rate (needs older firmware)
 
-Until step 2 is done, Home shows **demo data**. Turn it off in Profile.
+Home shows your own data for days Umbra recorded. **Demo data** fills the other days; turn it off in Profile.
