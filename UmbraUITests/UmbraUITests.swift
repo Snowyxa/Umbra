@@ -232,4 +232,41 @@ final class UmbraUITests: XCTestCase {
         XCTAssertTrue(alarm.waitForExistence(timeout: 5))
         XCTAssertTrue(alarm.label.contains("7:30"), alarm.label)
     }
+
+    func testAddEditAndDeleteAnActivity() {
+        let add = element("addActivityButton")
+        XCTAssertTrue(add.waitForExistence(timeout: 10))
+        add.tap()
+        XCTAssertTrue(element("saveActivity").waitForExistence(timeout: 5))
+        screenshot("11-add-activity")
+
+        element("selectActivity").tap()
+        XCTAssertTrue(element("kind-tennis").waitForExistence(timeout: 5))
+        screenshot("11b-pick-activity")
+        element("kind-tennis").tap()
+        element("saveActivity").tap()
+
+        let row = element("activity-tennis")
+        XCTAssertTrue(row.waitForExistence(timeout: 5), "The new activity shows under My Day")
+        screenshot("11c-my-day")
+
+        row.tap()
+        XCTAssertTrue(element("deleteActivity").waitForExistence(timeout: 5))
+        element("deleteActivity").tap()
+        app.buttons["Delete"].firstMatch.tap()
+        XCTAssertTrue(add.waitForExistence(timeout: 5))
+        XCTAssertFalse(element("activity-tennis").exists, "Deleted")
+    }
+
+    func testCompanionLogsAnActivity() {
+        XCTAssertTrue(element("tab-companion").waitForExistence(timeout: 10))
+        element("tab-companion").tap()
+        XCTAssertTrue(element("companionMic").waitForExistence(timeout: 5), "Microphone button when the field is empty")
+        XCTAssertTrue(element("companionStatus").exists)
+        element("chip-I slept from 23:30 to 7:15").tap()
+        let added = app.staticTexts.containing(NSPredicate(format: "label BEGINSWITH 'Added sleep'")).firstMatch
+        XCTAssertTrue(added.waitForExistence(timeout: 5))
+        element("newChat").tap()
+        XCTAssertFalse(added.exists, "A new chat starts empty")
+    }
 }

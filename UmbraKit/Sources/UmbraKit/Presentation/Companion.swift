@@ -68,7 +68,7 @@ public enum CompanionIntent: Equatable, Sendable {
     }
 
     /// Finds two times joined by "to", "until", "till", "and" or a dash: "from 23:30 to 7:15", "18-19:30", "11pm till 7am".
-    static func timeRange(in text: String) -> (start: (hour: Int, minute: Int), end: (hour: Int, minute: Int))? {
+    public static func timeRange(in text: String) -> (start: (hour: Int, minute: Int), end: (hour: Int, minute: Int))? {
         let clock = #"(\d{1,2}(?:\s*[:.h]\s*\d{2})?\s*(?:am|pm|a\.m\.|p\.m\.)?)"#
         let pattern = clock + #"\s*(?:to|until|till|til|and|-|–|—)\s*"# + clock
         guard let regex = try? NSRegularExpression(pattern: pattern),
@@ -85,7 +85,7 @@ public enum CompanionIntent: Equatable, Sendable {
     }
 
     /// One clock time on its own: "7", "7:15", "23.30", "7am", "6:15 pm".
-    static func clockTime(_ text: String) -> (hour: Int, minute: Int)? {
+    public static func clockTime(_ text: String) -> (hour: Int, minute: Int)? {
         let trimmed = text.trimmingCharacters(in: .whitespaces)
         guard let regex = try? NSRegularExpression(pattern: #"^(\d{1,2})(?:\s*[:.h]\s*(\d{2}))?\s*(am|pm|a\.m\.|p\.m\.)?$"#),
               let match = regex.firstMatch(in: trimmed, range: NSRange(trimmed.startIndex..., in: trimmed)) else { return nil }
