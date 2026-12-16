@@ -70,12 +70,13 @@ final class AppModel {
         readings = ReadingStore(folderName: Self.isUITesting ? "Readings-UITests" : "Readings")
         navigator = DayNavigator(today: DayKey(Date(), calendar: .current))
         storedProfile = Self.load(UserProfile.self, key: Keys.profile) ?? UserProfile()
-        storedSettings = Self.load(AppSettings.self, key: Keys.settings) ?? AppSettings()
+        var settings = Self.load(AppSettings.self, key: Keys.settings) ?? AppSettings()
         if Self.isUITesting {
-            storedSettings.kitchenEnabled = !ProcessInfo.processInfo.arguments.contains("-KitchenOff")
+            settings.kitchenEnabled = !ProcessInfo.processInfo.arguments.contains("-KitchenOff")
         } else {
-            SharedContainer.kitchenEnabled = storedSettings.kitchenEnabled
+            SharedContainer.kitchenEnabled = settings.kitchenEnabled
         }
+        storedSettings = settings
         storedTrackedDays = Self.load(Set<DayKey>.self, key: Keys.trackedDays) ?? []
         storedActivityLog = Self.isUITesting ? ActivityLog() : (Self.load(ActivityLog.self, key: Keys.activityLog) ?? ActivityLog())
         if Self.isUITesting { readings.eraseAll() }
