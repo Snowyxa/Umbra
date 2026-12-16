@@ -87,6 +87,11 @@ public enum CaptionParser {
                     continue
                 }
                 closeSection()
+                // A "For the dough:" heading right before the first numbered line belongs to the list.
+                if mode == .none, steps.isEmpty, let last = loose.last, subHeader(last) != nil {
+                    loose.removeLast()
+                    steps.append(last)
+                }
                 mode = .steps
                 steps.append(text)
                 continue
@@ -106,8 +111,9 @@ public enum CaptionParser {
                     steps.append(line)
                 }
             case .steps:
-                if let sub = subHeader(line), steps.isEmpty == false {
-                    _ = sub // Section titles inside the method aren't kept as steps.
+                if subHeader(line) != nil, steps.isEmpty == false {
+                    // Kept for now: rescueIngredients turns it into a section title or drops it.
+                    steps.append(line)
                 } else if line != title {
                     if let last = steps.last, startsLowercase(line), !last.hasSuffix(".") {
                         steps[steps.count - 1] = last + " " + line
@@ -134,6 +140,16 @@ public enum CaptionParser {
             }
             if !items.isEmpty { sections.insert(IngredientSection(items: items), at: 0) }
             if steps.isEmpty { steps = looseSteps }
+        }
+
+        // Captions without an "Ingredients" heading often list the amounts where the steps go.
+        let rescued = rescueIngredients(from: steps)
+        if rescued.moved >= 2 {
+            sections += rescued.sections
+            steps = rescued.steps
+        } else {
+            // Headings like "For the sauce:" aren't steps on their own.
+            steps = steps.filter { subHeader($0) == nil }
         }
 
         // A one-paragraph method: split it into sentences.
@@ -253,6 +269,54 @@ public enum CaptionParser {
     }
 
     /// "For the sauce:", "Sauce:", "Voor de saus:" → the title.
+    /// Pulls ingredient lines (and their "For the sauce:" headings) out of a list of steps.
+    /// Returns how many ingredients moved, so callers only use it when it clearly found a list.
+    static func rescueIngredients(from steps: [String]) -> (sections: [IngredientSection], steps: [String], moved: Int) {
+        var sections: [IngredientSection] = []
+        var current = IngredientSection(items: [])
+        var kept: [String] = []
+        var moved = 0
+        var inList = false
+
+        func close() {
+            if !current.items.isEmpty { sections.append(current) }
+            current = IngredientSection(items: [])
+        }
+        func looksLikeAmountLine(_ line: String) -> Bool {
+            line.count <= 80 && !isInstruction(line) && IngredientParser.looksLikeIngredient(line, requireAmount: true)
+        }
+
+        for (index, step) in steps.enumerated() {
+            let next = index + 1 < steps.count ? steps[index + 1] : nil
+            if let title = subHeader(step) {
+                // A heading over amounts starts a section; a heading over the method is dropped.
+                if let next, looksLikeAmountLine(next) {
+                    close()
+                    current.title = title
+                    inList = true
+                }
+                continue
+            }
+            if looksLikeAmountLine(step), let item = IngredientParser.parse(step) {
+                current.items.append(item)
+                moved += 1
+                inList = true
+                continue
+            }
+            // "Salt to taste" inside a list of amounts.
+            if inList, step.count <= 40, !isInstruction(step), !step.hasSuffix("."),
+               IngredientParser.looksLikeIngredient(step), let item = IngredientParser.parse(step) {
+                current.items.append(item)
+                moved += 1
+                continue
+            }
+            inList = false
+            kept.append(step)
+        }
+        close()
+        return (sections, kept, moved)
+    }
+
     static func subHeader(_ line: String) -> String? {
         let trimmed = cleanTitle(line)
         let lower = trimmed.lowercased()

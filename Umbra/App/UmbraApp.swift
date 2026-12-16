@@ -26,6 +26,7 @@ struct UmbraApp: App {
                     if phase == .active {
                         model.refreshToday()
                         model.kitchen.reload()
+                        Task { await model.kitchen.fixEmptyRecipes() }
                         model.location.refresh()
                     } else if phase == .background {
                         model.readings.flush()

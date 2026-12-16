@@ -58,6 +58,34 @@ final class KitchenModel {
         }
     }
 
+    // MARK: Reading a caption again
+
+    /// Reads the saved caption again (with on-device AI when it's there) and replaces the ingredients and steps.
+    /// Photos, creator and title stay as they are.
+    func reread(_ recipe: Recipe) async {
+        let caption = recipe.caption.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !caption.isEmpty else { return }
+        var draft = await RecipeAI.refiner?(caption)
+        if draft == nil || draft?.isEmpty == true { draft = CaptionParser.parse(caption) }
+        guard let draft, !draft.isEmpty else { return }
+        var changed = recipe
+        changed.sections = draft.sections
+        changed.steps = draft.steps
+        changed.servings = draft.servings ?? recipe.servings
+        changed.prepMinutes = draft.prepMinutes ?? recipe.prepMinutes
+        changed.cookMinutes = draft.cookMinutes ?? recipe.cookMinutes
+        update(changed)
+    }
+
+    /// Recipes saved without ingredients (an older parser, or the AI wasn't ready yet) get one more try.
+    func fixEmptyRecipes() async {
+        let tried = Set(UserDefaults.standard.stringArray(forKey: "umbra.kitchen.reread") ?? [])
+        let empty = recipes.filter { $0.allIngredients.isEmpty && !$0.caption.isEmpty && !tried.contains($0.id.uuidString) }
+        guard !empty.isEmpty else { return }
+        UserDefaults.standard.set(Array(tried.union(empty.map(\.id.uuidString))), forKey: "umbra.kitchen.reread")
+        for recipe in empty { await reread(recipe) }
+    }
+
     // MARK: Changing
 
     func update(_ recipe: Recipe) {

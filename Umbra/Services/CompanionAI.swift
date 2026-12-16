@@ -109,6 +109,12 @@ final class CompanionAI {
         It is now \(formatter.string(from: now)).
         Use the tools to change things in the app. Never claim you changed something without calling a tool.
         - When the user says they slept, napped or did a sport between two times, call logActivity.
+        - Never guess times. logActivity needs what it was, a start time and an end time. If the user gives only a \
+        duration ("for 2 hours"), only one time, or "today", ask one short question first, like "What time did you start?". \
+        If they give a start and a duration, work out the end yourself.
+        - If the kind is unclear ("I worked out"), ask what it was in the same question, e.g. "Weights, running or something else?". \
+        "Gym" or "lifting" means weightlifting.
+        - After logging, say what you added with its times, and ask if anything should change.
         - When they say an existing activity started or ended at another time, call editActivity.
         - To remove one, call deleteActivity. For alarms use setAlarm or setAlarmOn. For sleep goals use setSleepGoal.
         - For questions about sleep, recovery, strain, HRV or today's activities, call getToday first, then answer from it.

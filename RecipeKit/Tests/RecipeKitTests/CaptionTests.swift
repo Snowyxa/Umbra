@@ -197,4 +197,42 @@ final class CategorizerTests: XCTestCase {
         XCTAssertEqual(Categorizer.category(title: "My favourite", ingredients: ingredients(["2 chicken breasts", "1 cup rice"])), .mains)
         XCTAssertEqual(Categorizer.category(title: "Nothing special", ingredients: []), .other)
     }
+
+    /// A caption with a sub-heading but no "Ingredients" heading, and numbered lines that are amounts.
+    func testAmountsListedAsStepsBecomeIngredients() {
+        let caption = """
+        Cheesy garlic flatbread with tomato curry
+
+        For the flatbread dough:
+        1. 3 cups flour
+        2. 1/2 cup warm milk
+        3. 1/2 cup warm water
+        4. 2 tsp yeast
+        5. 1 tsp salt
+
+        For the curry:
+        6. 500g chicken thighs
+        7. 1 can tomatoes
+        8. Mix the flour, milk, water, yeast and salt into a soft dough and rest it for an hour.
+        9. Brown the chicken, add the tomatoes and simmer for 20 minutes.
+        """
+        let draft = CaptionParser.parse(caption)
+        XCTAssertEqual(draft.ingredientCount, 7, "\(draft.sections.map { $0.items.map(\.name) })")
+        XCTAssertEqual(draft.sections.first?.title, "For the flatbread dough")
+        XCTAssertEqual(draft.steps.count, 2, "\(draft.steps)")
+        XCTAssertTrue(draft.steps[0].hasPrefix("Mix the flour"))
+    }
+
+    func testStepsThatAreAllAmountsWithoutNumbers() {
+        let steps = ["For the dough:", "3 cups flour", "1/2 cup warm milk", "1 tsp sugar", "Knead for 5 minutes."]
+        let rescued = CaptionParser.rescueIngredients(from: steps)
+        XCTAssertEqual(rescued.moved, 3)
+        XCTAssertEqual(rescued.steps, ["Knead for 5 minutes."])
+        XCTAssertEqual(rescued.sections.first?.title, "For the dough")
+    }
+
+    func testRealStepsStayStepsWhenNothingToRescue() {
+        let steps = ["Preheat the oven to 200C.", "Bake 2 trays for 20 minutes."]
+        XCTAssertEqual(CaptionParser.rescueIngredients(from: steps).moved, 0)
+    }
 }

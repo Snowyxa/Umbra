@@ -14,6 +14,7 @@ struct RecipeView: View {
     @State private var checked: Set<UUID> = []
     @State private var confirmDelete = false
     @State private var justAte = false
+    @State private var rereading = false
 
     enum Tab: String, CaseIterable { case ingredients = "Ingredients", directions = "Directions" }
 
@@ -70,6 +71,15 @@ struct RecipeView: View {
             }
         }
         .scrollIndicators(.hidden)
+        .overlay {
+            if rereading {
+                ProgressView("Reading the recipe…")
+                    .tint(Theme.paper)
+                    .foregroundStyle(Theme.paper)
+                    .padding(22)
+                    .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+            }
+        }
         .ignoresSafeArea(edges: .top)
         .background(Theme.ink.ignoresSafeArea())
         .toolbar(.hidden, for: .navigationBar)
@@ -122,6 +132,15 @@ struct RecipeView: View {
                             }
                         } label: {
                             Label("Move to folder", systemImage: "folder")
+                        }
+                        Button {
+                            Task {
+                                rereading = true
+                                await model.kitchen.reread(recipe)
+                                rereading = false
+                            }
+                        } label: {
+                            Label("Read recipe again", systemImage: "arrow.clockwise")
                         }
                         Button(role: .destructive) { confirmDelete = true } label: {
                             Label("Delete", systemImage: "trash")
@@ -221,7 +240,7 @@ private struct IngredientsPanel: View {
             }
 
             if recipe.allIngredients.isEmpty {
-                Text("No ingredients were found in this post.")
+                Text("No ingredients were found. Tap ••• and Read recipe again.")
                     .font(.umbraWide(14, .medium))
                     .foregroundStyle(Theme.mist)
             }
