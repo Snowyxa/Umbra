@@ -153,10 +153,14 @@ final class AppModel {
     }
 
     private func buildSummary(for day: DayKey) -> DaySummary? {
-        if hasRealData(day) {
+        // Recorded heart rate wins. Without it, a demo day (with your own entries on top) fills the screen,
+        // and with demo off, a day built from just your entries.
+        if recordedDays.contains(day) {
             return realSummary(for: day)
         }
-        guard settings.showDemoData else { return nil }
+        guard settings.showDemoData else {
+            return hasRealData(day) ? realSummary(for: day) : nil
+        }
         var demo = DemoData.summary(for: day, calendar: calendar)
         // Your own entries and deletions apply to demo days too.
         let demoActivities = demo.activities.map { activity -> ActivitySummary in
