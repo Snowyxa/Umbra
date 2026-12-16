@@ -196,7 +196,7 @@ private struct ActivityRow: View {
                     .font(.umbraNumber(18))
             }
             .foregroundStyle(Theme.ink)
-            .frame(width: 104, height: 44)
+            .frame(width: 96, height: 44)
             .background(ActivityLook.color(activity.kind), in: RoundedRectangle(cornerRadius: 9, style: .continuous))
 
             VStack(alignment: .leading, spacing: 3) {
@@ -204,6 +204,8 @@ private struct ActivityRow: View {
                     .font(.umbraWide(13))
                     .tracking(1.2)
                     .foregroundStyle(Theme.paper)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
                 HStack(spacing: 6) {
                     if !activity.kind.isRest, activity.strain > 0 {
                         Text("Strain \(Format.oneDecimal(activity.strain))")
@@ -215,8 +217,10 @@ private struct ActivityRow: View {
                             .padding(.horizontal, 5)
                             .padding(.vertical, 2)
                             .overlay(Capsule().stroke(Theme.hairline, lineWidth: 0.5))
+                            .fixedSize()
                     }
                 }
+                .lineLimit(1)
                 .font(.caption)
                 .foregroundStyle(Theme.mist)
             }
@@ -225,6 +229,7 @@ private struct ActivityRow: View {
                 .font(.umbraNumber(14))
                 .foregroundStyle(Theme.mist)
                 .multilineTextAlignment(.trailing)
+                .fixedSize()
         }
         .padding(10)
         .background(Theme.cardRaised.opacity(0.6), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
