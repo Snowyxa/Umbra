@@ -42,7 +42,7 @@ struct RootView: View {
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
             // Out of the way while typing in the Companion.
-            if !keyboardUp {
+            if !(keyboardUp && tab == .companion) {
                 TabBar(tabs: Tab.allCases.filter { $0 != .kitchen || model.settings.kitchenEnabled }, selection: $tab)
             }
         }

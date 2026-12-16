@@ -122,7 +122,10 @@ private struct SearchField: View {
                 .submitLabel(.search)
                 .accessibilityIdentifier("recipeSearch")
             if !text.isEmpty {
-                Button { text = "" } label: {
+                Button {
+                    text = ""
+                    UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+                } label: {
                     Image(systemName: "xmark.circle.fill").foregroundStyle(Theme.mist)
                 }
                 .accessibilityLabel("Clear search")

@@ -248,6 +248,7 @@ final class UmbraUITests: XCTestCase {
     func testAddEditAndDeleteAnActivity() {
         let add = element("addActivityButton")
         XCTAssertTrue(add.waitForExistence(timeout: 10))
+        sleep(1)
         add.tap()
         XCTAssertTrue(element("saveActivity").waitForExistence(timeout: 5))
         screenshot("11-add-activity")
