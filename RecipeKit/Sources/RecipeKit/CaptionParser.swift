@@ -59,7 +59,9 @@ public enum CaptionParser {
 
         for raw in lines {
             let line = IngredientParser.clean(raw)
-            guard !line.isEmpty, !isNoise(line) else { continue }
+            // Check the raw line too: cleaning strips the "#" off a hashtag line.
+            let rawTrimmed = raw.trimmingCharacters(in: .whitespaces)
+            guard !line.isEmpty, !isNoise(line), !isNoise(rawTrimmed) else { continue }
             let key = headerKey(line)
 
             if ingredientHeaders.contains(key) || key.hasPrefix("ingredients") || key.hasPrefix("ingrediënten") {
