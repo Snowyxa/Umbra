@@ -376,6 +376,7 @@ private struct MealsCard: View {
                         Label("Remove", systemImage: "trash")
                     }
                 }
+                .accessibilityElement(children: .combine)
                 .accessibilityIdentifier("meal-\(meal.title)")
             }
         }

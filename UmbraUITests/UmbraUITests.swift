@@ -337,7 +337,8 @@ final class UmbraUITests: XCTestCase {
         XCTAssertTrue(bowl.waitForExistence(timeout: 5))
         element("tab-health").tap()
         XCTAssertTrue(element("mealsCard").waitForExistence(timeout: 5))
-        XCTAssertTrue(element("meal-Crispy Chicken Rice Bowl").waitForExistence(timeout: 5))
+        let meal = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Crispy Chicken Rice Bowl'")).firstMatch
+        XCTAssertTrue(meal.waitForExistence(timeout: 5), "The meal shows in Health")
         sleep(1)
         screenshot("12d-health-meals")
     }
