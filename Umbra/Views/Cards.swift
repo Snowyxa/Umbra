@@ -124,7 +124,7 @@ struct ActivitiesCard: View {
             } else {
                 ForEach(activities) { activity in
                     Button { onSelect(activity) } label: {
-                        ActivityRow(activity: activity, times: model.timeRange(activity.start, activity.end))
+                        ActivityRow(activity: activity, start: model.clock(activity.start), end: model.clock(activity.end))
                     }
                     .buttonStyle(.plain)
                     .accessibilityIdentifier("activity-\(activity.kind.rawValue)")
@@ -185,7 +185,8 @@ enum ActivityLook {
 
 private struct ActivityRow: View {
     let activity: ActivitySummary
-    let times: String
+    let start: String
+    let end: String
 
     var body: some View {
         HStack(spacing: 14) {
@@ -225,11 +226,14 @@ private struct ActivityRow: View {
                 .foregroundStyle(Theme.mist)
             }
             Spacer(minLength: 4)
-            Text(times)
-                .font(.umbraNumber(14))
-                .foregroundStyle(Theme.mist)
-                .multilineTextAlignment(.trailing)
-                .fixedSize()
+            // Start over end, like WHOOP.
+            VStack(alignment: .trailing, spacing: 4) {
+                Text(start)
+                Text(end)
+            }
+            .font(.umbraNumber(14))
+            .foregroundStyle(Theme.mist)
+            .fixedSize()
         }
         .padding(10)
         .background(Theme.cardRaised.opacity(0.6), in: RoundedRectangle(cornerRadius: 12, style: .continuous))

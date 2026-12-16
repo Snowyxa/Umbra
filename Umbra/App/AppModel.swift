@@ -262,6 +262,11 @@ final class AppModel {
         invalidate([DayKey(activity.start, calendar: calendar), DayKey(activity.end, calendar: calendar)])
     }
 
+    /// "07:15" or "7:15 AM", in the user's clock style.
+    func clock(_ date: Date) -> String {
+        Format.clock(date, timeZone: calendar.timeZone, uses24Hour: Self.uses24HourClock)
+    }
+
     /// "23:30–07:15", in the user's clock style.
     func timeRange(_ start: Date, _ end: Date) -> String {
         let style = Self.uses24HourClock
