@@ -52,8 +52,8 @@ final class CaptionParserTests: XCTestCase {
 
     func testHeadedCaptionSteps() {
         let draft = CaptionParser.parse(headed)
-        XCTAssertEqual(draft.steps.count, 4)
-        XCTAssertEqual(draft.steps[0], "Cook the rice according to the packet.")
+        XCTAssertEqual(draft.steps.count, 4, "\(draft.steps)")
+        XCTAssertEqual(draft.steps.first, "Cook the rice according to the packet.")
         XCTAssertFalse(draft.steps.contains { $0.lowercased().contains("follow") })
         XCTAssertFalse(draft.isEmpty)
     }

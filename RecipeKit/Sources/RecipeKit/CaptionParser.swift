@@ -299,7 +299,10 @@ public enum CaptionParser {
         let words = lower.split(separator: " ")
         if !words.isEmpty, words.allSatisfy({ $0.hasPrefix("#") || $0.hasPrefix("@") }) { return true }
         if lower.hasPrefix("http") || lower.contains("www.") { return true }
-        return noise.contains { lower.hasPrefix($0) || lower.contains(" " + $0 + " for") }
+        if noise.contains(where: { lower.hasPrefix($0) || lower.contains(" " + $0 + " for") }) { return true }
+        // Calls to action anywhere in a short line ("…and follow for more!").
+        let calls = ["follow for more", "follow me", "save this", "save it for later", "for more recipes", "for more easy"]
+        return calls.contains { lower.contains($0) }
     }
 
     /// Removes hashtags at the end of a line and links.
