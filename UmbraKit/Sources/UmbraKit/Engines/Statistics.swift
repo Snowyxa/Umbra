@@ -50,6 +50,14 @@ public enum Statistics {
         return lowest / Double(window)
     }
 
+    /// The value below which `fraction` of the values fall (0.1 = 10th percentile). Nearest-rank.
+    public static func percentile(_ values: [Double], _ fraction: Double) -> Double? {
+        guard !values.isEmpty else { return nil }
+        let sorted = values.sorted()
+        let index = Int((Double(sorted.count - 1) * clamp(fraction, 0, 1)).rounded())
+        return sorted[index]
+    }
+
     public static func clamp(_ value: Double, _ lower: Double, _ upper: Double) -> Double {
         min(max(value, lower), upper)
     }

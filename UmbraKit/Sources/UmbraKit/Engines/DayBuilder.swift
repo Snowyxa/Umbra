@@ -1,0 +1,162 @@
+import Foundation
+
+/// Builds a day's numbers from recorded heart rate and that day's activities.
+///
+/// Sleep counts for the morning you wake up. Recovery needs a few earlier days to compare with,
+/// so it stays empty ("calibrating") until then. Numbers the band can't give on its own
+/// (blood oxygen, skin temperature, breathing rate) stay empty.
+public enum DayBuilder {
+    public struct Inputs: Sendable {
+        public var day: DayKey
+        /// Minutes from the evening before the day until the end of it (or now).
+        public var minutes: [MinuteHeartRate]
+        /// Raw samples for the same span, for beat-to-beat gaps (HRV).
+        public var samples: [HeartSample]
+        /// The day's final activity list (detected + your edits).
+        public var activities: [ActivitySummary]
+        public var profile: UserProfile
+        public var baselineSleepHours: Double
+        /// Earlier real days, newest first or any order.
+        public var history: [DaySummary]
+        public var now: Date
+
+        public init(day: DayKey, minutes: [MinuteHeartRate], samples: [HeartSample], activities: [ActivitySummary],
+                    profile: UserProfile, baselineSleepHours: Double, history: [DaySummary], now: Date) {
+            self.day = day
+            self.minutes = minutes
+            self.samples = samples
+            self.activities = activities
+            self.profile = profile
+            self.baselineSleepHours = baselineSleepHours
+            self.history = history
+            self.now = now
+        }
+    }
+
+    /// Days of history needed before recovery is shown.
+    public static let recoveryCalibrationDays = 4
+    /// Minutes of data needed before strain or calories are shown.
+    public static let minimumMinutes = 30
+    /// Share of heart-rate reserve below which a minute adds no day strain.
+    public static let strainFloorShare = 0.3
+
+    public static func build(_ input: Inputs, calendar: Calendar) -> DaySummary? {
+        let dayStart = input.day.startDate(in: calendar)
+        guard let dayEnd = calendar.date(byAdding: .day, value: 1, to: dayStart) else { return nil }
+        let activities = input.activities.filter { $0.day(calendar: calendar) == input.day }.sorted { $0.start < $1.start }
+        let dayMinutes = input.minutes.filter { $0.time >= dayStart && $0.time < dayEnd }
+        guard !dayMinutes.isEmpty || !activities.isEmpty else { return nil }
+
+        let age = input.profile.age(on: input.now, calendar: calendar)
+        let maxHR = input.profile.maxHeartRate(on: input.now, calendar: calendar)
+
+        // Sleep: the longest sleep that ends this morning, plus naps.
+        let sleeps = activities.filter { $0.kind == .sleep }
+        let mainSleep = sleeps.max { $0.durationMinutes < $1.durationMinutes }
+        let restMinutes = activities.filter(\.kind.isRest).reduce(0) { $0 + $1.durationMinutes }
+        let sleepHours: Double? = restMinutes > 0 ? Double(restMinutes) / 60 : nil
+
+        var restingHR: Double?
+        var hrv: Double?
+        if let sleep = mainSleep {
+            let sleepMinutes = input.minutes.filter { $0.time >= sleep.start && $0.time < sleep.end }.map(\.bpm)
+            restingHR = RestingHeartRate.fromSleep(minuteHeartRates: sleepMinutes).map { ($0 * 10).rounded() / 10 }
+            let gaps = input.samples
+                .filter { $0.time >= sleep.start && $0.time < sleep.end }
+                .flatMap(\.rrMs).map(Double.init)
+            let clean = HeartRateVariability.clean(gaps)
+            if clean.count >= 60, let value = HeartRateVariability.rmssd(clean) {
+                hrv = value.rounded()
+            }
+        }
+        let fallbackResting = restingHR
+            ?? input.history.compactMap(\.restingHeartRate).first
+            ?? Statistics.percentile(dayMinutes.map(\.bpm), 0.1)
+            ?? 60
+
+        // Strain and calories from every recorded minute of the day.
+        var dayStrain: Double?
+        var calories: Double?
+        if dayMinutes.count >= minimumMinutes {
+            // Only effort counts: minutes below 30% of your heart-rate reserve (sitting, walking around the house)
+            // would otherwise add up to a big number on a quiet day.
+            let effortFloor = fallbackResting + strainFloorShare * (maxHR - fallbackResting)
+            let load = Strain.load(heartRates: dayMinutes.map(\.bpm).filter { $0 >= effortFloor }, sampleMinutes: 1,
+                                   restingHeartRate: fallbackResting, maxHeartRate: maxHR, sex: input.profile.sex)
+            dayStrain = (Strain.score(load: load) * 10).rounded() / 10
+            let recorded = Calories.total(minuteHeartRates: dayMinutes.map(\.bpm), weightKg: input.profile.weightKg,
+                                          heightCm: input.profile.heightCm, age: age, sex: input.profile.sex)
+            let elapsed = min(1440, max(0, min(input.now, dayEnd).timeIntervalSince(dayStart) / 60))
+            let missing = max(0, elapsed - Double(dayMinutes.count))
+            let restingPerMinute = Calories.restingPerDay(weightKg: input.profile.weightKg, heightCm: input.profile.heightCm,
+                                                         age: age, sex: input.profile.sex) / 1440
+            calories = (recorded + missing * restingPerMinute).rounded()
+        }
+
+        // Sleep need: your baseline plus a little for yesterday's strain.
+        let yesterday = input.day.adding(days: -1, calendar: calendar)
+        let yesterdayStrain = input.history.first { $0.day == yesterday }?.dayStrain ?? 0
+        let need = SleepPlanner.sleepNeed(.init(baselineHours: input.baselineSleepHours, dayStrain: yesterdayStrain, typicalStrain: 10))
+        let performance = sleepHours.map { min(100, ($0 / need * 100).rounded()) }
+
+        let recovery = recoveryScore(hrv: hrv, restingHR: restingHR, sleepPerformance: performance, history: input.history)
+
+        return DaySummary(
+            day: input.day,
+            recovery: recovery,
+            dayStrain: dayStrain,
+            sleepPerformance: performance,
+            sleepHours: sleepHours,
+            sleepNeedHours: need,
+            hrv: hrv,
+            restingHeartRate: restingHR,
+            calories: calories,
+            vo2Max: restingHR.flatMap { VO2Max.uth(maxHeartRate: maxHR, restingHeartRate: $0) }.map { $0.rounded() },
+            stress: stress(dayMinutes, activities: activities, calendar: calendar),
+            activities: activities,
+            isDemo: false
+        )
+    }
+
+    /// Recovery once there are a few earlier nights with HRV and resting heart rate.
+    static func recoveryScore(hrv: Double?, restingHR: Double?, sleepPerformance: Double?, history: [DaySummary]) -> Double? {
+        guard let hrv, let restingHR else { return nil }
+        let earlier = history.filter { $0.hrv != nil && $0.restingHeartRate != nil && !$0.isDemo }
+        guard earlier.count >= recoveryCalibrationDays,
+              let hrvBase = Baseline(values: earlier.compactMap(\.hrv)),
+              let rhrBase = Baseline(values: earlier.compactMap(\.restingHeartRate)) else { return nil }
+        let sleepBase = Baseline(values: earlier.compactMap(\.sleepPerformance)) ?? Baseline(mean: 85, standardDeviation: 10)
+        let neutralBreathing = Baseline(mean: 15, standardDeviation: 1)
+        let score = Recovery.score(
+            .init(hrv: hrv, restingHeartRate: restingHR, sleepPerformance: sleepPerformance ?? sleepBase.mean, respiratoryRate: 15),
+            baselines: .init(hrv: hrvBase, restingHeartRate: rhrBase, sleepPerformance: sleepBase, respiratoryRate: neutralBreathing)
+        )
+        return score.rounded()
+    }
+
+    /// Stress every 15 minutes while awake and not working out: heart rate (and HRV when the band sends
+    /// beat gaps) compared with the rest of your waking day.
+    static func stress(_ minutes: [MinuteHeartRate], activities: [ActivitySummary], calendar: Calendar) -> [StressPoint] {
+        let busy = activities.map { ($0.start, $0.end) }
+        let awake = minutes.filter { minute in !busy.contains { minute.time >= $0.0 && minute.time < $0.1 } }
+        guard awake.count >= 30 else { return [] }
+
+        var windows: [Int: [Double]] = [:]
+        var windowStart: [Int: Date] = [:]
+        for minute in awake {
+            let key = Int(minute.time.timeIntervalSinceReferenceDate / 900)
+            windows[key, default: []].append(minute.bpm)
+            if windowStart[key] == nil { windowStart[key] = minute.time }
+        }
+        let means = windows.filter { $0.value.count >= 5 }.mapValues { Statistics.mean($0)! }
+        guard let hrBase = Baseline(values: Array(means.values)) else { return [] }
+        let flatHRV = Baseline(mean: 0, standardDeviation: 0)
+
+        return means.keys.sorted().compactMap { key in
+            guard let mean = means[key], let start = windowStart[key],
+                  let score = StressMonitor.score(heartRate: mean, hrv: 0, heartRateBaseline: hrBase, hrvBaseline: flatHRV, isMoving: false) else { return nil }
+            let parts = calendar.dateComponents([.hour, .minute], from: start)
+            return StressPoint(minuteOfDay: (parts.hour ?? 0) * 60 + (parts.minute ?? 0) / 15 * 15, value: (score * 10).rounded() / 10)
+        }
+    }
+}

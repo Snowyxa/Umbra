@@ -1,0 +1,213 @@
+import Foundation
+
+/// Finds sleep, naps and workouts in heart rate alone, the way WHOOP auto-detects them.
+///
+/// Without motion data it works from two patterns:
+/// - **Rest:** heart rate settles close to your resting rate and stays there.
+///   Long or night-time stretches are sleep; shorter daytime ones are naps.
+/// - **Effort:** heart rate stays well above resting (40% of the way to your max) for 12+ minutes.
+///
+/// Brief wake-ups during sleep and short pauses during a workout are bridged.
+public enum ActivityDetector {
+    public struct Settings: Equatable, Sendable {
+        public var restingHeartRate: Double
+        public var maxHeartRate: Double
+        public var weightKg: Double
+        public var age: Int
+        public var sex: Sex
+
+        /// Rest: within this many bpm of resting (at least), or 12% of it.
+        public var restMarginBpm = 8.0
+        /// Effort: this share of the way from resting to max.
+        public var effortShare = 0.40
+        public var minimumNapMinutes = 30.0
+        public var minimumSleepMinutes = 90.0
+        /// Rest this long counts as sleep at any time of day.
+        public var longSleepMinutes = 180.0
+        public var minimumWorkoutMinutes = 12.0
+        /// Gaps bridged inside one block.
+        public var restGapMinutes = 20.0
+        public var effortGapMinutes = 4.0
+
+        public init(restingHeartRate: Double, maxHeartRate: Double, weightKg: Double = 75, age: Int = 23, sex: Sex = .male) {
+            self.restingHeartRate = restingHeartRate
+            self.maxHeartRate = maxHeartRate
+            self.weightKg = weightKg
+            self.age = age
+            self.sex = sex
+        }
+
+        public var restCeiling: Double { restingHeartRate + max(restMarginBpm, restingHeartRate * 0.12) }
+        public var effortFloor: Double { restingHeartRate + effortShare * (maxHeartRate - restingHeartRate) }
+    }
+
+    /// Detected activities, oldest first. IDs are stable for the same start minute.
+    public static func detect(_ minutes: [MinuteHeartRate], settings: Settings, calendar: Calendar) -> [ActivitySummary] {
+        guard minutes.count >= 10 else { return [] }
+        let sorted = minutes.sorted { $0.time < $1.time }
+
+        let restMinutes = smoothed(sorted, radiusMinutes: 7).filter { $0.bpm <= settings.restCeiling }
+        let rest = blocks(restMinutes, maxGapMinutes: settings.restGapMinutes)
+            .compactMap { restActivity($0, all: sorted, settings: settings, calendar: calendar) }
+
+        let effortMinutes = smoothed(sorted, radiusMinutes: 2).filter { $0.bpm >= settings.effortFloor }
+        let effort = blocks(effortMinutes, maxGapMinutes: settings.effortGapMinutes)
+            .compactMap { workout($0, all: sorted, settings: settings) }
+            // A spike inside a sleep is not a workout.
+            .filter { candidate in !rest.contains { $0.kind == .sleep && $0.mostlyOverlaps(start: candidate.start, end: candidate.end) } }
+
+        return (rest + effort).sorted { $0.start < $1.start }
+    }
+
+    /// Rolling median over ±radius minutes (by time, so gaps are respected).
+    static func smoothed(_ minutes: [MinuteHeartRate], radiusMinutes: Double) -> [MinuteHeartRate] {
+        let radius = radiusMinutes * 60
+        var result: [MinuteHeartRate] = []
+        result.reserveCapacity(minutes.count)
+        var low = 0
+        var high = 0
+        for (index, minute) in minutes.enumerated() {
+            while minutes[low].time < minute.time.addingTimeInterval(-radius) { low += 1 }
+            if high < index { high = index }
+            while high + 1 < minutes.count, minutes[high + 1].time <= minute.time.addingTimeInterval(radius) { high += 1 }
+            let window = minutes[low...high].map(\.bpm).sorted()
+            result.append(MinuteHeartRate(time: minute.time, bpm: window[window.count / 2]))
+        }
+        return result
+    }
+
+    /// Groups minutes into runs, allowing gaps up to `maxGapMinutes` between them.
+    static func blocks(_ minutes: [MinuteHeartRate], maxGapMinutes: Double) -> [[MinuteHeartRate]] {
+        var result: [[MinuteHeartRate]] = []
+        for minute in minutes {
+            if let last = result.last?.last, minute.time.timeIntervalSince(last.time) <= maxGapMinutes * 60 + 60 {
+                result[result.count - 1].append(minute)
+            } else {
+                result.append([minute])
+            }
+        }
+        return result
+    }
+
+    private static func span(_ block: [MinuteHeartRate]) -> (Date, Date, Double) {
+        let start = block.first!.time
+        let end = block.last!.time.addingTimeInterval(60)
+        return (start, end, end.timeIntervalSince(start) / 60)
+    }
+
+    private static func restActivity(_ block: [MinuteHeartRate], all: [MinuteHeartRate], settings: Settings, calendar: Calendar) -> ActivitySummary? {
+        let (start, end, length) = span(block)
+        guard length >= settings.minimumNapMinutes, Double(block.count) / length >= 0.6 else { return nil }
+        let hour = calendar.component(.hour, from: start)
+        let isNight = hour >= 20 || hour < 6
+        let kind: ActivitySummary.Kind
+        if length >= settings.longSleepMinutes || (isNight && length >= settings.minimumSleepMinutes) {
+            kind = .sleep
+        } else if !isNight, length <= settings.longSleepMinutes {
+            kind = .nap
+        } else {
+            return nil
+        }
+        let inside = all.filter { $0.time >= start && $0.time < end }.map(\.bpm)
+        return ActivitySummary(
+            id: "auto-\(kind.rawValue)-\(Int(start.timeIntervalSinceReferenceDate / 60))",
+            kind: kind, start: start, end: end, strain: 0,
+            averageHeartRate: Int((Statistics.mean(inside) ?? 0).rounded()),
+            maxHeartRate: Int(inside.max() ?? 0),
+            calories: 0, wasAutoDetected: true
+        )
+    }
+
+    private static func workout(_ block: [MinuteHeartRate], all: [MinuteHeartRate], settings: Settings) -> ActivitySummary? {
+        let (start, end, length) = span(block)
+        guard length >= settings.minimumWorkoutMinutes, Double(block.count) / length >= 0.6 else { return nil }
+        let inside = all.filter { $0.time >= start && $0.time < end }.map(\.bpm)
+        let load = Strain.load(heartRates: inside, sampleMinutes: 1, restingHeartRate: settings.restingHeartRate,
+                               maxHeartRate: settings.maxHeartRate, sex: settings.sex)
+        let calories = inside.reduce(0) {
+            $0 + Calories.activePerMinute(heartRate: $1, weightKg: settings.weightKg, age: settings.age, sex: settings.sex)
+        }
+        return ActivitySummary(
+            id: "auto-activity-\(Int(start.timeIntervalSinceReferenceDate / 60))",
+            kind: .activity, start: start, end: end,
+            strain: (Strain.score(load: load) * 10).rounded() / 10,
+            averageHeartRate: Int((Statistics.mean(inside) ?? 0).rounded()),
+            maxHeartRate: Int((inside.max() ?? 0).rounded()),
+            calories: calories.rounded(), wasAutoDetected: true
+        )
+    }
+}
+
+/// Your own edits on top of what was detected.
+/// Manual activities always win; a detected activity you deleted or changed stays hidden.
+public struct ActivityLog: Equatable, Sendable, Codable {
+    public struct Range: Equatable, Sendable, Codable {
+        public var start: Date
+        public var end: Date
+        public init(start: Date, end: Date) {
+            self.start = start
+            self.end = end
+        }
+    }
+
+    public var manual: [ActivitySummary]
+    /// Time ranges of detected activities you removed or replaced.
+    public var dismissed: [Range]
+
+    public init(manual: [ActivitySummary] = [], dismissed: [Range] = []) {
+        self.manual = manual
+        self.dismissed = dismissed
+    }
+
+    /// Detected activities, minus hidden ones and ones your own entries replace, plus your entries.
+    public func merged(with detected: [ActivitySummary]) -> [ActivitySummary] {
+        let kept = detected.filter { auto in
+            !dismissed.contains { auto.mostlyOverlaps(start: $0.start, end: $0.end) }
+                && !manual.contains { $0.kind.isRest == auto.kind.isRest && auto.mostlyOverlaps(start: $0.start, end: $0.end) }
+        }
+        return (kept + manual).sorted { $0.start < $1.start }
+    }
+
+    public mutating func add(_ activity: ActivitySummary) {
+        manual.append(activity)
+    }
+
+    /// Replaces an activity with an edited copy. An edited detection becomes your own entry.
+    public mutating func update(_ original: ActivitySummary, to edited: ActivitySummary) {
+        var copy = edited
+        if original.wasAutoDetected {
+            dismissed.append(Range(start: original.start, end: original.end))
+            copy.wasAutoDetected = false
+            copy.id = "manual-" + original.id
+        }
+        manual.removeAll { $0.id == original.id }
+        manual.append(copy)
+    }
+
+    public mutating func remove(_ activity: ActivitySummary) {
+        if activity.wasAutoDetected {
+            dismissed.append(Range(start: activity.start, end: activity.end))
+        } else {
+            manual.removeAll { $0.id == activity.id }
+        }
+    }
+}
+
+/// Turns clock times like "23:30 to 7:15" into real dates, looking back from now.
+public enum ActivityTimeResolver {
+    /// The end is the most recent time that clock time happened (up to 10 minutes ahead, for "until now");
+    /// the start is the most recent time before that.
+    public static func resolve(startHour: Int, startMinute: Int, endHour: Int, endMinute: Int, now: Date, calendar: Calendar) -> (start: Date, end: Date)? {
+        guard let end = latest(hour: endHour, minute: endMinute, notAfter: now.addingTimeInterval(600), calendar: calendar),
+              let start = latest(hour: startHour, minute: startMinute, notAfter: end.addingTimeInterval(-60), calendar: calendar) else {
+            return nil
+        }
+        return (start, end)
+    }
+
+    static func latest(hour: Int, minute: Int, notAfter limit: Date, calendar: Calendar) -> Date? {
+        guard let today = calendar.date(bySettingHour: hour, minute: minute, second: 0, of: limit) else { return nil }
+        if today <= limit { return today }
+        return calendar.date(byAdding: .day, value: -1, to: today)
+    }
+}

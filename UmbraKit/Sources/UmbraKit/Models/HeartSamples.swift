@@ -1,0 +1,94 @@
+import Foundation
+
+/// One heart-rate reading from the band, with the beat-to-beat gaps that came with it (if any).
+public struct HeartSample: Equatable, Sendable {
+    public var time: Date
+    public var bpm: Int
+    /// Gaps between heartbeats, in milliseconds. Empty when the band didn't send them.
+    public var rrMs: [Int]
+
+    public init(time: Date, bpm: Int, rrMs: [Int] = []) {
+        self.time = time
+        self.bpm = bpm
+        self.rrMs = rrMs
+    }
+}
+
+/// A compact file format for heart samples, so a day of one-per-second readings stays small (~0.4 MB).
+///
+/// Each record: 4 bytes time (whole seconds since 2001, little-endian), 1 byte bpm,
+/// 1 byte number of gaps (up to 8), then 2 bytes per gap (ms, little-endian).
+/// Records are only ever appended, so a crash can at most cut the last one short.
+public enum HeartSampleCodec {
+    public static let maxGaps = 8
+
+    public static func encode(_ sample: HeartSample) -> [UInt8] {
+        let seconds = UInt32(clamping: Int64(sample.time.timeIntervalSinceReferenceDate.rounded(.down)))
+        var bytes: [UInt8] = [
+            UInt8(seconds & 0xFF), UInt8((seconds >> 8) & 0xFF), UInt8((seconds >> 16) & 0xFF), UInt8((seconds >> 24) & 0xFF),
+            UInt8(clamping: sample.bpm)
+        ]
+        let gaps = sample.rrMs.prefix(maxGaps)
+        bytes.append(UInt8(gaps.count))
+        for gap in gaps {
+            let value = UInt16(clamping: gap)
+            bytes.append(UInt8(value & 0xFF))
+            bytes.append(UInt8(value >> 8))
+        }
+        return bytes
+    }
+
+    public static func encode(_ samples: [HeartSample]) -> [UInt8] {
+        samples.flatMap(encode)
+    }
+
+    /// Reads every complete record; a cut-off record at the end is ignored.
+    public static func decode(_ bytes: [UInt8]) -> [HeartSample] {
+        var samples: [HeartSample] = []
+        samples.reserveCapacity(bytes.count / 6)
+        var index = 0
+        while index + 6 <= bytes.count {
+            let seconds = UInt32(bytes[index]) | UInt32(bytes[index + 1]) << 8 | UInt32(bytes[index + 2]) << 16 | UInt32(bytes[index + 3]) << 24
+            let bpm = Int(bytes[index + 4])
+            let count = Int(bytes[index + 5])
+            let end = index + 6 + count * 2
+            guard count <= maxGaps, end <= bytes.count else { break }
+            var gaps: [Int] = []
+            gaps.reserveCapacity(count)
+            var at = index + 6
+            while at < end {
+                gaps.append(Int(UInt16(bytes[at]) | UInt16(bytes[at + 1]) << 8))
+                at += 2
+            }
+            samples.append(HeartSample(time: Date(timeIntervalSinceReferenceDate: TimeInterval(seconds)), bpm: bpm, rrMs: gaps))
+            index = end
+        }
+        return samples
+    }
+}
+
+/// Average heart rate for one minute.
+public struct MinuteHeartRate: Equatable, Sendable {
+    /// Start of the minute.
+    public var time: Date
+    public var bpm: Double
+
+    public init(time: Date, bpm: Double) {
+        self.time = time
+        self.bpm = bpm
+    }
+
+    /// Averages readings per minute. Zero readings (band off the wrist) are skipped.
+    public static func from(_ samples: [HeartSample]) -> [MinuteHeartRate] {
+        var sums: [Int: (Double, Int)] = [:]
+        for sample in samples where sample.bpm > 25 {
+            let minute = Int((sample.time.timeIntervalSinceReferenceDate / 60).rounded(.down))
+            let current = sums[minute] ?? (0, 0)
+            sums[minute] = (current.0 + Double(sample.bpm), current.1 + 1)
+        }
+        return sums.keys.sorted().map { minute in
+            let (sum, count) = sums[minute]!
+            return MinuteHeartRate(time: Date(timeIntervalSinceReferenceDate: TimeInterval(minute * 60)), bpm: sum / Double(count))
+        }
+    }
+}

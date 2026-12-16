@@ -7,6 +7,10 @@ public enum CompanionIntent: Equatable, Sendable {
     case setAlarm(hour: Int, minute: Int)
     case alarm(on: Bool)
     case setGoal(SleepGoal)
+    /// "I slept from 23:30 to 7:15", "played tennis 18:00-19:30"
+    case logActivity(ActivitySummary.Kind, startHour: Int, startMinute: Int, endHour: Int, endMinute: Int)
+    /// "delete my last nap", "remove the last activity"
+    case deleteActivity(ActivitySummary.Kind?)
     case askRecovery
     case askSleep
     case askStrain
@@ -24,6 +28,16 @@ public enum CompanionIntent: Equatable, Sendable {
             .trimmingCharacters(in: .whitespacesAndNewlines)
         guard !lower.isEmpty else { return .unknown }
         func has(_ words: String...) -> Bool { words.contains { lower.contains($0) } }
+
+        // Logging something with a time range comes first: "I slept from 23:30 to 7:15".
+        if !has("alarm"), let range = timeRange(in: lower) {
+            let kind = ActivitySummary.Kind.find(in: lower) ?? .activity
+            return .logActivity(kind, startHour: range.start.hour, startMinute: range.start.minute,
+                                endHour: range.end.hour, endMinute: range.end.minute)
+        }
+        if has("delete", "remove", "undo") && has("activity", "workout", "nap", "sleep", "last", "entry") {
+            return .deleteActivity(ActivitySummary.Kind.find(in: lower.replacingOccurrences(of: "activity", with: "")))
+        }
 
         let aboutAlarm = has("alarm", "wake me", "wake up", "wake-up", "wake time")
         if aboutAlarm, let time = time(in: lower) {
@@ -51,6 +65,42 @@ public enum CompanionIntent: Equatable, Sendable {
             return .greeting
         }
         return .unknown
+    }
+
+    /// Finds two times joined by "to", "until", "till", "and" or a dash: "from 23:30 to 7:15", "18-19:30", "11pm till 7am".
+    static func timeRange(in text: String) -> (start: (hour: Int, minute: Int), end: (hour: Int, minute: Int))? {
+        let clock = #"(\d{1,2}(?:\s*[:.h]\s*\d{2})?\s*(?:am|pm|a\.m\.|p\.m\.)?)"#
+        let pattern = clock + #"\s*(?:to|until|till|til|and|-|–|—)\s*"# + clock
+        guard let regex = try? NSRegularExpression(pattern: pattern),
+              let match = regex.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)),
+              let first = Range(match.range(at: 1), in: text), let second = Range(match.range(at: 2), in: text) else { return nil }
+        var start = clockTime(String(text[first]))
+        let endText = String(text[second])
+        guard let end = clockTime(endText), start != nil else { return nil }
+        // "11 to 7am": the start borrows nothing, but "10-11pm" means 10pm.
+        if let s = start, !text[first].contains("m"), endText.hasSuffix("pm") || endText.hasSuffix("p.m."), s.hour < 12, end.hour >= 12, s.hour + 12 <= end.hour {
+            start = (s.hour + 12, s.minute)
+        }
+        return (start!, end)
+    }
+
+    /// One clock time on its own: "7", "7:15", "23.30", "7am", "6:15 pm".
+    static func clockTime(_ text: String) -> (hour: Int, minute: Int)? {
+        let trimmed = text.trimmingCharacters(in: .whitespaces)
+        guard let regex = try? NSRegularExpression(pattern: #"^(\d{1,2})(?:\s*[:.h]\s*(\d{2}))?\s*(am|pm|a\.m\.|p\.m\.)?$"#),
+              let match = regex.firstMatch(in: trimmed, range: NSRange(trimmed.startIndex..., in: trimmed)) else { return nil }
+        func group(_ i: Int) -> String? {
+            guard let range = Range(match.range(at: i), in: trimmed) else { return nil }
+            return String(trimmed[range])
+        }
+        guard var hour = Int(group(1) ?? "") else { return nil }
+        let minute = Int(group(2) ?? "0") ?? 0
+        if let suffix = group(3) {
+            guard (1...12).contains(hour) else { return nil }
+            hour = hour % 12 + (suffix.hasPrefix("p") ? 12 : 0)
+        }
+        guard (0...23).contains(hour), (0...59).contains(minute) else { return nil }
+        return (hour, minute)
     }
 
     /// Finds "7:30", "7.30", "7h30", "07 30", "730", "7am", "7:30 pm" or a lone hour like "at 7".
@@ -124,6 +174,7 @@ public struct CompanionContext: Equatable, Sendable {
 public enum CompanionReply {
     /// Example requests shown as tappable chips.
     public static let suggestions = [
+        "I slept from 23:30 to 7:15",
         "Set my alarm to 7:30",
         "How did I sleep?",
         "What's my recovery?",
@@ -133,12 +184,14 @@ public enum CompanionReply {
     public static func greeting(name: String) -> String {
         let trimmed = name.trimmingCharacters(in: .whitespaces)
         let hello = trimmed.isEmpty ? "Hi" : "Hi \(trimmed)"
-        return "\(hello). I can set your alarm, change your sleep goal and tell you how you slept and recovered. Type it, or tap an example below."
+        return "\(hello). I can log sleep and workouts, fix activities, set your alarm and sleep goal, and tell you how you slept and recovered. Type it, say it, or tap an example below."
     }
 
     /// The reply after the action (if any) has been carried out.
-    /// - Parameter alarmText: the new alarm time, already formatted, for `.setAlarm`.
-    public static func reply(to intent: CompanionIntent, context: CompanionContext, alarmText: String? = nil) -> String {
+    /// - Parameters:
+    ///   - alarmText: the new alarm time, already formatted, for `.setAlarm`.
+    ///   - detail: what was done, already formatted ("Sleep, 23:30–07:15"), for activity changes.
+    public static func reply(to intent: CompanionIntent, context: CompanionContext, alarmText: String? = nil, detail: String? = nil) -> String {
         let demo = context.isDemo ? " (demo data)" : ""
         switch intent {
         case .setAlarm:
@@ -163,12 +216,18 @@ public enum CompanionReply {
             return context.alarmIsOn
                 ? "To wake at \(context.alarm) rested, go to bed around \(context.bedtime)."
                 : "Turn your alarm on and I'll work out your bedtime."
+        case .logActivity(let kind, _, _, _, _):
+            guard let detail else { return "I couldn't place those times. Try \"I slept from 23:30 to 7:15\"." }
+            return "Added \(kind.title.lowercased()): \(detail). You can change it under My Day."
+        case .deleteActivity:
+            guard let detail else { return "I didn't find an activity to remove today." }
+            return "Removed \(detail)."
         case .editActivity:
-            return "Editing activities is coming soon. For now, tell me the change and I'll remember it once recording is built."
+            return "Tell me the new times, like \"tennis from 18:00 to 19:30\", and I'll replace it. Or tap it under My Day to edit."
         case .greeting:
             return greeting(name: context.name)
         case .help:
-            return "Try: \"set my alarm to 6:45\", \"alarm off\", \"sleep goal peak\", \"how did I sleep?\" or \"what's my recovery?\""
+            return "Try: \"I slept from 23:30 to 7:15\", \"tennis from 18:00 to 19:30\", \"delete my last nap\", \"set my alarm to 6:45\", \"sleep goal peak\" or \"how did I sleep?\""
         case .unknown:
             return "I didn't get that yet. Try \"set my alarm to 7:30\" or \"how did I sleep?\""
         }

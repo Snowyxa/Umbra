@@ -86,17 +86,61 @@ public struct StressPoint: Equatable, Sendable, Codable, Identifiable {
 
 public struct ActivitySummary: Equatable, Sendable, Codable, Identifiable {
     public enum Kind: String, Sendable, Codable, CaseIterable {
-        case tennis, weightlifting, running, walking, cycling, activity
+        case sleep, nap
+        case tennis, padel, weightlifting, running, walking, cycling, swimming, hiking, football, basketball, yoga, stretching
+        case activity
 
         public var title: String {
             switch self {
+            case .sleep: return "Sleep"
+            case .nap: return "Nap"
             case .tennis: return "Tennis"
+            case .padel: return "Padel"
             case .weightlifting: return "Weightlifting"
             case .running: return "Running"
             case .walking: return "Walking"
             case .cycling: return "Cycling"
+            case .swimming: return "Swimming"
+            case .hiking: return "Hiking"
+            case .football: return "Football"
+            case .basketball: return "Basketball"
+            case .yoga: return "Yoga"
+            case .stretching: return "Stretching"
             case .activity: return "Activity"
             }
+        }
+
+        /// Sleep and naps: rest, counted towards sleep, not strain.
+        public var isRest: Bool { self == .sleep || self == .nap }
+
+        /// Kinds you can pick when adding a workout (rest kinds first).
+        public static var pickable: [Kind] { allCases }
+
+        /// Finds a kind in plain words ("played tennis", "gym", "a run").
+        public static func find(in text: String) -> Kind? {
+            let lower = text.lowercased()
+            let words: [(Kind, [String])] = [
+                (.nap, ["nap", "napped", "dutje"]),
+                (.sleep, ["slept", "sleep", "sleeping", "bed", "geslapen"]),
+                (.padel, ["padel"]),
+                (.tennis, ["tennis"]),
+                (.weightlifting, ["weightlifting", "weights", "gym", "lifting", "lifted", "fitness", "strength"]),
+                (.running, ["running", "run", "ran", "jog", "jogging", "gelopen"]),
+                (.walking, ["walking", "walk", "walked", "wandeling"]),
+                (.cycling, ["cycling", "cycled", "bike", "biked", "biking", "fietsen"]),
+                (.swimming, ["swimming", "swim", "swam", "zwemmen"]),
+                (.hiking, ["hiking", "hike", "hiked"]),
+                (.football, ["football", "soccer", "voetbal"]),
+                (.basketball, ["basketball"]),
+                (.yoga, ["yoga"]),
+                (.stretching, ["stretching", "stretch", "stretched", "mobility"]),
+                (.activity, ["workout", "activity", "training", "trained", "exercise", "sport"])
+            ]
+            let tokens = Set(lower.split { !$0.isLetter }.map(String.init))
+            for (kind, names) in words where names.contains(where: { tokens.contains($0) }) {
+                return kind
+            }
+            return nil
         }
     }
 
@@ -123,6 +167,18 @@ public struct ActivitySummary: Equatable, Sendable, Codable, Identifiable {
     }
 
     public var durationMinutes: Int { max(0, Int((end.timeIntervalSince(start) / 60).rounded())) }
+
+    /// The day an activity counts for: sleep counts for the morning you wake up, the rest for the day it started.
+    public func day(calendar: Calendar) -> DayKey {
+        DayKey(kind.isRest ? end : start, calendar: calendar)
+    }
+
+    /// True when the two overlap by more than half of the shorter one.
+    public func mostlyOverlaps(start otherStart: Date, end otherEnd: Date) -> Bool {
+        let overlap = min(end, otherEnd).timeIntervalSince(max(start, otherStart))
+        let shorter = min(end.timeIntervalSince(start), otherEnd.timeIntervalSince(otherStart))
+        return overlap > 0 && overlap > shorter / 2
+    }
 }
 
 public struct UserProfile: Equatable, Sendable, Codable {
