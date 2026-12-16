@@ -11,7 +11,7 @@ public enum DayBuilder {
         /// Minutes from the evening before the day until the end of it (or now).
         public var minutes: [MinuteHeartRate]
         /// Raw samples for the same span, for beat-to-beat gaps (HRV).
-        public var samples: [HeartSample]
+        public var samples: [HeartReading]
         /// The day's final activity list (detected + your edits).
         public var activities: [ActivitySummary]
         public var profile: UserProfile
@@ -20,7 +20,7 @@ public enum DayBuilder {
         public var history: [DaySummary]
         public var now: Date
 
-        public init(day: DayKey, minutes: [MinuteHeartRate], samples: [HeartSample], activities: [ActivitySummary],
+        public init(day: DayKey, minutes: [MinuteHeartRate], samples: [HeartReading], activities: [ActivitySummary],
                     profile: UserProfile, baselineSleepHours: Double, history: [DaySummary], now: Date) {
             self.day = day
             self.minutes = minutes

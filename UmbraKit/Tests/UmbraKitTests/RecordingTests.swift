@@ -11,8 +11,8 @@ enum FakeDay {
     }
 
     /// One reading every 10 seconds from 18:00 the evening before until 22:00.
-    static func samples(withGaps: Bool = true) -> [HeartSample] {
-        var samples: [HeartSample] = []
+    static func samples(withGaps: Bool = true) -> [HeartReading] {
+        var samples: [HeartReading] = []
         var time = at(15, 18)
         let end = at(16, 22)
         var step = 0
@@ -23,7 +23,7 @@ enum FakeDay {
                 // Steady sleep: gaps alternate 1130/1170 ms → RMSSD 40.
                 gaps = [step % 2 == 0 ? 1130 : 1170]
             }
-            samples.append(HeartSample(time: time, bpm: bpm, rrMs: gaps))
+            samples.append(HeartReading(time: time, bpm: bpm, rrMs: gaps))
             time = time.addingTimeInterval(10)
             step += 1
         }
@@ -45,16 +45,16 @@ enum FakeDay {
     }
 }
 
-final class HeartSampleTests: XCTestCase {
+final class HeartReadingTests: XCTestCase {
     func testRoundTrip() {
         let samples = [
-            HeartSample(time: Date(timeIntervalSinceReferenceDate: 820_000_000), bpm: 61, rrMs: [980, 1002]),
-            HeartSample(time: Date(timeIntervalSinceReferenceDate: 820_000_001), bpm: 255, rrMs: []),
-            HeartSample(time: Date(timeIntervalSinceReferenceDate: 820_000_002), bpm: 300, rrMs: Array(repeating: 70_000, count: 10))
+            HeartReading(time: Date(timeIntervalSinceReferenceDate: 820_000_000), bpm: 61, rrMs: [980, 1002]),
+            HeartReading(time: Date(timeIntervalSinceReferenceDate: 820_000_001), bpm: 255, rrMs: []),
+            HeartReading(time: Date(timeIntervalSinceReferenceDate: 820_000_002), bpm: 300, rrMs: Array(repeating: 70_000, count: 10))
         ]
-        let bytes = HeartSampleCodec.encode(samples)
+        let bytes = HeartReadingCodec.encode(samples)
         XCTAssertEqual(bytes.count, (6 + 4) + 6 + (6 + 16))
-        let back = HeartSampleCodec.decode(bytes)
+        let back = HeartReadingCodec.decode(bytes)
         XCTAssertEqual(back.count, 3)
         XCTAssertEqual(back[0], samples[0])
         XCTAssertEqual(back[1].bpm, 255)
@@ -64,17 +64,17 @@ final class HeartSampleTests: XCTestCase {
     }
 
     func testCutOffRecordIsIgnored() {
-        var bytes = HeartSampleCodec.encode([HeartSample(time: Date(timeIntervalSinceReferenceDate: 1000), bpm: 60, rrMs: [900, 910])])
-        bytes += HeartSampleCodec.encode(HeartSample(time: Date(timeIntervalSinceReferenceDate: 1001), bpm: 61, rrMs: [900])).dropLast()
-        XCTAssertEqual(HeartSampleCodec.decode(bytes).count, 1)
+        var bytes = HeartReadingCodec.encode([HeartReading(time: Date(timeIntervalSinceReferenceDate: 1000), bpm: 60, rrMs: [900, 910])])
+        bytes += HeartReadingCodec.encode(HeartReading(time: Date(timeIntervalSinceReferenceDate: 1001), bpm: 61, rrMs: [900])).dropLast()
+        XCTAssertEqual(HeartReadingCodec.decode(bytes).count, 1)
     }
 
     func testMinutesAverageReadingsAndSkipZeros() {
         let base = Date(timeIntervalSinceReferenceDate: 60 * 1000)
         let samples = [
-            HeartSample(time: base, bpm: 60), HeartSample(time: base.addingTimeInterval(30), bpm: 70),
-            HeartSample(time: base.addingTimeInterval(45), bpm: 0),
-            HeartSample(time: base.addingTimeInterval(61), bpm: 80)
+            HeartReading(time: base, bpm: 60), HeartReading(time: base.addingTimeInterval(30), bpm: 70),
+            HeartReading(time: base.addingTimeInterval(45), bpm: 0),
+            HeartReading(time: base.addingTimeInterval(61), bpm: 80)
         ]
         let minutes = MinuteHeartRate.from(samples)
         XCTAssertEqual(minutes.count, 2)
@@ -115,21 +115,21 @@ final class ActivityDetectorTests: XCTestCase {
     }
 
     func testCalmDayHasNothing() {
-        var samples: [HeartSample] = []
+        var samples: [HeartReading] = []
         var time = FakeDay.at(16, 9)
         while time < FakeDay.at(16, 12) {
-            samples.append(HeartSample(time: time, bpm: 74))
+            samples.append(HeartReading(time: time, bpm: 74))
             time = time.addingTimeInterval(30)
         }
         XCTAssertTrue(ActivityDetector.detect(MinuteHeartRate.from(samples), settings: FakeDay.settings, calendar: FakeDay.calendar).isEmpty)
     }
 
     func testShortSpikeIsNotAWorkout() {
-        var samples: [HeartSample] = []
+        var samples: [HeartReading] = []
         var time = FakeDay.at(16, 9)
         while time < FakeDay.at(16, 11) {
             let spike = time >= FakeDay.at(16, 10) && time < FakeDay.at(16, 10, 5)
-            samples.append(HeartSample(time: time, bpm: spike ? 150 : 74))
+            samples.append(HeartReading(time: time, bpm: spike ? 150 : 74))
             time = time.addingTimeInterval(30)
         }
         XCTAssertTrue(ActivityDetector.detect(MinuteHeartRate.from(samples), settings: FakeDay.settings, calendar: FakeDay.calendar).isEmpty)
