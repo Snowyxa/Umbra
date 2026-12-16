@@ -11,7 +11,6 @@ import UmbraKit
 @Observable
 final class BandManager: NSObject {
     private(set) var status = BandStatus()
-    private(set) var lastBeatGapsMs: [Double] = []
     private(set) var deviceName: String?
     /// Firmware, model, serial… from the standard Device Information service.
     private(set) var deviceInfo: [String: String] = [:]
@@ -232,7 +231,6 @@ final class BandManager: NSObject {
             UserDefaults.standard.set(now, forKey: Self.lastSyncKey)
         }
         status.lastSync = now
-        if !gaps.isEmpty { lastBeatGapsMs = gaps }
         onHeartRate?(bpm, gaps)
     }
 

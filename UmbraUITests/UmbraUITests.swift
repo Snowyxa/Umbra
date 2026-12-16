@@ -9,6 +9,18 @@ final class UmbraUITests: XCTestCase {
         app = XCUIApplication()
         app.launchArguments = ["-UITests"]
         app.launch()
+        // Wait until the app has finished its launch animation and can be tapped.
+        if !app.launchArguments.contains("-SplashTest") {
+            let ready = NSPredicate(format: "hittable == true")
+            let header = app.descendants(matching: .any)["dayTitleButton"].firstMatch
+            _ = XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: ready, object: header)], timeout: 30)
+        }
+    }
+
+    /// Waits until an element is gone.
+    private func waitForGone(_ element: XCUIElement, timeout: TimeInterval = 5) -> Bool {
+        let gone = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: element)
+        return XCTWaiter.wait(for: [gone], timeout: timeout) == .completed
     }
 
     private func element(_ identifier: String) -> XCUIElement {
@@ -255,7 +267,7 @@ final class UmbraUITests: XCTestCase {
         element("deleteActivity").tap()
         app.buttons["Delete"].firstMatch.tap()
         XCTAssertTrue(add.waitForExistence(timeout: 5))
-        XCTAssertFalse(element("activity-tennis").exists, "Deleted")
+        XCTAssertTrue(waitForGone(element("activity-tennis")), "Deleted")
     }
 
     func testCompanionLogsAnActivity() {
@@ -267,6 +279,6 @@ final class UmbraUITests: XCTestCase {
         let added = app.staticTexts.containing(NSPredicate(format: "label BEGINSWITH 'Added sleep'")).firstMatch
         XCTAssertTrue(added.waitForExistence(timeout: 5))
         element("newChat").tap()
-        XCTAssertFalse(added.exists, "A new chat starts empty")
+        XCTAssertTrue(waitForGone(added), "A new chat starts empty")
     }
 }

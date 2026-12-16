@@ -518,15 +518,3 @@ private struct InfoLine: View {
         }
     }
 }
-
-struct OutlineButtonStyle: ButtonStyle {
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .font(.system(size: 14, weight: .semibold))
-            .foregroundStyle(Theme.paper)
-            .padding(.horizontal, 16)
-            .padding(.vertical, 10)
-            .overlay(Capsule().stroke(Theme.hairline, lineWidth: 1))
-            .opacity(configuration.isPressed ? 0.6 : 1)
-    }
-}
