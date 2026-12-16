@@ -14,6 +14,8 @@ settings:
 packages:
   UmbraKit:
     path: UmbraKit
+  RecipeKit:
+    path: RecipeKit
 targets:
   Umbra:
     type: application
@@ -21,8 +23,16 @@ targets:
     deploymentTarget: "17.0"
     sources:
       - path: Umbra
+      - path: Shared
     dependencies:
       - package: UmbraKit
+      - package: RecipeKit
+      - target: UmbraShare
+    entitlements:
+      path: Umbra/Umbra.entitlements
+      properties:
+        com.apple.security.application-groups:
+          - group.app.umbra.personal
     scheme:
       testTargets:
         - UmbraUITests
@@ -30,6 +40,9 @@ targets:
       path: Umbra/Info.plist
       properties:
         CFBundleDisplayName: Umbra
+        # AltStore renames App Groups when it signs; it writes the real IDs here.
+        ALTAppGroups:
+          - group.app.umbra.personal
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         UILaunchScreen:
@@ -57,6 +70,43 @@ targets:
         # The on-device AI framework only exists on iOS 26+; weak-linking keeps older iOS launching.
         OTHER_LDFLAGS: "$(inherited) -weak_framework FoundationModels"
         ENABLE_PREVIEWS: YES
+
+  # Instagram → Share → Umbra saves the post as a recipe in Kitchen.
+  UmbraShare:
+    type: app-extension
+    platform: iOS
+    deploymentTarget: "17.0"
+    sources:
+      - path: UmbraShare
+      - path: Shared
+    dependencies:
+      - package: RecipeKit
+    entitlements:
+      path: UmbraShare/UmbraShare.entitlements
+      properties:
+        com.apple.security.application-groups:
+          - group.app.umbra.personal
+    info:
+      path: UmbraShare/Info.plist
+      properties:
+        CFBundleDisplayName: Umbra
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        ALTAppGroups:
+          - group.app.umbra.personal
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.share-services
+          NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).ShareViewController
+          NSExtensionAttributes:
+            NSExtensionActivationRule:
+              NSExtensionActivationSupportsWebURLWithMaxCount: 1
+              NSExtensionActivationSupportsText: true
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: app.umbra.personal.share
+        TARGETED_DEVICE_FAMILY: "1"
+        CODE_SIGN_STYLE: Automatic
+        SKIP_INSTALL: YES
 
   UmbraUITests:
     type: bundle.ui-testing

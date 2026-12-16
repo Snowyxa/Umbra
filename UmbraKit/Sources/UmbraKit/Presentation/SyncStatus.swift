@@ -66,6 +66,8 @@ public struct AppSettings: Codable, Equatable, Sendable {
     public var baselineSleepHours = 8.0
     public var bandName = "My band"
     public var broadcastHeartRate = false
+    /// The Kitchen tab (recipes and "I ate this"). Off hides it; saved recipes stay.
+    public var kitchenEnabled = true
 
     public init() {}
 
@@ -80,6 +82,7 @@ public struct AppSettings: Codable, Equatable, Sendable {
         baselineSleepHours = try container.decodeIfPresent(Double.self, forKey: .baselineSleepHours) ?? defaults.baselineSleepHours
         bandName = try container.decodeIfPresent(String.self, forKey: .bandName) ?? defaults.bandName
         broadcastHeartRate = try container.decodeIfPresent(Bool.self, forKey: .broadcastHeartRate) ?? defaults.broadcastHeartRate
+        kitchenEnabled = try container.decodeIfPresent(Bool.self, forKey: .kitchenEnabled) ?? defaults.kitchenEnabled
     }
 
     /// A band name the user typed, cleaned up. Empty becomes the default.

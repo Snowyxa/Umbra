@@ -25,6 +25,7 @@ struct UmbraApp: App {
                 .onChange(of: scenePhase) { _, phase in
                     if phase == .active {
                         model.refreshToday()
+                        model.kitchen.reload()
                         model.location.refresh()
                     } else if phase == .background {
                         model.readings.flush()

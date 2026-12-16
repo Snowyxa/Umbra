@@ -21,6 +21,8 @@ Push to `main`. About 10 minutes later AltStore shows **Update** next to Umbra
 
 - `UmbraKit/`: all the logic (band messages, formulas). Every file is tested.
 - `Umbra/`: the screens and the Bluetooth connection.
+- `RecipeKit/`: the Kitchen logic (reading captions, ingredients, scaling, unit convert). Tested too.
+- `UmbraShare/`: the Share extension. It uses one more AltStore app slot (3 with AltStore and Umbra).
 - `design/`: logo, band drawing and the Python check of every formula.
 
 ## Progress
@@ -29,6 +31,7 @@ Push to `main`. About 10 minutes later AltStore shows **Update** next to Umbra
 - ✅ **2. Saving data:** every heart-rate reading saved on the phone, recorded in the background
 - ✅ **3. Auto-detection:** sleep, naps and workouts found from heart rate; add, edit or delete them
 - ✅ **4. Companion:** chat or talk; on-device AI (iOS 26 with Apple Intelligence) or a built-in parser
+- ✅ **Kitchen:** save recipes from Instagram, TikTok, YouTube or any recipe site (Share → Umbra), and log what you ate. Switch it off in Profile.
 - ⬜ **5. Band history:** pulling stored data off the band (needs older firmware)
 - ⬜ **6. Sensors:** blood oxygen, skin temperature, breathing rate (needs older firmware)
 

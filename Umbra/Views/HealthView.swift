@@ -33,6 +33,10 @@ struct HealthView: View {
 
                     StressMonitorCard(stress: state.stress)
 
+                    if model.settings.kitchenEnabled {
+                        MealsCard()
+                    }
+
                     if state.isDemo {
                         Text("DEMO DATA")
                             .umbraLabelStyle()
@@ -332,5 +336,52 @@ private struct HealthMonitorDetail: View {
         }
         .background(Theme.ink.ignoresSafeArea())
         .toolbar(.hidden, for: .navigationBar)
+    }
+}
+
+/// What you ate today, from "I ate this" in Kitchen. Small on purpose.
+private struct MealsCard: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        let meals = model.kitchen.meals(on: Date())
+
+        VStack(alignment: .leading, spacing: 12) {
+            HStack {
+                Text("MEALS TODAY")
+                    .umbraLabelStyle()
+                Spacer()
+                Image(systemName: "fork.knife")
+                    .font(.system(size: 13))
+                    .foregroundStyle(Theme.violet)
+            }
+            if meals.isEmpty {
+                Text("Tap I ate this on a recipe in Kitchen.")
+                    .font(.umbraWide(14, .medium))
+                    .foregroundStyle(Theme.mist)
+            }
+            ForEach(meals) { meal in
+                HStack(spacing: 12) {
+                    Text(meal.title)
+                        .font(.umbraWide(15, .semibold))
+                        .foregroundStyle(Theme.paper)
+                        .lineLimit(1)
+                    Spacer(minLength: 8)
+                    Text(meal.eatenAt.formatted(date: .omitted, time: .shortened))
+                        .font(.umbraNumber(14))
+                        .foregroundStyle(Theme.mist)
+                }
+                .contextMenu {
+                    Button(role: .destructive) { model.kitchen.removeMeal(meal) } label: {
+                        Label("Remove", systemImage: "trash")
+                    }
+                }
+                .accessibilityIdentifier("meal-\(meal.title)")
+            }
+        }
+        .padding(18)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Theme.card, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+        .accessibilityIdentifier("mealsCard")
     }
 }

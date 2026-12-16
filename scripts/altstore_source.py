@@ -29,10 +29,12 @@ source = {
             "minOSVersion": "17.0",
         }],
         "appPermissions": {
-            "entitlements": [],
+            "entitlements": ["com.apple.security.application-groups"],
             "privacy": {
                 "NSBluetoothAlwaysUsageDescription": "Umbra connects to your WHOOP band.",
                 "NSLocationWhenInUseUsageDescription": "Umbra uses your location for sunset times in the sleep planner.",
+                "NSMicrophoneUsageDescription": "Umbra listens while you talk to the Companion.",
+                "NSSpeechRecognitionUsageDescription": "Umbra turns what you say to the Companion into text.",
             },
         },
     }],

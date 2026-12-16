@@ -284,4 +284,93 @@ final class UmbraUITests: XCTestCase {
         element("newChat").tap()
         XCTAssertTrue(waitForGone(added), "A new chat starts empty")
     }
+
+    // MARK: Kitchen
+
+    func testKitchenRecipeBoxAndRecipePage() {
+        XCTAssertTrue(element("tab-kitchen").waitForExistence(timeout: 10))
+        element("tab-kitchen").tap()
+        let bowl = element("recipe-Crispy Chicken Rice Bowl")
+        XCTAssertTrue(bowl.waitForExistence(timeout: 5), "Sample recipes show in the grid")
+        XCTAssertTrue(element("recipeSearch").exists)
+        sleep(1)
+        screenshot("12-kitchen")
+
+        // Folders filter the grid.
+        element("folder-Breakfast").tap()
+        XCTAssertTrue(element("recipe-Overnight Oats").waitForExistence(timeout: 5))
+        XCTAssertTrue(waitForGone(bowl), "Breakfast hides the rice bowl")
+        element("folder-All").tap()
+        XCTAssertTrue(bowl.waitForExistence(timeout: 5))
+
+        // Search.
+        let search = element("recipeSearch")
+        search.tap()
+        search.typeText("banana")
+        XCTAssertTrue(element("recipe-Banana Bread").waitForExistence(timeout: 5))
+        XCTAssertTrue(waitForGone(bowl))
+        app.buttons["Clear search"].firstMatch.tap()
+        XCTAssertTrue(bowl.waitForExistence(timeout: 5))
+
+        // Recipe page: servings stepper rescales.
+        bowl.tap()
+        XCTAssertTrue(element("recipeTitle").waitForExistence(timeout: 5))
+        XCTAssertEqual(element("servingsCount").label, "2")
+        element("servingsUp").tap()
+        element("servingsUp").tap()
+        XCTAssertEqual(element("servingsCount").label, "4")
+        XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label CONTAINS '300 g'")).firstMatch.waitForExistence(timeout: 5),
+                      "150 g rice doubles to 300 g")
+        screenshot("12b-recipe-ingredients")
+
+        element("tab-directions").tap()
+        XCTAssertTrue(element("step-1").waitForExistence(timeout: 5))
+        screenshot("12c-recipe-directions")
+
+        // I ate this → shows in Health.
+        element("ateThis").tap()
+        XCTAssertTrue(app.staticTexts["ADDED TO TODAY"].waitForExistence(timeout: 5))
+        element("closeRecipe").tap()
+        XCTAssertTrue(bowl.waitForExistence(timeout: 5))
+        element("tab-health").tap()
+        XCTAssertTrue(element("mealsCard").waitForExistence(timeout: 5))
+        XCTAssertTrue(element("meal-Crispy Chicken Rice Bowl").waitForExistence(timeout: 5))
+        sleep(1)
+        screenshot("12d-health-meals")
+    }
+
+    func testKitchenAddPage() {
+        XCTAssertTrue(element("tab-kitchen").waitForExistence(timeout: 10))
+        element("tab-kitchen").tap()
+        element("addRecipe").tap()
+        XCTAssertTrue(element("recipeLink").waitForExistence(timeout: 5))
+        XCTAssertTrue(element("saveRecipe").exists)
+        screenshot("12e-add-recipe")
+        element("closeAddRecipe").tap()
+        XCTAssertTrue(waitForGone(element("recipeLink"), timeout: 10))
+    }
+
+    func testKitchenSwitchedOffHidesEverything() {
+        app.terminate()
+        app.launchArguments = ["-UITests", "-KitchenOff"]
+        app.launch()
+        XCTAssertTrue(element("tab-health").waitForExistence(timeout: 30))
+        XCTAssertFalse(element("tab-kitchen").exists, "No Kitchen tab when it's off")
+        element("tab-health").tap()
+        XCTAssertTrue(element("heartRateCard").waitForExistence(timeout: 5))
+        XCTAssertFalse(element("mealsCard").exists, "No meals in Health when it's off")
+
+        // Switching it back on in Profile brings the tab back.
+        element("tab-home").tap()
+        element("profileButton").tap()
+        let toggle = element("kitchenToggle")
+        XCTAssertTrue(toggle.waitForExistence(timeout: 5))
+        for _ in 0..<6 where !toggle.isHittable { app.swipeUp() }
+        screenshot("12f-profile-kitchen-switch")
+        // Tap the switch knob itself (a plain tap on the row's middle can miss it).
+        toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.8, dy: 0.5)).tap()
+        XCTAssertEqual(toggle.value as? String, "1", "Kitchen is on")
+        element("closeProfile").tap()
+        XCTAssertTrue(element("tab-kitchen").waitForExistence(timeout: 5))
+    }
 }

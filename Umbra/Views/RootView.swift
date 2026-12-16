@@ -1,22 +1,25 @@
 import SwiftUI
 
-/// The three tabs and the floating bar at the bottom.
+/// The tabs and the floating bar at the bottom. Kitchen only shows when it's switched on.
 /// Each tab stays alive when you switch away, so it keeps its scroll position.
 struct RootView: View {
     enum Tab: String, CaseIterable {
         case home = "Home"
         case health = "Health"
+        case kitchen = "Kitchen"
         case companion = "Companion"
 
         func icon(selected: Bool) -> String {
             switch self {
             case .home: return selected ? "house.fill" : "house"
             case .health: return selected ? "heart.fill" : "heart"
+            case .kitchen: return "fork.knife"
             case .companion: return "sparkles"
             }
         }
     }
 
+    @Environment(AppModel.self) private var model
     @State private var tab: Tab = .home
     @State private var keyboardUp = false
 
@@ -28,6 +31,11 @@ struct RootView: View {
             HealthView()
                 .opacity(tab == .health ? 1 : 0)
                 .allowsHitTesting(tab == .health)
+            if model.settings.kitchenEnabled {
+                KitchenView()
+                    .opacity(tab == .kitchen ? 1 : 0)
+                    .allowsHitTesting(tab == .kitchen)
+            }
             if tab == .companion {
                 CompanionView()
             }
@@ -35,7 +43,7 @@ struct RootView: View {
         .safeAreaInset(edge: .bottom, spacing: 0) {
             // Out of the way while typing in the Companion.
             if !keyboardUp {
-                TabBar(selection: $tab)
+                TabBar(tabs: Tab.allCases.filter { $0 != .kitchen || model.settings.kitchenEnabled }, selection: $tab)
             }
         }
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in
@@ -44,16 +52,20 @@ struct RootView: View {
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in
             keyboardUp = false
         }
+        .onChange(of: model.settings.kitchenEnabled) { _, on in
+            if !on, tab == .kitchen { tab = .home }
+        }
         .background(Theme.ink.ignoresSafeArea())
     }
 }
 
 private struct TabBar: View {
+    let tabs: [RootView.Tab]
     @Binding var selection: RootView.Tab
 
     var body: some View {
         HStack(spacing: 0) {
-            ForEach(RootView.Tab.allCases, id: \.self) { tab in
+            ForEach(tabs, id: \.self) { tab in
                 Button {
                     withAnimation(.snappy(duration: 0.25)) { selection = tab }
                 } label: {

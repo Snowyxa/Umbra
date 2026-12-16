@@ -24,6 +24,8 @@ jobs:
         run: swift --version
       - name: Run tests
         run: swift test --package-path UmbraKit
+      - name: Run RecipeKit tests
+        run: swift test --package-path RecipeKit
 
   tests-linux:
     name: UmbraKit tests (Linux)
@@ -33,6 +35,8 @@ jobs:
       - uses: actions/checkout@v4
       - name: Run tests
         run: swift test --package-path UmbraKit
+      - name: Run RecipeKit tests
+        run: swift test --package-path RecipeKit
 
   ui-tests:
     name: UI tests + screenshots (iPhone simulator)
@@ -139,6 +143,11 @@ jobs:
         run: |
           mkdir -p Payload
           cp -R build/Build/Products/Release-iphoneos/Umbra.app Payload/
+          # The build is unsigned. Ad-hoc sign the Share extension, then the app, with their
+          # entitlements, so AltStore sees the App Group and gives both the same renamed group.
+          codesign -f -s - --entitlements UmbraShare/UmbraShare.entitlements Payload/Umbra.app/PlugIns/UmbraShare.appex
+          codesign -f -s - --entitlements Umbra/Umbra.entitlements Payload/Umbra.app
+          codesign -d --entitlements - Payload/Umbra.app/PlugIns/UmbraShare.appex
           zip -qry Umbra.ipa Payload
           ls -lh Umbra.ipa
       - name: Write AltStore source (lets AltStore show an Update button)

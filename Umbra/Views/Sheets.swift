@@ -195,6 +195,19 @@ struct ProfileView: View {
                         }
                     }
 
+                    ProfileSection(title: "KITCHEN") {
+                        ProfileRow(title: "Kitchen") {
+                            Toggle("", isOn: $model.settings.kitchenEnabled)
+                                .labelsHidden()
+                                .tint(Theme.violet)
+                                .accessibilityIdentifier("kitchenToggle")
+                        }
+                        Text("Save recipes from Instagram, TikTok and YouTube, and log what you ate. Off hides it; your recipes stay.")
+                            .font(.footnote)
+                            .foregroundStyle(Theme.mist)
+                            .padding(.bottom, 6)
+                    }
+
                     ProfileSection(title: "DATA") {
                         ProfileRow(title: "Show demo data") {
                             Toggle("", isOn: $model.settings.showDemoData)

@@ -22,6 +22,8 @@ final class AppModel {
     /// Bumped whenever recorded data or activities change, so screens read the numbers again.
     private(set) var dataVersion = 0
     @ObservationIgnored private var summaryCache: [DayKey: DaySummary?] = [:]
+    /// Recipes and meals. Hidden when the Kitchen switch is off, but never deleted.
+    let kitchen: KitchenModel
     @ObservationIgnored private var recordedDays: Set<DayKey> = []
     @ObservationIgnored private var lastLiveRefresh = Date.distantPast
 
@@ -36,6 +38,7 @@ final class AppModel {
             let demoChanged = newValue.showDemoData != storedSettings.showDemoData
             storedSettings = newValue
             save(newValue, key: Keys.settings)
+            if !Self.isUITesting { SharedContainer.kitchenEnabled = newValue.kitchenEnabled }
             if demoChanged { invalidateAll() }
         }
     }
@@ -63,10 +66,16 @@ final class AppModel {
         packetLog = log
         band = BandManager(log: log)
         location = LocationService()
+        kitchen = KitchenModel(isUITesting: Self.isUITesting, calendar: .current)
         readings = ReadingStore(folderName: Self.isUITesting ? "Readings-UITests" : "Readings")
         navigator = DayNavigator(today: DayKey(Date(), calendar: .current))
         storedProfile = Self.load(UserProfile.self, key: Keys.profile) ?? UserProfile()
         storedSettings = Self.load(AppSettings.self, key: Keys.settings) ?? AppSettings()
+        if Self.isUITesting {
+            storedSettings.kitchenEnabled = !ProcessInfo.processInfo.arguments.contains("-KitchenOff")
+        } else {
+            SharedContainer.kitchenEnabled = storedSettings.kitchenEnabled
+        }
         storedTrackedDays = Self.load(Set<DayKey>.self, key: Keys.trackedDays) ?? []
         storedActivityLog = Self.isUITesting ? ActivityLog() : (Self.load(ActivityLog.self, key: Keys.activityLog) ?? ActivityLog())
         if Self.isUITesting { readings.eraseAll() }
