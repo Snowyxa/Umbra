@@ -22,7 +22,10 @@ final class LocalModel {
 
     static let displayName = "Qwen 3.5 2B"
     static let downloadSize = "1.75 GB"
-    private static let configuration = LLMRegistry.qwen3_5_2b_4bit
+    private static let configuration = ModelConfiguration(
+        id: "mlx-community/Qwen3.5-2B-4bit",
+        extraEOSTokens: ["<|im_end|>"]
+    )
     private static let installedKey = "umbra.localModel.installed"
     private static let promptedKey = "umbra.localModel.prompted"
 
@@ -83,24 +86,18 @@ final class LocalModel {
     private func load() async {
         do {
             let hub = HubClient(cache: HubCache(cacheDirectory: Self.folder))
-            let progress = LoadProgressHandlers(
-                download: { [weak self] value in
-                    let fraction = value.fractionCompleted
-                    Task { @MainActor in
-                        if case .downloading = self?.state { self?.state = .downloading(fraction) }
-                    }
-                },
-                weights: { [weak self] _ in
-                    Task { @MainActor in
-                        if case .downloading = self?.state { self?.state = .loading }
-                    }
-                }
-            )
             let loaded = try await loadModelContainer(
                 from: #hubDownloader(hub),
                 using: #huggingFaceTokenizerLoader(),
                 configuration: Self.configuration,
-                progress: progress
+                progressHandler: { [weak self] value in
+                    let fraction = value.fractionCompleted
+                    Task { @MainActor in
+                        guard let self, case .downloading = self.state else { return }
+                        // At 100% the weights are being read into memory.
+                        self.state = fraction >= 0.999 ? .loading : .downloading(fraction)
+                    }
+                }
             )
             container = loaded
             UserDefaults.standard.set(true, forKey: Self.installedKey)

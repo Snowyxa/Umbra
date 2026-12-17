@@ -17,9 +17,13 @@ packages:
   RecipeKit:
     path: RecipeKit
   # Umbra AI: open-weight models on the iPhone with Apple's MLX.
+  # Pinned: newer mlx-swift needs Swift tools 6.3 (a newer Xcode than CI has).
   MLXSwiftLM:
     url: https://github.com/ml-explore/mlx-swift-lm
-    minorVersion: 3.32.3
+    exactVersion: 3.31.3
+  MLXSwift:
+    url: https://github.com/ml-explore/mlx-swift
+    exactVersion: 0.31.3
   SwiftHuggingFace:
     url: https://github.com/huggingface/swift-huggingface
     from: 0.9.0
