@@ -218,7 +218,7 @@ struct ProfileView: View {
                         ProfileRow(title: "Umbra AI") {
                             ModelSettingControl()
                         }
-                        Text("\(LocalModel.displayName), a free open model that runs on your iPhone. \(LocalModel.downloadSize).")
+                        Text("\(LocalModel.displayName), a free open model that runs on your iPhone. \(model.localModel.isInstalled ? "Downloaded" : "Not downloaded") · \(LocalModel.downloadSize).")
                             .font(.footnote)
                             .foregroundStyle(Theme.mist)
                             .padding(.bottom, 6)
@@ -416,19 +416,19 @@ private struct ModelSettingControl: View {
                     .foregroundStyle(Theme.mist)
             case .loading:
                 ProgressView().tint(Theme.mist)
-            case .ready:
+            case _ where local.isInstalled:
                 Button("Remove") { confirmRemove = true }
                     .font(.umbraWide(14, .semibold))
                     .foregroundStyle(Theme.mist)
             default:
-                Button(local.isInstalled ? "Load" : "Download") { local.install() }
+                Button("Download") { local.install() }
                     .font(.umbraWide(14, .semibold))
                     .foregroundStyle(Theme.violet)
                     .accessibilityIdentifier("profileDownloadModel")
             }
         }
         .confirmationDialog("Remove Umbra AI?", isPresented: $confirmRemove, titleVisibility: .visible) {
-            Button("Remove (frees \(LocalModel.downloadSize))", role: .destructive) { local.remove() }
+            Button("Remove (frees \(LocalModel.downloadSize))", role: .destructive) { withAnimation(.snappy) { model.removeLocalModel() } }
             Button("Cancel", role: .cancel) {}
         } message: {
             Text("The Coach goes back to Apple's model or basic mode. You can download it again anytime.")

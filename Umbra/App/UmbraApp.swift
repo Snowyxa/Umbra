@@ -25,6 +25,7 @@ struct UmbraApp: App {
                 .onChange(of: scenePhase) { _, phase in
                     if phase == .active {
                         model.refreshToday()
+                        model.refreshLocalModel()
                         model.kitchen.reload()
                         Task { await model.kitchen.improveRecipes() }
                         model.location.refresh()

@@ -496,8 +496,25 @@ final class AppModel {
         case .ready: return "Umbra AI · on your iPhone"
         case .downloading(let fraction): return "Downloading Umbra AI · \(Int(fraction * 100))%"
         case .loading: return "Starting Umbra AI…"
-        default: return CompanionAI.statusText
+        default:
+            let apple = CompanionAI.statusText
+            return CompanionAI.isAvailable ? apple + " · Umbra AI not downloaded" : apple
         }
+    }
+
+    /// Deletes Umbra's own model and drops the chat that was using it, so everything
+    /// switches over at once.
+    func removeLocalModel() {
+        localModel.remove()
+        localInstance = nil
+        aiInstance?.reset()
+    }
+
+    /// Re-checks the model on disk (when the Coach opens or the app comes back).
+    func refreshLocalModel() {
+        let wasReady = localModel.isReady
+        localModel.refresh()
+        if wasReady, !localModel.isReady { localInstance = nil }
     }
 
     func startChatIfNeeded() {
@@ -560,6 +577,7 @@ final class AppModel {
             }
         }
         let rawReply: String?
+        refreshLocalModel()
         if localModel.isReady {
             rawReply = try? await localAI.respond(to: trimmed, instructions: instructions, partial: show)
         } else {
@@ -663,6 +681,7 @@ final class AppModel {
 
     /// Loads the on-device model when the Companion opens, so the first answer is quicker.
     func prewarmAI() {
+        refreshLocalModel()
         localModel.loadIfInstalled()
         guard usesAI, !localModel.isReady else { return }
         ai.prewarm(instructions: companionInstructions)

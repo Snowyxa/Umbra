@@ -121,6 +121,18 @@ struct ModelDownloadBar: View {
                     .foregroundStyle(Theme.paper)
             }
             .padding(.bottom, 8)
+        case .notInstalled where !AppModel.isUITesting && !model.localModel.isInstalled:
+            Button { model.localModel.install() } label: {
+                Label("Download Umbra AI · \(LocalModel.downloadSize)", systemImage: "arrow.down.circle")
+                    .font(.umbraWide(12, .semibold))
+                    .foregroundStyle(Theme.violet)
+                    .padding(.horizontal, 14)
+                    .frame(height: 32)
+                    .overlay(Capsule().stroke(Theme.violet.opacity(0.5), lineWidth: 1))
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("coachDownloadModel")
+            .padding(.bottom, 8)
         default:
             EmptyView()
         }

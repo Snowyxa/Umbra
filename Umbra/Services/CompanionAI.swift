@@ -44,7 +44,7 @@ final class CompanionAI {
         #if canImport(FoundationModels)
         if #available(iOS 26.0, *) {
             switch SystemLanguageModel.default.availability {
-            case .available: return "On-device AI"
+            case .available: return "Apple Intelligence"
             case .unavailable(.appleIntelligenceNotEnabled): return "Basic mode · turn on Apple Intelligence for AI"
             case .unavailable(.modelNotReady): return "Basic mode · AI model is still downloading"
             case .unavailable(.deviceNotEligible): return "Basic mode · this iPhone has no on-device AI"

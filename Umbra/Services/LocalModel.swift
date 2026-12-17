@@ -33,7 +33,27 @@ final class LocalModel {
     @ObservationIgnored private(set) var container: ModelContainer?
     @ObservationIgnored private var task: Task<Void, Never>?
 
-    var isInstalled: Bool { UserDefaults.standard.bool(forKey: Self.installedKey) }
+    /// Installed means: we finished a download AND the weights are still on disk.
+    var isInstalled: Bool { UserDefaults.standard.bool(forKey: Self.installedKey) && Self.weightsOnDisk }
+
+    /// True when a .safetensors file is still in the Models folder.
+    static var weightsOnDisk: Bool {
+        let root = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent("Models", isDirectory: true)
+        guard let files = FileManager.default.enumerator(at: root, includingPropertiesForKeys: nil) else { return false }
+        for case let url as URL in files where url.pathExtension == "safetensors" { return true }
+        return false
+    }
+
+    /// Checks the disk again, so the screens notice right away when the model is gone.
+    func refresh() {
+        guard task == nil else { return }
+        if !isInstalled, state != .notInstalled {
+            container = nil
+            state = .notInstalled
+        }
+        if !Self.weightsOnDisk { UserDefaults.standard.set(false, forKey: Self.installedKey) }
+    }
     var isReady: Bool { state == .ready }
 
     /// The Companion asks once, the first time it opens.
