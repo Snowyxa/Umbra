@@ -157,8 +157,9 @@ struct CompanionView: View {
         .background(Theme.ink.ignoresSafeArea())
         .onAppear {
             model.startChatIfNeeded()
-            model.prewarmAI()
+            model.coachAppeared()
         }
+        .onDisappear { model.coachDisappeared() }
         .onChange(of: speech.transcript) { _, heard in
             if speech.isRecording { draft = heard }
         }

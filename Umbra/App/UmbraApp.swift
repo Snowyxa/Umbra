@@ -30,6 +30,7 @@ struct UmbraApp: App {
                         Task { await model.kitchen.improveRecipes() }
                         model.location.refresh()
                     } else if phase == .background {
+                        model.appWentToBackground()
                         model.readings.flush()
                     }
                 }

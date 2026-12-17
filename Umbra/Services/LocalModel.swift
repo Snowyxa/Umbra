@@ -156,8 +156,24 @@ final class LocalModel {
 
     /// Frees the memory (the model stays downloaded).
     func unload() {
+        // A download keeps going; only loading into memory is stopped.
+        if state == .loading, isInstalled {
+            task?.cancel()
+            task = nil
+        }
         container = nil
-        if state == .ready { state = .notInstalled }
+        if state == .ready || (state == .loading && isInstalled) { state = .notInstalled }
+    }
+
+    /// Loads the model if it's downloaded but asleep, and waits (up to 60 s) until it's ready.
+    func ensureLoaded() async -> Bool {
+        if isReady { return true }
+        guard isInstalled else { return false }
+        install()
+        for _ in 0..<300 where state == .loading || task != nil {
+            try? await Task.sleep(for: .milliseconds(200))
+        }
+        return isReady
     }
 
     /// Deletes the download.

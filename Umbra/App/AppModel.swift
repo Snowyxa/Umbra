@@ -489,11 +489,12 @@ final class AppModel {
 
     /// Apple's on-device model when this iPhone has it; otherwise the built-in parser.
     /// The Coach only chats with Umbra's own model. UI tests use the basic parser instead.
-    var usesAI: Bool { !Self.isUITesting && localModel.isReady }
+    var usesAI: Bool { !Self.isUITesting && (localModel.isReady || localModel.isInstalled) }
     /// True while the Coach should show the download screen instead of the chat.
     var coachNeedsModel: Bool {
         let gateInTests = ProcessInfo.processInfo.arguments.contains("-ShowModelPrompt")
-        return (!Self.isUITesting || gateInTests) && !localModel.isReady
+        // Downloaded but asleep (to save battery) still shows the chat; it wakes up on its own.
+        return (!Self.isUITesting || gateInTests) && !localModel.isReady && !localModel.isInstalled
     }
     var companionStatus: String {
         if Self.isUITesting && !coachNeedsModel { return "Basic mode" }
@@ -502,7 +503,7 @@ final class AppModel {
         case .downloading(let fraction): return "Downloading Umbra AI · \(Int(fraction * 100))%"
         case .loading: return "Starting Umbra AI…"
         case .failed: return "Umbra AI · download failed"
-        case .notInstalled: return "Umbra AI not downloaded"
+        case .notInstalled: return localModel.isInstalled ? "Umbra AI · on your iPhone" : "Umbra AI not downloaded"
         }
     }
 
@@ -511,6 +512,39 @@ final class AppModel {
     func removeLocalModel() {
         localModel.remove()
         localInstance = nil
+    }
+
+    // MARK: Saving battery
+
+    @ObservationIgnored private var sleepTask: Task<Void, Never>?
+
+    /// The Coach tab opened: wake the model up.
+    func coachAppeared() {
+        sleepTask?.cancel()
+        prewarmAI()
+    }
+
+    /// Left the Coach: let the model go after a short while, so quick tab switches don't reload it.
+    func coachDisappeared() {
+        scheduleAISleep(after: .seconds(120))
+    }
+
+    /// The app went to the background: free the model as soon as any answer is finished.
+    func appWentToBackground() {
+        scheduleAISleep(after: .zero)
+    }
+
+    private func scheduleAISleep(after delay: Duration) {
+        sleepTask?.cancel()
+        sleepTask = Task { [weak self] in
+            try? await Task.sleep(for: delay)
+            while let self, self.isThinking, !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(1))
+            }
+            guard !Task.isCancelled, let self else { return }
+            self.localInstance = nil
+            self.localModel.unload()
+        }
     }
 
     /// Swaps Standard and Smarter: deletes the old one and downloads the new one.
@@ -595,8 +629,15 @@ final class AppModel {
         }
         let rawReply: String?
         refreshLocalModel()
+        if !localModel.isReady, localModel.isInstalled {
+            aiStatus = "Waking up Umbra AI…"
+            _ = await localModel.ensureLoaded()
+            aiStatus = nil
+        }
         if localModel.isReady {
             rawReply = try? await localAI.respond(to: trimmed, instructions: instructions, partial: show)
+        } else if case .failed(let message) = localModel.state {
+            rawReply = message
         } else {
             rawReply = nil
         }
