@@ -1,84 +1,90 @@
 import SwiftUI
 
-/// Asked once, the first time the Coach opens: download Umbra's own AI?
-struct ModelOfferView: View {
+/// Fills the middle of the Coach until Umbra AI is on the phone. The Coach only chats
+/// with Umbra's own model, so this is the one thing to do first.
+struct ModelGate: View {
     @Environment(AppModel.self) private var model
-    @Environment(\.dismiss) private var dismiss
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 22) {
-            HStack {
-                Spacer()
-                Button {
-                    model.localModel.markPrompted()
-                    dismiss()
-                } label: {
-                    Image(systemName: "xmark")
-                        .font(.system(size: 17, weight: .medium))
-                        .foregroundStyle(Theme.violet)
-                        .frame(width: 44, height: 44)
-                }
-                .accessibilityLabel("Close")
-            }
-
+        let local = model.localModel
+        VStack(spacing: 22) {
+            Spacer()
             Image(systemName: "sparkles")
                 .font(.system(size: 34, weight: .light))
                 .foregroundStyle(Theme.violet)
+                .symbolEffect(.pulse, isActive: isBusy(local.state))
 
-            VStack(alignment: .leading, spacing: 10) {
-                Text("Get Umbra AI")
-                    .font(.umbraWide(26))
-                    .foregroundStyle(Theme.paper)
-                Text("A free, open AI model that runs on your iPhone. It understands you much better, can log activities, set your alarm and answer questions about your sleep and training.")
-                    .font(.umbraWide(15, .medium))
-                    .foregroundStyle(Theme.mist)
-                    .fixedSize(horizontal: false, vertical: true)
+            switch local.state {
+            case .downloading(let fraction):
+                title("Downloading Umbra AI")
+                VStack(spacing: 8) {
+                    ProgressBar(fraction: fraction, color: Theme.violet)
+                    Text("\(Int(fraction * 100))% · keep Umbra open")
+                        .font(.umbraNumber(13))
+                        .foregroundStyle(Theme.mist)
+                }
+                .padding(.horizontal, 12)
+                .accessibilityIdentifier("modelProgress")
+            case .loading:
+                title("Starting Umbra AI")
+                ProgressView().tint(Theme.mist)
+            case .failed(let message):
+                title("That didn't work")
+                body(message)
+                actionButton("TRY AGAIN") { local.install() }
+            default:
+                title("Get Umbra AI")
+                body("The Coach runs on a free, open AI model that lives on your iPhone. Download it once to start chatting.")
+                VStack(alignment: .leading, spacing: 12) {
+                    Point(symbol: "lock", text: "Runs on your phone. Nothing leaves it.")
+                    Point(symbol: "wifi.slash", text: "Works offline after the download.")
+                    Point(symbol: "arrow.down.circle", text: "\(LocalModel.downloadSize), best on Wi-Fi.")
+                }
+                actionButton("DOWNLOAD · \(LocalModel.downloadSize)") { local.install() }
+                    .accessibilityIdentifier("downloadModel")
             }
-
-            VStack(alignment: .leading, spacing: 12) {
-                Point(symbol: "lock", text: "Runs on your phone. Nothing leaves it.")
-                Point(symbol: "wifi.slash", text: "Works offline once it's downloaded.")
-                Point(symbol: "arrow.down.circle", text: "One download of \(LocalModel.downloadSize). Use Wi-Fi.")
-            }
-
             Spacer()
-
-            Button {
-                model.localModel.install()
-                dismiss()
-            } label: {
-                Text("DOWNLOAD (\(LocalModel.downloadSize))")
-                    .font(.umbraWide(14))
-                    .tracking(1.4)
-                    .foregroundStyle(Theme.paper)
-                    .frame(maxWidth: .infinity)
-                    .frame(height: 52)
-                    .background(Theme.violet, in: Capsule())
-            }
-            .buttonStyle(.plain)
-            .accessibilityIdentifier("downloadModel")
-
-            Button {
-                model.localModel.markPrompted()
-                dismiss()
-            } label: {
-                Text("Not now")
-                    .font(.umbraWide(14, .semibold))
-                    .foregroundStyle(Theme.mist)
-                    .frame(maxWidth: .infinity)
-                    .frame(height: 44)
-            }
-            .buttonStyle(.plain)
-            .accessibilityIdentifier("notNowModel")
-
-            Text("You can download or remove it later in Profile.")
-                .font(.caption)
-                .foregroundStyle(Theme.mist.opacity(0.7))
-                .frame(maxWidth: .infinity)
+            Spacer()
         }
-        .padding(.horizontal, 24)
-        .padding(.bottom, 16)
-        .background(Theme.ink.ignoresSafeArea())
+        .padding(.horizontal, 32)
+        .frame(maxWidth: .infinity)
+        .animation(.snappy, value: local.state)
+    }
+
+    private func isBusy(_ state: LocalModel.State) -> Bool {
+        switch state {
+        case .downloading, .loading: return true
+        default: return false
+        }
+    }
+
+    private func title(_ text: String) -> some View {
+        Text(text)
+            .font(.umbraWide(22))
+            .foregroundStyle(Theme.paper)
+            .multilineTextAlignment(.center)
+    }
+
+    private func body(_ text: String) -> some View {
+        Text(text)
+            .font(.umbraWide(15, .medium))
+            .foregroundStyle(Theme.mist)
+            .multilineTextAlignment(.center)
+            .fixedSize(horizontal: false, vertical: true)
+    }
+
+    private func actionButton(_ label: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(label)
+                .font(.umbraWide(14))
+                .tracking(1.4)
+                .foregroundStyle(Theme.paper)
+                .frame(maxWidth: .infinity)
+                .frame(height: 52)
+                .background(Theme.violet, in: Capsule())
+        }
+        .buttonStyle(.plain)
+        .padding(.top, 6)
     }
 
     private struct Point: View {
@@ -95,46 +101,6 @@ struct ModelOfferView: View {
                     .font(.umbraWide(14, .medium))
                     .foregroundStyle(Theme.paper)
             }
-        }
-    }
-}
-
-/// A thin progress line under the Coach header while the model downloads.
-struct ModelDownloadBar: View {
-    @Environment(AppModel.self) private var model
-
-    var body: some View {
-        switch model.localModel.state {
-        case .downloading(let fraction):
-            VStack(spacing: 6) {
-                ProgressBar(fraction: fraction, color: Theme.violet)
-                Text("Downloading Umbra AI · \(Int(fraction * 100))% · keep Umbra open")
-                    .font(.caption2)
-                    .foregroundStyle(Theme.mist)
-            }
-            .padding(.horizontal, 24)
-            .padding(.bottom, 8)
-        case .failed(let message):
-            Button { model.localModel.install() } label: {
-                Text(message + " Tap to retry.")
-                    .font(.caption)
-                    .foregroundStyle(Theme.paper)
-            }
-            .padding(.bottom, 8)
-        case .notInstalled where !AppModel.isUITesting && !model.localModel.isInstalled:
-            Button { model.localModel.install() } label: {
-                Label("Download Umbra AI · \(LocalModel.downloadSize)", systemImage: "arrow.down.circle")
-                    .font(.umbraWide(12, .semibold))
-                    .foregroundStyle(Theme.violet)
-                    .padding(.horizontal, 14)
-                    .frame(height: 32)
-                    .overlay(Capsule().stroke(Theme.violet.opacity(0.5), lineWidth: 1))
-            }
-            .buttonStyle(.plain)
-            .accessibilityIdentifier("coachDownloadModel")
-            .padding(.bottom, 8)
-        default:
-            EmptyView()
         }
     }
 }

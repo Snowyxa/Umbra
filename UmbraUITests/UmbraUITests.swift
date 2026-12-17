@@ -417,18 +417,16 @@ final class UmbraUITests: XCTestCase {
 
     // MARK: Umbra AI offer
 
-    func testCompanionOffersUmbraAIOnce() {
+    func testCoachNeedsUmbraAI() {
         app.terminate()
         app.launchArguments = ["-UITests", "-ShowModelPrompt"]
         app.launch()
         XCTAssertTrue(element("tab-coach").waitForExistence(timeout: 30))
         element("tab-coach").tap()
-        XCTAssertTrue(element("downloadModel").waitForExistence(timeout: 10), "Asks to download the model the first time")
+        XCTAssertTrue(element("downloadModel").waitForExistence(timeout: 10), "The Coach asks to download the model first")
+        XCTAssertFalse(element("companionInput").exists, "No chat until the model is there")
         sleep(1)
         screenshot("13-umbra-ai-offer")
-        element("notNowModel").tap()
-        XCTAssertTrue(waitForGone(element("downloadModel"), timeout: 10))
-        XCTAssertTrue(element("companionInput").waitForExistence(timeout: 5))
     }
 
     // MARK: Insights

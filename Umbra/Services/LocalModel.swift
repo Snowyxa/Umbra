@@ -27,7 +27,6 @@ final class LocalModel {
         extraEOSTokens: ["<|im_end|>"]
     )
     private static let installedKey = "umbra.localModel.installed"
-    private static let promptedKey = "umbra.localModel.prompted"
 
     private(set) var state: State = .notInstalled
     @ObservationIgnored private(set) var container: ModelContainer?
@@ -56,13 +55,6 @@ final class LocalModel {
     }
     var isReady: Bool { state == .ready }
 
-    /// The Companion asks once, the first time it opens.
-    var shouldPrompt: Bool {
-        !isInstalled && !UserDefaults.standard.bool(forKey: Self.promptedKey) && state == .notInstalled
-    }
-
-    func markPrompted() { UserDefaults.standard.set(true, forKey: Self.promptedKey) }
-
     /// Where the weights live: Application Support, which iOS never clears on its own.
     static var folder: URL {
         let url = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
@@ -76,14 +68,10 @@ final class LocalModel {
     }
 
     init(isUITesting: Bool) {
-        if isUITesting {
-            UserDefaults.standard.set(!ProcessInfo.processInfo.arguments.contains("-ShowModelPrompt"), forKey: Self.promptedKey)
-        }
     }
 
     /// Downloads (first time) and loads the model. Safe to call again; it does nothing while busy.
     func install() {
-        markPrompted()
         guard task == nil, state != .ready else { return }
         state = isInstalled ? .loading : .downloading(0)
         task = Task { [weak self] in

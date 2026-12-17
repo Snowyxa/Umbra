@@ -9,6 +9,17 @@ import RecipeKit
 final class ShareViewController: UIViewController {
     private let state = ShareState()
 
+    // Show over the app instead of as a big sheet, so only the small card is visible.
+    override init(nibName: String?, bundle: Bundle?) {
+        super.init(nibName: nibName, bundle: bundle)
+        modalPresentationStyle = .overFullScreen
+    }
+
+    required init?(coder: NSCoder) {
+        super.init(coder: coder)
+        modalPresentationStyle = .overFullScreen
+    }
+
     override func viewDidLoad() {
         super.viewDidLoad()
         view.backgroundColor = .clear
@@ -90,6 +101,9 @@ private struct ShareView: View {
     var body: some View {
         VStack {
             Spacer()
+                .frame(maxWidth: .infinity)
+                .contentShape(Rectangle())
+                .onTapGesture(perform: close)
             VStack(spacing: 18) {
                 HStack {
                     Text("UMBRA · KITCHEN")
@@ -106,6 +120,7 @@ private struct ShareView: View {
                     .accessibilityLabel("Close")
                 }
 
+                VStack(spacing: 18) {
                 switch state.phase {
                 case .saving:
                     ProgressView().tint(.white).padding(.vertical, 10)
@@ -143,6 +158,10 @@ private struct ShareView: View {
                         .foregroundStyle(mist)
                     doneButton
                 }
+                }
+                // One state at a time: the old one leaves at once, the new one fades in.
+                .id(phaseKey)
+                .transition(.asymmetric(insertion: .opacity.animation(.easeOut(duration: 0.2).delay(0.05)), removal: .identity))
             }
             .padding(22)
             .frame(maxWidth: .infinity)
@@ -150,8 +169,18 @@ private struct ShareView: View {
             .overlay(RoundedRectangle(cornerRadius: 28, style: .continuous).stroke(card, lineWidth: 1))
             .padding(12)
         }
+        .background(Color.black.opacity(0.25).ignoresSafeArea())
         .preferredColorScheme(.dark)
         .animation(.snappy, value: state.phase)
+    }
+
+    private var phaseKey: String {
+        switch state.phase {
+        case .saving: return "saving"
+        case .saved: return "saved"
+        case .failed: return "failed"
+        case .kitchenOff: return "off"
+        }
     }
 
     private var doneButton: some View {

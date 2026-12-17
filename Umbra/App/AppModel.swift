@@ -483,22 +483,26 @@ final class AppModel {
     private(set) var chat: [ChatMessage] = []
     /// True while the on-device model is working on an answer.
     private(set) var isThinking = false
-    @ObservationIgnored private var aiInstance: CompanionAI?
     @ObservationIgnored private var localInstance: LocalCompanion?
     /// Umbra's own on-device model (downloaded only after the user agrees).
     let localModel = LocalModel(isUITesting: AppModel.isUITesting)
 
     /// Apple's on-device model when this iPhone has it; otherwise the built-in parser.
-    var usesAI: Bool { !Self.isUITesting && (localModel.isReady || CompanionAI.isAvailable) }
+    /// The Coach only chats with Umbra's own model. UI tests use the basic parser instead.
+    var usesAI: Bool { !Self.isUITesting && localModel.isReady }
+    /// True while the Coach should show the download screen instead of the chat.
+    var coachNeedsModel: Bool {
+        let gateInTests = ProcessInfo.processInfo.arguments.contains("-ShowModelPrompt")
+        return (!Self.isUITesting || gateInTests) && !localModel.isReady
+    }
     var companionStatus: String {
-        if Self.isUITesting { return "Basic mode" }
+        if Self.isUITesting && !coachNeedsModel { return "Basic mode" }
         switch localModel.state {
         case .ready: return "Umbra AI · on your iPhone"
         case .downloading(let fraction): return "Downloading Umbra AI · \(Int(fraction * 100))%"
         case .loading: return "Starting Umbra AI…"
-        default:
-            let apple = CompanionAI.statusText
-            return CompanionAI.isAvailable ? apple + " · Umbra AI not downloaded" : apple
+        case .failed: return "Umbra AI · download failed"
+        case .notInstalled: return "Umbra AI not downloaded"
         }
     }
 
@@ -507,7 +511,6 @@ final class AppModel {
     func removeLocalModel() {
         localModel.remove()
         localInstance = nil
-        aiInstance?.reset()
     }
 
     /// Re-checks the model on disk (when the Coach opens or the app comes back).
@@ -526,7 +529,6 @@ final class AppModel {
         chat.removeAll()
         pendingActivity = nil
         pendingQuestion = nil
-        aiInstance?.reset()
         localInstance?.reset()
         startChatIfNeeded()
     }
@@ -540,6 +542,7 @@ final class AppModel {
 
         // Without an AI model, the built-in parser answers. With one, the model does everything itself
         // (following its guidelines and using the app's tools), so nothing below is hard-coded.
+        if coachNeedsModel { return }
         guard usesAI else {
             let learned = learn(from: trimmed)
             if learned > 0, trimmed.lowercased().hasPrefix("remember") || trimmed.lowercased().hasPrefix("please remember") {
@@ -581,7 +584,7 @@ final class AppModel {
         if localModel.isReady {
             rawReply = try? await localAI.respond(to: trimmed, instructions: instructions, partial: show)
         } else {
-            rawReply = try? await ai.respond(to: trimmed, instructions: instructions, partial: show)
+            rawReply = nil
         }
         let reply = rawReply.map(Self.withoutToolNotes)
         if let reply, !reply.isEmpty {
@@ -683,8 +686,6 @@ final class AppModel {
     func prewarmAI() {
         refreshLocalModel()
         localModel.loadIfInstalled()
-        guard usesAI, !localModel.isReady else { return }
-        ai.prewarm(instructions: companionInstructions)
     }
 
     /// The built-in parser: understands a fixed set of requests, works on every iPhone.
@@ -709,13 +710,6 @@ final class AppModel {
             break
         }
         return CompanionReply.reply(to: intent, context: companionContext, alarmText: alarmText, detail: detail)
-    }
-
-    private var ai: CompanionAI {
-        if let aiInstance { return aiInstance }
-        let made = CompanionAI(actions: companionActions)
-        aiInstance = made
-        return made
     }
 
     /// Umbra's own downloaded model, when it's installed and loaded.

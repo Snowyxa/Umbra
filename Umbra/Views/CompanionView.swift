@@ -9,7 +9,6 @@ struct CompanionView: View {
     @State private var draft = ""
     @State private var speech = SpeechRecognizer()
     @FocusState private var typing: Bool
-    @State private var offeringModel = false
 
     var body: some View {
         VStack(spacing: 0) {
@@ -48,8 +47,10 @@ struct CompanionView: View {
             .padding(.top, 10)
             .padding(.bottom, 12)
 
-            ModelDownloadBar()
-
+            if model.coachNeedsModel {
+                ModelGate()
+                    .transition(.opacity)
+            } else {
             ScrollViewReader { reader in
                 ScrollView {
                     LazyVStack(spacing: 12) {
@@ -151,23 +152,18 @@ struct CompanionView: View {
                     .foregroundStyle(Theme.mist)
                     .padding(.bottom, 8)
             }
+            }
         }
         .background(Theme.ink.ignoresSafeArea())
         .onAppear {
             model.startChatIfNeeded()
             model.prewarmAI()
-            // The first time: offer Umbra's own AI.
-            if model.localModel.shouldPrompt { offeringModel = true }
-        }
-        .sheet(isPresented: $offeringModel) {
-            ModelOfferView()
-                .presentationDetents([.large])
-                .presentationBackground(Theme.ink)
         }
         .onChange(of: speech.transcript) { _, heard in
             if speech.isRecording { draft = heard }
         }
         .animation(.snappy, value: model.chat.count)
+        .animation(.snappy, value: model.coachNeedsModel)
     }
 
     private func send(_ text: String) {

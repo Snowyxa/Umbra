@@ -431,7 +431,7 @@ private struct ModelSettingControl: View {
             Button("Remove (frees \(LocalModel.downloadSize))", role: .destructive) { withAnimation(.snappy) { model.removeLocalModel() } }
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text("The Coach goes back to Apple's model or basic mode. You can download it again anytime.")
+            Text("The Coach needs it to chat. You can download it again anytime.")
         }
     }
 }
