@@ -394,4 +394,72 @@ final class UmbraUITests: XCTestCase {
         XCTAssertTrue(waitForGone(element("downloadModel"), timeout: 10))
         XCTAssertTrue(element("companionInput").waitForExistence(timeout: 5))
     }
+
+    // MARK: Insights
+
+    func testBriefAndDetailPages() {
+        let brief = element("briefCard")
+        XCTAssertTrue(brief.waitForExistence(timeout: 10), "Morning brief or evening wrap under the rings")
+        sleep(1)
+        screenshot("14-home-brief")
+        brief.tap()
+        XCTAssertTrue(element("askAboutBrief").waitForExistence(timeout: 5))
+        screenshot("14a-brief")
+        element("closeBrief").tap()
+        XCTAssertTrue(waitForGone(element("askAboutBrief"), timeout: 10))
+
+        element("ring-SLEEP").tap()
+        XCTAssertTrue(element("closeDetail").waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["EFFICIENCY"].waitForExistence(timeout: 5))
+        sleep(1)
+        screenshot("14b-sleep-detail")
+        element("closeDetail").tap()
+        XCTAssertTrue(waitForGone(element("closeDetail"), timeout: 10))
+
+        element("ring-RECOVERY").tap()
+        XCTAssertTrue(app.staticTexts["AGAINST YOUR 30-DAY NORMAL"].waitForExistence(timeout: 5))
+        screenshot("14c-recovery-detail")
+        element("closeDetail").tap()
+        XCTAssertTrue(waitForGone(element("closeDetail"), timeout: 10))
+
+        element("ring-STRAIN").tap()
+        XCTAssertTrue(app.staticTexts["HEART RATE ZONES"].waitForExistence(timeout: 5))
+        screenshot("14d-strain-detail")
+        element("closeDetail").tap()
+    }
+
+    func testTrendsAndStressFromHealth() {
+        XCTAssertTrue(element("tab-health").waitForExistence(timeout: 10))
+        element("tab-health").tap()
+        let trends = element("trendsCard")
+        XCTAssertTrue(trends.waitForExistence(timeout: 5))
+        for _ in 0..<4 where !trends.isHittable { app.swipeUp() }
+        trends.tap()
+        XCTAssertTrue(element("trendRange").waitForExistence(timeout: 5))
+        sleep(1)
+        screenshot("14e-trends")
+        element("closeDetail").tap()
+    }
+
+    func testCompanionRemembersAndMemoryPageShowsIt() {
+        XCTAssertTrue(element("tab-companion").waitForExistence(timeout: 10))
+        element("tab-companion").tap()
+        let input = element("companionInput")
+        XCTAssertTrue(input.waitForExistence(timeout: 5))
+        input.tap()
+        input.typeText("Remember that I play tennis on weekends")
+        element("companionSend").tap()
+        XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label BEGINSWITH 'Got it'")).firstMatch.waitForExistence(timeout: 5))
+
+        element("tab-home").tap()
+        element("profileButton").tap()
+        let row = element("memoryRow")
+        XCTAssertTrue(row.waitForExistence(timeout: 5))
+        for _ in 0..<6 where !row.isHittable { app.swipeUp() }
+        row.tap()
+        let fact = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'I play tennis on weekends'")).firstMatch
+        XCTAssertTrue(fact.waitForExistence(timeout: 5), "The fact shows in What Umbra knows")
+        sleep(1)
+        screenshot("15-memory")
+    }
 }

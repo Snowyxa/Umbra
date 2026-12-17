@@ -4,12 +4,17 @@ import UmbraKit
 /// Sleep · Recovery · Strain. Recovery sits in the middle and is a little larger.
 struct RingsRow: View {
     let rings: [DashboardState.Ring]
+    /// Tapped ring: 0 sleep, 1 recovery, 2 strain.
+    var onTap: ((Int) -> Void)? = nil
 
     var body: some View {
         HStack(alignment: .center, spacing: 12) {
             ForEach(Array(rings.enumerated()), id: \.element.id) { index, ring in
                 RingView(ring: ring, diameter: index == 1 ? 118 : 96, lineWidth: index == 1 ? 9 : 7)
                     .frame(maxWidth: .infinity)
+                    .contentShape(Rectangle())
+                    .onTapGesture { onTap?(index) }
+                    .accessibilityAddTraits(onTap == nil ? [] : .isButton)
             }
         }
     }

@@ -195,6 +195,25 @@ struct ProfileView: View {
                         }
                     }
 
+                    ProfileSection(title: "COMPANION") {
+                        NavigationLink {
+                            MemoryView().toolbar(.hidden, for: .navigationBar)
+                        } label: {
+                            ProfileRow(title: "What Umbra knows") {
+                                HStack(spacing: 6) {
+                                    Text(model.settings.memoryEnabled ? "\(model.memory.entries.count)" : "Off")
+                                        .font(.umbraWide(15, .medium))
+                                        .foregroundStyle(Theme.mist)
+                                    Image(systemName: "chevron.right")
+                                        .font(.system(size: 12, weight: .semibold))
+                                        .foregroundStyle(Theme.mist)
+                                }
+                            }
+                        }
+                        .accessibilityIdentifier("memoryRow")
+                        RowDivider()
+                    }
+
                     ProfileSection(title: "COMPANION AI") {
                         ProfileRow(title: "Umbra AI") {
                             ModelSettingControl()

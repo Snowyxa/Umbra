@@ -9,6 +9,8 @@ struct HomeView: View {
     @State private var showBand = false
     @State private var showPlanner = false
     @State private var editing: ActivityEditorView.Target?
+    @State private var detail: MetricDetail?
+    @State private var showBrief = false
 
     enum Sheet: String, Identifiable {
         case calendar
@@ -54,8 +56,10 @@ struct HomeView: View {
                     onBand: { showBand = true }
                 )
 
-                RingsRow(rings: dashboard.rings)
-                    .padding(.top, 8)
+                RingsRow(rings: dashboard.rings) { index in
+                    detail = [.sleep, .recovery, .strain][index]
+                }
+                .padding(.top, 8)
 
                 HStack(spacing: 10) {
                     if let bpm = model.band.status.liveHeartRate {
@@ -66,13 +70,22 @@ struct HomeView: View {
                     }
                 }
 
+                if model.navigator.isShowingToday, let note = model.dailyNote {
+                    Button { showBrief = true } label: { BriefCard(note: note) }
+                        .buttonStyle(.plain)
+                }
+
                 if model.navigator.isShowingToday {
                     SleepCardView(card: model.sleepCard, goal: model.settings.sleepGoal) {
                         showPlanner = true
                     }
                 }
 
-                SleepSummaryCard(line: dashboard.sleepLine, summary: summary)
+                Button { detail = .sleep } label: {
+                    SleepSummaryCard(line: dashboard.sleepLine, summary: summary)
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("sleepSummaryCard")
 
                 ActivitiesCard(
                     activities: summary?.activities ?? [],
@@ -80,11 +93,14 @@ struct HomeView: View {
                     onSelect: { editing = .existing($0) }
                 )
 
-                StressCard(
-                    points: visibleStress(summary),
-                    day: model.selectedDay,
-                    calendar: model.calendar
-                )
+                Button { detail = .stress } label: {
+                    StressCard(
+                        points: visibleStress(summary),
+                        day: model.selectedDay,
+                        calendar: model.calendar
+                    )
+                }
+                .buttonStyle(.plain)
 
                 StatsGrid(stats: dashboard.stats)
 
@@ -123,6 +139,14 @@ struct HomeView: View {
         }
         .fullScreenCover(item: $editing) { target in
             ActivityEditorView(target: target)
+        }
+        .fullScreenCover(item: $detail) { metric in
+            MetricDetailView(metric: metric)
+        }
+        .fullScreenCover(isPresented: $showBrief) {
+            if let note = model.dailyNote {
+                BriefView(note: note) { question in model.askFromElsewhere(question) }
+            }
         }
         }
     }

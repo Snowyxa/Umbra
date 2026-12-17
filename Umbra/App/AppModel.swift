@@ -59,6 +59,7 @@ final class AppModel {
         static let settings = "umbra.settings"
         static let trackedDays = "umbra.trackedDays"
         static let activityLog = "umbra.activityLog"
+        static let memory = "umbra.memory"
     }
 
     init() {
@@ -79,6 +80,7 @@ final class AppModel {
         storedSettings = settings
         storedTrackedDays = Self.load(Set<DayKey>.self, key: Keys.trackedDays) ?? []
         storedActivityLog = Self.isUITesting ? ActivityLog() : (Self.load(ActivityLog.self, key: Keys.activityLog) ?? ActivityLog())
+        storedMemory = Self.isUITesting ? UserMemory() : (Self.load(UserMemory.self, key: Keys.memory) ?? UserMemory())
         if Self.isUITesting { readings.eraseAll() }
         recordedDays = readings.recordedDays()
 
@@ -142,6 +144,46 @@ final class AppModel {
     }
 
     var selectedSummary: DaySummary? { summary(for: selectedDay) }
+
+    /// Days before `day`, newest first (only days with numbers).
+    func history(before day: DayKey, days: Int) -> [DaySummary] {
+        (1...max(1, days)).compactMap { summary(for: day.adding(days: -$0, calendar: calendar)) }
+    }
+
+    // MARK: - Insights
+
+    /// This morning's brief, or tonight's wrap after 17:00. Only for today.
+    var dailyNote: Insights.Note? {
+        guard let today = summary(for: today) else { return nil }
+        let history = history(before: today.day, days: 14)
+        let hour = calendar.component(.hour, from: Date())
+        if hour >= 17, let wrap = Insights.evening(today: today, bedtime: settings.alarmIsOn ? sleepPlan.bedtime : nil, history: history) {
+            return wrap
+        }
+        return Insights.morning(today: today, history: history, memory: memoryInUse, calendar: calendar)
+    }
+
+    // MARK: - Memory
+
+    /// What Umbra knows about you. Saved on this phone only.
+    var memory: UserMemory {
+        get { storedMemory }
+        set { storedMemory = newValue; if !Self.isUITesting { save(newValue, key: Keys.memory) } }
+    }
+    private var storedMemory = UserMemory()
+
+    /// Memory the Companion may use: empty when memory is switched off.
+    var memoryInUse: UserMemory { settings.memoryEnabled ? memory : UserMemory() }
+
+    /// Saves lasting facts from a message. Returns how many were new.
+    @discardableResult
+    func learn(from message: String) -> Int {
+        guard settings.memoryEnabled else { return 0 }
+        var copy = memory
+        let added = MemoryReader.facts(in: message).filter { copy.add($0.text, category: $0.category) }.count
+        if added > 0 { memory = copy }
+        return added
+    }
 
     // MARK: - Recording
 
@@ -465,6 +507,13 @@ final class AppModel {
         startChatIfNeeded()
         chat.append(ChatMessage(fromUser: true, text: trimmed))
 
+        // Lasting facts ("I play tennis on weekends") go into memory. "Remember that…" gets a short answer.
+        let learned = learn(from: trimmed)
+        if learned > 0, trimmed.lowercased().hasPrefix("remember") || trimmed.lowercased().hasPrefix("please remember") {
+            chat.append(ChatMessage(fromUser: false, text: "Got it, I'll remember that. You can see everything I know in Profile."))
+            return
+        }
+
         // Logging an activity is a short, fixed conversation: handled in code, instantly, always asking
         // only for what's missing (what, when it started, how long).
         if let answer = continueActivityDialog(trimmed) {
@@ -481,7 +530,7 @@ final class AppModel {
 
         isThinking = true
         defer { isThinking = false }
-        let instructions = CompanionAI.instructions(name: profile.name, now: Date(), calendar: calendar)
+        let instructions = companionInstructions
         var index: Int?
         let show: @MainActor (String) -> Void = { [weak self] text in
             // Show the answer word by word while it's being written.
@@ -572,11 +621,25 @@ final class AppModel {
         }
     }
 
+    /// The AI's standing instructions with what it knows about you and today's numbers.
+    private var companionInstructions: String {
+        CompanionAI.instructions(name: profile.name, now: Date(), calendar: calendar,
+                                 memory: memoryInUse.summary, today: todayReport())
+    }
+
+    /// Set by other screens to jump to the Companion with a question.
+    var openCompanion = false
+
+    func askFromElsewhere(_ question: String) {
+        openCompanion = true
+        Task { await ask(question) }
+    }
+
     /// Loads the on-device model when the Companion opens, so the first answer is quicker.
     func prewarmAI() {
         localModel.loadIfInstalled()
         guard usesAI, !localModel.isReady else { return }
-        ai.prewarm(instructions: CompanionAI.instructions(name: profile.name, now: Date(), calendar: calendar))
+        ai.prewarm(instructions: companionInstructions)
     }
 
     /// The built-in parser: understands a fixed set of requests, works on every iPhone.
@@ -648,7 +711,14 @@ final class AppModel {
                 guard let detail = self?.deleteRecentActivity(kind) else { return "No matching activity found today or last night." }
                 return "Deleted \(detail)."
             },
-            today: { [weak self] in self?.todayReport() ?? "" }
+            today: { [weak self] in self?.todayReport() ?? "" },
+            remember: { [weak self] category, fact in
+                guard let self, self.settings.memoryEnabled else { return "Memory is off." }
+                var copy = self.memory
+                let added = copy.add(fact, category: UserMemory.Category(rawValue: category.lowercased()) ?? .life)
+                if added { self.memory = copy }
+                return added ? "Saved." : "Already known."
+            }
         )
     }
 
@@ -692,6 +762,24 @@ final class AppModel {
         let activities = recentActivities.map { "\($0.kind.title) \(timeRange($0.start, $0.end))\($0.wasAutoDetected ? " (auto-detected)" : "")" }
         lines.append("Activities: " + (activities.isEmpty ? "none" : activities.joined(separator: "; ")))
         lines.append("Alarm: \(settings.alarmIsOn ? sleepPlan.wakeTime : "off"); suggested bedtime \(sleepPlan.bedtime)")
+        if let today = summary(for: today) {
+            let past = history(before: today.day, days: 30)
+            func usual(_ metric: KeyPath<DaySummary, Double?>, _ name: String) {
+                if let c = Insights.compare(today[keyPath: metric], with: past, metric, days: 30) {
+                    lines.append("\(name) usual (30-day average): \(Int(c.average.rounded()))")
+                }
+            }
+            usual(\.recovery, "Recovery")
+            usual(\.hrv, "HRV")
+            usual(\.restingHeartRate, "Resting heart rate")
+            if let target = Insights.strainTarget(recovery: today.recovery) {
+                lines.append("Strain target today: \(Int(target.lowerBound))-\(Int(target.upperBound))")
+            }
+            if let debt = Insights.sleepDebt([today] + past) { lines.append("Sleep debt this week: \(Insights.duration(debt))") }
+            if let consistency = Insights.sleepConsistency([today] + past, calendar: calendar) {
+                lines.append("Sleep consistency: \(Int(consistency))%")
+            }
+        }
         if state.isDemo { lines.append("Note: these are demo numbers, not measured.") }
         return lines.joined(separator: "\n")
     }

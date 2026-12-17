@@ -68,6 +68,8 @@ public struct AppSettings: Codable, Equatable, Sendable {
     public var broadcastHeartRate = false
     /// The Kitchen tab (recipes and "I ate this"). Off hides it; saved recipes stay.
     public var kitchenEnabled = true
+    /// The Companion remembers things you tell it (goals, schedule, injuries). Off: nothing new is saved or used.
+    public var memoryEnabled = true
 
     public init() {}
 
@@ -83,6 +85,7 @@ public struct AppSettings: Codable, Equatable, Sendable {
         bandName = try container.decodeIfPresent(String.self, forKey: .bandName) ?? defaults.bandName
         broadcastHeartRate = try container.decodeIfPresent(Bool.self, forKey: .broadcastHeartRate) ?? defaults.broadcastHeartRate
         kitchenEnabled = try container.decodeIfPresent(Bool.self, forKey: .kitchenEnabled) ?? defaults.kitchenEnabled
+        memoryEnabled = try container.decodeIfPresent(Bool.self, forKey: .memoryEnabled) ?? defaults.memoryEnabled
     }
 
     /// A band name the user typed, cleaned up. Empty becomes the default.

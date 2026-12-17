@@ -86,6 +86,9 @@ final class LocalCompanion {
                                              .required("end", type: .string, description: "New end, 24-hour HH:mm")]) { _ in "" }.schema,
             Tool<Empty, String>(name: "deleteActivity", description: "Delete the most recent activity of a kind.",
                                 parameters: [.required("kind", type: .string, description: "One of: \(kinds), or any")]) { _ in "" }.schema,
+            Tool<Empty, String>(name: "rememberFact", description: "Remember something lasting the user told you about themselves.",
+                                parameters: [.required("category", type: .string, description: "goals, training, schedule, body, sleep, coaching or life"),
+                                             .required("fact", type: .string, description: "The fact in one short sentence, e.g. 'Plays tennis on weekends'")]) { _ in "" }.schema,
             Tool<Empty, String>(name: "getToday", description: "Today's numbers: recovery, sleep, strain, HRV, resting heart rate, activities, alarm.",
                                 parameters: []) { _ in "" }.schema
         ]
@@ -142,6 +145,8 @@ final class LocalCompanion {
                 return actions.editActivity(kind("kind"), start.0, start.1, end.0, end.1)
             case "deleteActivity":
                 return actions.deleteActivity(kind("kind"))
+            case "rememberFact":
+                return actions.remember(string("category") ?? "life", string("fact") ?? "")
             case "getToday":
                 return actions.today()
             default:

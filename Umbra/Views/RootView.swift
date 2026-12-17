@@ -52,6 +52,12 @@ struct RootView: View {
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in
             keyboardUp = false
         }
+        .onChange(of: model.openCompanion) { _, open in
+            if open {
+                withAnimation(.snappy(duration: 0.25)) { tab = .companion }
+                model.openCompanion = false
+            }
+        }
         .onChange(of: model.settings.kitchenEnabled) { _, on in
             if !on, tab == .kitchen { tab = .home }
         }

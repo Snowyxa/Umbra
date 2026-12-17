@@ -19,6 +19,7 @@ final class CompanionAI {
         var editActivity: @MainActor @Sendable (ActivitySummary.Kind?, Int, Int, Int, Int) -> String
         var deleteActivity: @MainActor @Sendable (ActivitySummary.Kind?) -> String
         var today: @MainActor @Sendable () -> String
+        var remember: @MainActor @Sendable (String, String) -> String
     }
 
     private let actions: Actions
@@ -120,7 +121,7 @@ final class CompanionAI {
     #endif
 
     /// The model's standing instructions, with today's context.
-    static func instructions(name: String, now: Date, calendar: Calendar) -> String {
+    static func instructions(name: String, now: Date, calendar: Calendar, memory: String = "", today: String = "") -> String {
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "en_US_POSIX")
         formatter.timeZone = calendar.timeZone
@@ -140,7 +141,12 @@ final class CompanionAI {
         - When they say an existing activity started or ended at another time, call editActivity.
         - To remove one, call deleteActivity. For alarms use setAlarm or setAlarmOn. For sleep goals use setSleepGoal.
         - For questions about sleep, recovery, strain, HRV or today's activities, call getToday first, then answer from it.
-        Times are 24-hour "HH:mm". Answer in one or two short sentences, in the user's language. You are not a doctor.
+        - When the user tells you something lasting about themselves (a goal, their training week, an injury, \
+        how they like feedback), call rememberFact if that tool exists.
+        - Give feedback like a good coach: compare with their own normal, name one reason, and end with one concrete thing to do.
+        Times are 24-hour "HH:mm". Answer in two or three short sentences, in the user's language. You are not a doctor.
+        \(memory.isEmpty ? "" : "What you know about \(who):\n" + memory)
+        \(today.isEmpty ? "" : "Today so far:\n" + today)
         """
     }
 }

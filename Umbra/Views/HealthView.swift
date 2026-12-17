@@ -5,6 +5,7 @@ import UmbraKit
 struct HealthView: View {
     @Environment(AppModel.self) private var model
     @State private var showMonitor = false
+    @State private var detail: MetricDetail?
 
     var body: some View {
         let state = model.healthState
@@ -31,7 +32,29 @@ struct HealthView: View {
                     .buttonStyle(.plain)
                     .accessibilityIdentifier("healthMonitorCard")
 
-                    StressMonitorCard(stress: state.stress)
+                    Button { detail = .stress } label: { StressMonitorCard(stress: state.stress) }
+                        .buttonStyle(.plain)
+
+                    Button { detail = .trends } label: {
+                        HStack(spacing: 12) {
+                            Image(systemName: "chart.bar.xaxis")
+                                .font(.system(size: 17))
+                                .foregroundStyle(Theme.violet)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("TRENDS").umbraLabelStyle()
+                                Text("Recovery, HRV, sleep and strain over 7 or 30 days")
+                                    .font(.system(size: 14, weight: .medium))
+                                    .foregroundStyle(Theme.paper)
+                            }
+                            Spacer()
+                            Image(systemName: "chevron.right")
+                                .font(.system(size: 12, weight: .semibold))
+                                .foregroundStyle(Theme.mist)
+                        }
+                        .umbraCard()
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("trendsCard")
 
                     if model.settings.kitchenEnabled {
                         MealsCard()
@@ -58,6 +81,9 @@ struct HealthView: View {
             .toolbar(.hidden, for: .navigationBar)
             .navigationDestination(isPresented: $showMonitor) {
                 HealthMonitorDetail()
+            }
+            .fullScreenCover(item: $detail) { metric in
+                MetricDetailView(metric: metric)
             }
         }
     }
