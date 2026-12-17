@@ -17,7 +17,26 @@ public enum RecipePlatform: String, Codable, CaseIterable, Hashable, Sendable {
     }
 }
 
-/// The auto-folders of the recipe box. The order of `allCases` is the order on screen.
+/// A folder you make yourself in the Kitchen, like "Weeknight" or "Drinks".
+public struct RecipeFolder: Codable, Equatable, Identifiable, Hashable, Sendable {
+    public var id: UUID
+    public var name: String
+    public var createdAt: Date
+
+    public init(id: UUID = UUID(), name: String, createdAt: Date = Date()) {
+        self.id = id
+        self.name = name
+        self.createdAt = createdAt
+    }
+
+    /// Trims the name; nil when nothing is left.
+    public static func clean(_ name: String) -> String? {
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        return trimmed.isEmpty ? nil : String(trimmed.prefix(30))
+    }
+}
+
+/// A rough kind of dish, guessed from the title. Only used for the placeholder icon, not for folders.
 public enum RecipeCategory: String, Codable, CaseIterable, Hashable, Sendable {
     case mains, breakfast, desserts, snacks, drinks, sides, salads, soups, baking, other
 
@@ -115,6 +134,8 @@ public struct Recipe: Codable, Equatable, Identifiable, Hashable, Sendable {
     public var sections: [IngredientSection]
     public var steps: [String]
     public var category: RecipeCategory
+    /// The folder you put it in. Nil means it only shows under All.
+    public var folderID: UUID?
     public var savedAt: Date
     public var isFavorite: Bool
 
@@ -122,7 +143,7 @@ public struct Recipe: Codable, Equatable, Identifiable, Hashable, Sendable {
                 creatorName: String = "", creatorHandle: String = "", creatorAvatarFile: String? = nil,
                 imageFile: String? = nil, caption: String = "", servings: Int = 2, prepMinutes: Int? = nil,
                 cookMinutes: Int? = nil, sections: [IngredientSection] = [], steps: [String] = [],
-                category: RecipeCategory = .other, savedAt: Date = Date(), isFavorite: Bool = false) {
+                category: RecipeCategory = .other, folderID: UUID? = nil, savedAt: Date = Date(), isFavorite: Bool = false) {
         self.id = id
         self.title = title
         self.sourceURL = sourceURL
@@ -138,6 +159,7 @@ public struct Recipe: Codable, Equatable, Identifiable, Hashable, Sendable {
         self.sections = sections
         self.steps = steps
         self.category = category
+        self.folderID = folderID
         self.savedAt = savedAt
         self.isFavorite = isFavorite
     }

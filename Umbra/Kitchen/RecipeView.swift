@@ -119,14 +119,19 @@ struct RecipeView: View {
                                   systemImage: recipe.isFavorite ? "heart.slash" : "heart")
                         }
                         Menu {
-                            ForEach(RecipeCategory.allCases, id: \.self) { category in
+                            Button {
+                                model.kitchen.move(recipe.id, to: nil)
+                            } label: {
+                                if recipe.folderID == nil { Label("No folder", systemImage: "checkmark") } else { Text("No folder") }
+                            }
+                            ForEach(model.kitchen.folders) { folder in
                                 Button {
-                                    model.kitchen.move(recipe, to: category)
+                                    model.kitchen.move(recipe.id, to: folder.id)
                                 } label: {
-                                    if category == recipe.category {
-                                        Label(category.title, systemImage: "checkmark")
+                                    if folder.id == recipe.folderID {
+                                        Label(folder.name, systemImage: "checkmark")
                                     } else {
-                                        Text(category.title)
+                                        Text(folder.name)
                                     }
                                 }
                             }

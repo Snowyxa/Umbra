@@ -9,6 +9,7 @@ import RecipeKit
 final class KitchenModel {
     private(set) var recipes: [Recipe] = []
     private(set) var meals: [MealEntry] = []
+    private(set) var folders: [RecipeFolder] = []
     var importing = false
     var importError: String?
     @ObservationIgnored private var improving = false
@@ -21,7 +22,12 @@ final class KitchenModel {
         if isUITesting {
             file = RecipeFile(folder: FileManager.default.temporaryDirectory.appendingPathComponent("Kitchen-UITests"))
             file.eraseAll()
-            file.updateRecipes { $0 = SampleRecipes.all }
+            let breakfast = RecipeFolder(name: "Breakfast")
+            file.updateFolders { $0 = [breakfast] }
+            file.updateRecipes { all in
+                all = SampleRecipes.all
+                for index in all.indices where all[index].category == .breakfast { all[index].folderID = breakfast.id }
+            }
         } else {
             file = .shared
         }
@@ -32,6 +38,8 @@ final class KitchenModel {
     func reload() {
         let loaded = file.recipes().sorted { $0.savedAt > $1.savedAt }
         if loaded != recipes { recipes = loaded }
+        let loadedFolders = RecipeBox.ordered(file.folders())
+        if loadedFolders != folders { folders = loadedFolders }
         let loadedMeals = file.meals()
         if loadedMeals != meals { meals = loadedMeals }
     }
@@ -114,10 +122,40 @@ final class KitchenModel {
         update(changed)
     }
 
-    func move(_ recipe: Recipe, to category: RecipeCategory) {
-        var changed = recipe
-        changed.category = category
+    /// Puts a recipe in a folder, or takes it out with nil.
+    func move(_ id: Recipe.ID, to folder: RecipeFolder.ID?) {
+        guard var changed = recipe(id: id), changed.folderID != folder else { return }
+        changed.folderID = folder
         update(changed)
+    }
+
+    // MARK: Folders
+
+    @discardableResult
+    func addFolder(named name: String) -> RecipeFolder? {
+        guard let clean = RecipeFolder.clean(name) else { return nil }
+        if let existing = folders.first(where: { $0.name.caseInsensitiveCompare(clean) == .orderedSame }) { return existing }
+        let folder = RecipeFolder(name: clean)
+        file.updateFolders { $0.append(folder) }
+        reload()
+        return folder
+    }
+
+    func rename(_ folder: RecipeFolder, to name: String) {
+        guard let clean = RecipeFolder.clean(name) else { return }
+        file.updateFolders { all in
+            if let index = all.firstIndex(where: { $0.id == folder.id }) { all[index].name = clean }
+        }
+        reload()
+    }
+
+    /// Deletes the folder. Its recipes stay, under All.
+    func delete(_ folder: RecipeFolder) {
+        file.updateRecipes { all in
+            for index in all.indices where all[index].folderID == folder.id { all[index].folderID = nil }
+        }
+        file.updateFolders { $0.removeAll { $0.id == folder.id } }
+        reload()
     }
 
     func delete(_ recipe: Recipe) {

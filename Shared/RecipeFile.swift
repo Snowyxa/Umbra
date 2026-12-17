@@ -16,6 +16,7 @@ struct RecipeFile: Sendable {
 
     var recipesURL: URL { folder.appendingPathComponent("recipes.json") }
     var mealsURL: URL { folder.appendingPathComponent("meals.json") }
+    var foldersURL: URL { folder.appendingPathComponent("folders.json") }
     var imagesFolder: URL { folder.appendingPathComponent("Images", isDirectory: true) }
 
     // MARK: Recipes
@@ -24,6 +25,14 @@ struct RecipeFile: Sendable {
 
     func updateRecipes(_ change: (inout [Recipe]) -> Void) {
         update([Recipe].self, at: recipesURL, empty: [], change)
+    }
+
+    // MARK: Folders
+
+    func folders() -> [RecipeFolder] { read([RecipeFolder].self, at: foldersURL) ?? [] }
+
+    func updateFolders(_ change: (inout [RecipeFolder]) -> Void) {
+        update([RecipeFolder].self, at: foldersURL, empty: [], change)
     }
 
     // MARK: Meals

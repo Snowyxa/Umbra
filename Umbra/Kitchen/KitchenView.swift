@@ -8,16 +8,24 @@ struct KitchenView: View {
     @State private var folder: Folder = .all
     @State private var adding = false
     @State private var path: [Recipe.ID] = []
+    @State private var naming: FolderNaming?
+    @State private var folderName = ""
+    @State private var toast: String?
+    @State private var drops = 0
 
     enum Folder: Hashable {
         case all, favorites
-        case category(RecipeCategory)
+        case custom(RecipeFolder.ID)
+    }
 
-        var title: String {
+    /// The new-folder or rename dialog.
+    enum FolderNaming: Identifiable {
+        case new
+        case rename(RecipeFolder)
+        var id: String {
             switch self {
-            case .all: return "All"
-            case .favorites: return "Favourites"
-            case .category(let category): return category.title
+            case .new: return "new"
+            case .rename(let folder): return folder.id.uuidString
             }
         }
     }
@@ -27,24 +35,33 @@ struct KitchenView: View {
 
         NavigationStack(path: $path) {
             ScrollView {
-                VStack(alignment: .leading, spacing: 20) {
+                LazyVStack(alignment: .leading, spacing: 20, pinnedViews: .sectionHeaders) {
                     header
                     SearchField(text: $query)
-                    if !kitchen.recipes.isEmpty {
-                        FolderChips(folders: folders(kitchen.recipes), selection: $folder)
-                    }
 
-                    let shown = filtered(kitchen.recipes)
-                    if kitchen.recipes.isEmpty {
-                        EmptyKitchen { adding = true }
-                    } else if shown.isEmpty {
-                        Text("No recipes match “\(query)”.")
-                            .font(.umbraWide(14, .medium))
-                            .foregroundStyle(Theme.mist)
-                            .frame(maxWidth: .infinity)
-                            .padding(.top, 40)
-                    } else {
-                        RecipeGrid(recipes: shown)
+                    Section {
+                        let shown = filtered(kitchen.recipes)
+                        if kitchen.recipes.isEmpty {
+                            EmptyKitchen { adding = true }
+                        } else if shown.isEmpty {
+                            Text(query.isEmpty ? "Nothing here yet. Hold a recipe and drag it onto this folder." : "No recipes match “\(query)”.")
+                                .multilineTextAlignment(.center)
+                                .font(.umbraWide(14, .medium))
+                                .foregroundStyle(Theme.mist)
+                                .frame(maxWidth: .infinity)
+                                .padding(.top, 40)
+                        } else {
+                            RecipeGrid(recipes: shown)
+                        }
+                    } header: {
+                        if !kitchen.recipes.isEmpty {
+                            FolderChips(chips: chips(kitchen), selection: $folder, onDrop: drop,
+                                        onAdd: { folderName = ""; naming = .new },
+                                        onRename: { folderName = $0.name; naming = .rename($0) },
+                                        onDelete: deleteFolder)
+                                .padding(.vertical, 8)
+                                .background(Theme.ink.padding(.horizontal, -20))
+                        }
                     }
                 }
                 .padding(.horizontal, 20)
@@ -58,6 +75,30 @@ struct KitchenView: View {
                 RecipeView(recipeID: id)
             }
             .refreshable { kitchen.reload() }
+        }
+        .overlay(alignment: .bottom) {
+            if let toast {
+                Label(toast, systemImage: "folder.fill")
+                    .font(.umbraWide(13, .semibold))
+                    .foregroundStyle(Theme.paper)
+                    .padding(.horizontal, 16)
+                    .frame(height: 40)
+                    .background(Theme.cardRaised, in: Capsule())
+                    .padding(.bottom, 110)
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
+                    .accessibilityIdentifier("folderToast")
+            }
+        }
+        .sensoryFeedback(.success, trigger: drops)
+        .alert(namingTitle, isPresented: Binding(get: { naming != nil }, set: { if !$0 { naming = nil } })) {
+            TextField("Name", text: $folderName)
+                .accessibilityIdentifier("folderName")
+            Button("Cancel", role: .cancel) { naming = nil }
+            Button(namingIsNew ? "Create" : "Save") { saveFolderName() }
+                .accessibilityIdentifier("saveFolder")
+        }
+        .onChange(of: kitchen.folders) { _, folders in
+            if case .custom(let id) = folder, !folders.contains(where: { $0.id == id }) { folder = .all }
         }
         .fullScreenCover(isPresented: $adding) {
             AddRecipeView { recipe in
@@ -88,11 +129,13 @@ struct KitchenView: View {
         .padding(.top, 4)
     }
 
-    private func folders(_ recipes: [Recipe]) -> [Folder] {
-        var folders: [Folder] = [.all]
-        if recipes.contains(where: \.isFavorite) { folders.append(.favorites) }
-        folders += RecipeBox.categories(in: recipes).map(Folder.category)
-        return folders
+    private func chips(_ kitchen: KitchenModel) -> [FolderChip] {
+        var chips = [FolderChip(folder: .all, title: "All", custom: nil)]
+        if kitchen.recipes.contains(where: \.isFavorite) {
+            chips.append(FolderChip(folder: .favorites, title: "Favourites", custom: nil))
+        }
+        chips += kitchen.folders.map { FolderChip(folder: .custom($0.id), title: $0.name, custom: $0) }
+        return chips
     }
 
     private func filtered(_ recipes: [Recipe]) -> [Recipe] {
@@ -100,9 +143,65 @@ struct KitchenView: View {
         switch folder {
         case .all: inFolder = recipes
         case .favorites: inFolder = recipes.filter(\.isFavorite)
-        case .category(let category): inFolder = recipes.filter { $0.category == category }
+        case .custom(let id): inFolder = recipes.filter { $0.folderID == id }
         }
         return RecipeBox.search(inFolder, query: query)
+    }
+
+    // MARK: Folder actions
+
+    /// A recipe was dropped on a chip.
+    private func drop(_ id: Recipe.ID, on chip: FolderChip) {
+        let kitchen = model.kitchen
+        guard let recipe = kitchen.recipe(id: id) else { return }
+        withAnimation(.snappy(duration: 0.25)) {
+            switch chip.folder {
+            case .all:
+                kitchen.move(id, to: nil)
+                show("Taken out of its folder")
+            case .favorites:
+                if !recipe.isFavorite { kitchen.toggleFavorite(recipe) }
+                show("Added to Favourites")
+            case .custom(let folderID):
+                kitchen.move(id, to: folderID)
+                show("Moved to \(chip.title)")
+            }
+        }
+        drops += 1
+    }
+
+    private func show(_ message: String) {
+        withAnimation(.snappy) { toast = message }
+        Task {
+            try? await Task.sleep(for: .seconds(1.6))
+            withAnimation(.snappy) { if toast == message { toast = nil } }
+        }
+    }
+
+    private var namingIsNew: Bool {
+        if case .new = naming { return true }
+        return false
+    }
+
+    private var namingTitle: String { namingIsNew ? "New folder" : "Rename folder" }
+
+    private func saveFolderName() {
+        switch naming {
+        case .new:
+            if let made = model.kitchen.addFolder(named: folderName) {
+                withAnimation(.snappy(duration: 0.2)) { folder = .custom(made.id) }
+            }
+        case .rename(let existing):
+            model.kitchen.rename(existing, to: folderName)
+        case nil:
+            break
+        }
+        naming = nil
+    }
+
+    private func deleteFolder(_ custom: RecipeFolder) {
+        if folder == .custom(custom.id) { folder = .all }
+        withAnimation(.snappy(duration: 0.2)) { model.kitchen.delete(custom) }
     }
 }
 
@@ -137,32 +236,81 @@ private struct SearchField: View {
     }
 }
 
+struct FolderChip: Hashable {
+    let folder: KitchenView.Folder
+    let title: String
+    /// Set for folders you made, which can be renamed and deleted.
+    let custom: RecipeFolder?
+}
+
+/// All, Favourites and your own folders, with a + to make a new one.
+/// Hold a recipe and drop it on a chip to move it there.
 private struct FolderChips: View {
-    let folders: [KitchenView.Folder]
+    let chips: [FolderChip]
     @Binding var selection: KitchenView.Folder
+    let onDrop: (Recipe.ID, FolderChip) -> Void
+    let onAdd: () -> Void
+    let onRename: (RecipeFolder) -> Void
+    let onDelete: (RecipeFolder) -> Void
 
     var body: some View {
         ScrollView(.horizontal) {
             HStack(spacing: 8) {
-                ForEach(folders, id: \.self) { folder in
-                    let selected = folder == selection
-                    Button {
-                        withAnimation(.snappy(duration: 0.2)) { selection = folder }
-                    } label: {
-                        Text(folder.title)
-                            .font(.umbraWide(13, .semibold))
-                            .foregroundStyle(selected ? Theme.ink : Theme.paper)
-                            .padding(.horizontal, 14)
-                            .frame(height: 34)
-                            .background(selected ? Theme.paper : Theme.card, in: Capsule())
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityIdentifier("folder-\(folder.title)")
+                ForEach(chips, id: \.self) { chip in
+                    ChipButton(chip: chip, selected: chip.folder == selection,
+                               select: { withAnimation(.snappy(duration: 0.2)) { selection = chip.folder } },
+                               drop: { onDrop($0, chip) })
+                        .contextMenu {
+                            if let custom = chip.custom {
+                                Button { onRename(custom) } label: { Label("Rename", systemImage: "pencil") }
+                                Button(role: .destructive) { onDelete(custom) } label: { Label("Delete folder", systemImage: "trash") }
+                            }
+                        }
+                        .transition(.scale.combined(with: .opacity))
                 }
+                Button(action: onAdd) {
+                    Image(systemName: "plus")
+                        .font(.system(size: 14, weight: .semibold))
+                        .foregroundStyle(Theme.violet)
+                        .frame(width: 34, height: 34)
+                        .overlay(Circle().stroke(Theme.violet.opacity(0.6), lineWidth: 1))
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("New folder")
+                .accessibilityIdentifier("addFolder")
             }
+            .animation(.snappy(duration: 0.25), value: chips)
         }
         .scrollIndicators(.hidden)
         .scrollClipDisabled()
+    }
+}
+
+private struct ChipButton: View {
+    let chip: FolderChip
+    let selected: Bool
+    let select: () -> Void
+    let drop: (Recipe.ID) -> Void
+    @State private var targeted = false
+
+    var body: some View {
+        Button(action: select) {
+            Text(chip.title)
+                .font(.umbraWide(13, .semibold))
+                .foregroundStyle(selected || targeted ? Theme.ink : Theme.paper)
+                .padding(.horizontal, 14)
+                .frame(height: 34)
+                .background(targeted ? Theme.violet : (selected ? Theme.paper : Theme.card), in: Capsule())
+                .scaleEffect(targeted ? 1.12 : 1)
+                .animation(.spring(response: 0.25, dampingFraction: 0.6), value: targeted)
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("folder-\(chip.title)")
+        .dropDestination(for: String.self) { items, _ in
+            guard let id = items.first.flatMap(UUID.init(uuidString:)) else { return false }
+            drop(id)
+            return true
+        } isTargeted: { targeted = $0 }
     }
 }
 
@@ -176,6 +324,9 @@ private struct RecipeGrid: View {
                     RecipeTile(recipe: recipe)
                 }
                 .buttonStyle(.plain)
+                .draggable(recipe.id.uuidString) {
+                    DragPreview(recipe: recipe)
+                }
                 .accessibilityIdentifier("recipe-\(recipe.title)")
             }
         }
@@ -220,6 +371,19 @@ private struct RecipeTile: View {
             }
         }
         .contentShape(Rectangle())
+    }
+}
+
+/// What follows your finger while you drag a recipe to a folder.
+private struct DragPreview: View {
+    @Environment(AppModel.self) private var model
+    let recipe: Recipe
+
+    var body: some View {
+        RecipePhoto(url: model.kitchen.imageURL(recipe.imageFile), category: recipe.category)
+            .frame(width: 96, height: 96)
+            .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).stroke(Theme.violet, lineWidth: 2))
     }
 }
 

@@ -344,6 +344,35 @@ final class UmbraUITests: XCTestCase {
         screenshot("12d-health-meals")
     }
 
+    func testKitchenOwnFoldersAndDragging() {
+        XCTAssertTrue(element("tab-kitchen").waitForExistence(timeout: 10))
+        element("tab-kitchen").tap()
+        let bowl = element("recipe-Crispy Chicken Rice Bowl")
+        XCTAssertTrue(bowl.waitForExistence(timeout: 5))
+
+        // + next to the folders makes a new one.
+        element("addFolder").tap()
+        let name = app.textFields.firstMatch
+        XCTAssertTrue(name.waitForExistence(timeout: 5))
+        name.typeText("Weeknight")
+        app.buttons["Create"].tap()
+        let weeknight = element("folder-Weeknight")
+        XCTAssertTrue(weeknight.waitForExistence(timeout: 5), "The new folder shows next to the others")
+        XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label BEGINSWITH 'Nothing here yet'")).firstMatch.waitForExistence(timeout: 5),
+                      "A new folder starts empty")
+
+        // Hold a recipe and drag it onto the folder.
+        element("folder-All").tap()
+        XCTAssertTrue(bowl.waitForExistence(timeout: 5))
+        bowl.press(forDuration: 1.0, thenDragTo: weeknight)
+        XCTAssertTrue(element("folderToast").waitForExistence(timeout: 5), "Dropping shows where it went")
+        sleep(1)
+        screenshot("12e-kitchen-folders")
+        weeknight.tap()
+        XCTAssertTrue(bowl.waitForExistence(timeout: 5), "The rice bowl is in Weeknight now")
+        XCTAssertFalse(element("recipe-Overnight Oats").exists, "Other recipes stay out")
+    }
+
     func testKitchenAddPage() {
         XCTAssertTrue(element("tab-kitchen").waitForExistence(timeout: 10))
         element("tab-kitchen").tap()

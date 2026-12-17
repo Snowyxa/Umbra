@@ -8,10 +8,20 @@ public enum RecipeBox {
         let sorted = newestFirst(recipes)
         guard !words.isEmpty else { return sorted }
         return sorted.filter { recipe in
-            let haystack = fold([recipe.title, recipe.creatorName, recipe.creatorHandle, recipe.category.title]
+            let haystack = fold([recipe.title, recipe.creatorName, recipe.creatorHandle]
                 .joined(separator: " ") + " " + recipe.ingredients.map(\.name).joined(separator: " "))
             return words.allSatisfy { haystack.contains($0) }
         }
+    }
+
+    /// Recipes in one of your folders.
+    public static func recipes(_ recipes: [Recipe], in folder: RecipeFolder) -> [Recipe] {
+        recipes.filter { $0.folderID == folder.id }
+    }
+
+    /// Folders in the order you made them.
+    public static func ordered(_ folders: [RecipeFolder]) -> [RecipeFolder] {
+        folders.sorted { $0.createdAt != $1.createdAt ? $0.createdAt < $1.createdAt : $0.name < $1.name }
     }
 
     /// The folders that have at least one recipe, in the fixed order of `RecipeCategory.allCases`.

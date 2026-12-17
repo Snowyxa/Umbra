@@ -172,4 +172,35 @@ final class MealAndBuilderTests: XCTestCase {
         XCTAssertEqual(RecipeCategory.allCases.first, .mains)
         XCTAssertFalse(RecipeCategory.desserts.symbol.isEmpty)
     }
+
+    // MARK: Your own folders
+
+    func testFoldersFilterAndOrder() {
+        let older = RecipeFolder(name: "Weeknight", createdAt: Date(timeIntervalSinceReferenceDate: 0))
+        let newer = RecipeFolder(name: "Drinks", createdAt: Date(timeIntervalSinceReferenceDate: 100))
+        XCTAssertEqual(RecipeBox.ordered([newer, older]).map(\.name), ["Weeknight", "Drinks"])
+        var curry = recipe("Chicken katsu curry", "fire kitchen", .mains, 1)
+        curry.folderID = older.id
+        let bread = recipe("Banana bread", "baker", .baking, 2)
+        XCTAssertEqual(RecipeBox.recipes([curry, bread], in: older).map(\.title), ["Chicken katsu curry"])
+        XCTAssertTrue(RecipeBox.recipes([curry, bread], in: newer).isEmpty)
+    }
+
+    func testFolderNamesAreCleaned() {
+        XCTAssertEqual(RecipeFolder.clean("  Meal prep \n"), "Meal prep")
+        XCTAssertNil(RecipeFolder.clean("   "))
+        XCTAssertEqual(RecipeFolder.clean(String(repeating: "a", count: 50))?.count, 30)
+    }
+
+    func testOldRecipesWithoutFolderStillLoad() throws {
+        var saved = recipe("Banana bread", "baker", .baking, 2)
+        saved.folderID = nil
+        let data = try JSONEncoder().encode(saved)
+        var json = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
+        json.removeValue(forKey: "folderID")
+        let old = try JSONSerialization.data(withJSONObject: json)
+        let loaded = try JSONDecoder().decode(Recipe.self, from: old)
+        XCTAssertNil(loaded.folderID)
+        XCTAssertEqual(loaded.title, "Banana bread")
+    }
 }
