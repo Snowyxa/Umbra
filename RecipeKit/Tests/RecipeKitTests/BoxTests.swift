@@ -179,9 +179,9 @@ final class MealAndBuilderTests: XCTestCase {
         let older = RecipeFolder(name: "Weeknight", createdAt: Date(timeIntervalSinceReferenceDate: 0))
         let newer = RecipeFolder(name: "Drinks", createdAt: Date(timeIntervalSinceReferenceDate: 100))
         XCTAssertEqual(RecipeBox.ordered([newer, older]).map(\.name), ["Weeknight", "Drinks"])
-        var curry = recipe("Chicken katsu curry", "fire kitchen", .mains, 1)
+        var curry = Recipe(title: "Chicken katsu curry")
         curry.folderID = older.id
-        let bread = recipe("Banana bread", "baker", .baking, 2)
+        let bread = Recipe(title: "Banana bread")
         XCTAssertEqual(RecipeBox.recipes([curry, bread], in: older).map(\.title), ["Chicken katsu curry"])
         XCTAssertTrue(RecipeBox.recipes([curry, bread], in: newer).isEmpty)
     }
@@ -193,7 +193,7 @@ final class MealAndBuilderTests: XCTestCase {
     }
 
     func testOldRecipesWithoutFolderStillLoad() throws {
-        var saved = recipe("Banana bread", "baker", .baking, 2)
+        var saved = Recipe(title: "Banana bread")
         saved.folderID = nil
         let data = try JSONEncoder().encode(saved)
         var json = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])

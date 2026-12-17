@@ -107,6 +107,20 @@ public enum ActivityDialog {
         return ["cancel", "never mind", "nevermind", "forget it", "stop", "laat maar", "doesn't matter", "no thanks"].contains(where: lower.contains)
     }
 
+    // MARK: Checking the AI
+
+    /// True when the text gives any time or length: a number, "noon", "half an hour", "two hours".
+    /// Used to stop an AI from logging an activity with times the user never said.
+    public static func mentionsTime(_ text: String) -> Bool {
+        let lower = normalize(text)
+        if lower.contains(where: \.isNumber) { return true }
+        let words = Set(lower.split(whereSeparator: { !$0.isLetter }).map(String.init))
+        let timeWords: Set<String> = ["one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten",
+                                      "eleven", "twelve", "half", "quarter", "noon", "midnight", "hour", "hours",
+                                      "minutes", "uur", "kwartier", "middag", "middernacht"]
+        return !words.isDisjoint(with: timeWords)
+    }
+
     // MARK: Reading a message
 
     /// Everything about an activity this message mentions.

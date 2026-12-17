@@ -136,4 +136,13 @@ final class ActivityDialogTests: XCTestCase {
         XCTAssertTrue(ActivityDialog.isCancel("never mind"))
         XCTAssertFalse(ActivityDialog.isCancel("2 hours"))
     }
+
+    func testMentionsTime() {
+        XCTAssertFalse(ActivityDialog.mentionsTime("i had a workout yesterday in the gym"))
+        XCTAssertFalse(ActivityDialog.mentionsTime("I played tennis"))
+        XCTAssertTrue(ActivityDialog.mentionsTime("around 5 pm"))
+        XCTAssertTrue(ActivityDialog.mentionsTime("for two hours"))
+        XCTAssertTrue(ActivityDialog.mentionsTime("half an hour"))
+        XCTAssertTrue(ActivityDialog.mentionsTime("17:00"))
+    }
 }

@@ -544,9 +544,11 @@ final class AppModel {
             aiStatus = nil
         }
         let instructions = companionInstructions
+        followUp = nil
         var index: Int?
-        let show: @MainActor (String) -> Void = { [weak self] text in
+        let show: @MainActor (String) -> Void = { [weak self] raw in
             // Show the answer word by word while it's being written.
+            let text = Self.withoutToolNotes(raw)
             guard let self, !text.isEmpty else { return }
             if let index, index < self.chat.count {
                 self.chat[index].text = text
@@ -557,16 +559,20 @@ final class AppModel {
                 index = self.chat.count - 1
             }
         }
-        let reply: String?
+        let rawReply: String?
         if localModel.isReady {
-            reply = try? await localAI.respond(to: trimmed, instructions: instructions, partial: show)
+            rawReply = try? await localAI.respond(to: trimmed, instructions: instructions, partial: show)
         } else {
-            reply = try? await ai.respond(to: trimmed, instructions: instructions, partial: show)
+            rawReply = try? await ai.respond(to: trimmed, instructions: instructions, partial: show)
         }
+        let reply = rawReply.map(Self.withoutToolNotes)
         if let reply, !reply.isEmpty {
             if let index, index < chat.count { chat[index].text = reply } else { chat.append(ChatMessage(fromUser: false, text: reply)) }
         } else if index == nil {
-            chat.append(ChatMessage(fromUser: false, text: basicAnswer(trimmed)))
+            // The model went quiet: ask what it still needs, or say what it did.
+            let didSomething = chat.last?.card != nil
+            let text = followUp ?? (didSomething ? "Done. Anything you'd like to change?" : "I'm not sure what you mean yet. Can you tell me a bit more?")
+            chat.append(ChatMessage(fromUser: false, text: text))
         }
     }
 
@@ -729,10 +735,11 @@ final class AppModel {
             },
             logActivity: { [weak self] kind, sh, sm, eh, em in
                 guard let self else { return "" }
+                if let refusal = self.checkTimes(sh, sm, eh, em) { return refusal }
                 self.aiStatus = "Adding your \(kind.title.lowercased())…"
                 guard let range = ActivityTimeResolver.resolve(startHour: sh, startMinute: sm, endHour: eh, endMinute: em,
                                                                now: Date(), calendar: self.calendar) else {
-                    return "Those times don't fit the last 24 hours. Ask the user when it was."
+                    return self.refuse("Those times don't fit the last 24 hours.", ask: "When was that exactly?")
                 }
                 let added = self.addActivity(kind: kind, start: range.start, end: range.end)
                 let day = added.day(calendar: self.calendar)
@@ -742,8 +749,11 @@ final class AppModel {
             },
             editActivity: { [weak self] kind, sh, sm, eh, em in
                 guard let self else { return "" }
+                if let refusal = self.checkTimes(sh, sm, eh, em) { return refusal }
                 self.aiStatus = "Changing the activity…"
-                guard let result = self.editRecentActivity(kind, sh, sm, eh, em) else { return "No matching activity found today or last night." }
+                guard let result = self.editRecentActivity(kind, sh, sm, eh, em) else {
+                    return self.refuse("No matching activity found today or last night.", ask: "Which activity do you mean?")
+                }
                 self.showCard(.init(symbol: "pencil.circle.fill", title: "Changed", detail: result))
                 return "Changed to \(result)."
             },
@@ -771,6 +781,41 @@ final class AppModel {
                 return added ? "Saved." : "Already known."
             }
         )
+    }
+
+    // MARK: Guarding the AI
+
+    /// Small models sometimes copy "(calls logActivity …)" from the examples into their answer.
+    static func withoutToolNotes(_ text: String) -> String {
+        text.replacingOccurrences(of: #"\(calls? [^)]*\)\s*"#, with: "", options: .regularExpression)
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    /// The follow-up question from the last refused tool call, shown if the model writes nothing itself.
+    @ObservationIgnored private var followUp: String?
+
+    /// The user's last few messages, to check what they really said.
+    private var recentUserText: String {
+        chat.filter(\.fromUser).suffix(2).map(\.text).joined(separator: " ")
+    }
+
+    /// Stops the AI from logging or changing an activity with times the user never gave,
+    /// or with a start and end that make no sense. Returns the note for the model, or nil when it's fine.
+    private func checkTimes(_ sh: Int, _ sm: Int, _ eh: Int, _ em: Int) -> String? {
+        if !ActivityDialog.mentionsTime(recentUserText) {
+            return refuse("The user has not said when it started or how long it lasted. Don't invent times.",
+                          ask: "Nice! What time did you start, and how long did it last?")
+        }
+        let minutes = ((eh * 60 + em) - (sh * 60 + sm) + 1440) % 1440
+        if minutes < 5 {
+            return refuse("Start and end are the same time.", ask: "How long did it last?")
+        }
+        return nil
+    }
+
+    private func refuse(_ reason: String, ask question: String) -> String {
+        followUp = question
+        return "NOT DONE. \(reason) Do not call a tool again now. Ask the user exactly this: \"\(question)\""
     }
 
     /// "today", "yesterday", or the weekday.
