@@ -356,7 +356,7 @@ final class UmbraUITests: XCTestCase {
         XCTAssertTrue(name.waitForExistence(timeout: 5))
         name.tap()
         name.typeText("Weeknight")
-        app.alerts.buttons["Create"].tap()
+        app.alerts.buttons["Create"].firstMatch.tap()
         let weeknight = element("folder-Weeknight")
         XCTAssertTrue(weeknight.waitForExistence(timeout: 5), "The new folder shows next to the others")
         XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label BEGINSWITH 'Nothing here yet'")).firstMatch.waitForExistence(timeout: 5),
