@@ -440,6 +440,8 @@ final class AppModel {
 
     func clearChat() {
         chat.removeAll()
+        pendingActivity = nil
+        pendingQuestion = nil
         aiInstance?.reset()
         startChatIfNeeded()
     }
@@ -450,6 +452,13 @@ final class AppModel {
         guard !trimmed.isEmpty, !isThinking else { return }
         startChatIfNeeded()
         chat.append(ChatMessage(fromUser: true, text: trimmed))
+
+        // Logging an activity is a short, fixed conversation: handled in code, instantly, always asking
+        // only for what's missing (what, when it started, how long).
+        if let answer = continueActivityDialog(trimmed) {
+            chat.append(ChatMessage(fromUser: false, text: answer))
+            return
+        }
 
         // Clear commands ("set my alarm to 7:30", "I slept from 23:30 to 7:15") are done instantly,
         // without waiting for the AI.
@@ -477,6 +486,71 @@ final class AppModel {
             if let index, index < chat.count { chat[index].text = reply } else { chat.append(ChatMessage(fromUser: false, text: reply)) }
         } else if index == nil {
             chat.append(ChatMessage(fromUser: false, text: basicAnswer(trimmed)))
+        }
+    }
+
+    // MARK: Logging an activity step by step
+
+    @ObservationIgnored private var pendingActivity: ActivityDraft?
+    @ObservationIgnored private var pendingQuestion: ActivityDialog.Question?
+
+    /// Returns the Companion's answer when the message is about logging an activity, or nil to let
+    /// the rest of the Companion handle it.
+    private func continueActivityDialog(_ text: String) -> String? {
+        var draft: ActivityDraft
+        if let pending = pendingActivity {
+            if ActivityDialog.isCancel(text) {
+                pendingActivity = nil
+                pendingQuestion = nil
+                return "Okay, nothing added."
+            }
+            let found = ActivityDialog.read(text, expecting: pendingQuestion)
+            draft = pending.merged(with: found)
+            if found.isEmpty {
+                if pendingQuestion == .kind {
+                    // Anything goes after asking once: log it as a general activity.
+                    draft.kind = .activity
+                } else if text.split(separator: " ").count > 6 {
+                    // A long message that answers nothing: the user moved on.
+                    pendingActivity = nil
+                    pendingQuestion = nil
+                    return nil
+                } else {
+                    let question = pendingQuestion ?? .start
+                    return "Sorry, I didn't get that. " + question.text(for: draft.kind) + example(for: question)
+                }
+            }
+        } else if ActivityDialog.wantsToLog(text) {
+            draft = ActivityDialog.read(text, expecting: nil)
+        } else {
+            return nil
+        }
+
+        switch ActivityDialog.next(draft, now: Date(), calendar: calendar) {
+        case .ask(let question):
+            if question == .kind { draft.askedKind = true }
+            pendingActivity = draft
+            pendingQuestion = question
+            return question.text(for: draft.kind)
+        case let .done(kind, start, end):
+            pendingActivity = nil
+            pendingQuestion = nil
+            _ = addActivity(kind: kind, start: start, end: end)
+            let minutes = Int(end.timeIntervalSince(start) / 60)
+            let length = minutes >= 60 ? "\(minutes / 60) h" + (minutes % 60 > 0 ? " \(minutes % 60) min" : "") : "\(minutes) min"
+            return "Added \(kind.title.lowercased()), \(timeRange(start, end)) (\(length)). You'll see it under My Day. Want to change anything?"
+        case .impossible:
+            pendingActivity = draft
+            pendingQuestion = .start
+            return "Those times don't fit together (it would end in the future). What time did you start?"
+        }
+    }
+
+    private func example(for question: ActivityDialog.Question) -> String {
+        switch question {
+        case .kind: return ""
+        case .start: return " For example 17:00 or 5pm."
+        case .length: return " For example 2 hours, 45 min or until 19:00."
         }
     }
 
