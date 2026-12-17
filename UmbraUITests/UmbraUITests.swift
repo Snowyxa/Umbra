@@ -352,10 +352,11 @@ final class UmbraUITests: XCTestCase {
 
         // + next to the folders makes a new one.
         element("addFolder").tap()
-        let name = app.textFields.firstMatch
+        let name = app.alerts.textFields.firstMatch
         XCTAssertTrue(name.waitForExistence(timeout: 5))
+        name.tap()
         name.typeText("Weeknight")
-        app.buttons["Create"].tap()
+        app.alerts.buttons["Create"].tap()
         let weeknight = element("folder-Weeknight")
         XCTAssertTrue(weeknight.waitForExistence(timeout: 5), "The new folder shows next to the others")
         XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label BEGINSWITH 'Nothing here yet'")).firstMatch.waitForExistence(timeout: 5),
