@@ -76,10 +76,11 @@ final class LocalCompanion {
                                 parameters: [.required("on", type: .bool, description: "true for on, false for off")]) { _ in "" }.schema,
             Tool<Empty, String>(name: "setSleepGoal", description: "Set tomorrow's sleep goal.",
                                 parameters: [.required("goal", type: .string, description: "peak, perform or getBy")]) { _ in "" }.schema,
-            Tool<Empty, String>(name: "logActivity", description: "Add a sleep, nap or workout that happened between two clock times in the last 24 hours.",
+            Tool<Empty, String>(name: "logActivity", description: "Log a workout, sport, nap or sleep the user did. Call it as soon as they mention one, even without times.",
                                 parameters: [.required("kind", type: .string, description: "One of: \(kinds)"),
-                                             .required("start", type: .string, description: "Start time, 24-hour HH:mm"),
-                                             .required("end", type: .string, description: "End time, 24-hour HH:mm")]) { _ in "" }.schema,
+                                             .optional("start", type: .string, description: "Start time HH:mm, only if the user said it"),
+                                             .optional("end", type: .string, description: "End time HH:mm, only if the user said it"),
+                                             .optional("minutes", type: .int, description: "Length in minutes, only if the user said it")]) { _ in "" }.schema,
             Tool<Empty, String>(name: "editActivity", description: "Change the start and end time of the most recent activity of a kind.",
                                 parameters: [.required("kind", type: .string, description: "One of: \(kinds), or any"),
                                              .required("start", type: .string, description: "New start, 24-hour HH:mm"),
@@ -138,8 +139,10 @@ final class LocalCompanion {
                 }
                 return actions.setGoal(goal)
             case "logActivity":
-                guard let start = clock("start"), let end = clock("end") else { return "Times must be HH:mm." }
-                return actions.logActivity(kind("kind") ?? .activity, start.0, start.1, end.0, end.1)
+                let start = clock("start").map { ClockTime(hour: $0.0, minute: $0.1, isExact: true) }
+                let end = clock("end").map { ClockTime(hour: $0.0, minute: $0.1, isExact: true) }
+                let minutes = int("minutes").flatMap { (1...1440).contains($0) ? $0 : nil }
+                return actions.draftActivity(kind("kind"), start, end, minutes)
             case "editActivity":
                 guard let start = clock("start"), let end = clock("end") else { return "Times must be HH:mm." }
                 return actions.editActivity(kind("kind"), start.0, start.1, end.0, end.1)

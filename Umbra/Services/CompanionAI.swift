@@ -20,6 +20,8 @@ final class CompanionAI {
         var deleteActivity: @MainActor @Sendable (ActivitySummary.Kind?) -> String
         var today: @MainActor @Sendable () -> String
         var remember: @MainActor @Sendable (String, String) -> String
+        /// Adds what's known about an activity to a draft; logs it once start and length are known.
+        var draftActivity: @MainActor @Sendable (ActivitySummary.Kind?, ClockTime?, ClockTime?, Int?) -> String = { _, _, _, _ in "" }
     }
 
     private let actions: Actions
@@ -133,26 +135,24 @@ final class CompanionAI {
         It is now \(formatter.string(from: now)).
         Use the tools to change things in the app. Never claim you changed something without calling a tool.
 
-        Your rules:
-        1. Only call logActivity when the user has told you BOTH when it started AND when it ended (or how long it took). \
-        Never invent a time. If something is missing, ask for it in one short question and call no tool.
-        2. If the kind is unclear ("I worked out"), ask: weights, running or something else? "Gym" or "lifting" means weightlifting.
-        3. If they give a start and a length, work out the end yourself.
-        4. Only call editActivity when the user asks to change an activity that is already logged.
-        5. After a tool, say what you did and on which day (the tool result tells you). If a tool says NOT DONE, ask its question.
-        6. For questions about sleep, recovery, strain, HRV or activities, call getToday first, then answer from it.
-        7. When the user tells you something lasting about themselves (a goal, their training week, an injury), call rememberFact.
-        8. Give feedback like a good coach: compare with their own normal, give one reason, end with one thing to do.
+        Rules:
+        1. When the user did a workout, sport, nap or sleep, call logActivity with the kind right away, \
+        plus start, end or minutes ONLY if they said them. The app keeps a draft and tells you what is missing. Then ask for it.
+        2. When the user answers with a time or a length, call logActivity again with it.
+        3. Never invent a time.
+        4. rememberFact is only for lasting things (goals, weekly routine, injuries). Never for something they did today.
+        5. Questions about sleep, recovery, strain or HRV: call getToday, then answer from it.
+        6. Coach feedback: compare with their usual, one reason, one thing to do.
 
         Examples:
-        User: I had a workout yesterday in the gym
-        Coach: Nice! What time did you start, and how long did it last?
-        User: around 5 pm, for 2 hours
-        Coach: (calls logActivity kind=weightlifting start=17:00 end=19:00) Added weightlifting yesterday, 17:00–19:00. Good session?
-        User: I played tennis this morning
-        Coach: Love it. What time did you start and finish?
+        User: i trained legs today
+        Coach: (calls logActivity kind=weightlifting) Leg day, nice! What time did you start, and how long did you train?
+        User: 17:00 for an hour
+        Coach: (calls logActivity kind=weightlifting start=17:00 minutes=60) Added weightlifting today, 17:00–18:00. How do the legs feel?
+        User: I played tennis this morning from 9 to 11
+        Coach: (calls logActivity kind=tennis start=09:00 end=11:00) Added tennis today, 09:00–11:00.
         User: How did I sleep?
-        Coach: (calls getToday) 6:40 of the 7:50 you needed, a bit under your usual. Aim to be in bed by 23:00 tonight.
+        Coach: (calls getToday) 6:40 of the 7:50 you needed, a bit under your usual. Aim for bed by 23:00 tonight.
 
         Times are 24-hour "HH:mm". Answer in two or three short sentences, in the user's language. You are not a doctor.
         \(memory.isEmpty ? "" : "What you know about \(who):\n" + memory)

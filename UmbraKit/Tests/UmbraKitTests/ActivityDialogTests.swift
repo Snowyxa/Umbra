@@ -145,4 +145,10 @@ final class ActivityDialogTests: XCTestCase {
         XCTAssertTrue(ActivityDialog.mentionsTime("half an hour"))
         XCTAssertTrue(ActivityDialog.mentionsTime("17:00"))
     }
+
+    func testLegDayIsALiftingSessionToLog() {
+        XCTAssertTrue(ActivityDialog.wantsToLog("i trained legs today"))
+        XCTAssertEqual(ActivityDialog.read("i trained legs today", expecting: nil).kind, .weightlifting)
+        XCTAssertEqual(ActivitySummary.Kind.find(in: "chest day at the gym"), .weightlifting)
+    }
 }

@@ -132,7 +132,7 @@ public struct ActivitySummary: Equatable, Sendable, Codable, Identifiable {
                 (.sleep, ["slept", "sleep", "sleeping", "bed", "geslapen"]),
                 (.padel, ["padel"]),
                 (.tennis, ["tennis"]),
-                (.weightlifting, ["weightlifting", "weights", "gym", "lifting", "lifted", "fitness", "strength"]),
+                (.weightlifting, ["weightlifting", "weights", "gym", "lifting", "lifted", "fitness", "strength", "legs", "leg", "chest", "arms", "shoulders", "squat", "squats", "deadlift", "deadlifts", "bench", "push", "pull"]),
                 (.running, ["running", "run", "ran", "jog", "jogging", "gelopen"]),
                 (.walking, ["walking", "walk", "walked", "wandeling"]),
                 (.cycling, ["cycling", "cycled", "bike", "biked", "biking", "fietsen"]),

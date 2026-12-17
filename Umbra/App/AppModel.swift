@@ -565,6 +565,12 @@ final class AppModel {
         }
         let instructions = companionInstructions
         followUp = nil
+        draftTouched = false
+        let draftBefore = pendingActivity
+        readIntoDraft(trimmed)
+        let draftAtStart = pendingActivity
+        // The message added to an open draft, or starts a new one.
+        let aboutDraft = (draftBefore != nil && draftAtStart != draftBefore) || ActivityDialog.wantsToLog(trimmed)
         var index: Int?
         let show: @MainActor (String) -> Void = { [weak self] raw in
             // Show the answer word by word while it's being written.
@@ -586,13 +592,22 @@ final class AppModel {
         } else {
             rawReply = nil
         }
-        let reply = rawReply.map(Self.withoutToolNotes)
+        var reply = rawReply.map(Self.withoutToolNotes)
+        // Safety net: the user is logging something but the model didn't touch the draft.
+        if !draftTouched, aboutDraft, let draft = draftAtStart {
+            pendingActivity = draft
+            _ = stepDraft(adding: ActivityDraft())
+            // The model's answer missed the point; the draft's next step is the reply.
+            reply = nil
+            if let shown = index, shown < chat.count { chat.remove(at: shown) }
+            index = nil
+        }
         if let reply, !reply.isEmpty {
             if let index, index < chat.count { chat[index].text = reply } else { chat.append(ChatMessage(fromUser: false, text: reply)) }
         } else if index == nil {
             // The model went quiet: ask what it still needs, or say what it did.
-            let didSomething = chat.last?.card != nil
-            let text = followUp ?? (didSomething ? "Done. Anything you'd like to change?" : "I'm not sure what you mean yet. Can you tell me a bit more?")
+            let lastCard = chat.last?.card
+            let text = followUp ?? lastCard.map { "\($0.title): \($0.detail)." } ?? "I'm not sure what you mean yet. Can you tell me a bit more?"
             chat.append(ChatMessage(fromUser: false, text: text))
         }
     }
@@ -784,6 +799,12 @@ final class AppModel {
             },
             remember: { [weak self] category, fact in
                 guard let self, self.settings.memoryEnabled else { return "Memory is off." }
+                // Small models like to "remember" a workout. Send that to the activity log instead.
+                let oneOff = ["today", "yesterday", "tonight", "this morning", "this afternoon", "this evening", "just now", "last night"]
+                if ActivityDialog.wantsToLog(fact) || ActivityDialog.wantsToLog(self.recentUserText)
+                    || oneOff.contains(where: fact.lowercased().contains) {
+                    return "NOT SAVED. That is something the user did, not a lasting fact. Call logActivity with its kind instead."
+                }
                 self.aiStatus = "Saving to memory…"
                 var copy = self.memory
                 let added = copy.add(fact, category: UserMemory.Category(rawValue: category.lowercased()) ?? .life)
@@ -792,8 +813,77 @@ final class AppModel {
                     self.showCard(.init(symbol: "brain.head.profile", title: "Remembered", detail: fact))
                 }
                 return added ? "Saved." : "Already known."
+            },
+            draftActivity: { [weak self] kind, start, end, minutes in
+                guard let self else { return "" }
+                self.draftTouched = true
+                self.aiStatus = "Logging your \(kind?.title.lowercased() ?? "activity")…"
+                var given = ActivityDraft(kind: kind, start: start, end: end, durationMinutes: minutes)
+                // Only keep times the user really said.
+                if !ActivityDialog.mentionsTime(self.recentUserText) {
+                    given.start = nil
+                    given.end = nil
+                    given.durationMinutes = nil
+                }
+                return self.stepDraft(adding: given)
             }
         )
+    }
+
+    // MARK: Activity draft (the AI fills it in, step by step)
+
+    /// Set when the model used logActivity this turn.
+    @ObservationIgnored private var draftTouched = false
+
+    /// Merges what's new into the draft and either logs it or says what's still missing.
+    private func stepDraft(adding given: ActivityDraft) -> String {
+        var draft = (pendingActivity ?? ActivityDraft()).merged(with: given)
+        switch ActivityDialog.next(draft, now: Date(), calendar: calendar) {
+        case .ask(let question):
+            if question == .kind { draft.askedKind = true }
+            pendingActivity = draft
+            pendingQuestion = question
+            let text = question.text(for: draft.kind)
+            followUp = text
+            return "Draft kept: \(describe(draft)). Not logged yet. Ask the user: \"\(text)\""
+        case let .done(kind, start, end):
+            pendingActivity = nil
+            pendingQuestion = nil
+            let added = addActivity(kind: kind, start: start, end: end)
+            let day = added.day(calendar: calendar)
+            let when = relativeDay(day) + ", " + timeRange(start, end)
+            showCard(.init(symbol: "checkmark.circle.fill", title: "Added \(kind.title.lowercased())", detail: when, day: day))
+            followUp = "Added \(kind.title.lowercased()), \(when). It's on Home now."
+            return "Logged \(kind.title.lowercased()) on \(when). Tell the user it's added."
+        case .impossible:
+            pendingActivity = draft
+            pendingQuestion = .start
+            let text = "Those times would end in the future. What time did you start?"
+            followUp = text
+            return "NOT DONE. The times don't fit. Ask the user: \"\(text)\""
+        }
+    }
+
+    private func describe(_ draft: ActivityDraft) -> String {
+        var parts = [draft.kind?.title.lowercased() ?? "kind unknown"]
+        if let start = draft.start { parts.append(String(format: "start %02d:%02d", start.hour, start.minute)) }
+        if let end = draft.end { parts.append(String(format: "end %02d:%02d", end.hour, end.minute)) }
+        if let minutes = draft.durationMinutes { parts.append("\(minutes) min") }
+        return parts.joined(separator: ", ")
+    }
+
+    /// The app reads the message too, so times and kinds land in the draft even when the model misses them.
+    private func readIntoDraft(_ text: String) {
+        if let pending = pendingActivity {
+            if ActivityDialog.isCancel(text) {
+                pendingActivity = nil
+                pendingQuestion = nil
+                return
+            }
+            pendingActivity = pending.merged(with: ActivityDialog.read(text, expecting: pendingQuestion))
+        } else if ActivityDialog.wantsToLog(text) {
+            pendingActivity = ActivityDialog.read(text, expecting: nil)
+        }
     }
 
     // MARK: Guarding the AI
