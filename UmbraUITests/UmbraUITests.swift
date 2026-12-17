@@ -365,7 +365,9 @@ final class UmbraUITests: XCTestCase {
         // Hold a recipe and drag it onto the folder.
         element("folder-All").tap()
         XCTAssertTrue(bowl.waitForExistence(timeout: 5))
-        bowl.press(forDuration: 1.0, thenDragTo: weeknight)
+        let from = bowl.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.4))
+        let to = weeknight.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        from.press(forDuration: 1.2, thenDragTo: to, withVelocity: .slow, thenHoldForDuration: 1.0)
         XCTAssertTrue(element("folderToast").waitForExistence(timeout: 5), "Dropping shows where it went")
         sleep(1)
         screenshot("12e-kitchen-folders")
