@@ -12,7 +12,7 @@ enum Theme {
     static let mist = Color(hex: 0x8A8C96)
     /// The one accent colour, used sparingly.
     /// Glowing ring blue: the one accent colour.
-    static let accent = Color(hex: 0x3FB6F5)
+    static let accent = Color(hex: 0x2EA8FF)
 
     static let jade = Color(hex: 0x5FB49C)
     /// Bright green for "band connected" dots, like WHOOP's.

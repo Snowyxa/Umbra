@@ -96,7 +96,7 @@ private struct ShareView: View {
     private let ink = Color(red: 0x0E / 255, green: 0x0F / 255, blue: 0x12 / 255)
     private let card = Color(red: 0x16 / 255, green: 0x18 / 255, blue: 0x1D / 255)
     private let mist = Color(red: 0x8A / 255, green: 0x8C / 255, blue: 0x96 / 255)
-    private let accent = Color(red: 0x3F / 255, green: 0xB6 / 255, blue: 0xF5 / 255)
+    private let accent = Color(red: 0x2E / 255, green: 0xA8 / 255, blue: 0xFF / 255)
 
     var body: some View {
         VStack {
