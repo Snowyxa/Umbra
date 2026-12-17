@@ -388,6 +388,7 @@ private struct StressDetailContent: View {
                         .foregroundStyle(Theme.violet)
                 }
                 .chartYScale(domain: 0...3)
+                .chartPlotStyle { $0.clipped() }
                 .chartXAxis {
                     AxisMarks(values: [360, 720, 1080, 1440]) { value in
                         AxisValueLabel { Text("\((value.as(Int.self) ?? 0) / 60):00").foregroundStyle(Theme.mist) }

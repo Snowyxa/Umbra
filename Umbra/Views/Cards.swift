@@ -285,7 +285,9 @@ struct StressCard: View {
                     .interpolationMethod(.catmullRom)
                 }
                 .chartYScale(domain: 0...3)
-                .chartXScale(domain: time(minute: 6 * 60)...time(minute: 24 * 60))
+                .chartXScale(domain: time(minute: startMinute)...time(minute: 24 * 60))
+                // Keep the curve inside the card, even where the smoothing overshoots.
+                .chartPlotStyle { $0.clipped() }
                 .chartYAxis {
                     AxisMarks(values: [0, 1, 2, 3]) { _ in
                         AxisGridLine().foregroundStyle(Theme.hairline)
@@ -301,6 +303,12 @@ struct StressCard: View {
             }
         }
         .umbraCard()
+    }
+
+    /// 06:00, or the hour of the first reading when the day started earlier (after a late night).
+    private var startMinute: Int {
+        let first = points.map(\.minuteOfDay).min() ?? 6 * 60
+        return min(6 * 60, max(0, first / 60 * 60))
     }
 
     private func time(of point: StressPoint) -> Date {
