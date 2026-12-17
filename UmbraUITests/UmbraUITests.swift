@@ -378,4 +378,20 @@ final class UmbraUITests: XCTestCase {
         element("closeProfile").tap()
         XCTAssertTrue(element("tab-kitchen").waitForExistence(timeout: 5))
     }
+
+    // MARK: Umbra AI offer
+
+    func testCompanionOffersUmbraAIOnce() {
+        app.terminate()
+        app.launchArguments = ["-UITests", "-ShowModelPrompt"]
+        app.launch()
+        XCTAssertTrue(element("tab-companion").waitForExistence(timeout: 30))
+        element("tab-companion").tap()
+        XCTAssertTrue(element("downloadModel").waitForExistence(timeout: 10), "Asks to download the model the first time")
+        sleep(1)
+        screenshot("13-umbra-ai-offer")
+        element("notNowModel").tap()
+        XCTAssertTrue(waitForGone(element("downloadModel"), timeout: 10))
+        XCTAssertTrue(element("companionInput").waitForExistence(timeout: 5))
+    }
 }

@@ -195,6 +195,16 @@ struct ProfileView: View {
                         }
                     }
 
+                    ProfileSection(title: "COMPANION AI") {
+                        ProfileRow(title: "Umbra AI") {
+                            ModelSettingControl()
+                        }
+                        Text("\(LocalModel.displayName), a free open model that runs on your iPhone. \(LocalModel.downloadSize).")
+                            .font(.footnote)
+                            .foregroundStyle(Theme.mist)
+                            .padding(.bottom, 6)
+                    }
+
                     ProfileSection(title: "KITCHEN") {
                         ProfileRow(title: "Kitchen") {
                             Toggle("", isOn: $model.settings.kitchenEnabled)
@@ -369,5 +379,40 @@ struct WheelPickerSheet<Value: Hashable>: View {
 struct RowDivider: View {
     var body: some View {
         Rectangle().fill(Theme.hairline).frame(height: 0.5)
+    }
+}
+
+/// Download, progress or remove for Umbra's own AI model.
+private struct ModelSettingControl: View {
+    @Environment(AppModel.self) private var model
+    @State private var confirmRemove = false
+
+    var body: some View {
+        let local = model.localModel
+        Group {
+            switch local.state {
+            case .downloading(let fraction):
+                Text("\(Int(fraction * 100))%")
+                    .font(.umbraNumber(15))
+                    .foregroundStyle(Theme.mist)
+            case .loading:
+                ProgressView().tint(Theme.mist)
+            case .ready:
+                Button("Remove") { confirmRemove = true }
+                    .font(.umbraWide(14, .semibold))
+                    .foregroundStyle(Theme.mist)
+            default:
+                Button(local.isInstalled ? "Load" : "Download") { local.install() }
+                    .font(.umbraWide(14, .semibold))
+                    .foregroundStyle(Theme.violet)
+                    .accessibilityIdentifier("profileDownloadModel")
+            }
+        }
+        .confirmationDialog("Remove Umbra AI?", isPresented: $confirmRemove, titleVisibility: .visible) {
+            Button("Remove (frees \(LocalModel.downloadSize))", role: .destructive) { local.remove() }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("The Companion goes back to Apple's model or basic mode. You can download it again anytime.")
+        }
     }
 }

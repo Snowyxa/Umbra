@@ -70,7 +70,7 @@ jobs:
             -scheme Umbra \
             -destination "platform=iOS Simulator,name=${{ steps.sim.outputs.name }}" \
             -resultBundlePath UITests.xcresult \
-            CODE_SIGNING_ALLOWED=NO | tee ui.log | grep -E "error:|Test Case|TEST (SUCCEEDED|FAILED)" || true
+            -skipMacroValidation -skipPackagePluginValidation CODE_SIGNING_ALLOWED=NO | tee ui.log | grep -E "error:|Test Case|TEST (SUCCEEDED|FAILED)" || true
           grep -q "TEST SUCCEEDED" ui.log
       - name: Export screenshots
         if: always()
@@ -132,7 +132,7 @@ jobs:
             -sdk iphoneos \
             -destination 'generic/platform=iOS' \
             -derivedDataPath build \
-            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            -skipMacroValidation -skipPackagePluginValidation CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
             MARKETING_VERSION="0.1.${{ github.run_number }}" CURRENT_PROJECT_VERSION="${{ github.run_number }}" \
             build | tee build.log | grep -E "error:|warning: .*Umbra/|BUILD" || true
           test -d build/Build/Products/Release-iphoneos/Umbra.app

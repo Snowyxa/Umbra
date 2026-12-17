@@ -1,0 +1,152 @@
+import Foundation
+import UmbraKit
+import MLXLMCommon
+
+/// The Companion running on Umbra's own downloaded model (see `LocalModel`).
+/// It uses the same actions as Apple's model (`CompanionAI.Actions`), offered as tools,
+/// so it can change things in the app: alarm, sleep goal, activities.
+@MainActor
+final class LocalCompanion {
+    private let actions: CompanionAI.Actions
+    private var session: ChatSession?
+    private weak var model: LocalModel?
+
+    init(model: LocalModel, actions: CompanionAI.Actions) {
+        self.model = model
+        self.actions = actions
+    }
+
+    var isAvailable: Bool { model?.isReady == true }
+
+    func reset() { session = nil }
+
+    /// Answers, calling `partial` with the text so far while it's being written.
+    func respond(to text: String, instructions: String, partial: @MainActor (String) -> Void) async throws -> String {
+        guard let container = model?.container else { throw CancellationError() }
+        let session = self.session ?? makeSession(container, instructions: instructions)
+        self.session = session
+
+        var reply = ""
+        for try await chunk in session.streamResponse(to: text) {
+            reply += chunk
+            let shown = Self.clean(reply)
+            if !shown.isEmpty { partial(shown) }
+        }
+        return Self.clean(reply)
+    }
+
+    private func makeSession(_ container: ModelContainer, instructions: String) -> ChatSession {
+        let actions = self.actions
+        return ChatSession(
+            container,
+            instructions: instructions,
+            generateParameters: GenerateParameters(maxTokens: 400, temperature: 0.3),
+            // Answer straight away: no long "thinking" before the reply.
+            additionalContext: ["enable_thinking": false],
+            tools: Self.tools,
+            toolDispatch: { call in
+                await Self.run(call, actions: actions)
+            }
+        )
+    }
+
+    /// Removes any leftover thinking tags the model might print.
+    static func clean(_ text: String) -> String {
+        var result = text
+        while let open = result.range(of: "<think>") {
+            if let close = result.range(of: "</think>", range: open.upperBound..<result.endIndex) {
+                result.removeSubrange(open.lowerBound..<close.upperBound)
+            } else {
+                result.removeSubrange(open.lowerBound..<result.endIndex)
+            }
+        }
+        return result.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    // MARK: Tools
+
+    private static let kinds = "sleep, nap, tennis, padel, weightlifting, running, walking, cycling, swimming, hiking, football, basketball, yoga, stretching, activity"
+
+    private static var tools: [ToolSpec] {
+        [
+            Tool<Empty, String>(name: "setAlarm", description: "Set the band's wake-up alarm and turn it on.",
+                                parameters: [.required("hour", type: .int, description: "Hour, 0-23"),
+                                             .required("minute", type: .int, description: "Minute, 0-59")]) { _ in "" }.schema,
+            Tool<Empty, String>(name: "setAlarmOn", description: "Turn the wake-up alarm on or off.",
+                                parameters: [.required("on", type: .bool, description: "true for on, false for off")]) { _ in "" }.schema,
+            Tool<Empty, String>(name: "setSleepGoal", description: "Set tomorrow's sleep goal.",
+                                parameters: [.required("goal", type: .string, description: "peak, perform or getBy")]) { _ in "" }.schema,
+            Tool<Empty, String>(name: "logActivity", description: "Add a sleep, nap or workout that happened between two clock times in the last 24 hours.",
+                                parameters: [.required("kind", type: .string, description: "One of: \(kinds)"),
+                                             .required("start", type: .string, description: "Start time, 24-hour HH:mm"),
+                                             .required("end", type: .string, description: "End time, 24-hour HH:mm")]) { _ in "" }.schema,
+            Tool<Empty, String>(name: "editActivity", description: "Change the start and end time of the most recent activity of a kind.",
+                                parameters: [.required("kind", type: .string, description: "One of: \(kinds), or any"),
+                                             .required("start", type: .string, description: "New start, 24-hour HH:mm"),
+                                             .required("end", type: .string, description: "New end, 24-hour HH:mm")]) { _ in "" }.schema,
+            Tool<Empty, String>(name: "deleteActivity", description: "Delete the most recent activity of a kind.",
+                                parameters: [.required("kind", type: .string, description: "One of: \(kinds), or any")]) { _ in "" }.schema,
+            Tool<Empty, String>(name: "getToday", description: "Today's numbers: recovery, sleep, strain, HRV, resting heart rate, activities, alarm.",
+                                parameters: []) { _ in "" }.schema
+        ]
+    }
+
+    private struct Empty: Codable {}
+
+    private static func run(_ call: ToolCall, actions: CompanionAI.Actions) async -> String {
+        let args = call.function.arguments
+        func int(_ key: String) -> Int? {
+            switch args[key] {
+            case .int(let value)?: return value
+            case .double(let value)?: return Int(value)
+            case .string(let value)?: return Int(value)
+            default: return nil
+            }
+        }
+        func string(_ key: String) -> String? {
+            if case .string(let value)? = args[key] { return value }
+            return nil
+        }
+        func clock(_ key: String) -> (Int, Int)? {
+            guard let text = string(key) else { return nil }
+            let parts = text.split(separator: ":").compactMap { Int($0) }
+            guard parts.count == 2, (0...23).contains(parts[0]), (0...59).contains(parts[1]) else { return nil }
+            return (parts[0], parts[1])
+        }
+        func kind(_ key: String) -> ActivitySummary.Kind? {
+            guard let text = string(key)?.lowercased(), text != "any" else { return nil }
+            return ActivitySummary.Kind(rawValue: text) ?? ActivitySummary.Kind.find(in: text)
+        }
+
+        return await MainActor.run {
+            switch call.function.name {
+            case "setAlarm":
+                guard let hour = int("hour"), let minute = int("minute") else { return "Need hour and minute." }
+                return actions.setAlarm(hour, minute)
+            case "setAlarmOn":
+                if case .bool(let on)? = args["on"] { return actions.setAlarmOn(on) }
+                return "Need on: true or false."
+            case "setSleepGoal":
+                let goal: SleepGoal
+                switch string("goal")?.lowercased() {
+                case "peak"?: goal = .peak
+                case "getby"?, "get by"?: goal = .getBy
+                default: goal = .perform
+                }
+                return actions.setGoal(goal)
+            case "logActivity":
+                guard let start = clock("start"), let end = clock("end") else { return "Times must be HH:mm." }
+                return actions.logActivity(kind("kind") ?? .activity, start.0, start.1, end.0, end.1)
+            case "editActivity":
+                guard let start = clock("start"), let end = clock("end") else { return "Times must be HH:mm." }
+                return actions.editActivity(kind("kind"), start.0, start.1, end.0, end.1)
+            case "deleteActivity":
+                return actions.deleteActivity(kind("kind"))
+            case "getToday":
+                return actions.today()
+            default:
+                return "Unknown tool."
+            }
+        }
+    }
+}

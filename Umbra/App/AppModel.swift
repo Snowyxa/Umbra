@@ -428,10 +428,21 @@ final class AppModel {
     /// True while the on-device model is working on an answer.
     private(set) var isThinking = false
     @ObservationIgnored private var aiInstance: CompanionAI?
+    @ObservationIgnored private var localInstance: LocalCompanion?
+    /// Umbra's own on-device model (downloaded only after the user agrees).
+    let localModel = LocalModel(isUITesting: AppModel.isUITesting)
 
     /// Apple's on-device model when this iPhone has it; otherwise the built-in parser.
-    var usesAI: Bool { !Self.isUITesting && CompanionAI.isAvailable }
-    var companionStatus: String { Self.isUITesting ? "Basic mode" : CompanionAI.statusText }
+    var usesAI: Bool { !Self.isUITesting && (localModel.isReady || CompanionAI.isAvailable) }
+    var companionStatus: String {
+        if Self.isUITesting { return "Basic mode" }
+        switch localModel.state {
+        case .ready: return "Umbra AI · on your iPhone"
+        case .downloading(let fraction): return "Downloading Umbra AI · \(Int(fraction * 100))%"
+        case .loading: return "Starting Umbra AI…"
+        default: return CompanionAI.statusText
+        }
+    }
 
     func startChatIfNeeded() {
         guard chat.isEmpty else { return }
@@ -443,6 +454,7 @@ final class AppModel {
         pendingActivity = nil
         pendingQuestion = nil
         aiInstance?.reset()
+        localInstance?.reset()
         startChatIfNeeded()
     }
 
@@ -471,7 +483,7 @@ final class AppModel {
         defer { isThinking = false }
         let instructions = CompanionAI.instructions(name: profile.name, now: Date(), calendar: calendar)
         var index: Int?
-        let reply = try? await ai.respond(to: trimmed, instructions: instructions) { [weak self] text in
+        let show: @MainActor (String) -> Void = { [weak self] text in
             // Show the answer word by word while it's being written.
             guard let self, !text.isEmpty else { return }
             if let index, index < self.chat.count {
@@ -481,6 +493,12 @@ final class AppModel {
                 self.chat.append(ChatMessage(fromUser: false, text: text))
                 index = self.chat.count - 1
             }
+        }
+        let reply: String?
+        if localModel.isReady {
+            reply = try? await localAI.respond(to: trimmed, instructions: instructions, partial: show)
+        } else {
+            reply = try? await ai.respond(to: trimmed, instructions: instructions, partial: show)
         }
         if let reply, !reply.isEmpty {
             if let index, index < chat.count { chat[index].text = reply } else { chat.append(ChatMessage(fromUser: false, text: reply)) }
@@ -556,7 +574,8 @@ final class AppModel {
 
     /// Loads the on-device model when the Companion opens, so the first answer is quicker.
     func prewarmAI() {
-        guard usesAI else { return }
+        localModel.loadIfInstalled()
+        guard usesAI, !localModel.isReady else { return }
         ai.prewarm(instructions: CompanionAI.instructions(name: profile.name, now: Date(), calendar: calendar))
     }
 
@@ -586,7 +605,22 @@ final class AppModel {
 
     private var ai: CompanionAI {
         if let aiInstance { return aiInstance }
-        let made = CompanionAI(actions: .init(
+        let made = CompanionAI(actions: companionActions)
+        aiInstance = made
+        return made
+    }
+
+    /// Umbra's own downloaded model, when it's installed and loaded.
+    private var localAI: LocalCompanion {
+        if let localInstance { return localInstance }
+        let made = LocalCompanion(model: localModel, actions: companionActions)
+        localInstance = made
+        return made
+    }
+
+    /// What the AI may do in the app. Both models use the same actions.
+    private var companionActions: CompanionAI.Actions {
+        .init(
             setAlarm: { [weak self] hour, minute in
                 guard let self else { return "" }
                 self.setAlarm(hour: hour, minute: minute)
@@ -615,9 +649,7 @@ final class AppModel {
                 return "Deleted \(detail)."
             },
             today: { [weak self] in self?.todayReport() ?? "" }
-        ))
-        aiInstance = made
-        return made
+        )
     }
 
     /// Activities from last night and today, newest last.
