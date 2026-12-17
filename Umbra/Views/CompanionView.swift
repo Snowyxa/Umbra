@@ -10,13 +10,16 @@ struct CompanionView: View {
     @State private var speech = SpeechRecognizer()
     @FocusState private var typing: Bool
 
+    private var headerMood: CoachAvatar.Mood {
+        if model.isStreaming { return .talking }
+        return model.isThinking ? .thinking : .idle
+    }
+
     var body: some View {
         VStack(spacing: 0) {
             VStack(spacing: 6) {
-                Image("LogoMark")
-                    .resizable()
-                    .scaledToFit()
-                    .frame(width: 30, height: 30)
+                CoachAvatar(mood: headerMood, size: 52)
+                    .accessibilityIdentifier("coachAvatar")
                 Text("COACH")
                     .font(.umbraWide(14))
                     .tracking(1.6)
@@ -229,28 +232,7 @@ private struct AIWorkingView: View {
 
     var body: some View {
         HStack(spacing: 12) {
-            TimelineView(.animation) { timeline in
-                let t = timeline.date.timeIntervalSinceReferenceDate
-                ZStack {
-                    Circle()
-                        .fill(Theme.violet.opacity(0.18))
-                        .frame(width: 30, height: 30)
-                        .scaleEffect(1 + 0.12 * sin(t * 2.4))
-                    Circle()
-                        .trim(from: 0, to: 0.7)
-                        .stroke(
-                            AngularGradient(colors: [Theme.violet.opacity(0), Theme.violet, Theme.paper], center: .center),
-                            style: StrokeStyle(lineWidth: 2.5, lineCap: .round)
-                        )
-                        .frame(width: 22, height: 22)
-                        .rotationEffect(.radians(t * 3.2))
-                    Circle()
-                        .fill(Theme.paper)
-                        .frame(width: 5, height: 5)
-                        .opacity(0.6 + 0.4 * sin(t * 4))
-                }
-            }
-            .frame(width: 32, height: 32)
+            CoachAvatar(mood: .thinking, size: 32)
 
             Text(status)
                 .font(.umbraWide(14, .medium))

@@ -196,6 +196,8 @@ struct ProfileView: View {
                     }
 
                     ProfileSection(title: "COACH") {
+                        AvatarSettingRow()
+                        RowDivider()
                         NavigationLink {
                             MemoryView().toolbar(.hidden, for: .navigationBar)
                         } label: {

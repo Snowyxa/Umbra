@@ -24,6 +24,8 @@ final class AppModel {
     @ObservationIgnored private var summaryCache: [DayKey: DaySummary?] = [:]
     /// Recipes and meals. Hidden when the Kitchen switch is off, but never deleted.
     let kitchen: KitchenModel
+    /// The Coach's avatar picture (yours, or Umbra's shadow).
+    let avatar = AvatarStore()
     @ObservationIgnored private var recordedDays: Set<DayKey> = []
     @ObservationIgnored private var lastLiveRefresh = Date.distantPast
 
