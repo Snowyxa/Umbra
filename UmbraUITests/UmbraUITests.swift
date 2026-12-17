@@ -362,18 +362,22 @@ final class UmbraUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label BEGINSWITH 'Nothing here yet'")).firstMatch.waitForExistence(timeout: 5),
                       "A new folder starts empty")
 
-        // Hold a recipe and drag it onto the folder.
+        // Put a recipe in the folder from its menu. (Dragging works on a real iPhone, but the
+        // simulator can't drive SwiftUI drag and drop from a test.)
         element("folder-All").tap()
         XCTAssertTrue(bowl.waitForExistence(timeout: 5))
-        let from = bowl.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.4))
-        let to = weeknight.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
-        from.press(forDuration: 1.2, thenDragTo: to, withVelocity: .slow, thenHoldForDuration: 1.0)
-        XCTAssertTrue(element("folderToast").waitForExistence(timeout: 5), "Dropping shows where it went")
-        sleep(1)
-        screenshot("12e-kitchen-folders")
+        bowl.tap()
+        XCTAssertTrue(element("recipeMore").waitForExistence(timeout: 5))
+        element("recipeMore").tap()
+        app.buttons["Move to folder"].firstMatch.tap()
+        app.buttons["Weeknight"].firstMatch.tap()
+        element("closeRecipe").tap()
+        XCTAssertTrue(weeknight.waitForExistence(timeout: 5))
         weeknight.tap()
         XCTAssertTrue(bowl.waitForExistence(timeout: 5), "The rice bowl is in Weeknight now")
-        XCTAssertFalse(element("recipe-Overnight Oats").exists, "Other recipes stay out")
+        XCTAssertTrue(waitForGone(element("recipe-Overnight Oats")), "Other recipes stay out")
+        sleep(1)
+        screenshot("12e-kitchen-folders")
     }
 
     func testKitchenAddPage() {
