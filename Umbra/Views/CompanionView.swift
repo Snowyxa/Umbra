@@ -18,7 +18,7 @@ struct CompanionView: View {
                     .resizable()
                     .scaledToFit()
                     .frame(width: 30, height: 30)
-                Text("COMPANION")
+                Text("COACH")
                     .font(.umbraWide(14))
                     .tracking(1.6)
                     .foregroundStyle(Theme.paper)
@@ -58,9 +58,10 @@ struct CompanionView: View {
                                 .id(message.id)
                                 .transition(.move(edge: .bottom).combined(with: .opacity))
                         }
-                        if model.isThinking {
-                            ThinkingDots()
+                        if model.isThinking, !model.isStreaming || model.aiStatus != nil {
+                            AIWorkingView(status: model.aiStatus ?? "Thinking…")
                                 .id("thinking")
+                                .transition(.opacity)
                         }
                     }
                     .padding(.horizontal, 20)
@@ -190,7 +191,19 @@ struct CompanionView: View {
 private struct Bubble: View {
     let message: AppModel.ChatMessage
 
+    @Environment(AppModel.self) private var model
+
     var body: some View {
+        if let card = message.card {
+            ActionCardView(card: card) {
+                if let day = card.day { model.show(day: day) }
+            }
+        } else {
+            textBubble
+        }
+    }
+
+    private var textBubble: some View {
         HStack {
             if message.fromUser { Spacer(minLength: 48) }
             Text(message.text)
@@ -213,26 +226,90 @@ private struct Bubble: View {
     }
 }
 
-/// Three dots that pulse while the AI is answering.
-private struct ThinkingDots: View {
+/// While the AI works: a softly turning orb and what it's doing right now.
+private struct AIWorkingView: View {
+    let status: String
+
     var body: some View {
-        HStack {
+        HStack(spacing: 12) {
             TimelineView(.animation) { timeline in
                 let t = timeline.date.timeIntervalSinceReferenceDate
-                HStack(spacing: 6) {
-                    ForEach(0..<3) { index in
-                        Circle()
-                            .fill(Theme.mist)
-                            .frame(width: 7, height: 7)
-                            .opacity(0.35 + 0.65 * max(0, sin(t * 4 - Double(index) * 0.7)))
-                    }
+                ZStack {
+                    Circle()
+                        .fill(Theme.violet.opacity(0.18))
+                        .frame(width: 30, height: 30)
+                        .scaleEffect(1 + 0.12 * sin(t * 2.4))
+                    Circle()
+                        .trim(from: 0, to: 0.7)
+                        .stroke(
+                            AngularGradient(colors: [Theme.violet.opacity(0), Theme.violet, Theme.paper], center: .center),
+                            style: StrokeStyle(lineWidth: 2.5, lineCap: .round)
+                        )
+                        .frame(width: 22, height: 22)
+                        .rotationEffect(.radians(t * 3.2))
+                    Circle()
+                        .fill(Theme.paper)
+                        .frame(width: 5, height: 5)
+                        .opacity(0.6 + 0.4 * sin(t * 4))
                 }
-                .padding(.horizontal, 18)
-                .padding(.vertical, 16)
-                .background(Theme.card, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
             }
+            .frame(width: 32, height: 32)
+
+            Text(status)
+                .font(.umbraWide(14, .medium))
+                .foregroundStyle(Theme.mist)
+                .contentTransition(.opacity)
+                .animation(.easeInOut(duration: 0.25), value: status)
             Spacer()
         }
-        .accessibilityLabel("Thinking")
+        .padding(.horizontal, 14)
+        .padding(.vertical, 10)
+        .background(Theme.card, in: Capsule())
+        .overlay(Capsule().stroke(Theme.hairline, lineWidth: 1))
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel(status)
+        .accessibilityIdentifier("aiWorking")
+    }
+}
+
+/// "Added tennis · yesterday, 17:00–19:00". Tap opens that day on Home.
+private struct ActionCardView: View {
+    let card: AppModel.ChatMessage.Card
+    let open: () -> Void
+
+    var body: some View {
+        HStack {
+            Button(action: open) {
+                HStack(spacing: 10) {
+                    Image(systemName: card.symbol)
+                        .font(.system(size: 18))
+                        .foregroundStyle(Theme.violet)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(card.title)
+                            .font(.umbraWide(14, .semibold))
+                            .foregroundStyle(Theme.paper)
+                        if !card.detail.isEmpty {
+                            Text(card.detail)
+                                .font(.umbraWide(13, .medium))
+                                .foregroundStyle(Theme.mist)
+                        }
+                    }
+                    if card.day != nil {
+                        Image(systemName: "chevron.right")
+                            .font(.system(size: 11, weight: .semibold))
+                            .foregroundStyle(Theme.mist)
+                            .padding(.leading, 4)
+                    }
+                }
+                .padding(.horizontal, 14)
+                .padding(.vertical, 10)
+                .background(Theme.violet.opacity(0.12), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(Theme.violet.opacity(0.4), lineWidth: 1))
+            }
+            .buttonStyle(.plain)
+            .disabled(card.day == nil)
+            .accessibilityIdentifier("actionCard")
+            Spacer(minLength: 48)
+        }
     }
 }

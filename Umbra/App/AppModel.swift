@@ -461,10 +461,24 @@ final class AppModel {
     // MARK: - Companion tab
 
     struct ChatMessage: Identifiable, Equatable {
+        /// What the AI just changed in the app ("Added tennis · yesterday, 17:00–19:00"). Tap opens that day.
+        struct Card: Equatable {
+            var symbol: String
+            var title: String
+            var detail: String
+            var day: DayKey?
+        }
+
         let id = UUID()
         let fromUser: Bool
         var text: String
+        var card: Card?
     }
+
+    /// What the AI is doing right now ("Reading today's numbers…"), shown with the thinking animation.
+    private(set) var aiStatus: String?
+    /// True once the answer has started to appear.
+    private(set) var isStreaming = false
 
     private(set) var chat: [ChatMessage] = []
     /// True while the on-device model is working on an answer.
@@ -507,29 +521,28 @@ final class AppModel {
         startChatIfNeeded()
         chat.append(ChatMessage(fromUser: true, text: trimmed))
 
-        // Lasting facts ("I play tennis on weekends") go into memory. "Remember that…" gets a short answer.
-        let learned = learn(from: trimmed)
-        if learned > 0, trimmed.lowercased().hasPrefix("remember") || trimmed.lowercased().hasPrefix("please remember") {
-            chat.append(ChatMessage(fromUser: false, text: "Got it, I'll remember that. You can see everything I know in Profile."))
-            return
-        }
-
-        // Logging an activity is a short, fixed conversation: handled in code, instantly, always asking
-        // only for what's missing (what, when it started, how long).
-        if let answer = continueActivityDialog(trimmed) {
-            chat.append(ChatMessage(fromUser: false, text: answer))
-            return
-        }
-
-        // Clear commands ("set my alarm to 7:30", "I slept from 23:30 to 7:15") are done instantly,
-        // without waiting for the AI.
-        if !usesAI || CompanionIntent.parse(trimmed).isCompleteAction {
-            chat.append(ChatMessage(fromUser: false, text: basicAnswer(trimmed)))
+        // Without an AI model, the built-in parser answers. With one, the model does everything itself
+        // (following its guidelines and using the app's tools), so nothing below is hard-coded.
+        guard usesAI else {
+            let learned = learn(from: trimmed)
+            if learned > 0, trimmed.lowercased().hasPrefix("remember") || trimmed.lowercased().hasPrefix("please remember") {
+                chat.append(ChatMessage(fromUser: false, text: "Got it, I'll remember that. You can see everything I know in Profile."))
+            } else if let answer = continueActivityDialog(trimmed) {
+                chat.append(ChatMessage(fromUser: false, text: answer))
+            } else {
+                chat.append(ChatMessage(fromUser: false, text: basicAnswer(trimmed)))
+            }
             return
         }
 
         isThinking = true
-        defer { isThinking = false }
+        isStreaming = false
+        aiStatus = "Thinking…"
+        defer {
+            isThinking = false
+            isStreaming = false
+            aiStatus = nil
+        }
         let instructions = companionInstructions
         var index: Int?
         let show: @MainActor (String) -> Void = { [weak self] text in
@@ -538,7 +551,8 @@ final class AppModel {
             if let index, index < self.chat.count {
                 self.chat[index].text = text
             } else {
-                self.isThinking = false
+                self.isStreaming = true
+                self.aiStatus = nil
                 self.chat.append(ChatMessage(fromUser: false, text: text))
                 index = self.chat.count - 1
             }
@@ -627,12 +641,18 @@ final class AppModel {
                                  memory: memoryInUse.summary, today: todayReport())
     }
 
-    /// Set by other screens to jump to the Companion with a question.
-    var openCompanion = false
+    /// Set by other screens to switch tabs (the Coach with a question, Home after adding an activity).
+    var requestedTab: RootView.Tab?
 
     func askFromElsewhere(_ question: String) {
-        openCompanion = true
+        requestedTab = .companion
         Task { await ask(question) }
+    }
+
+    /// Opens Home on a day (from a chat card).
+    func show(day: DayKey) {
+        select(day)
+        requestedTab = .home
     }
 
     /// Loads the on-device model when the Companion opens, so the first answer is quicker.
@@ -686,40 +706,86 @@ final class AppModel {
         .init(
             setAlarm: { [weak self] hour, minute in
                 guard let self else { return "" }
+                self.aiStatus = "Setting your alarm…"
                 self.setAlarm(hour: hour, minute: minute)
+                self.showCard(.init(symbol: "alarm", title: "Alarm set", detail: self.sleepPlan.wakeTime))
                 return "Alarm set for \(self.sleepPlan.wakeTime) and turned on."
             },
             setAlarmOn: { [weak self] on in
                 guard let self else { return "" }
+                self.aiStatus = on ? "Turning the alarm on…" : "Turning the alarm off…"
                 self.settings.alarmIsOn = on
                 self.applyAlarmToBand()
+                self.showCard(.init(symbol: on ? "alarm" : "alarm.waves.left.and.right", title: on ? "Alarm on" : "Alarm off",
+                                    detail: on ? self.sleepPlan.wakeTime : ""))
                 return on ? "Alarm on for \(self.sleepPlan.wakeTime)." : "Alarm off."
             },
             setGoal: { [weak self] goal in
-                self?.settings.sleepGoal = goal
+                guard let self else { return "" }
+                self.aiStatus = "Changing your sleep goal…"
+                self.settings.sleepGoal = goal
+                self.showCard(.init(symbol: "moon", title: "Sleep goal", detail: goal.title))
                 return "Sleep goal set to \(goal.title)."
             },
             logActivity: { [weak self] kind, sh, sm, eh, em in
-                guard let detail = self?.logActivity(kind, sh, sm, eh, em) else { return "Those times don't fit the last day." }
-                return "Added \(kind.title): \(detail)."
+                guard let self else { return "" }
+                self.aiStatus = "Adding your \(kind.title.lowercased())…"
+                guard let range = ActivityTimeResolver.resolve(startHour: sh, startMinute: sm, endHour: eh, endMinute: em,
+                                                               now: Date(), calendar: self.calendar) else {
+                    return "Those times don't fit the last 24 hours. Ask the user when it was."
+                }
+                let added = self.addActivity(kind: kind, start: range.start, end: range.end)
+                let day = added.day(calendar: self.calendar)
+                let when = self.relativeDay(day) + ", " + self.timeRange(range.start, range.end)
+                self.showCard(.init(symbol: "checkmark.circle.fill", title: "Added \(kind.title.lowercased())", detail: when, day: day))
+                return "Added \(kind.title.lowercased()) on \(when). It shows under My Day for \(self.relativeDay(day))."
             },
             editActivity: { [weak self] kind, sh, sm, eh, em in
-                guard let result = self?.editRecentActivity(kind, sh, sm, eh, em) else { return "No matching activity found today or last night." }
+                guard let self else { return "" }
+                self.aiStatus = "Changing the activity…"
+                guard let result = self.editRecentActivity(kind, sh, sm, eh, em) else { return "No matching activity found today or last night." }
+                self.showCard(.init(symbol: "pencil.circle.fill", title: "Changed", detail: result))
                 return "Changed to \(result)."
             },
             deleteActivity: { [weak self] kind in
-                guard let detail = self?.deleteRecentActivity(kind) else { return "No matching activity found today or last night." }
+                guard let self else { return "" }
+                self.aiStatus = "Deleting the activity…"
+                guard let detail = self.deleteRecentActivity(kind) else { return "No matching activity found today or last night." }
+                self.showCard(.init(symbol: "trash.circle.fill", title: "Deleted", detail: detail))
                 return "Deleted \(detail)."
             },
-            today: { [weak self] in self?.todayReport() ?? "" },
+            today: { [weak self] in
+                guard let self else { return "" }
+                self.aiStatus = "Reading today's numbers…"
+                return self.todayReport()
+            },
             remember: { [weak self] category, fact in
                 guard let self, self.settings.memoryEnabled else { return "Memory is off." }
+                self.aiStatus = "Saving to memory…"
                 var copy = self.memory
                 let added = copy.add(fact, category: UserMemory.Category(rawValue: category.lowercased()) ?? .life)
-                if added { self.memory = copy }
+                if added {
+                    self.memory = copy
+                    self.showCard(.init(symbol: "brain.head.profile", title: "Remembered", detail: fact))
+                }
                 return added ? "Saved." : "Already known."
             }
         )
+    }
+
+    /// "today", "yesterday", or the weekday.
+    func relativeDay(_ day: DayKey) -> String {
+        if day == today { return "today" }
+        if day == today.adding(days: -1, calendar: calendar) { return "yesterday" }
+        let formatter = DateFormatter()
+        formatter.locale = .current
+        formatter.setLocalizedDateFormatFromTemplate("EEEE d MMM")
+        return formatter.string(from: day.startDate(in: calendar))
+    }
+
+    /// A small confirmation card in the chat after the AI changed something.
+    private func showCard(_ card: ChatMessage.Card) {
+        chat.append(ChatMessage(fromUser: false, text: "", card: card))
     }
 
     /// Activities from last night and today, newest last.

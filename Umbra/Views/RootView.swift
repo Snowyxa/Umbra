@@ -7,7 +7,7 @@ struct RootView: View {
         case home = "Home"
         case health = "Health"
         case kitchen = "Kitchen"
-        case companion = "Companion"
+        case companion = "Coach"
 
         func icon(selected: Bool) -> String {
             switch self {
@@ -52,10 +52,10 @@ struct RootView: View {
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in
             keyboardUp = false
         }
-        .onChange(of: model.openCompanion) { _, open in
-            if open {
-                withAnimation(.snappy(duration: 0.25)) { tab = .companion }
-                model.openCompanion = false
+        .onChange(of: model.requestedTab) { _, requested in
+            if let requested {
+                withAnimation(.snappy(duration: 0.25)) { tab = requested }
+                model.requestedTab = nil
             }
         }
         .onChange(of: model.settings.kitchenEnabled) { _, on in

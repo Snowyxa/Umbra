@@ -70,7 +70,7 @@ struct BriefView: View {
                     dismiss()
                     ask(note.kind == .morning ? "What should I focus on today?" : "How can I sleep better tonight?")
                 } label: {
-                    Label("Ask the Companion", systemImage: "sparkles")
+                    Label("Ask the Coach", systemImage: "sparkles")
                         .font(.umbraWide(14, .semibold))
                         .foregroundStyle(Theme.paper)
                         .frame(maxWidth: .infinity)

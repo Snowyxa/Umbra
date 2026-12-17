@@ -18,7 +18,7 @@ struct MemoryView: View {
                         Text("Memory")
                             .font(.umbraWide(16, .semibold))
                             .foregroundStyle(Theme.paper)
-                        Text("The Companion learns from what you tell it. Stays on this phone.")
+                        Text("The Coach learns from what you tell it. Stays on this phone.")
                             .font(.footnote)
                             .foregroundStyle(Theme.mist)
                     }
@@ -61,7 +61,7 @@ struct MemoryView: View {
                 }
 
                 if model.memory.entries.isEmpty {
-                    Text("Nothing yet. Tell the Companion about your goals, your training week or an injury, and it shows up here.")
+                    Text("Nothing yet. Tell the Coach about your goals, your training week or an injury, and it shows up here.")
                         .font(.umbraWide(14, .medium))
                         .foregroundStyle(Theme.mist)
                 }

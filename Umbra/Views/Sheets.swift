@@ -195,7 +195,7 @@ struct ProfileView: View {
                         }
                     }
 
-                    ProfileSection(title: "COMPANION") {
+                    ProfileSection(title: "COACH") {
                         NavigationLink {
                             MemoryView().toolbar(.hidden, for: .navigationBar)
                         } label: {
@@ -214,7 +214,7 @@ struct ProfileView: View {
                         RowDivider()
                     }
 
-                    ProfileSection(title: "COMPANION AI") {
+                    ProfileSection(title: "COACH AI") {
                         ProfileRow(title: "Umbra AI") {
                             ModelSettingControl()
                         }
@@ -431,7 +431,7 @@ private struct ModelSettingControl: View {
             Button("Remove (frees \(LocalModel.downloadSize))", role: .destructive) { local.remove() }
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text("The Companion goes back to Apple's model or basic mode. You can download it again anytime.")
+            Text("The Coach goes back to Apple's model or basic mode. You can download it again anytime.")
         }
     }
 }

@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Asked once, the first time the Companion opens: download Umbra's own AI?
+/// Asked once, the first time the Coach opens: download Umbra's own AI?
 struct ModelOfferView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
@@ -99,7 +99,7 @@ struct ModelOfferView: View {
     }
 }
 
-/// A thin progress line under the Companion header while the model downloads.
+/// A thin progress line under the Coach header while the model downloads.
 struct ModelDownloadBar: View {
     @Environment(AppModel.self) private var model
 

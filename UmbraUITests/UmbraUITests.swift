@@ -57,7 +57,7 @@ final class UmbraUITests: XCTestCase {
         XCTAssertEqual(element("bandButton").label, "Band not connected", "No band in the simulator: red dot")
         XCTAssertTrue(element("tab-home").exists)
         XCTAssertTrue(element("tab-health").exists)
-        XCTAssertTrue(element("tab-companion").exists)
+        XCTAssertTrue(element("tab-coach").exists)
         XCTAssertTrue(element("dayTitleButton").label.hasPrefix("TODAY"))
         screenshot("01-home-top")
 
@@ -221,8 +221,8 @@ final class UmbraUITests: XCTestCase {
     }
 
     func testCompanionSetsTheAlarm() {
-        XCTAssertTrue(element("tab-companion").waitForExistence(timeout: 10))
-        element("tab-companion").tap()
+        XCTAssertTrue(element("tab-coach").waitForExistence(timeout: 10))
+        element("tab-coach").tap()
         XCTAssertTrue(element("companionInput").waitForExistence(timeout: 5))
         XCTAssertTrue(element("bubble-companion").exists, "Starts with a greeting")
 
@@ -276,8 +276,8 @@ final class UmbraUITests: XCTestCase {
     }
 
     func testCompanionLogsAnActivity() {
-        XCTAssertTrue(element("tab-companion").waitForExistence(timeout: 10))
-        element("tab-companion").tap()
+        XCTAssertTrue(element("tab-coach").waitForExistence(timeout: 10))
+        element("tab-coach").tap()
         XCTAssertTrue(element("companionMic").waitForExistence(timeout: 5), "Microphone button when the field is empty")
         XCTAssertTrue(element("companionStatus").exists)
         element("chip-I slept from 23:30 to 7:15").tap()
@@ -385,8 +385,8 @@ final class UmbraUITests: XCTestCase {
         app.terminate()
         app.launchArguments = ["-UITests", "-ShowModelPrompt"]
         app.launch()
-        XCTAssertTrue(element("tab-companion").waitForExistence(timeout: 30))
-        element("tab-companion").tap()
+        XCTAssertTrue(element("tab-coach").waitForExistence(timeout: 30))
+        element("tab-coach").tap()
         XCTAssertTrue(element("downloadModel").waitForExistence(timeout: 10), "Asks to download the model the first time")
         sleep(1)
         screenshot("13-umbra-ai-offer")
@@ -442,8 +442,8 @@ final class UmbraUITests: XCTestCase {
     }
 
     func testCompanionRemembersAndMemoryPageShowsIt() {
-        XCTAssertTrue(element("tab-companion").waitForExistence(timeout: 10))
-        element("tab-companion").tap()
+        XCTAssertTrue(element("tab-coach").waitForExistence(timeout: 10))
+        element("tab-coach").tap()
         let input = element("companionInput")
         XCTAssertTrue(input.waitForExistence(timeout: 5))
         input.tap()

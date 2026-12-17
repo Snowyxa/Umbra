@@ -115,7 +115,8 @@ final class CompanionAI {
             LogActivityTool(action: actions.logActivity),
             EditActivityTool(action: actions.editActivity),
             DeleteActivityTool(action: actions.deleteActivity),
-            TodayTool(action: actions.today)
+            TodayTool(action: actions.today),
+            RememberTool(action: actions.remember)
         ]
     }
     #endif
@@ -128,7 +129,7 @@ final class CompanionAI {
         formatter.dateFormat = "EEEE d MMMM yyyy, HH:mm"
         let who = name.trimmingCharacters(in: .whitespaces).isEmpty ? "the user" : name
         return """
-        You are Umbra, a calm, brief companion inside a fitness app that reads a WHOOP band. You talk to \(who).
+        You are Umbra's Coach, a calm, brief coach inside a fitness app that reads a WHOOP band. You talk to \(who).
         It is now \(formatter.string(from: now)).
         Use the tools to change things in the app. Never claim you changed something without calling a tool.
         - When the user says they slept, napped or did a sport between two times, call logActivity.
@@ -137,7 +138,7 @@ final class CompanionAI {
         If they give a start and a duration, work out the end yourself.
         - If the kind is unclear ("I worked out"), ask what it was in the same question, e.g. "Weights, running or something else?". \
         "Gym" or "lifting" means weightlifting.
-        - After logging, say what you added with its times, and ask if anything should change.
+        - After logging, say what you added, on which day and at what times (the tool result tells you), and ask if anything should change.
         - When they say an existing activity started or ended at another time, call editActivity.
         - To remove one, call deleteActivity. For alarms use setAlarm or setAlarmOn. For sleep goals use setSleepGoal.
         - For questions about sleep, recovery, strain, HRV or today's activities, call getToday first, then answer from it.
@@ -288,6 +289,25 @@ private struct TodayTool: Tool {
 
     func call(arguments: Arguments) async throws -> String {
         await action()
+    }
+}
+
+@available(iOS 26.0, *)
+private struct RememberTool: Tool {
+    let name = "rememberFact"
+    let description = "Remember something lasting the user told you about themselves (a goal, their training week, an injury, how they like feedback)."
+    let action: @MainActor @Sendable (String, String) -> String
+
+    @Generable
+    struct Arguments {
+        @Guide(description: "One of: goals, training, schedule, body, sleep, coaching, life")
+        var category: String
+        @Guide(description: "The fact in one short sentence, e.g. 'Plays tennis on weekends'")
+        var fact: String
+    }
+
+    func call(arguments: Arguments) async throws -> String {
+        await action(arguments.category, arguments.fact)
     }
 }
 #endif
