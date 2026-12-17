@@ -17,7 +17,7 @@ struct CoachAvatar: View {
             let t = timeline.date.timeIntervalSinceReferenceDate
             ZStack {
                 Circle()
-                    .fill(Theme.violet.opacity(glow(t)))
+                    .fill(Theme.accent.opacity(glow(t)))
                     .blur(radius: size * 0.18)
                     .frame(width: size * 0.9, height: size * 0.9)
                 picture(at: t)
@@ -105,8 +105,8 @@ private struct ShadowSprite: View {
                     switch symbol {
                     case "B": color = Color(red: 0.11, green: 0.10, blue: 0.16)
                     case "D": color = Color(red: 0.05, green: 0.05, blue: 0.08)
-                    case "E": color = Theme.violet
-                    case "M": color = Theme.violet.opacity(0.7)
+                    case "E": color = Theme.accent
+                    case "M": color = Theme.accent.opacity(0.7)
                     default: color = nil
                     }
                     guard let color else { continue }
@@ -218,7 +218,7 @@ struct AvatarSettingRow: View {
             PhotosPicker(selection: $item, matching: .images) {
                 Text("Choose")
                     .font(.umbraWide(13, .semibold))
-                    .foregroundStyle(Theme.violet)
+                    .foregroundStyle(Theme.accent)
             }
             .accessibilityIdentifier("avatarChoose")
         }

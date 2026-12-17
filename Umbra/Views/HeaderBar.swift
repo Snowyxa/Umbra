@@ -25,11 +25,11 @@ struct HeaderBar: View {
                             .foregroundStyle(Theme.paper)
                             .frame(width: 34, height: 34)
                             .background(Theme.card, in: Circle())
-                            .overlay(Circle().stroke(Theme.violet.opacity(0.7), lineWidth: 1))
+                            .overlay(Circle().stroke(Theme.accent.opacity(0.7), lineWidth: 1))
                         HStack(spacing: 3) {
                             Image(systemName: "flame.fill")
                                 .font(.system(size: 11))
-                                .foregroundStyle(streak > 0 ? Theme.violet : Theme.mist)
+                                .foregroundStyle(streak > 0 ? Theme.accent : Theme.mist)
                             Text("\(streak)")
                                 .font(.umbraNumber(14))
                                 .foregroundStyle(Theme.paper)

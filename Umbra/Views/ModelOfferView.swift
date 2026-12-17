@@ -11,14 +11,14 @@ struct ModelGate: View {
             Spacer()
             Image(systemName: "sparkles")
                 .font(.system(size: 34, weight: .light))
-                .foregroundStyle(Theme.violet)
+                .foregroundStyle(Theme.accent)
                 .symbolEffect(.pulse, isActive: isBusy(local.state))
 
             switch local.state {
             case .downloading(let fraction):
                 title("Downloading Umbra AI")
                 VStack(spacing: 8) {
-                    ProgressBar(fraction: fraction, color: Theme.violet)
+                    ProgressBar(fraction: fraction, color: Theme.accent)
                     Text("\(Int(fraction * 100))% · keep Umbra open")
                         .font(.umbraNumber(13))
                         .foregroundStyle(Theme.mist)
@@ -102,7 +102,7 @@ struct ModelGate: View {
                 .foregroundStyle(Theme.paper)
                 .frame(maxWidth: .infinity)
                 .frame(height: 52)
-                .background(Theme.violet, in: Capsule())
+                .background(Theme.accent, in: Capsule())
         }
         .buttonStyle(.plain)
         .padding(.top, 6)
@@ -116,7 +116,7 @@ struct ModelGate: View {
             HStack(spacing: 12) {
                 Image(systemName: symbol)
                     .font(.system(size: 15))
-                    .foregroundStyle(Theme.violet)
+                    .foregroundStyle(Theme.accent)
                     .frame(width: 22)
                 Text(text)
                     .font(.umbraWide(14, .medium))

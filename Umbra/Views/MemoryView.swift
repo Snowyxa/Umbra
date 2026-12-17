@@ -25,7 +25,7 @@ struct MemoryView: View {
                     Spacer()
                     Toggle("", isOn: $model.settings.memoryEnabled)
                         .labelsHidden()
-                        .tint(Theme.violet)
+                        .tint(Theme.accent)
                         .accessibilityIdentifier("memoryToggle")
                 }
 
@@ -34,7 +34,7 @@ struct MemoryView: View {
                     Picker("Category", selection: $newCategory) {
                         ForEach(UserMemory.Category.allCases, id: \.self) { Text($0.title).tag($0) }
                     }
-                    .tint(Theme.violet)
+                    .tint(Theme.accent)
                     HStack(spacing: 10) {
                         TextField("", text: $newText, prompt: Text("e.g. I play tennis on weekends").foregroundStyle(Theme.mist))
                             .font(.umbraWide(15, .medium))
@@ -48,7 +48,7 @@ struct MemoryView: View {
                                 .font(.system(size: 15, weight: .semibold))
                                 .foregroundStyle(Theme.paper)
                                 .frame(width: 36, height: 36)
-                                .background(newText.isEmpty ? Theme.cardRaised : Theme.violet, in: Circle())
+                                .background(newText.isEmpty ? Theme.cardRaised : Theme.accent, in: Circle())
                         }
                         .disabled(newText.isEmpty)
                         .accessibilityLabel("Add")

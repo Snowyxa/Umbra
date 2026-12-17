@@ -13,7 +13,7 @@ struct BriefCard: View {
             HStack(spacing: 8) {
                 Image(systemName: note.kind == .morning ? "sun.max" : "moon.stars")
                     .font(.system(size: 14))
-                    .foregroundStyle(Theme.violet)
+                    .foregroundStyle(Theme.accent)
                 Text(note.title.uppercased()).umbraLabelStyle()
                 Spacer()
                 Image(systemName: "chevron.right")
@@ -28,7 +28,7 @@ struct BriefCard: View {
             }
             Text(note.tip)
                 .font(.umbraWide(14, .semibold))
-                .foregroundStyle(Theme.violet)
+                .foregroundStyle(Theme.accent)
                 .fixedSize(horizontal: false, vertical: true)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -50,7 +50,7 @@ struct BriefView: View {
             VStack(alignment: .leading, spacing: 18) {
                 ForEach(note.lines, id: \.self) { line in
                     HStack(alignment: .firstTextBaseline, spacing: 12) {
-                        Circle().fill(Theme.violet).frame(width: 6, height: 6)
+                        Circle().fill(Theme.accent).frame(width: 6, height: 6)
                         Text(line)
                             .font(.umbraWide(16, .medium))
                             .foregroundStyle(Theme.paper)
@@ -75,7 +75,7 @@ struct BriefView: View {
                         .foregroundStyle(Theme.paper)
                         .frame(maxWidth: .infinity)
                         .frame(height: 48)
-                        .overlay(Capsule().stroke(Theme.violet, lineWidth: 1))
+                        .overlay(Capsule().stroke(Theme.accent, lineWidth: 1))
                 }
                 .buttonStyle(.plain)
                 .padding(.top, 12)
@@ -123,7 +123,7 @@ struct MetricDetailView: View {
     }
 }
 
-/// Full page with a purple X, a centred title and a scrolling body.
+/// Full page with a blue X, a centred title and a scrolling body.
 struct DetailPage<Content: View>: View {
     @Environment(\.dismiss) private var dismiss
     let title: String
@@ -141,7 +141,7 @@ struct DetailPage<Content: View>: View {
                     Button { dismiss() } label: {
                         Image(systemName: "xmark")
                             .font(.system(size: 18, weight: .medium))
-                            .foregroundStyle(Theme.violet)
+                            .foregroundStyle(Theme.accent)
                             .frame(width: 44, height: 44)
                     }
                     .accessibilityLabel("Close")
@@ -383,9 +383,9 @@ private struct StressDetailContent: View {
             } else {
                 Chart(points) { point in
                     AreaMark(x: .value("Time", point.minuteOfDay), y: .value("Stress", point.value))
-                        .foregroundStyle(Theme.violet.opacity(0.25))
+                        .foregroundStyle(Theme.accent.opacity(0.25))
                     LineMark(x: .value("Time", point.minuteOfDay), y: .value("Stress", point.value))
-                        .foregroundStyle(Theme.violet)
+                        .foregroundStyle(Theme.accent)
                 }
                 .chartYScale(domain: 0...3)
                 .chartPlotStyle { $0.clipped() }
@@ -430,7 +430,7 @@ private struct TrendsContent: View {
             .accessibilityIdentifier("trendRange")
 
             WeekChart(title: "RECOVERY %", days: all, color: Theme.jade) { $0.recovery }
-            WeekChart(title: "HRV (ms)", days: all, color: Theme.violet) { $0.hrv }
+            WeekChart(title: "HRV (ms)", days: all, color: Theme.accent) { $0.hrv }
             WeekChart(title: "RESTING HEART RATE", days: all, color: Theme.crimson) { $0.restingHeartRate }
             WeekChart(title: "HOURS OF SLEEP", days: all, color: Theme.moon) { $0.sleepHours }
             WeekChart(title: "STRAIN", days: all, color: Theme.indigo) { $0.dayStrain }

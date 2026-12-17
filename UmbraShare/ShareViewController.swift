@@ -96,7 +96,7 @@ private struct ShareView: View {
     private let ink = Color(red: 0x0E / 255, green: 0x0F / 255, blue: 0x12 / 255)
     private let card = Color(red: 0x16 / 255, green: 0x18 / 255, blue: 0x1D / 255)
     private let mist = Color(red: 0x8A / 255, green: 0x8C / 255, blue: 0x96 / 255)
-    private let violet = Color(red: 0x8B / 255, green: 0x6C / 255, blue: 0xF0 / 255)
+    private let accent = Color(red: 0x3F / 255, green: 0xB6 / 255, blue: 0xF5 / 255)
 
     var body: some View {
         VStack {
@@ -114,7 +114,7 @@ private struct ShareView: View {
                     Button(action: close) {
                         Image(systemName: "xmark")
                             .font(.system(size: 16, weight: .semibold))
-                            .foregroundStyle(violet)
+                            .foregroundStyle(accent)
                             .frame(width: 36, height: 36)
                     }
                     .accessibilityLabel("Close")
@@ -133,9 +133,9 @@ private struct ShareView: View {
                             .frame(width: 96, height: 96)
                             .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
                     } else {
-                        Image(systemName: "checkmark.circle.fill").font(.system(size: 40)).foregroundStyle(violet)
+                        Image(systemName: "checkmark.circle.fill").font(.system(size: 40)).foregroundStyle(accent)
                     }
-                    Text("Saved to Kitchen").font(.system(size: 13, weight: .semibold)).foregroundStyle(violet)
+                    Text("Saved to Kitchen").font(.system(size: 13, weight: .semibold)).foregroundStyle(accent)
                     Text(title)
                         .font(.system(size: 19, weight: .bold))
                         .foregroundStyle(.white)
@@ -149,7 +149,7 @@ private struct ShareView: View {
                         .multilineTextAlignment(.center)
                     doneButton
                 case .kitchenOff:
-                    Image(systemName: "fork.knife").font(.system(size: 32, weight: .light)).foregroundStyle(violet)
+                    Image(systemName: "fork.knife").font(.system(size: 32, weight: .light)).foregroundStyle(accent)
                     Text("Kitchen is turned off.")
                         .font(.system(size: 18, weight: .bold))
                         .foregroundStyle(.white)
@@ -191,7 +191,7 @@ private struct ShareView: View {
                 .foregroundStyle(.white)
                 .frame(maxWidth: .infinity)
                 .frame(height: 46)
-                .overlay(Capsule().stroke(violet, lineWidth: 1))
+                .overlay(Capsule().stroke(accent, lineWidth: 1))
         }
         .padding(.top, 4)
     }

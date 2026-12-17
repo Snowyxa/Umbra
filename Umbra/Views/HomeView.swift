@@ -167,7 +167,7 @@ private struct LiveHeartRatePill: View {
     var body: some View {
         HStack(spacing: 6) {
             Image(systemName: "heart.fill")
-                .foregroundStyle(Theme.violet)
+                .foregroundStyle(Theme.accent)
                 .symbolEffect(.pulse)
             Text("\(bpm)")
                 .font(.umbraNumber(15))

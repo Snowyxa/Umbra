@@ -27,7 +27,7 @@ struct SleepPlannerView: View {
                     } label: {
                         Image(systemName: "xmark")
                             .font(.system(size: 20, weight: .medium))
-                            .foregroundStyle(Theme.violet)
+                            .foregroundStyle(Theme.accent)
                             .frame(width: 44, height: 44)
                     }
                     .accessibilityLabel("Close")
@@ -244,7 +244,7 @@ private struct AlarmPanel: View {
                     Spacer()
                     Toggle("Alarm", isOn: $isOn)
                         .labelsHidden()
-                        .tint(Theme.violet)
+                        .tint(Theme.accent)
                         .accessibilityIdentifier("alarmToggle")
                 }
             }
@@ -323,7 +323,7 @@ private struct WakeTimeSheet: View {
                 Spacer()
                 Button("Done") { dismiss() }
                     .font(.umbraWide(16, .semibold))
-                    .foregroundStyle(Theme.violet)
+                    .foregroundStyle(Theme.accent)
                     .accessibilityIdentifier("wakeTimeDone")
             }
             .padding(.horizontal, 24)

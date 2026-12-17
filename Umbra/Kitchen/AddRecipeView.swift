@@ -22,7 +22,7 @@ struct AddRecipeView: View {
                     Button { dismiss() } label: {
                         Image(systemName: "xmark")
                             .font(.system(size: 18, weight: .medium))
-                            .foregroundStyle(Theme.violet)
+                            .foregroundStyle(Theme.accent)
                             .frame(width: 44, height: 44)
                     }
                     .accessibilityLabel("Close")
@@ -54,7 +54,7 @@ struct AddRecipeView: View {
                     }
                     .labelStyle(.iconOnly)
                     .buttonBorderShape(.circle)
-                    .tint(Theme.violet)
+                    .tint(Theme.accent)
                 }
                 .padding(.leading, 16)
                 .padding(.trailing, 6)
@@ -87,7 +87,7 @@ struct AddRecipeView: View {
                     .foregroundStyle(Theme.paper)
                     .frame(maxWidth: .infinity)
                     .frame(height: 52)
-                    .background(link.isEmpty ? Theme.card : Theme.violet, in: Capsule())
+                    .background(link.isEmpty ? Theme.card : Theme.accent, in: Capsule())
                 }
                 .buttonStyle(.plain)
                 .disabled(link.isEmpty || kitchen.importing)

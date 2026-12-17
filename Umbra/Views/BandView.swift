@@ -22,7 +22,7 @@ struct BandView: View {
         let isConnected = status.connection == .connected
 
         VStack(alignment: .leading, spacing: 0) {
-            // Top bar: purple X, title, info.
+            // Top bar: blue X, title, info.
             ZStack {
                 Text("DEVICE SETTINGS")
                     .font(.umbraWide(13))
@@ -32,7 +32,7 @@ struct BandView: View {
                     Button { dismiss() } label: {
                         Image(systemName: "xmark")
                             .font(.system(size: 20, weight: .medium))
-                            .foregroundStyle(Theme.violet)
+                            .foregroundStyle(Theme.accent)
                             .frame(width: 44, height: 44)
                     }
                     .accessibilityLabel("Close")
@@ -180,7 +180,7 @@ private struct TabSwitcher: View {
                                 .tracking(1.2)
                                 .foregroundStyle(selection == tab ? Theme.paper : Theme.mist)
                             Rectangle()
-                                .fill(selection == tab ? Theme.violet : Color.clear)
+                                .fill(selection == tab ? Theme.accent : Color.clear)
                                 .frame(height: 2)
                         }
                         .fixedSize()
@@ -246,9 +246,9 @@ private struct StatusTab: View {
                     .font(.system(size: 17))
                     .foregroundStyle(Theme.paper)
                     .frame(width: 40, height: 40)
-                    .background(Circle().fill(Theme.violet))
+                    .background(Circle().fill(Theme.accent))
                     .padding(4)
-                    .background(Circle().fill(Theme.violet.opacity(0.18)))
+                    .background(Circle().fill(Theme.accent.opacity(0.18)))
                 VStack(alignment: .leading, spacing: 3) {
                     Text("BROADCAST HEART RATE")
                         .font(.umbraWide(12))
@@ -266,7 +266,7 @@ private struct StatusTab: View {
                 Spacer(minLength: 8)
                 Toggle("", isOn: broadcast)
                     .labelsHidden()
-                    .tint(Theme.violet)
+                    .tint(Theme.accent)
                     .accessibilityIdentifier("broadcastToggle")
             }
             .padding(.horizontal, 14)
@@ -384,7 +384,7 @@ private struct ActionCardLabel: View {
         HStack(spacing: 20) {
             Image(systemName: icon)
                 .font(.system(size: 24, weight: .light))
-                .foregroundStyle(Theme.violet)
+                .foregroundStyle(Theme.accent)
                 .frame(width: 32)
             Text(title)
                 .font(.umbraWide(14))
@@ -432,7 +432,7 @@ private struct BandInfoPage: View {
                     Button { dismiss() } label: {
                         Image(systemName: "xmark")
                             .font(.system(size: 20, weight: .medium))
-                            .foregroundStyle(Theme.violet)
+                            .foregroundStyle(Theme.accent)
                             .frame(width: 44, height: 44)
                     }
                     .accessibilityLabel("Close")

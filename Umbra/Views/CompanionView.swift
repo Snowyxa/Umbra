@@ -40,7 +40,7 @@ struct CompanionView: View {
                 Button { withAnimation(.snappy) { model.clearChat() } } label: {
                     Image(systemName: "square.and.pencil")
                         .font(.system(size: 18))
-                        .foregroundStyle(Theme.violet)
+                        .foregroundStyle(Theme.accent)
                         .frame(width: 44, height: 44)
                 }
                 .accessibilityLabel("New chat")
@@ -116,7 +116,7 @@ struct CompanionView: View {
                     .padding(.vertical, 12)
                     .background(Theme.card, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
                     .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous)
-                        .stroke(speech.isRecording ? Theme.violet : Theme.hairline, lineWidth: 1))
+                        .stroke(speech.isRecording ? Theme.accent : Theme.hairline, lineWidth: 1))
                     .accessibilityIdentifier("companionInput")
 
                 if draft.trimmingCharacters(in: .whitespaces).isEmpty || speech.isRecording {
@@ -137,7 +137,7 @@ struct CompanionView: View {
                             .font(.system(size: 17, weight: .bold))
                             .foregroundStyle(Theme.ink)
                             .frame(width: 44, height: 44)
-                            .background(model.isThinking ? Theme.mist : Theme.violet, in: Circle())
+                            .background(model.isThinking ? Theme.mist : Theme.accent, in: Circle())
                     }
                     .disabled(model.isThinking)
                     .accessibilityLabel("Send")
@@ -213,12 +213,12 @@ private struct Bubble: View {
                 .padding(.horizontal, 16)
                 .padding(.vertical, 12)
                 .background(
-                    message.fromUser ? Theme.violet.opacity(0.28) : Theme.card,
+                    message.fromUser ? Theme.accent.opacity(0.28) : Theme.card,
                     in: RoundedRectangle(cornerRadius: 18, style: .continuous)
                 )
                 .overlay(
                     RoundedRectangle(cornerRadius: 18, style: .continuous)
-                        .stroke(message.fromUser ? Theme.violet.opacity(0.5) : Theme.hairline, lineWidth: 1)
+                        .stroke(message.fromUser ? Theme.accent.opacity(0.5) : Theme.hairline, lineWidth: 1)
                 )
                 .accessibilityIdentifier(message.fromUser ? "bubble-user" : "bubble-companion")
             if !message.fromUser { Spacer(minLength: 48) }
@@ -262,7 +262,7 @@ private struct ActionCardView: View {
                 HStack(spacing: 10) {
                     Image(systemName: card.symbol)
                         .font(.system(size: 18))
-                        .foregroundStyle(Theme.violet)
+                        .foregroundStyle(Theme.accent)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(card.title)
                             .font(.umbraWide(14, .semibold))
@@ -282,8 +282,8 @@ private struct ActionCardView: View {
                 }
                 .padding(.horizontal, 14)
                 .padding(.vertical, 10)
-                .background(Theme.violet.opacity(0.12), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-                .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(Theme.violet.opacity(0.4), lineWidth: 1))
+                .background(Theme.accent.opacity(0.12), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(Theme.accent.opacity(0.4), lineWidth: 1))
             }
             .buttonStyle(.plain)
             .disabled(card.day == nil)

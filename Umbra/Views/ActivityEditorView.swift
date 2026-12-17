@@ -44,7 +44,7 @@ struct ActivityEditorView: View {
                     Button { dismiss() } label: {
                         Image(systemName: "xmark")
                             .font(.system(size: 20, weight: .medium))
-                            .foregroundStyle(Theme.violet)
+                            .foregroundStyle(Theme.accent)
                             .frame(width: 44, height: 44)
                     }
                     .accessibilityLabel("Close")
@@ -60,13 +60,13 @@ struct ActivityEditorView: View {
                     if let original, original.wasAutoDetected {
                         HStack(spacing: 12) {
                             Image(systemName: "waveform.path.ecg")
-                                .foregroundStyle(Theme.violet)
+                                .foregroundStyle(Theme.accent)
                             Text("Umbra found this from your heart rate. Fix what's wrong and it becomes your own entry.")
                                 .font(.umbraWide(13, .medium))
                                 .foregroundStyle(Theme.paper)
                         }
                         .padding(16)
-                        .background(Theme.violet.opacity(0.14), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                        .background(Theme.accent.opacity(0.14), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                         .padding(.top, 24)
                     }
 
@@ -269,10 +269,10 @@ private struct KindPicker: View {
                             }
                             .frame(maxWidth: .infinity)
                             .frame(height: 84)
-                            .background(selection == kind ? Theme.violet.opacity(0.22) : Theme.cardRaised,
+                            .background(selection == kind ? Theme.accent.opacity(0.22) : Theme.cardRaised,
                                         in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                             .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous)
-                                .stroke(selection == kind ? Theme.violet : Color.clear, lineWidth: 1.5))
+                                .stroke(selection == kind ? Theme.accent : Color.clear, lineWidth: 1.5))
                         }
                         .buttonStyle(.plain)
                         .accessibilityIdentifier("kind-\(kind.rawValue)")

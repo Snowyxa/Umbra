@@ -172,7 +172,7 @@ struct RecipeView: View {
                                 .lineLimit(1)
                             Image(systemName: "play.fill")
                                 .font(.system(size: 10))
-                                .foregroundStyle(Theme.violet)
+                                .foregroundStyle(Theme.accent)
                         }
                         .padding(.leading, 4)
                         .padding(.trailing, 14)
@@ -289,7 +289,7 @@ private struct IngredientRow: View {
             HStack(spacing: 14) {
                 Image(systemName: done ? "checkmark.circle.fill" : "circle")
                     .font(.system(size: 20))
-                    .foregroundStyle(done ? Theme.violet : Theme.hairline)
+                    .foregroundStyle(done ? Theme.accent : Theme.hairline)
                 (Text(shown.amount.isEmpty ? "" : shown.amount + " ").font(.umbraWide(15, .bold))
                  + Text(shown.name).font(.umbraWide(15, .medium)))
                     .foregroundStyle(done ? Theme.mist : Theme.paper)
@@ -321,7 +321,7 @@ private struct DirectionsPanel: View {
                 HStack(alignment: .firstTextBaseline, spacing: 16) {
                     Text("\(index + 1)")
                         .font(.umbraNumber(24))
-                        .foregroundStyle(Theme.violet)
+                        .foregroundStyle(Theme.accent)
                         .frame(width: 26, alignment: .leading)
                     highlighted(step)
                         .font(.umbraWide(15, .medium))
@@ -340,7 +340,7 @@ private struct DirectionsPanel: View {
     /// Ingredient words in the accent colour, so you can see what goes in at each step.
     private func highlighted(_ step: String) -> Text {
         Highlighter.segments(step: step, ingredients: recipe.allIngredients).reduce(Text("")) { text, segment in
-            text + Text(segment.text).foregroundColor(segment.isIngredient ? Theme.violet : Theme.paper)
+            text + Text(segment.text).foregroundColor(segment.isIngredient ? Theme.accent : Theme.paper)
         }
     }
 }
@@ -365,7 +365,7 @@ private struct TabPicker: View {
                         ZStack {
                             Capsule().fill(.clear).frame(height: 2)
                             if selection == tab {
-                                Capsule().fill(Theme.violet).frame(height: 2)
+                                Capsule().fill(Theme.accent).frame(height: 2)
                                     .matchedGeometryEffect(id: "line", in: underline)
                             }
                         }
@@ -393,10 +393,10 @@ private struct AteButton: View {
                     .font(.umbraWide(13))
                     .tracking(1.4)
             }
-            .foregroundStyle(done ? Theme.violet : Theme.paper)
+            .foregroundStyle(done ? Theme.accent : Theme.paper)
             .frame(maxWidth: .infinity)
             .frame(height: 50)
-            .overlay(Capsule().stroke(done ? Theme.violet.opacity(0.5) : Theme.violet, lineWidth: 1))
+            .overlay(Capsule().stroke(done ? Theme.accent.opacity(0.5) : Theme.accent, lineWidth: 1))
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier("ateThis")
@@ -445,7 +445,7 @@ private struct CircleButton: View {
         Button(action: action) {
             Image(systemName: symbol)
                 .font(.system(size: 16, weight: .semibold))
-                .foregroundStyle(Theme.violet)
+                .foregroundStyle(Theme.accent)
                 .frame(width: 42, height: 42)
                 .background(.ultraThinMaterial, in: Circle())
         }

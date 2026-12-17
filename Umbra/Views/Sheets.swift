@@ -67,7 +67,7 @@ struct CalendarSheet: View {
                 dismiss()
             }
             .font(.system(size: 14, weight: .semibold))
-            .foregroundStyle(Theme.violet)
+            .foregroundStyle(Theme.accent)
 
             Spacer(minLength: 0)
         }
@@ -95,7 +95,7 @@ private struct DayCell: View {
                     .foregroundStyle(isFuture ? Theme.mist.opacity(0.35) : Theme.paper)
                     .frame(width: 32, height: 32)
                     .background(isSelected ? Theme.cardRaised : Color.clear, in: Circle())
-                    .overlay(Circle().stroke(isToday ? Theme.violet : Color.clear, lineWidth: 1))
+                    .overlay(Circle().stroke(isToday ? Theme.accent : Color.clear, lineWidth: 1))
                 Circle()
                     .fill(summary?.recoveryZone.map { Theme.recovery($0) } ?? Color.clear)
                     .frame(width: 5, height: 5)
@@ -136,7 +136,7 @@ struct ProfileView: View {
                     Button { dismiss() } label: {
                         Image(systemName: "chevron.left")
                             .font(.system(size: 20, weight: .medium))
-                            .foregroundStyle(Theme.violet)
+                            .foregroundStyle(Theme.accent)
                             .frame(width: 44, height: 44)
                     }
                     .accessibilityLabel("Back")
@@ -217,7 +217,7 @@ struct ProfileView: View {
                         ProfileRow(title: "Look things up online") {
                             Toggle("", isOn: $model.settings.webLookupEnabled)
                                 .labelsHidden()
-                                .tint(Theme.violet)
+                                .tint(Theme.accent)
                                 .accessibilityIdentifier("webLookupToggle")
                         }
                         Text("The Coach can search Wikipedia. Only the search words are sent, never your data.")
@@ -239,7 +239,7 @@ struct ProfileView: View {
                                         Image(systemName: "chevron.up.chevron.down").font(.system(size: 11))
                                     }
                                     .font(.umbraWide(15, .medium))
-                                    .foregroundStyle(Theme.violet)
+                                    .foregroundStyle(Theme.accent)
                                 }
                                 .accessibilityIdentifier("modelPicker")
                             }
@@ -258,7 +258,7 @@ struct ProfileView: View {
                         ProfileRow(title: "Kitchen") {
                             Toggle("", isOn: $model.settings.kitchenEnabled)
                                 .labelsHidden()
-                                .tint(Theme.violet)
+                                .tint(Theme.accent)
                                 .accessibilityIdentifier("kitchenToggle")
                         }
                         Text("Save recipes from Instagram, TikTok and YouTube, and log what you ate. Off hides it; your recipes stay.")
@@ -271,7 +271,7 @@ struct ProfileView: View {
                         ProfileRow(title: "Show demo data") {
                             Toggle("", isOn: $model.settings.showDemoData)
                                 .labelsHidden()
-                                .tint(Theme.violet)
+                                .tint(Theme.accent)
                         }
                         Text("Demo days fill the screens until Umbra has recorded your own data.")
                             .font(.footnote)
@@ -320,7 +320,7 @@ private struct StreakNumber: View {
             HStack(spacing: 4) {
                 Image(systemName: "flame.fill")
                     .font(.system(size: 13))
-                    .foregroundStyle(value > 0 ? Theme.violet : Theme.mist)
+                    .foregroundStyle(value > 0 ? Theme.accent : Theme.mist)
                 Text("\(value)")
                     .font(.umbraNumber(32))
                     .foregroundStyle(Theme.paper)
@@ -404,7 +404,7 @@ struct WheelPickerSheet<Value: Hashable>: View {
                 Spacer()
                 Button("Done") { dismiss() }
                     .font(.system(size: 17, weight: .semibold))
-                    .foregroundStyle(Theme.violet)
+                    .foregroundStyle(Theme.accent)
             }
             .padding(.horizontal, 24)
             .padding(.top, 24)
@@ -453,7 +453,7 @@ private struct ModelSettingControl: View {
             default:
                 Button("Download") { local.install() }
                     .font(.umbraWide(14, .semibold))
-                    .foregroundStyle(Theme.violet)
+                    .foregroundStyle(Theme.accent)
                     .accessibilityIdentifier("profileDownloadModel")
             }
         }

@@ -173,7 +173,7 @@ enum ActivityLook {
     }
 
     static func color(_ kind: ActivitySummary.Kind) -> Color {
-        kind.isRest ? Theme.moon : Theme.violet
+        kind.isRest ? Theme.moon : Theme.accent
     }
 
     /// "8:26" for a duration.

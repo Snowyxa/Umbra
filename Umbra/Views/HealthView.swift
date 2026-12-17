@@ -39,7 +39,7 @@ struct HealthView: View {
                         HStack(spacing: 12) {
                             Image(systemName: "chart.bar.xaxis")
                                 .font(.system(size: 17))
-                                .foregroundStyle(Theme.violet)
+                                .foregroundStyle(Theme.accent)
                             VStack(alignment: .leading, spacing: 2) {
                                 Text("TRENDS").umbraLabelStyle()
                                 Text("Recovery, HRV, sleep and strain over 7 or 30 days")
@@ -115,7 +115,7 @@ private struct HeartRateCard: View {
             Spacer()
             Image(systemName: "heart.fill")
                 .font(.system(size: 40))
-                .foregroundStyle(state.isLive ? Theme.violet : Theme.hairline)
+                .foregroundStyle(state.isLive ? Theme.accent : Theme.hairline)
                 .symbolEffect(.pulse, isActive: state.isLive)
         }
         .umbraCard()
@@ -138,7 +138,7 @@ private struct CalibrationCard: View {
                 .font(.umbraWide(15, .medium))
                 .foregroundStyle(Theme.paper)
                 .fixedSize(horizontal: false, vertical: true)
-            ProgressBar(fraction: calibration.progress, color: Theme.violet)
+            ProgressBar(fraction: calibration.progress, color: Theme.accent)
         }
         .umbraCard()
         .accessibilityElement(children: .combine)
@@ -212,7 +212,7 @@ private struct HealthMonitorCard: View {
                     Text("Wear your band to sleep for \(state.monitor.nightsLeft) more \(state.monitor.nightsLeft == 1 ? "night" : "nights") to unlock.")
                         .font(.umbraWide(14, .medium))
                         .foregroundStyle(Theme.mist)
-                    ProgressBar(fraction: state.monitor.progress, color: Theme.violet)
+                    ProgressBar(fraction: state.monitor.progress, color: Theme.accent)
                 }
             }
         }
@@ -303,7 +303,7 @@ private struct HealthMonitorDetail: View {
                     Button { dismiss() } label: {
                         Image(systemName: "chevron.left")
                             .font(.system(size: 20, weight: .medium))
-                            .foregroundStyle(Theme.violet)
+                            .foregroundStyle(Theme.accent)
                             .frame(width: 44, height: 44)
                     }
                     .accessibilityLabel("Back")
@@ -379,7 +379,7 @@ private struct MealsCard: View {
                 Spacer()
                 Image(systemName: "fork.knife")
                     .font(.system(size: 13))
-                    .foregroundStyle(Theme.violet)
+                    .foregroundStyle(Theme.accent)
             }
             if meals.isEmpty {
                 Text("Tap I ate this on a recipe in Kitchen.")

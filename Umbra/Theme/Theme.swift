@@ -1,7 +1,7 @@
 import SwiftUI
 import UmbraKit
 
-/// Umbra's look: black ink, clean white and small violet accents.
+/// Umbra's look: black ink, clean white and small ring-blue accents.
 /// Recovery keeps the familiar green / yellow / red meaning, in softer tones.
 enum Theme {
     static let ink = Color(hex: 0x0E0F12)
@@ -11,7 +11,8 @@ enum Theme {
     static let paper = Color(hex: 0xEEEEF2)
     static let mist = Color(hex: 0x8A8C96)
     /// The one accent colour, used sparingly.
-    static let violet = Color(hex: 0x8B6CF0)
+    /// Glowing ring blue: the one accent colour.
+    static let accent = Color(hex: 0x3FB6F5)
 
     static let jade = Color(hex: 0x5FB49C)
     /// Bright green for "band connected" dots, like WHOOP's.

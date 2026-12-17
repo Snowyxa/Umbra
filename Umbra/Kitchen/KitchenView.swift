@@ -119,7 +119,7 @@ struct KitchenView: View {
                 Button { adding = true } label: {
                     Image(systemName: "plus")
                         .font(.system(size: 19, weight: .medium))
-                        .foregroundStyle(Theme.violet)
+                        .foregroundStyle(Theme.accent)
                         .frame(width: 44, height: 44)
                 }
                 .accessibilityLabel("Add a recipe")
@@ -271,9 +271,9 @@ private struct FolderChips: View {
                 Button(action: onAdd) {
                     Image(systemName: "plus")
                         .font(.system(size: 14, weight: .semibold))
-                        .foregroundStyle(Theme.violet)
+                        .foregroundStyle(Theme.accent)
                         .frame(width: 34, height: 34)
-                        .overlay(Circle().stroke(Theme.violet.opacity(0.6), lineWidth: 1))
+                        .overlay(Circle().stroke(Theme.accent.opacity(0.6), lineWidth: 1))
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("New folder")
@@ -300,7 +300,7 @@ private struct ChipButton: View {
                 .foregroundStyle(selected || targeted ? Theme.ink : Theme.paper)
                 .padding(.horizontal, 14)
                 .frame(height: 34)
-                .background(targeted ? Theme.violet : (selected ? Theme.paper : Theme.card), in: Capsule())
+                .background(targeted ? Theme.accent : (selected ? Theme.paper : Theme.card), in: Capsule())
                 .scaleEffect(targeted ? 1.12 : 1)
                 .animation(.spring(response: 0.25, dampingFraction: 0.6), value: targeted)
         }
@@ -350,7 +350,7 @@ private struct RecipeTile: View {
                     if recipe.isFavorite {
                         Image(systemName: "heart.fill")
                             .font(.system(size: 12))
-                            .foregroundStyle(Theme.violet)
+                            .foregroundStyle(Theme.accent)
                             .padding(7)
                             .background(.ultraThinMaterial, in: Circle())
                             .padding(8)
@@ -383,7 +383,7 @@ private struct DragPreview: View {
         RecipePhoto(url: model.kitchen.imageURL(recipe.imageFile), category: recipe.category)
             .frame(width: 96, height: 96)
             .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).stroke(Theme.violet, lineWidth: 2))
+            .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).stroke(Theme.accent, lineWidth: 2))
     }
 }
 
@@ -404,7 +404,7 @@ struct RecipePhoto: View {
                         LinearGradient(colors: [Theme.cardRaised, Theme.card], startPoint: .topLeading, endPoint: .bottomTrailing)
                         Image(systemName: category.symbol)
                             .font(.system(size: 30, weight: .light))
-                            .foregroundStyle(Theme.violet.opacity(0.8))
+                            .foregroundStyle(Theme.accent.opacity(0.8))
                     }
                 }
             }
@@ -442,7 +442,7 @@ private struct EmptyKitchen: View {
         VStack(spacing: 18) {
             Image(systemName: "fork.knife")
                 .font(.system(size: 34, weight: .light))
-                .foregroundStyle(Theme.violet)
+                .foregroundStyle(Theme.accent)
             Text("Your recipe box is empty")
                 .font(.umbraWide(18))
                 .foregroundStyle(Theme.paper)
@@ -458,7 +458,7 @@ private struct EmptyKitchen: View {
                     .foregroundStyle(Theme.paper)
                     .padding(.horizontal, 22)
                     .frame(height: 44)
-                    .overlay(Capsule().stroke(Theme.violet, lineWidth: 1))
+                    .overlay(Capsule().stroke(Theme.accent, lineWidth: 1))
             }
             .padding(.top, 6)
         }
@@ -474,7 +474,7 @@ private struct EmptyKitchen: View {
             HStack(alignment: .firstTextBaseline, spacing: 12) {
                 Text("\(number)")
                     .font(.umbraNumber(15))
-                    .foregroundStyle(Theme.violet)
+                    .foregroundStyle(Theme.accent)
                 Text(text)
                     .font(.umbraWide(14, .medium))
                     .foregroundStyle(Theme.mist)
