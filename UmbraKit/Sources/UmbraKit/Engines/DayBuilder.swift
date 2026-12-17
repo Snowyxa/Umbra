@@ -58,7 +58,9 @@ public enum DayBuilder {
 
         var restingHR: Double?
         var hrv: Double?
+        var sleepDetail: SleepDetail?
         if let sleep = mainSleep {
+            sleepDetail = SleepAnalysis.analyze(minutes: input.minutes, start: sleep.start, end: sleep.end)
             let sleepMinutes = input.minutes.filter { $0.time >= sleep.start && $0.time < sleep.end }.map(\.bpm)
             restingHR = RestingHeartRate.fromSleep(minuteHeartRates: sleepMinutes).map { ($0 * 10).rounded() / 10 }
             let gaps = input.samples
@@ -114,6 +116,8 @@ public enum DayBuilder {
             vo2Max: restingHR.flatMap { VO2Max.uth(maxHeartRate: maxHR, restingHeartRate: $0) }.map { $0.rounded() },
             stress: stress(dayMinutes, activities: activities, calendar: calendar),
             activities: activities,
+            sleep: sleepDetail,
+            zoneMinutes: dayMinutes.count >= minimumMinutes ? HeartZones.minutes(heartRates: dayMinutes.map(\.bpm), maxHeartRate: maxHR) : nil,
             isDemo: false
         )
     }

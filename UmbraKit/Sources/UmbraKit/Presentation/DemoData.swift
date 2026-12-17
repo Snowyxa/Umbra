@@ -32,6 +32,21 @@ public enum DemoData {
             stress.append(StressPoint(minuteOfDay: minute, value: (level * 100).rounded() / 100))
         }
 
+        // Last night: bedtime around 23:00, a few short wake-ups.
+        let sleepMinutes = Int(need * performance / 100 * 60)
+        let latency = Int(random.double(in: 6...22))
+        let awake = Int(random.double(in: 10...40))
+        let bedtime = start.addingTimeInterval(-Double(Int(random.double(in: 30...95))) * 60)
+        let inBed = sleepMinutes + latency + awake
+        let sleepDetail = SleepDetail(
+            bedtime: bedtime, wakeTime: bedtime.addingTimeInterval(Double(inBed) * 60),
+            inBedMinutes: inBed, asleepMinutes: sleepMinutes, latencyMinutes: latency,
+            awakeMinutes: awake, disturbances: Int(random.double(in: 2...8))
+        )
+        let active = activities.reduce(0) { $0 + $1.durationMinutes }
+        let zones = [Int(random.double(in: 60...140)), Int(random.double(in: 20...60)) + active / 3,
+                     active / 3, active / 5, active / 12]
+
         return DaySummary(
             day: day,
             recovery: recovery.rounded(),
@@ -49,6 +64,8 @@ public enum DemoData {
             skinTemperature: (random.double(in: 33.7...34.2) * 100).rounded() / 100,
             stress: stress,
             activities: activities,
+            sleep: sleepDetail,
+            zoneMinutes: zones,
             isDemo: true
         )
     }

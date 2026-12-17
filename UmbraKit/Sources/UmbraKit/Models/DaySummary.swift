@@ -24,6 +24,10 @@ public struct DaySummary: Equatable, Sendable, Codable {
     public var skinTemperature: Double?
     public var stress: [StressPoint]
     public var activities: [ActivitySummary]
+    /// Last night in detail (when there's enough heart rate for it).
+    public var sleep: SleepDetail?
+    /// Minutes in heart-rate zones 1–5 over the day.
+    public var zoneMinutes: [Int]?
     /// True when this day was made up by the demo generator, not measured.
     public var isDemo: Bool
 
@@ -44,6 +48,8 @@ public struct DaySummary: Equatable, Sendable, Codable {
         skinTemperature: Double? = nil,
         stress: [StressPoint] = [],
         activities: [ActivitySummary] = [],
+        sleep: SleepDetail? = nil,
+        zoneMinutes: [Int]? = nil,
         isDemo: Bool = false
     ) {
         self.day = day
@@ -62,6 +68,8 @@ public struct DaySummary: Equatable, Sendable, Codable {
         self.skinTemperature = skinTemperature
         self.stress = stress
         self.activities = activities
+        self.sleep = sleep
+        self.zoneMinutes = zoneMinutes
         self.isDemo = isDemo
     }
 
