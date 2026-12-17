@@ -513,6 +513,14 @@ final class AppModel {
         localInstance = nil
     }
 
+    /// Swaps Standard and Smarter: deletes the old one and downloads the new one.
+    func switchModel(to variant: LocalModel.Variant) {
+        guard variant != localModel.variant else { return }
+        localInstance = nil
+        localModel.choose(variant)
+        localModel.install()
+    }
+
     /// Re-checks the model on disk (when the Coach opens or the app comes back).
     func refreshLocalModel() {
         let wasReady = localModel.isReady
@@ -680,7 +688,16 @@ final class AppModel {
     /// The AI's standing instructions with what it knows about you and today's numbers.
     private var companionInstructions: String {
         CompanionAI.instructions(name: profile.name, now: Date(), calendar: calendar,
-                                 memory: memoryInUse.summary, today: todayReport())
+                                 memory: memoryInUse.summary, today: todayReport(),
+                                 body: bodyLine, canLookUp: settings.webLookupEnabled)
+    }
+
+    /// "23 years, male, 180 cm, 75 kg (BMI 23.1)".
+    private var bodyLine: String {
+        let age = profile.age(on: Date(), calendar: calendar)
+        let metres = profile.heightCm / 100
+        let bmi = metres > 0 ? profile.weightKg / (metres * metres) : 0
+        return "\(age) years, \(profile.sex == .male ? "male" : "female"), \(Int(profile.heightCm)) cm, \(Int(profile.weightKg)) kg (BMI \(String(format: "%.1f", bmi)))"
     }
 
     /// Set by other screens to switch tabs (the Coach with a question, Home after adding an activity).
@@ -826,6 +843,41 @@ final class AppModel {
                     given.durationMinutes = nil
                 }
                 return self.stepDraft(adding: given)
+            },
+            suggestExercises: { [weak self] topic in
+                guard let self else { return "" }
+                self.aiStatus = "Finding exercises…"
+                let asked = topic + " " + self.recentUserText
+                guard let plan = ExerciseLibrary.plan(for: topic) ?? ExerciseLibrary.plan(for: asked) else {
+                    return "No plan for that. Ask which body part or goal. Options: \(ExerciseLibrary.topics)."
+                }
+                self.showCard(.init(symbol: plan.isRehab ? "cross.case" : "figure.strengthtraining.traditional",
+                                    title: plan.title, detail: plan.exercises.map(\.name).joined(separator: " · ")))
+                return plan.text
+            },
+            updateBody: { [weak self] weight, height in
+                guard let self else { return "" }
+                var profile = self.profile
+                var changed: [String] = []
+                if let weight, (30...250).contains(weight) {
+                    profile.weightKg = weight
+                    changed.append("weight \(Int(weight.rounded())) kg")
+                }
+                if let height, (120...230).contains(height) {
+                    profile.heightCm = height
+                    changed.append("height \(Int(height.rounded())) cm")
+                }
+                guard !changed.isEmpty else { return "NOT DONE. Ask for the weight in kg or height in cm." }
+                self.aiStatus = "Updating your profile…"
+                self.profile = profile
+                self.showCard(.init(symbol: "person.crop.circle", title: "Profile updated", detail: changed.joined(separator: ", ")))
+                return "Saved \(changed.joined(separator: " and "))."
+            },
+            lookUp: { [weak self] query in
+                guard let self else { return "" }
+                guard self.settings.webLookupEnabled else { return "Looking things up online is off in Profile. Answer from what you know." }
+                self.aiStatus = "Looking it up online…"
+                return await WebLookup.summary(for: query) ?? "Nothing found. Answer from what you know, and say you're not sure."
             }
         )
     }

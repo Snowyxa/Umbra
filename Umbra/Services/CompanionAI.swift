@@ -22,6 +22,12 @@ final class CompanionAI {
         var remember: @MainActor @Sendable (String, String) -> String
         /// Adds what's known about an activity to a draft; logs it once start and length are known.
         var draftActivity: @MainActor @Sendable (ActivitySummary.Kind?, ClockTime?, ClockTime?, Int?) -> String = { _, _, _, _ in "" }
+        /// Exercises from the built-in library for an ache or a goal.
+        var suggestExercises: @MainActor @Sendable (String) -> String = { _ in "" }
+        /// Changes weight (kg) and/or height (cm) in the profile.
+        var updateBody: @MainActor @Sendable (Double?, Double?) -> String = { _, _ in "" }
+        /// Looks something up online.
+        var lookUp: @MainActor @Sendable (String) async -> String = { _ in "" }
     }
 
     private let actions: Actions
@@ -124,7 +130,8 @@ final class CompanionAI {
     #endif
 
     /// The model's standing instructions, with today's context.
-    static func instructions(name: String, now: Date, calendar: Calendar, memory: String = "", today: String = "") -> String {
+    static func instructions(name: String, now: Date, calendar: Calendar, memory: String = "", today: String = "",
+                             body: String = "", canLookUp: Bool = false) -> String {
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "en_US_POSIX")
         formatter.timeZone = calendar.timeZone
@@ -142,7 +149,10 @@ final class CompanionAI {
         3. Never invent a time.
         4. rememberFact is only for lasting things (goals, weekly routine, injuries). Never for something they did today.
         5. Questions about sleep, recovery, strain or HRV: call getToday, then answer from it.
-        6. Coach feedback: compare with their usual, one reason, one thing to do.
+        6. Something hurts, or they want a workout or stretches: call suggestExercises with the body part or goal, \
+        then share the plan in short lines. Ask where it hurts if they didn't say. Never diagnose.
+        7. They tell you their weight or height: call updateBody.
+        8. Coach feedback: compare with their usual, one reason, one thing to do. Use their body, goals and recovery.\(canLookUp ? "\n9. A fact you're not sure about: call lookUp, then answer from it in your own words." : "")
 
         Examples:
         User: i trained legs today
@@ -151,10 +161,13 @@ final class CompanionAI {
         Coach: (calls logActivity kind=weightlifting start=17:00 minutes=60) Added weightlifting today, 17:00–18:00. How do the legs feel?
         User: I played tennis this morning from 9 to 11
         Coach: (calls logActivity kind=tennis start=09:00 end=11:00) Added tennis today, 09:00–11:00.
+        User: my knee hurts after tennis
+        Coach: (calls suggestExercises topic=knee) Sorry to hear that. Try these for a week: ...
         User: How did I sleep?
         Coach: (calls getToday) 6:40 of the 7:50 you needed, a bit under your usual. Aim for bed by 23:00 tonight.
 
         Times are 24-hour "HH:mm". Answer in two or three short sentences, in the user's language. You are not a doctor.
+        \(body.isEmpty ? "" : "Their body: " + body)
         \(memory.isEmpty ? "" : "What you know about \(who):\n" + memory)
         \(today.isEmpty ? "" : "Today so far:\n" + today)
         """

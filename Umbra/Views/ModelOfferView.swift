@@ -38,10 +38,31 @@ struct ModelGate: View {
                 VStack(alignment: .leading, spacing: 12) {
                     Point(symbol: "lock", text: "Runs on your phone. Nothing leaves it.")
                     Point(symbol: "wifi.slash", text: "Works offline after the download.")
-                    Point(symbol: "arrow.down.circle", text: "\(LocalModel.downloadSize), best on Wi-Fi.")
+                    Point(symbol: "arrow.down.circle", text: "One download, best on Wi-Fi.")
                 }
-                actionButton("DOWNLOAD · \(LocalModel.downloadSize)") { local.install() }
+                if LocalModel.canRunSmarter {
+                    actionButton("DOWNLOAD SMARTER · \(LocalModel.Variant.smarter.downloadSize)") {
+                        local.choose(.smarter)
+                        local.install()
+                    }
                     .accessibilityIdentifier("downloadModel")
+                    Button {
+                        local.choose(.standard)
+                        local.install()
+                    } label: {
+                        Text("Or the lighter one · \(LocalModel.Variant.standard.downloadSize)")
+                            .font(.umbraWide(13, .semibold))
+                            .foregroundStyle(Theme.mist)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("downloadStandardModel")
+                } else {
+                    actionButton("DOWNLOAD · \(LocalModel.Variant.standard.downloadSize)") {
+                        local.choose(.standard)
+                        local.install()
+                    }
+                    .accessibilityIdentifier("downloadModel")
+                }
             }
             Spacer()
             Spacer()

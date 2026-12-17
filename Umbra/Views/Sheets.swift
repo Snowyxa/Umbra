@@ -212,13 +212,41 @@ struct ProfileView: View {
                         }
                         .accessibilityIdentifier("memoryRow")
                         RowDivider()
+                        ProfileRow(title: "Look things up online") {
+                            Toggle("", isOn: $model.settings.webLookupEnabled)
+                                .labelsHidden()
+                                .tint(Theme.violet)
+                                .accessibilityIdentifier("webLookupToggle")
+                        }
+                        Text("The Coach can search Wikipedia. Only the search words are sent, never your data.")
+                            .font(.footnote)
+                            .foregroundStyle(Theme.mist)
+                            .padding(.bottom, 6)
                     }
 
                     ProfileSection(title: "COACH AI") {
+                        if LocalModel.canRunSmarter {
+                            ProfileRow(title: "Model") {
+                                Menu {
+                                    ForEach(LocalModel.Variant.allCases) { variant in
+                                        Button("\(variant.title) · \(variant.downloadSize)") { model.switchModel(to: variant) }
+                                    }
+                                } label: {
+                                    HStack(spacing: 4) {
+                                        Text(model.localModel.variant.title)
+                                        Image(systemName: "chevron.up.chevron.down").font(.system(size: 11))
+                                    }
+                                    .font(.umbraWide(15, .medium))
+                                    .foregroundStyle(Theme.violet)
+                                }
+                                .accessibilityIdentifier("modelPicker")
+                            }
+                            RowDivider()
+                        }
                         ProfileRow(title: "Umbra AI") {
                             ModelSettingControl()
                         }
-                        Text("\(LocalModel.displayName), a free open model that runs on your iPhone. \(model.localModel.isInstalled ? "Downloaded" : "Not downloaded") · \(LocalModel.downloadSize).")
+                        Text("\(model.localModel.variant.displayName), a free open model that runs on your iPhone. \(model.localModel.isInstalled ? "Downloaded" : "Not downloaded") · \(model.localModel.variant.downloadSize).")
                             .font(.footnote)
                             .foregroundStyle(Theme.mist)
                             .padding(.bottom, 6)
@@ -428,7 +456,7 @@ private struct ModelSettingControl: View {
             }
         }
         .confirmationDialog("Remove Umbra AI?", isPresented: $confirmRemove, titleVisibility: .visible) {
-            Button("Remove (frees \(LocalModel.downloadSize))", role: .destructive) { withAnimation(.snappy) { model.removeLocalModel() } }
+            Button("Remove (frees \(local.variant.downloadSize))", role: .destructive) { withAnimation(.snappy) { model.removeLocalModel() } }
             Button("Cancel", role: .cancel) {}
         } message: {
             Text("The Coach needs it to chat. You can download it again anytime.")

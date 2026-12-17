@@ -90,6 +90,13 @@ final class LocalCompanion {
             Tool<Empty, String>(name: "rememberFact", description: "Remember something lasting the user told you about themselves.",
                                 parameters: [.required("category", type: .string, description: "goals, training, schedule, body, sleep, coaching or life"),
                                              .required("fact", type: .string, description: "The fact in one short sentence, e.g. 'Plays tennis on weekends'")]) { _ in "" }.schema,
+            Tool<Empty, String>(name: "suggestExercises", description: "Exercises for an ache or a training goal, from Umbra's library.",
+                                parameters: [.required("topic", type: .string, description: "Body part or goal: \(ExerciseLibrary.topics)")]) { _ in "" }.schema,
+            Tool<Empty, String>(name: "updateBody", description: "Save the user's weight and/or height.",
+                                parameters: [.optional("weightKg", type: .double, description: "Weight in kg"),
+                                             .optional("heightCm", type: .double, description: "Height in cm")]) { _ in "" }.schema,
+            Tool<Empty, String>(name: "lookUp", description: "Look a fact up online (Wikipedia).",
+                                parameters: [.required("query", type: .string, description: "A few search words")]) { _ in "" }.schema,
             Tool<Empty, String>(name: "getToday", description: "Today's numbers: recovery, sleep, strain, HRV, resting heart rate, activities, alarm.",
                                 parameters: []) { _ in "" }.schema
         ]
@@ -104,6 +111,14 @@ final class LocalCompanion {
             case .int(let value)?: return value
             case .double(let value)?: return Int(value)
             case .string(let value)?: return Int(value)
+            default: return nil
+            }
+        }
+        func double(_ key: String) -> Double? {
+            switch args[key] {
+            case .double(let value)?: return value
+            case .int(let value)?: return Double(value)
+            case .string(let value)?: return Double(value.replacingOccurrences(of: ",", with: "."))
             default: return nil
             }
         }
@@ -122,6 +137,9 @@ final class LocalCompanion {
             return ActivitySummary.Kind(rawValue: text) ?? ActivitySummary.Kind.find(in: text)
         }
 
+        if call.function.name == "lookUp" {
+            return await actions.lookUp(string("query") ?? "")
+        }
         return await MainActor.run {
             switch call.function.name {
             case "setAlarm":
@@ -152,6 +170,10 @@ final class LocalCompanion {
                 return actions.remember(string("category") ?? "life", string("fact") ?? "")
             case "getToday":
                 return actions.today()
+            case "suggestExercises":
+                return actions.suggestExercises(string("topic") ?? "")
+            case "updateBody":
+                return actions.updateBody(double("weightKg"), double("heightCm"))
             default:
                 return "Unknown tool."
             }

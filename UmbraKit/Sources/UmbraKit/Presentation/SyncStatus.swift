@@ -70,6 +70,8 @@ public struct AppSettings: Codable, Equatable, Sendable {
     public var kitchenEnabled = true
     /// The Companion remembers things you tell it (goals, schedule, injuries). Off: nothing new is saved or used.
     public var memoryEnabled = true
+    /// The Coach may look things up on Wikipedia (only the search words are sent).
+    public var webLookupEnabled = true
 
     public init() {}
 
@@ -86,6 +88,7 @@ public struct AppSettings: Codable, Equatable, Sendable {
         broadcastHeartRate = try container.decodeIfPresent(Bool.self, forKey: .broadcastHeartRate) ?? defaults.broadcastHeartRate
         kitchenEnabled = try container.decodeIfPresent(Bool.self, forKey: .kitchenEnabled) ?? defaults.kitchenEnabled
         memoryEnabled = try container.decodeIfPresent(Bool.self, forKey: .memoryEnabled) ?? defaults.memoryEnabled
+        webLookupEnabled = try container.decodeIfPresent(Bool.self, forKey: .webLookupEnabled) ?? defaults.webLookupEnabled
     }
 
     /// A band name the user typed, cleaned up. Empty becomes the default.

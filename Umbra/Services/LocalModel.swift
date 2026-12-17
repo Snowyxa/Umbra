@@ -1,4 +1,5 @@
 import Foundation
+import os
 import Observation
 import HuggingFace
 import MLXHuggingFace
@@ -20,13 +21,41 @@ final class LocalModel {
         case failed(String)
     }
 
-    static let displayName = "Qwen 3.5 2B"
-    static let downloadSize = "1.75 GB"
-    private static let configuration = ModelConfiguration(
-        id: "mlx-community/Qwen3.5-2B-4bit",
-        extraEOSTokens: ["<|im_end|>"]
-    )
+    /// Two sizes of the same open model. Smarter needs an iPhone with 8 GB of memory.
+    enum Variant: String, CaseIterable, Identifiable {
+        case standard, smarter
+        var id: String { rawValue }
+        var repo: String { self == .standard ? "mlx-community/Qwen3.5-2B-4bit" : "mlx-community/Qwen3.5-4B-4bit" }
+        var displayName: String { self == .standard ? "Qwen 3.5 2B" : "Qwen 3.5 4B" }
+        var title: String { self == .standard ? "Standard" : "Smarter" }
+        var downloadSize: String { self == .standard ? "1.75 GB" : "3.0 GB" }
+        /// Free memory needed while it runs.
+        var neededBytes: UInt64 { self == .standard ? 2_300_000_000 : 3_700_000_000 }
+    }
+
+    private static let variantKey = "umbra.localModel.variant"
     private static let installedKey = "umbra.localModel.installed"
+
+    /// The model in use (or about to be downloaded).
+    private(set) var variant: Variant = Variant(rawValue: UserDefaults.standard.string(forKey: "umbra.localModel.variant") ?? "") ?? .standard
+
+    /// Smarter is offered on iPhones with about 8 GB of memory or more.
+    static var canRunSmarter: Bool { ProcessInfo.processInfo.physicalMemory >= 7_400_000_000 }
+
+    static var displayName: String { Variant(rawValue: UserDefaults.standard.string(forKey: variantKey) ?? "")?.displayName ?? Variant.standard.displayName }
+    static var downloadSize: String { Variant(rawValue: UserDefaults.standard.string(forKey: variantKey) ?? "")?.downloadSize ?? Variant.standard.downloadSize }
+
+    private var configuration: ModelConfiguration {
+        ModelConfiguration(id: variant.repo, extraEOSTokens: ["<|im_end|>"])
+    }
+
+    /// Picks which model to download next. Removes the other one first if it's on the phone.
+    func choose(_ newVariant: Variant) {
+        guard newVariant != variant else { return }
+        if isInstalled || state != .notInstalled { remove() }
+        variant = newVariant
+        UserDefaults.standard.set(newVariant.rawValue, forKey: Self.variantKey)
+    }
 
     private(set) var state: State = .notInstalled
     @ObservationIgnored private(set) var container: ModelContainer?
@@ -92,12 +121,20 @@ final class LocalModel {
     }
 
     private func load() async {
+        // Don't start something iOS would close the app for.
+        let free = UInt64(os_proc_available_memory())
+        if free > 0, free < variant.neededBytes {
+            state = .failed(variant == .smarter
+                ? "Not enough free memory for the Smarter model. Close other apps or switch to Standard in Profile."
+                : "Not enough free memory right now. Close other apps and try again.")
+            return
+        }
         do {
             let hub = HubClient(cache: HubCache(cacheDirectory: Self.folder))
             let loaded = try await loadModelContainer(
                 from: #hubDownloader(hub),
                 using: #huggingFaceTokenizerLoader(),
-                configuration: Self.configuration,
+                configuration: configuration,
                 progressHandler: { [weak self] value in
                     let fraction = value.fractionCompleted
                     Task { @MainActor in
