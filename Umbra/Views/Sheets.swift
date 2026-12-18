@@ -121,10 +121,24 @@ struct ProfileView: View {
             get: { Int(model.profile.heightCm.rounded()) },
             set: { model.profile.heightCm = Double($0) }
         )
-        let weight = Binding<Int>(
-            get: { Int(model.profile.weightKg.rounded()) },
-            set: { model.profile.weightKg = Double($0) }
+        let weight = Binding<Double>(
+            get: { (model.profile.weightKg * 10).rounded() / 10 },
+            set: { model.profile.weightKg = $0 }
         )
+        let part: (WritableKeyPath<BodyComposition, Double?>) -> Binding<Double?> = { key in
+            Binding(
+                get: { (model.profile.bodyComposition?[keyPath: key] ?? nil).map { ($0 * 10).rounded() / 10 } },
+                set: { value in
+                    var body = model.profile.bodyComposition ?? BodyComposition()
+                    body[keyPath: key] = value
+                    model.profile.bodyComposition = body.isEmpty ? nil : body
+                }
+            )
+        }
+        let tenths: (ClosedRange<Double>) -> [Double?] = { range in
+            [nil] + Array(stride(from: Int(range.lowerBound * 10), through: Int(range.upperBound * 10), by: 1)).map { Double($0) / 10 }
+        }
+        let percent: (Double?) -> String = { value in value.map { String(format: "%.1f %%", $0) } ?? "Not set" }
 
         VStack(spacing: 0) {
             ZStack {
@@ -166,7 +180,7 @@ struct ProfileView: View {
                     // The shadow floats behind the logo, so it seems to pass through the U.
                     .background {
                         GeometryReader { geometry in
-                            FloatingShadow(logoCenter: CGPoint(x: geometry.size.width / 2, y: 48 + 59), logoSize: 118)
+                            FloatingShadow(logoCenter: CGPoint(x: geometry.size.width / 2, y: 48 + 59), logoSize: 118, lines: model.shadowLines)
                         }
                     }
                     .accessibilityElement(children: .ignore)
@@ -194,13 +208,40 @@ struct ProfileView: View {
                     ProfileSection(title: "YOUR BODY") {
                         WheelRow(title: "Height", selection: height, options: Array(140...220)) { "\($0) cm" }
                         RowDivider()
-                        WheelRow(title: "Weight", selection: weight, options: Array(40...150)) { "\($0) kg" }
+                        WheelRow(title: "Weight", selection: weight,
+                                 options: Array(stride(from: 400, through: 1500, by: 1)).map { Double($0) / 10 }) { String(format: "%.1f kg", $0) }
+                        RowDivider()
+                        WheelRow(title: "Body fat", selection: part(\.fatPercent), options: tenths(BodyComposition.fatRange), label: percent)
+                        RowDivider()
+                        WheelRow(title: "Muscle", selection: part(\.musclePercent), options: tenths(BodyComposition.muscleRange), label: percent)
+                        RowDivider()
+                        WheelRow(title: "Bone", selection: part(\.bonePercent), options: tenths(BodyComposition.boneRange), label: percent)
+                        if let body = model.profile.bodyComposition, !body.isEmpty {
+                            CompositionBar(weightKg: model.profile.weightKg, composition: body)
+                                .padding(.vertical, 12)
+                        }
+                        RowDivider()
+                        ProfileRow(title: "Resting burn") {
+                            Text("\(Int(model.restingBurn.kcal)) kcal a day")
+                                .font(.umbraWide(15, .medium))
+                                .foregroundStyle(Theme.mist)
+                        }
+                        .accessibilityIdentifier("restingBurn")
                         RowDivider()
                         ProfileRow(title: "Max heart rate") {
                             Text("\(Int(model.profile.maxHeartRate(on: Date(), calendar: model.calendar))) bpm")
                                 .font(.umbraWide(15, .medium))
                                 .foregroundStyle(Theme.mist)
                         }
+                        Text(model.profile.bodyComposition?.fatPercent == nil
+                             ? "Add your body fat % from the gym scale for more precise calories: muscle burns more than fat, so two people with the same weight can burn very differently."
+                             : (model.profile.bodyComposition?.isValid == false
+                                ? "Those numbers add up to more than 100%. Check them: calories use your weight for now."
+                                : "Calories use your fat-free mass (Cunningham), so your muscle counts. Scales aren't perfect, but the same scale shows your trend well."))
+                            .font(.footnote)
+                            .foregroundStyle(Theme.mist)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .padding(.bottom, 6)
                     }
 
                     ProfileSection(title: "COACH") {
@@ -533,4 +574,48 @@ struct ShareSheet: UIViewControllerRepresentable {
     }
 
     func updateUIViewController(_ controller: UIActivityViewController, context: Context) {}
+}
+
+
+/// What the body is made of, as one bar: fat, muscle, bone and the rest (organs, water).
+private struct CompositionBar: View {
+    let weightKg: Double
+    let composition: BodyComposition
+
+    var body: some View {
+        let parts: [(String, Double?, Color)] = [
+            ("Muscle", composition.musclePercent, Theme.accent),
+            ("Fat", composition.fatPercent, Theme.paper.opacity(0.75)),
+            ("Bone", composition.bonePercent, Theme.mist)
+        ]
+        let known = parts.compactMap { part in part.1.map { (part.0, $0, part.2) } }
+        let rest = max(0, 100 - known.reduce(0) { $0 + $1.1 })
+        VStack(alignment: .leading, spacing: 8) {
+            GeometryReader { geometry in
+                HStack(spacing: 2) {
+                    ForEach(known, id: \.0) { part in
+                        Capsule().fill(part.2).frame(width: max(2, geometry.size.width * part.1 / 100 - 2))
+                    }
+                    Capsule().fill(Theme.hairline)
+                }
+            }
+            .frame(height: 8)
+            HStack(spacing: 14) {
+                ForEach(known, id: \.0) { part in
+                    legend(part.0, part.1, part.2)
+                }
+                legend("Other", rest, Theme.hairline)
+            }
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    private func legend(_ name: String, _ percent: Double, _ color: Color) -> some View {
+        HStack(spacing: 5) {
+            Circle().fill(color).frame(width: 7, height: 7)
+            Text("\(name) \(String(format: "%.1f", weightKg * percent / 100)) kg")
+                .font(.umbraWide(11, .semibold))
+                .foregroundStyle(Theme.mist)
+        }
+    }
 }

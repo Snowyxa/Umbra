@@ -117,7 +117,14 @@ final class LocalCompanion {
             Tool<Empty, String>(name: "lookUp", description: "Look a fact up online (Wikipedia).",
                                 parameters: [.required("query", type: .string, description: "A few search words")]) { _ in "" }.schema,
             Tool<Empty, String>(name: "getToday", description: "Today's numbers: recovery, sleep, strain, HRV, resting heart rate, activities, alarm.",
-                                parameters: []) { _ in "" }.schema
+                                parameters: []) { _ in "" }.schema,
+            Tool<Empty, String>(name: "getTraining", description: "Today's training adjusted to recovery, the usual week, what's done and the stretch streak.",
+                                parameters: []) { _ in "" }.schema,
+            Tool<Empty, String>(name: "planDay", description: "Set what the user does on a weekday in their usual week.",
+                                parameters: [.required("day", type: .string, description: "Weekday name, today or tomorrow"),
+                                             .required("sessions", type: .string, description: "Comma list: gym lower, gym upper, gym full, prehab, tennis 120, volleyball 90, stretch hips, rest")]) { _ in "" }.schema,
+            Tool<Empty, String>(name: "findTraining", description: "Athletic exercises and stretch routines from Umbra's library for a goal, sport or body part.",
+                                parameters: [.required("topic", type: .string, description: "e.g. jump higher, faster serve, speed, strength, tennis elbow, tight hips, shoulder")]) { _ in "" }.schema
         ]
     }
 
@@ -193,6 +200,12 @@ final class LocalCompanion {
                 return actions.suggestExercises(string("topic") ?? "")
             case "updateBody":
                 return actions.updateBody(double("weightKg"), double("heightCm"))
+            case "getTraining":
+                return actions.training()
+            case "planDay":
+                return actions.planDay(string("day") ?? "", string("sessions") ?? "")
+            case "findTraining":
+                return actions.findTraining(string("topic") ?? "")
             default:
                 return "Unknown tool."
             }

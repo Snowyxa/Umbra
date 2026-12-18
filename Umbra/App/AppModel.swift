@@ -18,6 +18,11 @@ final class AppModel {
     private var storedSettings: AppSettings
     private var storedTrackedDays: Set<DayKey>
     private var storedActivityLog: ActivityLog
+    private var storedWeekPlan: WeekPlan
+    private var storedTrainingLog: TrainingLog
+    private var storedWeighIns: [WeighIn]
+    /// Steps from the iPhone (calories on days the band wasn't connected).
+    @ObservationIgnored let steps = StepCounter()
 
     /// Bumped whenever recorded data or activities change, so screens read the numbers again.
     private(set) var dataVersion = 0
@@ -31,7 +36,38 @@ final class AppModel {
 
     var profile: UserProfile {
         get { storedProfile }
-        set { storedProfile = newValue; save(newValue, key: Keys.profile); invalidateAll() }
+        set {
+            let bodyChanged = newValue.weightKg != storedProfile.weightKg || newValue.bodyComposition != storedProfile.bodyComposition
+            storedProfile = newValue
+            save(newValue, key: Keys.profile)
+            if bodyChanged { recordWeighIn() }
+            invalidateAll()
+        }
+    }
+
+    /// Your usual training week (Training tab).
+    var weekPlan: WeekPlan {
+        get { storedWeekPlan }
+        set { storedWeekPlan = newValue; if !Self.isUITesting { save(newValue, key: Keys.weekPlan) } }
+    }
+
+    /// Finished sessions and stretch routines.
+    var trainingLog: TrainingLog {
+        get { storedTrainingLog }
+        set { storedTrainingLog = newValue; if !Self.isUITesting { save(newValue, key: Keys.trainingLog) } }
+    }
+
+    /// Weight and body composition over time, one entry per day (the last change that day).
+    private(set) var weighIns: [WeighIn] {
+        get { storedWeighIns }
+        set { storedWeighIns = newValue; if !Self.isUITesting { save(newValue, key: Keys.weighIns) } }
+    }
+
+    private func recordWeighIn() {
+        let entry = WeighIn(date: Date(), weightKg: storedProfile.weightKg, composition: storedProfile.bodyComposition ?? .init())
+        var list = weighIns.filter { !calendar.isDate($0.date, inSameDayAs: entry.date) }
+        list.append(entry)
+        weighIns = list.sorted { $0.date < $1.date }
     }
 
     var settings: AppSettings {
@@ -62,6 +98,9 @@ final class AppModel {
         static let trackedDays = "umbra.trackedDays"
         static let activityLog = "umbra.activityLog"
         static let memory = "umbra.memory"
+        static let weekPlan = "umbra.weekPlan"
+        static let trainingLog = "umbra.trainingLog"
+        static let weighIns = "umbra.weighIns"
     }
 
     init() {
@@ -83,12 +122,18 @@ final class AppModel {
         storedTrackedDays = Self.load(Set<DayKey>.self, key: Keys.trackedDays) ?? []
         storedActivityLog = Self.isUITesting ? ActivityLog() : (Self.load(ActivityLog.self, key: Keys.activityLog) ?? ActivityLog())
         storedMemory = Self.isUITesting ? UserMemory() : (Self.load(UserMemory.self, key: Keys.memory) ?? UserMemory())
+        storedWeekPlan = Self.isUITesting ? .starter : (Self.load(WeekPlan.self, key: Keys.weekPlan) ?? .starter)
+        storedTrainingLog = Self.isUITesting ? TrainingLog() : (Self.load(TrainingLog.self, key: Keys.trainingLog) ?? TrainingLog())
+        storedWeighIns = Self.isUITesting ? [] : (Self.load([WeighIn].self, key: Keys.weighIns) ?? [])
         if Self.isUITesting { readings.eraseAll() }
         recordedDays = readings.recordedDays()
 
         band.broadcastOnConnect = storedSettings.broadcastHeartRate
         band.onHeartRate = { [weak self] bpm, gaps in
             self?.record(bpm: bpm, gaps: gaps)
+        }
+        steps.onChange = { [weak self] day in
+            self?.invalidate([day])
         }
     }
 
@@ -111,6 +156,7 @@ final class AppModel {
         band.start()
         location.refresh()
         refreshToday()
+        steps.refresh(calendar: calendar)
     }
 
     // MARK: - Days
@@ -120,6 +166,7 @@ final class AppModel {
 
     func refreshToday() {
         navigator.updateToday(DayKey(Date(), calendar: calendar))
+        if !Self.isUITesting { steps.refresh(calendar: calendar) }
     }
 
     func goBack() { navigator.goBack(calendar: calendar) }
@@ -254,7 +301,8 @@ final class AppModel {
         let activities = activityLog.merged(with: detected).filter { $0.day(calendar: calendar) == day }
         return DayBuilder.build(.init(
             day: day, minutes: minutes, samples: dayReadings, activities: activities,
-            profile: profile, baselineSleepHours: settings.baselineSleepHours, history: history, now: now
+            profile: profile, baselineSleepHours: settings.baselineSleepHours, history: history, now: now,
+            steps: steps.steps[day]
         ), calendar: calendar)
     }
 
@@ -478,7 +526,7 @@ final class AppModel {
     }
 
     /// What the AI is doing right now ("Reading today's numbers…"), shown with the thinking animation.
-    private(set) var aiStatus: String?
+    var aiStatus: String?
     /// True once the answer has started to appear.
     private(set) var isStreaming = false
 
@@ -570,6 +618,7 @@ final class AppModel {
     }
 
     func clearChat() {
+        lastToldTab = nil
         chat.removeAll()
         pendingActivity = nil
         pendingQuestion = nil
@@ -638,7 +687,7 @@ final class AppModel {
         }
         if localModel.isReady {
             do {
-                rawReply = try await localAI.respond(to: trimmed, instructions: instructions, partial: show)
+                rawReply = try await localAI.respond(to: withScreen(trimmed), instructions: instructions, partial: show)
             } catch {
                 rawReply = "Something went wrong while I was thinking. I've written it to the error log (Profile → Troubleshooting). Try again?"
             }
@@ -736,7 +785,7 @@ final class AppModel {
     private var companionInstructions: String {
         CompanionAI.instructions(name: profile.name, now: Date(), calendar: calendar,
                                  memory: memoryInUse.summary, today: todayReport(),
-                                 body: bodyLine, canLookUp: settings.webLookupEnabled)
+                                 body: bodyLine, canLookUp: settings.webLookupEnabled, training: trainingReport())
     }
 
     /// "23 years, male, 180 cm, 75 kg (BMI 23.1)".
@@ -744,15 +793,36 @@ final class AppModel {
         let age = profile.age(on: Date(), calendar: calendar)
         let metres = profile.heightCm / 100
         let bmi = metres > 0 ? profile.weightKg / (metres * metres) : 0
-        return "\(age) years, \(profile.sex == .male ? "male" : "female"), \(Int(profile.heightCm)) cm, \(Int(profile.weightKg)) kg (BMI \(String(format: "%.1f", bmi)))"
+        var line = "\(age) years, \(profile.sex == .male ? "male" : "female"), \(Int(profile.heightCm)) cm, \(String(format: "%.1f", profile.weightKg)) kg (BMI \(String(format: "%.1f", bmi)))"
+        if let body = profile.bodyComposition, body.isValid, !body.isEmpty {
+            var parts: [String] = []
+            if let fat = body.fatPercent { parts.append(String(format: "fat %.1f%%", fat)) }
+            if let muscle = body.musclePercent { parts.append(String(format: "muscle %.1f%%", muscle)) }
+            if let bone = body.bonePercent { parts.append(String(format: "bone %.1f%%", bone)) }
+            line += ", scale says " + parts.joined(separator: ", ")
+        }
+        line += ". Resting burn about \(Int(restingBurn.kcal)) kcal a day. Goal: athletic and strong (tennis, volleyball, gym)."
+        return line
     }
 
-    /// Set by other screens to switch tabs (the Coach with a question, Home after adding an activity).
+    /// Set by other screens to switch tabs (Home after adding an activity).
     var requestedTab: RootView.Tab?
+    /// The Coach chat, opened from the floating bubble on any tab.
+    var coachOpen = false
+    /// The tab on screen, so the Coach knows what you're looking at.
+    var visibleTab: RootView.Tab = .home
+    @ObservationIgnored private var lastToldTab: RootView.Tab?
 
     func askFromElsewhere(_ question: String) {
-        requestedTab = .companion
+        coachOpen = true
         Task { await ask(question) }
+    }
+
+    /// The message as the model sees it: with what's on screen, the first time after you switch tabs.
+    private func withScreen(_ text: String) -> String {
+        guard visibleTab != lastToldTab else { return text }
+        lastToldTab = visibleTab
+        return "[The user opened you from the \(visibleTab.rawValue) screen. On it: \(screenSummary)]\n\(text)"
     }
 
     /// Opens Home on a day (from a chat card).
@@ -925,7 +995,10 @@ final class AppModel {
                 guard self.settings.webLookupEnabled else { return "Looking things up online is off in Profile. Answer from what you know." }
                 self.aiStatus = "Looking it up online…"
                 return await WebLookup.summary(for: query) ?? "Nothing found. Answer from what you know, and say you're not sure."
-            }
+            },
+            training: { [weak self] in self?.trainingTool() ?? "" },
+            planDay: { [weak self] day, sessions in self?.planDayTool(day: day, sessions: sessions) ?? "" },
+            findTraining: { [weak self] topic in self?.findTrainingTool(topic) ?? "" }
         )
     }
 
@@ -1031,7 +1104,7 @@ final class AppModel {
     }
 
     /// A small confirmation card in the chat after the AI changed something.
-    private func showCard(_ card: ChatMessage.Card) {
+    func showCard(_ card: ChatMessage.Card) {
         chat.append(ChatMessage(fromUser: false, text: "", card: card))
     }
 

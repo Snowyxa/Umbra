@@ -2,28 +2,29 @@ import SwiftUI
 
 /// The tabs and the floating bar at the bottom. Kitchen only shows when it's switched on.
 /// Each tab stays alive when you switch away, so it keeps its scroll position.
+/// The Coach isn't a tab: it floats as a small bubble above every tab (like WHOOP's coach).
 struct RootView: View {
     enum Tab: String, CaseIterable {
         case home = "Home"
         case health = "Health"
+        case training = "Training"
         case kitchen = "Kitchen"
-        case companion = "Coach"
 
         func icon(selected: Bool) -> String {
             switch self {
             case .home: return selected ? "house.fill" : "house"
             case .health: return selected ? "heart.fill" : "heart"
+            case .training: return "figure.strengthtraining.functional"
             case .kitchen: return "fork.knife"
-            case .companion: return "sparkles"
             }
         }
     }
 
     @Environment(AppModel.self) private var model
     @State private var tab: Tab = .home
-    @State private var keyboardUp = false
 
     var body: some View {
+        @Bindable var model = model
         ZStack {
             HomeView()
                 .opacity(tab == .home ? 1 : 0)
@@ -31,26 +32,32 @@ struct RootView: View {
             HealthView()
                 .opacity(tab == .health ? 1 : 0)
                 .allowsHitTesting(tab == .health)
+            TrainingView()
+                .opacity(tab == .training ? 1 : 0)
+                .allowsHitTesting(tab == .training)
             if model.settings.kitchenEnabled {
                 KitchenView()
                     .opacity(tab == .kitchen ? 1 : 0)
                     .allowsHitTesting(tab == .kitchen)
             }
-            if tab == .companion {
-                CompanionView()
-            }
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            // Out of the way while typing in the Companion.
-            if !(keyboardUp && tab == .companion) {
-                TabBar(tabs: Tab.allCases.filter { $0 != .kitchen || model.settings.kitchenEnabled }, selection: $tab)
-            }
+            TabBar(tabs: Tab.allCases.filter { $0 != .kitchen || model.settings.kitchenEnabled }, selection: $tab)
         }
-        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in
-            keyboardUp = true
+        .overlay(alignment: .bottomTrailing) {
+            CoachBubble { model.coachOpen = true }
+                .padding(.trailing, 18)
+                .padding(.bottom, 78)
         }
-        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in
-            keyboardUp = false
+        .sheet(isPresented: $model.coachOpen) {
+            CompanionView()
+                .presentationDetents([.large])
+                .presentationDragIndicator(.visible)
+                .presentationBackground(Theme.ink)
+                .presentationCornerRadius(28)
+        }
+        .onChange(of: tab, initial: true) { _, now in
+            model.visibleTab = now
         }
         .onChange(of: model.requestedTab) { _, requested in
             if let requested {

@@ -1,0 +1,186 @@
+import Foundation
+import UmbraKit
+
+/// The Training tab: your week, today's sessions adjusted to recovery, stretching and the gym.
+extension AppModel {
+    /// Today's training, adjusted to this morning's recovery.
+    var trainingToday: TrainingDay {
+        let now = Date()
+        let summary = summary(for: today)
+        let yesterday = self.summary(for: today.adding(days: -1, calendar: calendar))
+        return TrainingDay.make(weekday: WeekPlan.weekday(of: now, calendar: calendar), plan: weekPlan,
+                                recovery: summary?.isDemo == true ? nil : summary?.recovery,
+                                yesterdayStrain: yesterday?.isDemo == true ? nil : yesterday?.dayStrain)
+    }
+
+    var todayWeekday: Int { WeekPlan.weekday(of: Date(), calendar: calendar) }
+
+    var stretchStreak: Int { trainingLog.stretchStreak(today: today, calendar: calendar) }
+    var stretchConsistency: Int { trainingLog.stretchConsistency(today: today, calendar: calendar) }
+
+    /// What you finished today (sessions and stretch routines).
+    var doneToday: [TrainingLog.Entry] { trainingLog.entries(on: today, calendar: calendar) }
+
+    /// True when a planned session is done: finished here, or an activity of that kind is on today.
+    func isDone(_ session: PlannedSession) -> Bool {
+        if doneToday.contains(where: { $0.title == session.title }) { return true }
+        guard let kind = session.kind.activityKind, session.kind != .gym, session.kind != .mobility else { return false }
+        return summary(for: today)?.activities.contains { $0.kind == kind } ?? false
+    }
+
+    /// Resting burn per day and how it was worked out.
+    var restingBurn: (kcal: Double, method: Energy.RestingMethod) {
+        Energy.restingPerDay(weightKg: profile.weightKg, heightCm: profile.heightCm,
+                             age: profile.age(on: Date(), calendar: calendar), sex: profile.sex,
+                             composition: profile.bodyComposition)
+    }
+
+    // MARK: Finishing
+
+    /// A stretch routine played to the end: logged, and added to your day as stretching.
+    func finishRoutine(_ routine: StretchRoutine, startedAt start: Date) {
+        let end = Date()
+        let minutes = max(1, Int(end.timeIntervalSince(start) / 60))
+        var log = trainingLog
+        log.entries.append(.init(date: end, kind: .mobility, title: routine.title, minutes: minutes, isStretch: true))
+        trainingLog = log
+        if end.timeIntervalSince(start) >= 120 {
+            _ = addActivity(kind: .stretching, start: start, end: end)
+        }
+        AppLog.info("Finished stretch routine \(routine.id) (\(minutes) min)", "training")
+    }
+
+    /// A gym workout finished: logged, and added to your day as weightlifting.
+    func finishWorkout(_ workout: Workout, startedAt start: Date) {
+        let end = Date()
+        let minutes = max(1, Int(end.timeIntervalSince(start) / 60))
+        var log = trainingLog
+        log.entries.append(.init(date: end, kind: .gym, title: workout.title, minutes: minutes, isStretch: false))
+        trainingLog = log
+        if end.timeIntervalSince(start) >= 300 {
+            _ = addActivity(kind: .weightlifting, start: start, end: end)
+        }
+        AppLog.info("Finished workout \(workout.id) (\(minutes) min)", "training")
+    }
+
+    /// Tennis or volleyball done: added to today, ending now.
+    func markSportDone(_ session: PlannedSession) {
+        guard let kind = session.kind.activityKind else { return }
+        let end = Date()
+        let start = end.addingTimeInterval(-Double(max(15, session.minutes)) * 60)
+        _ = addActivity(kind: kind, start: start, end: end)
+        var log = trainingLog
+        log.entries.append(.init(date: end, kind: session.kind, title: session.title, minutes: session.minutes, isStretch: false))
+        trainingLog = log
+    }
+
+    // MARK: Changing the plan
+
+    func setSessions(_ sessions: [PlannedSession], on weekday: Int) {
+        var plan = weekPlan
+        plan.days[weekday] = sessions
+        weekPlan = plan
+    }
+
+    func addSession(_ session: PlannedSession, on weekday: Int) {
+        var sessions = weekPlan.sessions(on: weekday).filter { $0.kind != .rest }
+        if session.kind == .rest { sessions = [] }
+        sessions.append(session)
+        setSessions(sessions, on: weekday)
+    }
+
+    func removeSession(_ id: String, on weekday: Int) {
+        setSessions(weekPlan.sessions(on: weekday).filter { $0.id != id }, on: weekday)
+    }
+
+    // MARK: For the Coach
+
+    /// The week, today and stretching, as text for the AI.
+    func trainingReport() -> String {
+        let day = trainingToday
+        var lines = ["Training today (\(WeekPlan.name(day.weekday))): \(day.sessions.map(\.title).joined(separator: " + ").nilIfEmpty ?? "nothing planned"). \(day.headline). \(day.advice)"]
+        if let warmUp = day.warmUp { lines.append("Suggested warm-up: \(warmUp.title) (\(warmUp.lengthText))") }
+        if let coolDown = day.coolDown { lines.append("Suggested stretch after: \(coolDown.title) (\(coolDown.lengthText))") }
+        let done = doneToday.map(\.title)
+        lines.append("Done today: \(done.isEmpty ? "nothing yet" : done.joined(separator: ", "))")
+        lines.append("Stretch streak: \(stretchStreak) days, stretched \(stretchConsistency)% of the last 2 weeks")
+        lines.append("Usual week:\n" + weekPlan.text)
+        return lines.joined(separator: "\n")
+    }
+
+    /// What's on the visible tab, in one or two lines.
+    var screenSummary: String {
+        switch visibleTab {
+        case .home, .health:
+            let state = dashboard
+            return state.rings.map { "\($0.title.capitalized) \($0.value)" }.joined(separator: ", ")
+                + "; " + state.stats.map { "\($0.title) \($0.value)" }.joined(separator: ", ")
+        case .training:
+            let day = trainingToday
+            return "today's training: \(day.sessions.map(\.title).joined(separator: " + ").nilIfEmpty ?? "rest"). \(day.headline)."
+        case .kitchen:
+            return "their recipe box."
+        }
+    }
+
+    /// Short lines the shadow says on the Profile page.
+    var shadowLines: [String] {
+        var lines: [String] = []
+        let first = profile.name.split(separator: " ").first.map(String.init)
+        lines.append(first.map { "Hey \($0)!" } ?? "Hey there!")
+        if let recovery = summary(for: today)?.recovery {
+            lines.append(recovery >= 67 ? "Recovery \(Int(recovery))%. Go hard today." : recovery < 34 ? "Recovery \(Int(recovery))%. Easy day." : "Recovery \(Int(recovery))%. Steady day.")
+        }
+        if stretchStreak > 0 { lines.append("\(stretchStreak)-day stretch streak!") } else { lines.append("Stretched today?") }
+        let day = trainingToday
+        if let first = day.sessions.first, first.kind != .rest { lines.append("\(first.title) today.") } else { lines.append("Rest day. Recover well.") }
+        lines.append(contentsOf: ["Drink some water.", "Sleep is training too.", "Strong, not just big.", "Tap me in the chat."])
+        return lines
+    }
+
+    // MARK: Tools
+
+    func trainingTool() -> String {
+        aiStatus = "Reading your training…"
+        return trainingReport()
+    }
+
+    func planDayTool(day: String, sessions text: String) -> String {
+        guard let weekday = WeekPlan.weekday(from: day, today: todayWeekday) else {
+            return "NOT DONE. Which day? Use a weekday name."
+        }
+        let sessions = WeekPlan.sessions(from: text)
+        guard !sessions.isEmpty else {
+            return "NOT DONE. Sessions must be words like: gym lower, gym upper, gym full, prehab, tennis 120, volleyball 90, stretch hips, rest."
+        }
+        aiStatus = "Changing your week…"
+        setSessions(sessions.contains { $0.kind == .rest } ? [PlannedSession(kind: .rest)] : sessions, on: weekday)
+        let titles = weekPlan.sessions(on: weekday).map(\.title).joined(separator: " + ")
+        showCard(.init(symbol: "calendar", title: "\(WeekPlan.name(weekday)) planned", detail: titles))
+        return "\(WeekPlan.name(weekday)) is now: \(titles)."
+    }
+
+    func findTrainingTool(_ topic: String) -> String {
+        aiStatus = "Finding exercises…"
+        let movements = TrainingLibrary.find(topic)
+        let routines = StretchLibrary.find(topic)
+        guard !movements.isEmpty || !routines.isEmpty else {
+            return "Nothing in the library for that. Ask what they want to improve (jumping, serve, speed, strength) or which body part."
+        }
+        var lines: [String] = []
+        if !movements.isEmpty {
+            lines.append("Exercises:")
+            lines += movements.prefix(5).map { "- \($0.name), \($0.dose). \($0.why)" }
+        }
+        if let routine = routines.first {
+            lines.append("Stretch routine: \(routine.title) (\(routine.lengthText)) in the Training tab.")
+        }
+        showCard(.init(symbol: "figure.strengthtraining.functional", title: "For \(topic)",
+                       detail: (movements.prefix(3).map(\.name) + routines.prefix(1).map(\.title)).joined(separator: " · ")))
+        return lines.joined(separator: "\n")
+    }
+}
+
+extension String {
+    var nilIfEmpty: String? { isEmpty ? nil : self }
+}

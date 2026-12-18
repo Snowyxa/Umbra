@@ -11,10 +11,14 @@ struct CoachAvatar: View {
     @Environment(AppModel.self) private var model
     let mood: Mood
     var size: CGFloat = 44
+    /// Off: a still picture (the floating bubble while the Coach is idle, to save battery).
+    var animated = true
 
     var body: some View {
         // Pixel art doesn't need 120 fps: 20 fps when idle, 30 when busy. Saves battery.
-        TimelineView(.animation(minimumInterval: mood == .idle ? 1.0 / 20 : 1.0 / 30)) { timeline in
+        // Paused in UI tests, so the test runner sees a still screen.
+        TimelineView(.animation(minimumInterval: mood == .idle ? 1.0 / 20 : 1.0 / 30,
+                                paused: !animated || AppModel.isUITesting)) { timeline in
             let t = timeline.date.timeIntervalSinceReferenceDate
             ZStack {
                 Circle()
@@ -237,27 +241,47 @@ struct AvatarSettingRow: View {
 
 
 /// Umbra's shadow flying around the logo on the Profile page: smooth curves, loops, spins and
-/// now and then a dive straight through the U. The path itself lives in `ShadowFlight` (tested).
+/// now and then a dive straight through the U. Every so often it stops, floats on the spot and
+/// says something in a little speech bubble. The path itself lives in `ShadowFlight` (tested).
 /// It always stays inside this view, so it never slides under the header.
 struct FloatingShadow: View {
     /// Where the U's hollow middle is, in this view's space.
     let logoCenter: CGPoint
     let logoSize: CGFloat
+    /// What it says while it hovers, in turn.
+    var lines: [String] = []
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var flight: ShadowFlight?
     @State private var started = Date()
 
     var body: some View {
         GeometryReader { geometry in
-            // 60 frames a second only while the Profile page is open.
-            TimelineView(.animation(minimumInterval: 1.0 / 60, paused: reduceMotion)) { context in
+            // 60 frames a second only while the Profile page is open. Still in UI tests.
+            TimelineView(.animation(minimumInterval: 1.0 / 60, paused: reduceMotion || AppModel.isUITesting)) { context in
                 let pose = currentFlight(for: geometry.size).pose(at: context.date.timeIntervalSince(started))
-                CoachAvatar(mood: .idle, size: 34)
-                    .rotationEffect(.degrees(pose.angle))
-                    .position(x: pose.position.x, y: pose.position.y)
+                let line = pose.hoverNumber.flatMap { lines.isEmpty ? nil : lines[$0 % lines.count] }
+                ZStack {
+                    CoachAvatar(mood: line == nil ? .idle : .talking, size: 34, animated: !AppModel.isUITesting)
+                        .rotationEffect(.degrees(pose.angle))
+                        .position(x: pose.position.x, y: pose.position.y)
+                    if let line {
+                        SpeechBubble(text: line, pointsDown: pose.position.y > 70)
+                            .fixedSize()
+                            .position(bubblePosition(for: pose.position, in: geometry.size, above: pose.position.y > 70))
+                            .transition(.opacity.combined(with: .scale(scale: 0.85)))
+                    }
+                }
+                .animation(.easeOut(duration: 0.2), value: line)
             }
         }
         .allowsHitTesting(false)
+    }
+
+    /// Above the shadow (or below it near the top), kept inside the area.
+    private func bubblePosition(for point: ShadowFlight.Point, in size: CGSize, above: Bool) -> CGPoint {
+        let x = min(max(point.x, 90), max(90, size.width - 90))
+        let y = above ? point.y - 42 : point.y + 42
+        return CGPoint(x: x, y: y)
     }
 
     /// Makes a new flight when the area changes size (the first layout, or rotation).
@@ -271,5 +295,44 @@ struct FloatingShadow: View {
             started = Date()
         }
         return made
+    }
+}
+
+
+/// A small rounded bubble with a little tail, for the shadow's lines.
+private struct SpeechBubble: View {
+    let text: String
+    /// Tail pointing down (bubble above the shadow) or up (bubble below it).
+    let pointsDown: Bool
+
+    var body: some View {
+        VStack(spacing: -1) {
+            if !pointsDown { tail.rotationEffect(.degrees(180)) }
+            Text(text)
+                .font(.umbraWide(13, .semibold))
+                .foregroundStyle(Theme.paper)
+                .padding(.horizontal, 12)
+                .padding(.vertical, 8)
+                .background(Theme.cardRaised, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(Theme.hairline, lineWidth: 0.5))
+            if pointsDown { tail }
+        }
+    }
+
+    private var tail: some View {
+        Triangle()
+            .fill(Theme.cardRaised)
+            .frame(width: 12, height: 7)
+    }
+}
+
+private struct Triangle: Shape {
+    func path(in rect: CGRect) -> Path {
+        var path = Path()
+        path.move(to: CGPoint(x: rect.minX, y: rect.minY))
+        path.addLine(to: CGPoint(x: rect.maxX, y: rect.minY))
+        path.addLine(to: CGPoint(x: rect.midX, y: rect.maxY))
+        path.closeSubpath()
+        return path
     }
 }

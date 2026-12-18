@@ -57,7 +57,7 @@ final class UmbraUITests: XCTestCase {
         XCTAssertEqual(element("bandButton").label, "Band not connected", "No band in the simulator: red dot")
         XCTAssertTrue(element("tab-home").exists)
         XCTAssertTrue(element("tab-health").exists)
-        XCTAssertTrue(element("tab-coach").exists)
+        XCTAssertTrue(element("coachBubble").exists)
         XCTAssertTrue(element("dayTitleButton").label.hasPrefix("TODAY"))
         screenshot("01-home-top")
 
@@ -106,6 +106,19 @@ final class UmbraUITests: XCTestCase {
         screenshot("06b-profile-wheel")
         app.buttons["Done"].tap()
         XCTAssertTrue(element("row-Height").label.contains("183"))
+
+        // Body fat from the gym scale makes the resting burn use fat-free mass.
+        let fat = element("row-Body fat")
+        for _ in 0..<4 where !fat.isHittable { app.swipeUp() }
+        let before = element("restingBurn").label
+        fat.tap()
+        let fatWheel = app.pickerWheels.firstMatch
+        XCTAssertTrue(fatWheel.waitForExistence(timeout: 5))
+        fatWheel.adjust(toPickerWheelValue: "12.0 %")
+        app.buttons["Done"].tap()
+        XCTAssertTrue(fat.label.contains("12.0"))
+        XCTAssertNotEqual(element("restingBurn").label, before, "Resting burn changes with body fat")
+        screenshot("06c-profile-body")
 
         // The back arrow returns to the dashboard.
         element("closeProfile").tap()
@@ -200,6 +213,60 @@ final class UmbraUITests: XCTestCase {
         XCTAssertEqual(alarm.label, labelBefore)
     }
 
+    func testTrainingTab() {
+        XCTAssertTrue(element("tab-training").waitForExistence(timeout: 10))
+        element("tab-training").tap()
+        XCTAssertTrue(element("trainingHeadline").waitForExistence(timeout: 5))
+        sleep(1)
+        screenshot("16-training-top")
+        app.swipeUp()
+        screenshot("16b-training-week")
+
+        // A day of the week opens its editor with an Add menu.
+        let tuesday = element("weekday-2")
+        for _ in 0..<3 where !tuesday.isHittable { app.swipeUp() }
+        tuesday.tap()
+        XCTAssertTrue(element("addSession").waitForExistence(timeout: 5))
+        screenshot("16c-training-day-editor")
+        app.swipeDown(velocity: .fast)
+
+        // The exercise library.
+        let library = element("exerciseLibrary")
+        for _ in 0..<3 where !library.isHittable { app.swipeUp() }
+        library.tap()
+        XCTAssertTrue(element("movement-box-jump").waitForExistence(timeout: 5))
+        element("movement-box-jump").tap()
+        screenshot("16d-exercises")
+        element("back").tap()
+
+        // A stretch routine plays step by step.
+        for _ in 0..<4 { app.swipeDown() }
+        let routine = element("routine-hips")
+        for _ in 0..<3 where !routine.isHittable { app.swipeUp() }
+        routine.tap()
+        XCTAssertTrue(element("startRoutine").waitForExistence(timeout: 5))
+        screenshot("16e-routine")
+        element("startRoutine").tap()
+        XCTAssertTrue(element("playerPhase").waitForExistence(timeout: 5))
+        XCTAssertEqual(element("playerPhase").label, "GET READY")
+        element("nextStretch").tap()
+        screenshot("16f-stretch-player")
+        element("closePlayer").tap()
+        XCTAssertTrue(element("startRoutine").waitForExistence(timeout: 5))
+    }
+
+    func testCoachBubbleOpensOnEveryTab() {
+        XCTAssertTrue(element("tab-training").waitForExistence(timeout: 10))
+        element("tab-training").tap()
+        XCTAssertTrue(element("coachBubble").waitForExistence(timeout: 5))
+        element("coachBubble").tap()
+        XCTAssertTrue(element("closeCoach").waitForExistence(timeout: 5))
+        screenshot("17-coach-sheet")
+        element("closeCoach").tap()
+        XCTAssertTrue(waitForGone(element("closeCoach")))
+        XCTAssertTrue(element("trainingHeadline").exists, "Back on the same tab")
+    }
+
     func testHealthTab() {
         XCTAssertTrue(element("tab-health").waitForExistence(timeout: 10))
         element("tab-health").tap()
@@ -221,8 +288,8 @@ final class UmbraUITests: XCTestCase {
     }
 
     func testCompanionSetsTheAlarm() {
-        XCTAssertTrue(element("tab-coach").waitForExistence(timeout: 10))
-        element("tab-coach").tap()
+        XCTAssertTrue(element("coachBubble").waitForExistence(timeout: 10))
+        element("coachBubble").tap()
         XCTAssertTrue(element("companionInput").waitForExistence(timeout: 5))
         XCTAssertTrue(element("bubble-companion").exists, "Starts with a greeting")
 
@@ -240,6 +307,8 @@ final class UmbraUITests: XCTestCase {
         screenshot("10-companion")
 
         // The alarm really changed: the Home card shows it.
+        element("closeCoach").tap()
+        XCTAssertTrue(waitForGone(element("closeCoach")))
         element("tab-home").tap()
         let alarm = element("alarmButton")
         XCTAssertTrue(alarm.waitForExistence(timeout: 5))
@@ -276,8 +345,8 @@ final class UmbraUITests: XCTestCase {
     }
 
     func testCompanionLogsAnActivity() {
-        XCTAssertTrue(element("tab-coach").waitForExistence(timeout: 10))
-        element("tab-coach").tap()
+        XCTAssertTrue(element("coachBubble").waitForExistence(timeout: 10))
+        element("coachBubble").tap()
         XCTAssertTrue(element("companionMic").waitForExistence(timeout: 5), "Microphone button when the field is empty")
         XCTAssertTrue(element("companionStatus").exists)
         element("chip-I slept from 23:30 to 7:15").tap()
@@ -421,8 +490,8 @@ final class UmbraUITests: XCTestCase {
         app.terminate()
         app.launchArguments = ["-UITests", "-ShowModelPrompt"]
         app.launch()
-        XCTAssertTrue(element("tab-coach").waitForExistence(timeout: 30))
-        element("tab-coach").tap()
+        XCTAssertTrue(element("coachBubble").waitForExistence(timeout: 30))
+        element("coachBubble").tap()
         XCTAssertTrue(element("downloadModel").waitForExistence(timeout: 10), "The Coach asks to download the model first")
         XCTAssertFalse(element("companionInput").exists, "No chat until the model is there")
         sleep(1)
@@ -476,8 +545,8 @@ final class UmbraUITests: XCTestCase {
     }
 
     func testCompanionRemembersAndMemoryPageShowsIt() {
-        XCTAssertTrue(element("tab-coach").waitForExistence(timeout: 10))
-        element("tab-coach").tap()
+        XCTAssertTrue(element("coachBubble").waitForExistence(timeout: 10))
+        element("coachBubble").tap()
         let input = element("companionInput")
         XCTAssertTrue(input.waitForExistence(timeout: 5))
         input.tap()
@@ -485,6 +554,8 @@ final class UmbraUITests: XCTestCase {
         element("companionSend").tap()
         XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label BEGINSWITH 'Got it'")).firstMatch.waitForExistence(timeout: 5))
 
+        element("closeCoach").tap()
+        XCTAssertTrue(waitForGone(element("closeCoach")))
         element("tab-home").tap()
         element("profileButton").tap()
         let row = element("memoryRow")

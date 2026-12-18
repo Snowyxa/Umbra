@@ -186,6 +186,8 @@ public enum CompanionReply {
         "Set my alarm to 7:30",
         "How did I sleep?",
         "What's my recovery?",
+        "What should I train today?",
+        "How can I jump higher?",
         "When should I go to bed?"
     ]
 

@@ -28,6 +28,12 @@ final class CompanionAI {
         var updateBody: @MainActor @Sendable (Double?, Double?) -> String = { _, _ in "" }
         /// Looks something up online.
         var lookUp: @MainActor @Sendable (String) async -> String = { _ in "" }
+        /// Today's training, the week and stretching.
+        var training: @MainActor @Sendable () -> String = { "" }
+        /// Plans a weekday: (day, sessions in words).
+        var planDay: @MainActor @Sendable (String, String) -> String = { _, _ in "" }
+        /// Athletic exercises and stretch routines for a goal, sport or body part.
+        var findTraining: @MainActor @Sendable (String) -> String = { _ in "" }
     }
 
     private let actions: Actions
@@ -131,7 +137,7 @@ final class CompanionAI {
 
     /// The model's standing instructions, with today's context.
     static func instructions(name: String, now: Date, calendar: Calendar, memory: String = "", today: String = "",
-                             body: String = "", canLookUp: Bool = false) -> String {
+                             body: String = "", canLookUp: Bool = false, training: String = "") -> String {
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "en_US_POSIX")
         formatter.timeZone = calendar.timeZone
@@ -152,7 +158,11 @@ final class CompanionAI {
         6. Something hurts, or they want a workout or stretches: call suggestExercises with the body part or goal, \
         then share the plan in short lines. Ask where it hurts if they didn't say. Never diagnose.
         7. They tell you their weight or height: call updateBody.
-        8. Coach feedback: compare with their usual, one reason, one thing to do. Use their body, goals and recovery.\(canLookUp ? "\n9. A fact you're not sure about: call lookUp, then answer from it in your own words." : "")
+        8. Coach feedback: compare with their usual, one reason, one thing to do. Use their body, goals and recovery.
+        9. Training questions (what to do today, their week, better exercises, jumping higher, a faster serve, stretching): \
+        call getTraining or findTraining, then answer from it. Pick exercises from the library, never invent them.
+        10. They want to change their week ("volleyball on Tuesday", "gym upper on Thursday"): call planDay.
+        11. A message may start with [the screen they opened you from]. Use it to know what "this" or "here" means.\(canLookUp ? "\n12. A fact you're not sure about: call lookUp, then answer from it in your own words." : "")
 
         Examples:
         User: i trained legs today
@@ -163,6 +173,10 @@ final class CompanionAI {
         Coach: (calls logActivity kind=tennis start=09:00 end=11:00) Added tennis today, 09:00–11:00.
         User: my knee hurts after tennis
         Coach: (calls suggestExercises topic=knee) Sorry to hear that. Try these for a week: ...
+        User: how can I jump higher for volleyball?
+        Coach: (calls findTraining topic=jump higher) Three things: box jumps for take-off, Spanish squats for your knees, slow calf raises for your Achilles. Want me to put them on a gym day?
+        User: put volleyball on tuesday
+        Coach: (calls planDay day=tuesday sessions=volleyball 90) Done, Tuesday is volleyball now. I'll add a volleyball warm-up that day.
         User: How did I sleep?
         Coach: (calls getToday) 6:40 of the 7:50 you needed, a bit under your usual. Aim for bed by 23:00 tonight.
 
@@ -170,6 +184,7 @@ final class CompanionAI {
         \(body.isEmpty ? "" : "Their body: " + body)
         \(memory.isEmpty ? "" : "What you know about \(who):\n" + memory)
         \(today.isEmpty ? "" : "Today so far:\n" + today)
+        \(training.isEmpty ? "" : training)
         """
     }
 }

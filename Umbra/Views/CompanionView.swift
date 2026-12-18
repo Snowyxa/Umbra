@@ -1,11 +1,11 @@
 import SwiftUI
 import UmbraKit
 
-/// The Companion tab: a chat where you ask Umbra to change things in plain words.
-/// Today it understands a set of requests (alarm, sleep goal, your numbers).
-/// A real AI model can later take over the understanding part.
+/// The Coach chat, opened from the floating bubble on any tab. Ask Umbra to change things in
+/// plain words; it knows which tab you came from.
 struct CompanionView: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.dismiss) private var dismiss
     @State private var draft = ""
     @State private var speech = SpeechRecognizer()
     @FocusState private var typing: Bool
@@ -36,6 +36,17 @@ struct CompanionView: View {
                 .accessibilityIdentifier("companionStatus")
             }
             .frame(maxWidth: .infinity)
+            .overlay(alignment: .topLeading) {
+                Button { dismiss() } label: {
+                    Image(systemName: "chevron.down")
+                        .font(.system(size: 18, weight: .medium))
+                        .foregroundStyle(Theme.accent)
+                        .frame(width: 44, height: 44)
+                }
+                .accessibilityLabel("Close")
+                .accessibilityIdentifier("closeCoach")
+                .padding(.leading, 12)
+            }
             .overlay(alignment: .topTrailing) {
                 Button { withAnimation(.snappy) { model.clearChat() } } label: {
                     Image(systemName: "square.and.pencil")
@@ -47,7 +58,7 @@ struct CompanionView: View {
                 .accessibilityIdentifier("newChat")
                 .padding(.trailing, 12)
             }
-            .padding(.top, 10)
+            .padding(.top, 18)
             .padding(.bottom, 12)
 
             if model.coachNeedsModel {
