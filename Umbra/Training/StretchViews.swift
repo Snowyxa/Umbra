@@ -358,7 +358,7 @@ struct StretchLibraryView: View {
                         let stretches = StretchLibrary.all.filter { $0.areas.first == area }
                         if !stretches.isEmpty {
                             VStack(alignment: .leading, spacing: 0) {
-                                SectionTitle(area.title.uppercased())
+                                TrainingTitle(area.title.uppercased())
                                 ForEach(stretches) { stretch in
                                     StretchRow(stretch: stretch)
                                     RowDivider()

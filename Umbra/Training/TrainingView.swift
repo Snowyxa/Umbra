@@ -138,7 +138,7 @@ struct TrainingView: View {
 
     private var stretching: some View {
         VStack(alignment: .leading, spacing: 18) {
-            SectionTitle("STRETCHING")
+            TrainingTitle("STRETCHING")
             HStack(spacing: 0) {
                 BigNumber(value: "\(model.stretchStreak)", label: "DAY STREAK", symbol: "flame.fill")
                 Rectangle().fill(Theme.hairline).frame(width: 1, height: 44)
@@ -178,7 +178,7 @@ struct TrainingView: View {
 
     private var week: some View {
         VStack(alignment: .leading, spacing: 4) {
-            SectionTitle("YOUR WEEK")
+            TrainingTitle("YOUR WEEK")
             ForEach(1...7, id: \.self) { weekday in
                 let sessions = model.weekPlan.sessions(on: weekday)
                 Button { editingDay = weekday } label: {
@@ -218,7 +218,7 @@ struct TrainingView: View {
 
     private var library: some View {
         VStack(alignment: .leading, spacing: 4) {
-            SectionTitle("LIBRARY")
+            TrainingTitle("LIBRARY")
             NavigationLink(value: Route.exercises) {
                 TrainingRow(symbol: "dumbbell", title: "Athletic exercises", detail: "\(TrainingLibrary.movements.count) moves for power, strength and injury-proofing", done: false)
             }
@@ -244,7 +244,7 @@ struct TrainingView: View {
 
 // MARK: - Pieces
 
-struct SectionTitle: View {
+struct TrainingTitle: View {
     let text: String
     init(_ text: String) { self.text = text }
 

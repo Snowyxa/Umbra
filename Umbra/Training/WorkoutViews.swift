@@ -188,7 +188,7 @@ struct MovementLibraryView: View {
                         .fixedSize(horizontal: false, vertical: true)
                     ForEach(Movement.Category.allCases, id: \.self) { category in
                         VStack(alignment: .leading, spacing: 0) {
-                            SectionTitle(category.rawValue.uppercased())
+                            TrainingTitle(category.rawValue.uppercased())
                             ForEach(TrainingLibrary.movements.filter { $0.category == category }) { movement in
                                 MovementRow(movement: movement, showsSets: false)
                                 RowDivider()
