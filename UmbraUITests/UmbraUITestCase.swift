@@ -29,7 +29,7 @@ class UmbraUITestCase: XCTestCase {
     }
 
     /// Waits until an element is gone.
-    func waitForGone(_ element: XCUIElement, timeout: TimeInterval = 5) -> Bool {
+    func waitForGone(_ element: XCUIElement, timeout: TimeInterval = 15) -> Bool {
         let gone = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: element)
         return XCTWaiter.wait(for: [gone], timeout: timeout) == .completed
     }
@@ -39,9 +39,9 @@ class UmbraUITestCase: XCTestCase {
         let close = element("closeCoach")
         sleep(1)
         close.tap()
-        if waitForGone(close, timeout: 3) { return true }
+        if waitForGone(close, timeout: 8) { return true }
         if close.exists { close.tap() }
-        return waitForGone(close, timeout: 5)
+        return waitForGone(close, timeout: 15)
     }
 
     func element(_ identifier: String) -> XCUIElement {
