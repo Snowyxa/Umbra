@@ -1,8 +1,7 @@
 import XCTest
 
 /// Opens the real app in the simulator, taps through it and saves screenshots.
-/// Tests are split into several classes so CI can run them side by side on simulator clones
-/// (Xcode runs tests in parallel per class, never inside one class).
+/// Tests are grouped by area. (Parallel simulator clones were tried: GitHub's Intel Macs can't boot two reliably.)
 class UmbraUITestCase: XCTestCase {
     var app: XCUIApplication!
 
