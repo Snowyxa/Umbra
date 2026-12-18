@@ -53,8 +53,8 @@ public struct DashboardState: Equatable, Sendable {
         ]
 
         let stats = [
-            Stat(title: "HRV", value: summary.hrv.map { "\(Int($0.rounded()))" } ?? Format.missing, unit: "ms"),
-            Stat(title: "Resting HR", value: summary.restingHeartRate.map { "\(Int($0.rounded()))" } ?? Format.missing, unit: "bpm"),
+            Stat(title: "HRV", value: summary.shownHRV.map { "\(Int($0.rounded()))" } ?? Format.missing, unit: "ms"),
+            Stat(title: "Resting HR", value: summary.shownRestingHeartRate.map { "\(Int($0.rounded()))" } ?? Format.missing, unit: "bpm"),
             Stat(title: "Breathing", value: Format.oneDecimal(summary.respiratoryRate), unit: "rpm"),
             Stat(title: "Steps", value: Format.integer(summary.steps.map { Double($0) }, locale: locale), unit: ""),
             Stat(title: "Calories", value: Format.integer(summary.calories, locale: locale), unit: "kcal"),

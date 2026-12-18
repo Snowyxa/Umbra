@@ -296,10 +296,53 @@ final class DayBuilderTests: XCTestCase {
         XCTAssertGreaterThan(recovery, 66, "Higher HRV and lower resting HR than usual → green")
     }
 
-    func testNothingRecordedMeansNoDay() {
+    func testNothingRecordedOnAnEarlierDayMeansNoDay() {
         let input = DayBuilder.Inputs(day: FakeDay.wakeDay, minutes: [], samples: [], activities: [], profile: profile,
-                                      baselineSleepHours: 8, history: [], now: FakeDay.at(16, 22))
+                                      baselineSleepHours: 8, history: [], now: FakeDay.at(18, 10))
         XCTAssertNil(DayBuilder.build(input, calendar: calendar))
+    }
+
+    func testTodayAlwaysHasCaloriesEvenWithoutTheBand() throws {
+        let input = DayBuilder.Inputs(day: FakeDay.wakeDay, minutes: [], samples: [], activities: [], profile: profile,
+                                      baselineSleepHours: 8, history: [], now: FakeDay.at(16, 12))
+        let day = try XCTUnwrap(DayBuilder.build(input, calendar: calendar))
+        // Half a day of resting burn for a 75 kg, 180 cm, 23-year-old man (ten Haaf ≈ 1986 kcal/day).
+        XCTAssertEqual(try XCTUnwrap(day.calories), 993, accuracy: 3)
+        XCTAssertNil(day.dayStrain, "No strain without heart rate")
+    }
+
+    func testStepsAndLoggedTennisAddCaloriesWithoutTheBand() throws {
+        let tennis = ActivitySummary(id: "t", kind: .tennis, start: FakeDay.at(16, 9), end: FakeDay.at(16, 11), strain: 0,
+                                     averageHeartRate: 0, maxHeartRate: 0, calories: 0, wasAutoDetected: false)
+        let quiet = DayBuilder.Inputs(day: FakeDay.wakeDay, minutes: [], samples: [], activities: [], profile: profile,
+                                      baselineSleepHours: 8, history: [], now: FakeDay.at(16, 12))
+        var busy = quiet
+        busy.activities = [tennis]
+        busy.steps = 8000
+        let base = try XCTUnwrap(DayBuilder.build(quiet, calendar: calendar)?.calories)
+        let day = try XCTUnwrap(DayBuilder.build(busy, calendar: calendar))
+        XCTAssertEqual(day.steps, 8000)
+        // 2 h of tennis at 7.3 MET ≈ 1095 kcal, minus resting burn already counted, plus steps.
+        XCTAssertGreaterThan(try XCTUnwrap(day.calories) - base, 1000)
+    }
+
+    func testRestingHeartRateAndHRVFromAwakeMinutesWithoutSleep() throws {
+        // Two calm awake hours with beat gaps, no night.
+        var samples: [HeartReading] = []
+        var time = FakeDay.at(16, 9)
+        var step = 0
+        while time < FakeDay.at(16, 11) {
+            samples.append(HeartReading(time: time, bpm: 62, rrMs: [step % 2 == 0 ? 950 : 990]))
+            time = time.addingTimeInterval(1)
+            step += 1
+        }
+        let input = DayBuilder.Inputs(day: FakeDay.wakeDay, minutes: MinuteHeartRate.from(samples), samples: samples, activities: [],
+                                      profile: profile, baselineSleepHours: 8, history: [], now: FakeDay.at(16, 12))
+        let day = try XCTUnwrap(DayBuilder.build(input, calendar: calendar))
+        XCTAssertNil(day.restingHeartRate, "Nights only, for recovery")
+        XCTAssertEqual(try XCTUnwrap(day.shownRestingHeartRate), 62, accuracy: 1)
+        XCTAssertEqual(try XCTUnwrap(day.shownHRV), 40, accuracy: 1)
+        XCTAssertNotNil(day.vo2Max)
     }
 }
 

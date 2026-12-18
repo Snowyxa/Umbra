@@ -1,0 +1,109 @@
+import Foundation
+
+/// Breathing rate from heartbeat gaps.
+///
+/// Big picture: breathing in speeds the heart up a little, breathing out slows it down
+/// (respiratory sinus arrhythmia). So the gaps between beats wave up and down at your breathing
+/// rate. We find the strongest wave between 6 and 30 breaths a minute.
+public enum Breathing {
+    /// Breaths per minute, or nil when there are too few clean gaps.
+    /// Works on stretches of about two minutes and returns the median, so a cough or a
+    /// turn-over in bed doesn't decide the number.
+    public static func rate(intervalsMs: [Double], windowSeconds: Double = 120, maxWindows: Int = 24) -> Double? {
+        let clean = HeartRateVariability.clean(intervalsMs)
+        guard clean.count >= 60 else { return nil }
+
+        // Split into windows of about two minutes of beats.
+        var windows: [[Double]] = []
+        var current: [Double] = []
+        var elapsed = 0.0
+        for gap in clean {
+            current.append(gap)
+            elapsed += gap / 1000
+            if elapsed >= windowSeconds {
+                windows.append(current)
+                current = []
+                elapsed = 0
+            }
+        }
+        guard !windows.isEmpty else { return nil }
+        // Spread the work over the night instead of reading every window.
+        let step = max(1, windows.count / maxWindows)
+        let picked = stride(from: 0, to: windows.count, by: step).map { windows[$0] }
+        let rates = picked.compactMap(windowRate)
+        return Statistics.percentile(rates, 0.5).map { ($0 * 10).rounded() / 10 }
+    }
+
+    /// The breathing rate in one window: resample the gaps 4 times a second, remove the trend,
+    /// then look for the strongest frequency between 0.1 and 0.5 Hz.
+    static func windowRate(_ gaps: [Double]) -> Double? {
+        // Beat times in seconds and the gap that ended at each beat.
+        var times: [Double] = []
+        var total = 0.0
+        for gap in gaps {
+            total += gap / 1000
+            times.append(total)
+        }
+        guard let first = times.first, let last = times.last, last - first >= 60 else { return nil }
+        let rate = 4.0
+        var resampled: [Double] = []
+        var index = 0
+        var time = first
+        while time <= last {
+            while index < times.count - 2, times[index + 1] < time { index += 1 }
+            let t0 = times[index], t1 = times[index + 1]
+            let fraction = t1 > t0 ? (time - t0) / (t1 - t0) : 0
+            resampled.append(gaps[index] + (gaps[index + 1] - gaps[index]) * min(max(fraction, 0), 1))
+            time += 1 / rate
+        }
+        // Remove a straight-line trend.
+        let count = Double(resampled.count)
+        let meanX = (count - 1) / 2
+        let meanY = resampled.reduce(0, +) / count
+        var top = 0.0, bottom = 0.0
+        for (x, y) in resampled.enumerated() {
+            top += (Double(x) - meanX) * (y - meanY)
+            bottom += (Double(x) - meanX) * (Double(x) - meanX)
+        }
+        let slope = bottom > 0 ? top / bottom : 0
+        let detrended = resampled.enumerated().map { $0.element - meanY - slope * (Double($0.offset) - meanX) }
+
+        // Power at each candidate frequency (a small Fourier transform).
+        var best = (frequency: 0.0, power: 0.0)
+        var powers: [Double] = []
+        var frequency = 0.1
+        while frequency <= 0.5 + 1e-9 {
+            var re = 0.0, im = 0.0
+            let w = 2 * Double.pi * frequency / rate
+            for (n, value) in detrended.enumerated() {
+                re += value * cos(w * Double(n))
+                im -= value * sin(w * Double(n))
+            }
+            let power = re * re + im * im
+            powers.append(power)
+            if power > best.power { best = (frequency, power) }
+            frequency += 0.005
+        }
+        // The peak must clearly stand out (random noise rarely beats 5× the average), or there's no clear breathing wave.
+        guard let average = Statistics.mean(powers), best.power > 6 * average else { return nil }
+        return best.frequency * 60
+    }
+}
+
+extension HeartRateVariability {
+    /// HRV while awake: RMSSD in the calmest five minutes with enough clean beat gaps
+    /// (lowest heart rate). Used when there's no recorded sleep to measure HRV in.
+    public static func calmest(_ samples: [HeartReading], minimumGaps: Int = 150) -> Double? {
+        var windows: [Int: (bpm: [Double], gaps: [Double])] = [:]
+        for sample in samples where !sample.rrMs.isEmpty {
+            let key = Int(sample.time.timeIntervalSinceReferenceDate / 300)
+            windows[key, default: ([], [])].bpm.append(Double(sample.bpm))
+            windows[key, default: ([], [])].gaps.append(contentsOf: sample.rrMs.map(Double.init))
+        }
+        let calm = windows.values
+            .map { (bpm: Statistics.mean($0.bpm) ?? 999, gaps: clean($0.gaps)) }
+            .filter { $0.gaps.count >= minimumGaps }
+            .min { $0.bpm < $1.bpm }
+        return calm.flatMap { rmssd($0.gaps) }
+    }
+}

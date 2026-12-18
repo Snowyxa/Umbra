@@ -166,6 +166,7 @@ enum ActivityLook {
         case .hiking: return "figure.hiking"
         case .football: return "figure.soccer"
         case .basketball: return "figure.basketball"
+        case .volleyball: return "figure.volleyball"
         case .yoga: return "figure.yoga"
         case .stretching: return "figure.flexibility"
         case .activity: return "figure.mixed.cardio"

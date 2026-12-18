@@ -18,6 +18,8 @@ public final class ShadowFlight {
         public var position: Point
         /// Lean (into the direction it flies) plus any spin, in degrees.
         public var angle: Double
+        /// While it hovers in place: which hover this is (0, 1, 2…), to pick what it says.
+        public var hoverNumber: Int? = nil
     }
 
     /// One piece of the flight, from one waypoint to the next.
@@ -25,6 +27,9 @@ public final class ShadowFlight {
         var start: Double
         var duration: Double
         var spins: Double  // full turns during this piece (0 = none)
+        var hoverNumber: Int?
+        /// Starts from standing still (right after a hover), so it speeds up gently.
+        var easeIn = false
     }
 
     public let width: Double
@@ -41,9 +46,10 @@ public final class ShadowFlight {
     /// For each waypoint: how the shadow gets there (hover time, spins).
     private var arrivals: [(hover: Double?, spins: Double)] = []
     private var segments: [Segment] = []
+    private var hovers = 0
 
     public init(width: Double, height: Double, margin: Double = 22,
-                logoCenter: Point, logoSize: Double, speed: Double = 150, seed: UInt64 = .random(in: 0...UInt64.max)) {
+                logoCenter: Point, logoSize: Double, speed: Double = 105, seed: UInt64 = .random(in: 0...UInt64.max)) {
         self.width = max(width, margin * 2 + 1)
         self.height = max(height, margin * 2 + 1)
         self.margin = margin
@@ -68,17 +74,21 @@ public final class ShadowFlight {
             if segments[mid].start <= time { low = mid } else { high = mid - 1 }
         }
         let segment = segments[low]
-        let t = (time - segment.start) / segment.duration
+        let linear = (time - segment.start) / segment.duration
+        // After a hover: 2t² − t³ starts at zero speed and ends at normal speed.
+        let t = segment.easeIn ? 2 * linear * linear - linear * linear * linear : linear
         // Segment i runs from waypoint i+1 to i+2 (waypoint 0 is the extra point behind the start).
         let p0 = waypoints[low], p1 = waypoints[low + 1], p2 = waypoints[low + 2], p3 = waypoints[low + 3]
-        let position = clamp(Self.catmullRom(p0, p1, p2, p3, t))
+        // Hovering: stay on the spot (the bob below makes it float).
+        let position = segment.hoverNumber != nil ? p1 : clamp(Self.catmullRom(p0, p1, p2, p3, t))
         let velocity = Self.catmullRomVelocity(p0, p1, p2, p3, t)
         // Lean into the curve: more sideways speed, more tilt (max 18°).
-        let lean = max(-18, min(18, velocity.x / segment.duration / 14))
+        let lean = segment.hoverNumber != nil ? 0 : max(-18, min(18, velocity.x / segment.duration / 14))
         let spin = segment.spins * 360 * Self.smoothstep(t)
-        // A gentle bob so it never looks frozen, even when hovering.
-        let bob = sin(time * 2.6) * 2.5
-        return Pose(position: clamp(Point(x: position.x, y: position.y + bob)), angle: lean + spin)
+        // A gentle bob so it never looks frozen: floating on the spot while it hovers.
+        let bob = sin(time * 2.6) * (segment.hoverNumber != nil ? 4 : 2.5)
+        return Pose(position: clamp(Point(x: position.x, y: position.y + bob)), angle: lean + spin,
+                    hoverNumber: segment.hoverNumber)
     }
 
     // MARK: Building the flight
@@ -108,9 +118,9 @@ public final class ShadowFlight {
         } else if roll < 0.52 {
             // A spin on the way to the next spot.
             add(randomPoint(), spins: random.double(in: 0...1) < 0.5 ? 1 : -1)
-        } else if roll < 0.62 {
-            // Hover for a moment.
-            add(current, hover: random.double(in: 0.5...1.4))
+        } else if roll < 0.74 {
+            // Stop, float on the spot and say something.
+            add(current, hover: random.double(in: 2.8...4.0))
         } else {
             add(randomPoint())
         }
@@ -132,7 +142,13 @@ public final class ShadowFlight {
         // A spin needs a moment to look good, so spinning pieces are never shorter than 0.9 s.
         let duration = arrival.hover ?? max(arrival.spins == 0 ? 0.3 : 0.9, distance / speed)
         let start = segments.last.map { $0.start + $0.duration } ?? 0
-        segments.append(Segment(start: start, duration: duration, spins: arrival.spins))
+        var hoverNumber: Int?
+        if arrival.hover != nil {
+            hoverNumber = hovers
+            hovers += 1
+        }
+        let afterHover = segments.last?.hoverNumber != nil
+        segments.append(Segment(start: start, duration: duration, spins: arrival.spins, hoverNumber: hoverNumber, easeIn: afterHover))
     }
 
     // MARK: Maths

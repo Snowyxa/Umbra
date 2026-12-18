@@ -81,8 +81,8 @@ public struct HealthState: Equatable, Sendable {
         let specs: [(String, String, String, (DaySummary) -> Double?, Int, Bool)] = [
             ("RESP", "Respiratory rate", "rpm", { $0.respiratoryRate }, 1, false),
             ("SPO₂", "Blood oxygen", "%", { $0.bloodOxygen }, 1, false),
-            ("RHR", "Resting heart rate", "bpm", { $0.restingHeartRate }, 0, false),
-            ("HRV", "Heart rate variability", "ms", { $0.hrv }, 0, false),
+            ("RHR", "Resting heart rate", "bpm", { $0.shownRestingHeartRate }, 0, false),
+            ("HRV", "Heart rate variability", "ms", { $0.shownHRV }, 0, false),
             ("TEMP", "Skin temperature", "°C", { $0.skinTemperature }, 1, true)
         ]
 

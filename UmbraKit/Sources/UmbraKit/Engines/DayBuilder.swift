@@ -4,7 +4,11 @@ import Foundation
 ///
 /// Sleep counts for the morning you wake up. Recovery needs a few earlier days to compare with,
 /// so it stays empty ("calibrating") until then. Numbers the band can't give on its own
-/// (blood oxygen, skin temperature, breathing rate) stay empty.
+/// (blood oxygen, skin temperature) stay empty.
+///
+/// Today always has calories (resting burn so far, plus activities and steps), even when the
+/// band wasn't connected. With no sleep recorded, resting heart rate and HRV come from your
+/// calmest awake minutes instead (kept apart, so recovery only compares nights with nights).
 public enum DayBuilder {
     public struct Inputs: Sendable {
         public var day: DayKey
@@ -19,9 +23,12 @@ public enum DayBuilder {
         /// Earlier real days, newest first or any order.
         public var history: [DaySummary]
         public var now: Date
+        /// Steps from the iPhone, when known.
+        public var steps: Int?
 
         public init(day: DayKey, minutes: [MinuteHeartRate], samples: [HeartReading], activities: [ActivitySummary],
-                    profile: UserProfile, baselineSleepHours: Double, history: [DaySummary], now: Date) {
+                    profile: UserProfile, baselineSleepHours: Double, history: [DaySummary], now: Date, steps: Int? = nil) {
+            self.steps = steps
             self.day = day
             self.minutes = minutes
             self.samples = samples
@@ -45,7 +52,8 @@ public enum DayBuilder {
         guard let dayEnd = calendar.date(byAdding: .day, value: 1, to: dayStart) else { return nil }
         let activities = input.activities.filter { $0.day(calendar: calendar) == input.day }.sorted { $0.start < $1.start }
         let dayMinutes = input.minutes.filter { $0.time >= dayStart && $0.time < dayEnd }
-        guard !dayMinutes.isEmpty || !activities.isEmpty else { return nil }
+        let isToday = input.now >= dayStart && input.now < dayEnd
+        guard !dayMinutes.isEmpty || !activities.isEmpty || (input.steps ?? 0) > 0 || isToday else { return nil }
 
         let age = input.profile.age(on: input.now, calendar: calendar)
         let maxHR = input.profile.maxHeartRate(on: input.now, calendar: calendar)
@@ -58,6 +66,7 @@ public enum DayBuilder {
 
         var restingHR: Double?
         var hrv: Double?
+        var breathing: Double?
         var sleepDetail: SleepDetail?
         if let sleep = mainSleep {
             sleepDetail = SleepAnalysis.analyze(minutes: input.minutes, start: sleep.start, end: sleep.end)
@@ -70,15 +79,35 @@ public enum DayBuilder {
             if clean.count >= 60, let value = HeartRateVariability.rmssd(clean) {
                 hrv = value.rounded()
             }
+            breathing = Breathing.rate(intervalsMs: gaps).flatMap { (6...30).contains($0) ? $0 : nil }
         }
+
+        // No night recorded: estimates from the calmest awake minutes.
+        let daySamples = input.samples.filter { $0.time >= dayStart && $0.time < dayEnd }
+        let awakeResting: Double? = restingHR == nil && dayMinutes.count >= 60
+            ? Statistics.percentile(dayMinutes.map(\.bpm), 0.05).map { $0.rounded() } : nil
+        let awakeHRV: Double? = hrv == nil ? HeartRateVariability.calmest(daySamples).map { $0.rounded() } : nil
         let fallbackResting = restingHR
             ?? input.history.compactMap(\.restingHeartRate).first
             ?? Statistics.percentile(dayMinutes.map(\.bpm), 0.1)
             ?? 60
 
-        // Strain and calories from every recorded minute of the day.
+        let vo2Max = (restingHR ?? awakeResting).flatMap { VO2Max.uth(maxHeartRate: maxHR, restingHeartRate: $0) }.map { $0.rounded() }
+
+        // Calories: resting burn for the day so far, plus heart rate, activities and steps.
+        let elapsed = min(1440, max(0, min(input.now, dayEnd).timeIntervalSince(dayStart) / 60))
+        let activityParts = activities.filter { !$0.kind.isRest }.map { activity in
+            (kind: activity.kind, minutes: Double(activity.durationMinutes),
+             minutesWithHeartRate: Double(dayMinutes.filter { $0.time >= activity.start && $0.time < activity.end }.count))
+        }
+        let calories: Double? = elapsed > 0
+            ? Energy.dayTotal(.init(elapsedMinutes: elapsed, minuteHeartRates: dayMinutes.map(\.bpm),
+                                    activities: activityParts, steps: input.steps),
+                              profile: input.profile, age: age, vo2Max: vo2Max ?? input.history.compactMap(\.vo2Max).first)
+            : nil
+
+        // Strain from every recorded minute of the day.
         var dayStrain: Double?
-        var calories: Double?
         if dayMinutes.count >= minimumMinutes {
             // Only effort counts: minutes below 30% of your heart-rate reserve (sitting, walking around the house)
             // would otherwise add up to a big number on a quiet day.
@@ -86,13 +115,6 @@ public enum DayBuilder {
             let load = Strain.load(heartRates: dayMinutes.map(\.bpm).filter { $0 >= effortFloor }, sampleMinutes: 1,
                                    restingHeartRate: fallbackResting, maxHeartRate: maxHR, sex: input.profile.sex)
             dayStrain = (Strain.score(load: load) * 10).rounded() / 10
-            let recorded = Calories.total(minuteHeartRates: dayMinutes.map(\.bpm), weightKg: input.profile.weightKg,
-                                          heightCm: input.profile.heightCm, age: age, sex: input.profile.sex)
-            let elapsed = min(1440, max(0, min(input.now, dayEnd).timeIntervalSince(dayStart) / 60))
-            let missing = max(0, elapsed - Double(dayMinutes.count))
-            let restingPerMinute = Calories.restingPerDay(weightKg: input.profile.weightKg, heightCm: input.profile.heightCm,
-                                                         age: age, sex: input.profile.sex) / 1440
-            calories = (recorded + missing * restingPerMinute).rounded()
         }
 
         // Sleep need: your baseline plus a little for yesterday's strain.
@@ -112,13 +134,17 @@ public enum DayBuilder {
             sleepNeedHours: need,
             hrv: hrv,
             restingHeartRate: restingHR,
+            respiratoryRate: breathing,
+            steps: input.steps,
             calories: calories,
-            vo2Max: restingHR.flatMap { VO2Max.uth(maxHeartRate: maxHR, restingHeartRate: $0) }.map { $0.rounded() },
+            vo2Max: vo2Max,
             stress: stress(dayMinutes, activities: activities, calendar: calendar),
             activities: activities,
             sleep: sleepDetail,
             zoneMinutes: dayMinutes.count >= minimumMinutes ? HeartZones.minutes(heartRates: dayMinutes.map(\.bpm), maxHeartRate: maxHR) : nil,
-            isDemo: false
+            isDemo: false,
+            awakeRestingHeartRate: awakeResting,
+            awakeHRV: awakeHRV
         )
     }
 

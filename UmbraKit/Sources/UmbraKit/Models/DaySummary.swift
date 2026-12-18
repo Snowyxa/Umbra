@@ -30,6 +30,10 @@ public struct DaySummary: Equatable, Sendable, Codable {
     public var zoneMinutes: [Int]?
     /// True when this day was made up by the demo generator, not measured.
     public var isDemo: Bool
+    /// With no night recorded: resting heart rate and HRV from the calmest awake minutes.
+    /// Shown instead, but never used for recovery (that compares nights with nights).
+    public var awakeRestingHeartRate: Double?
+    public var awakeHRV: Double?
 
     public init(
         day: DayKey,
@@ -50,8 +54,12 @@ public struct DaySummary: Equatable, Sendable, Codable {
         activities: [ActivitySummary] = [],
         sleep: SleepDetail? = nil,
         zoneMinutes: [Int]? = nil,
-        isDemo: Bool = false
+        isDemo: Bool = false,
+        awakeRestingHeartRate: Double? = nil,
+        awakeHRV: Double? = nil
     ) {
+        self.awakeRestingHeartRate = awakeRestingHeartRate
+        self.awakeHRV = awakeHRV
         self.day = day
         self.recovery = recovery
         self.dayStrain = dayStrain
@@ -75,6 +83,11 @@ public struct DaySummary: Equatable, Sendable, Codable {
 
     public var recoveryZone: RecoveryZone? { recovery.map(RecoveryZone.init(score:)) }
 
+    /// Resting heart rate to show: from sleep, or else from the calmest awake minutes.
+    public var shownRestingHeartRate: Double? { restingHeartRate ?? awakeRestingHeartRate }
+    /// HRV to show: from sleep, or else from the calmest awake minutes.
+    public var shownHRV: Double? { hrv ?? awakeHRV }
+
     public var averageStress: Double? {
         Statistics.mean(stress.map(\.value))
     }
@@ -95,7 +108,7 @@ public struct StressPoint: Equatable, Sendable, Codable, Identifiable {
 public struct ActivitySummary: Equatable, Sendable, Codable, Identifiable {
     public enum Kind: String, Sendable, Codable, CaseIterable {
         case sleep, nap
-        case tennis, padel, weightlifting, running, walking, cycling, swimming, hiking, football, basketball, yoga, stretching
+        case tennis, padel, volleyball, weightlifting, running, walking, cycling, swimming, hiking, football, basketball, yoga, stretching
         case activity
 
         public var title: String {
@@ -104,6 +117,7 @@ public struct ActivitySummary: Equatable, Sendable, Codable, Identifiable {
             case .nap: return "Nap"
             case .tennis: return "Tennis"
             case .padel: return "Padel"
+            case .volleyball: return "Volleyball"
             case .weightlifting: return "Weightlifting"
             case .running: return "Running"
             case .walking: return "Walking"
@@ -132,6 +146,7 @@ public struct ActivitySummary: Equatable, Sendable, Codable, Identifiable {
                 (.sleep, ["slept", "sleep", "sleeping", "bed", "geslapen"]),
                 (.padel, ["padel"]),
                 (.tennis, ["tennis"]),
+                (.volleyball, ["volleyball", "volley", "volleybal"]),
                 (.weightlifting, ["weightlifting", "weights", "gym", "lifting", "lifted", "fitness", "strength", "legs", "leg", "chest", "arms", "shoulders", "squat", "squats", "deadlift", "deadlifts", "bench", "push", "pull"]),
                 (.running, ["running", "run", "ran", "jog", "jogging", "gelopen"]),
                 (.walking, ["walking", "walk", "walked", "wandeling"]),
@@ -197,6 +212,8 @@ public struct UserProfile: Equatable, Sendable, Codable {
     public var weightKg: Double
     /// Highest heart rate seen. `nil` until measured; then the Tanaka estimate is used.
     public var measuredMaxHeartRate: Double?
+    /// Fat, muscle and bone % from the latest weigh-in, when known.
+    public var bodyComposition: BodyComposition?
 
     public init(name: String = "", birthYear: Int = 2003, sex: Sex = .male, heightCm: Double = 180, weightKg: Double = 75, measuredMaxHeartRate: Double? = nil) {
         self.name = name

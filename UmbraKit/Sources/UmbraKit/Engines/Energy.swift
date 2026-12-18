@@ -1,0 +1,179 @@
+import Foundation
+
+/// What a gym scale (bioimpedance) says your body is made of, as % of body weight.
+/// Every part is optional: fill in what your scale shows.
+public struct BodyComposition: Equatable, Sendable, Codable {
+    public var fatPercent: Double?
+    public var musclePercent: Double?
+    public var bonePercent: Double?
+
+    public init(fatPercent: Double? = nil, musclePercent: Double? = nil, bonePercent: Double? = nil) {
+        self.fatPercent = fatPercent
+        self.musclePercent = musclePercent
+        self.bonePercent = bonePercent
+    }
+
+    public static let fatRange = 3.0...60.0
+    public static let muscleRange = 15.0...65.0
+    public static let boneRange = 1.0...8.0
+
+    public var isEmpty: Bool { fatPercent == nil && musclePercent == nil && bonePercent == nil }
+
+    /// Each part is in a believable range and together they're at most 100%.
+    public var isValid: Bool {
+        if let fat = fatPercent, !Self.fatRange.contains(fat) { return false }
+        if let muscle = musclePercent, !Self.muscleRange.contains(muscle) { return false }
+        if let bone = bonePercent, !Self.boneRange.contains(bone) { return false }
+        return (fatPercent ?? 0) + (musclePercent ?? 0) + (bonePercent ?? 0) <= 100
+    }
+
+    public func fatKg(weightKg: Double) -> Double? { fatPercent.map { weightKg * $0 / 100 } }
+    /// Fat-free mass: everything that isn't fat (muscle, bone, organs, water).
+    public func leanKg(weightKg: Double) -> Double? { fatPercent.map { weightKg * (1 - $0 / 100) } }
+    public func muscleKg(weightKg: Double) -> Double? { musclePercent.map { weightKg * $0 / 100 } }
+    public func boneKg(weightKg: Double) -> Double? { bonePercent.map { weightKg * $0 / 100 } }
+}
+
+/// One visit to the scale.
+public struct WeighIn: Equatable, Sendable, Codable, Identifiable {
+    public var date: Date
+    public var weightKg: Double
+    public var composition: BodyComposition
+    public var id: Date { date }
+
+    public init(date: Date, weightKg: Double, composition: BodyComposition = .init()) {
+        self.date = date
+        self.weightKg = weightKg
+        self.composition = composition
+    }
+}
+
+/// Calories, the precise way.
+///
+/// Big picture: a day's burn = resting burn (the body just staying alive) + extra from moving.
+/// - Resting: with your fat % known, Cunningham (built on fat-free mass: more muscle, more burn).
+///   Without it, ten Haaf's weight-based equation. Both did best for athletes in a 2023
+///   meta-analysis of resting-burn equations.
+/// - Moving with heart rate: Keytel. With a VO₂ max estimate it uses Keytel's fitter version,
+///   because fitter people burn less at the same heart rate.
+/// - Moving without heart rate (band not connected): the activity's MET value, or steps.
+public enum Energy {
+    public enum RestingMethod: String, Sendable {
+        case cunningham = "Cunningham (fat-free mass)"
+        case tenHaaf = "ten Haaf (weight, height, age)"
+    }
+
+    /// Resting burn per day in kcal, and which equation was used.
+    public static func restingPerDay(weightKg: Double, heightCm: Double, age: Int, sex: Sex,
+                                     composition: BodyComposition?) -> (kcal: Double, method: RestingMethod) {
+        if let composition, composition.isValid, let lean = composition.leanKg(weightKg: weightKg) {
+            return (500 + 22 * lean, .cunningham)
+        }
+        let kilojoules = 49.940 * weightKg + 2459.053 * heightCm / 100 - 34.014 * Double(age)
+            + (sex == .male ? 799.257 : 0) + 122.502
+        return (kilojoules / 4.184, .tenHaaf)
+    }
+
+    public static func restingPerDay(_ profile: UserProfile, age: Int) -> Double {
+        restingPerDay(weightKg: profile.weightKg, heightCm: profile.heightCm, age: age, sex: profile.sex,
+                      composition: profile.bodyComposition).kcal
+    }
+
+    /// Burn per minute from heart rate (Keytel 2005), in kcal. Uses VO₂ max when known.
+    public static func activePerMinute(heartRate: Double, weightKg: Double, age: Int, sex: Sex, vo2Max: Double?) -> Double {
+        guard let vo2Max else {
+            return Calories.activePerMinute(heartRate: heartRate, weightKg: weightKg, age: age, sex: sex)
+        }
+        let kilojoules: Double
+        switch sex {
+        case .male:
+            kilojoules = -95.7735 + 0.634 * heartRate + 0.404 * vo2Max + 0.394 * weightKg + 0.271 * Double(age)
+        case .female:
+            kilojoules = -59.3954 + 0.45 * heartRate + 0.380 * vo2Max + 0.103 * weightKg + 0.274 * Double(age)
+        }
+        return max(0, kilojoules / 4.184)
+    }
+
+    /// How hard an activity is, in METs (1 MET = sitting still), from the Compendium of Physical Activities.
+    public static func met(for kind: ActivitySummary.Kind) -> Double {
+        switch kind {
+        case .sleep, .nap: return 0.95
+        case .tennis: return 7.3
+        case .padel: return 6.0
+        case .volleyball: return 6.0
+        case .weightlifting: return 5.0
+        case .running: return 9.0
+        case .walking: return 3.5
+        case .cycling: return 7.0
+        case .swimming: return 7.0
+        case .hiking: return 6.0
+        case .football: return 7.0
+        case .basketball: return 6.5
+        case .yoga: return 2.5
+        case .stretching: return 2.3
+        case .activity: return 4.0
+        }
+    }
+
+    /// kcal for an activity from its MET value (1 MET ≈ 1 kcal per kg per hour).
+    public static func metCalories(kind: ActivitySummary.Kind, minutes: Double, weightKg: Double) -> Double {
+        met(for: kind) * weightKg * minutes / 60
+    }
+
+    /// Extra kcal from walking steps, on top of resting burn: about 0.5 kcal per kg per km,
+    /// with a step length of 0.415 × height.
+    public static func stepCalories(steps: Int, weightKg: Double, heightCm: Double) -> Double {
+        let kilometres = Double(steps) * 0.415 * heightCm / 100 / 1000
+        return 0.5 * weightKg * kilometres
+    }
+
+    public struct DayInputs: Sendable {
+        /// Minutes of the day so far (up to 1440).
+        public var elapsedMinutes: Double
+        public var minuteHeartRates: [Double]
+        /// Activities with how many of their minutes have heart rate.
+        public var activities: [(kind: ActivitySummary.Kind, minutes: Double, minutesWithHeartRate: Double)]
+        public var steps: Int?
+
+        public init(elapsedMinutes: Double, minuteHeartRates: [Double],
+                    activities: [(kind: ActivitySummary.Kind, minutes: Double, minutesWithHeartRate: Double)] = [],
+                    steps: Int? = nil) {
+            self.elapsedMinutes = elapsedMinutes
+            self.minuteHeartRates = minuteHeartRates
+            self.activities = activities
+            self.steps = steps
+        }
+    }
+
+    /// A day's total burn so far.
+    public static func dayTotal(_ day: DayInputs, profile: UserProfile, age: Int, vo2Max: Double?,
+                                activeThreshold: Double = 90) -> Double {
+        let restingPerMinute = restingPerDay(profile, age: age) / 1440
+        let elapsed = min(1440, max(0, day.elapsedMinutes))
+        var total = elapsed * restingPerMinute
+
+        // Heart rate: every working minute adds what it burns above resting.
+        for heartRate in day.minuteHeartRates where heartRate >= activeThreshold {
+            let burn = activePerMinute(heartRate: heartRate, weightKg: profile.weightKg, age: age, sex: profile.sex, vo2Max: vo2Max)
+            total += max(0, burn - restingPerMinute)
+        }
+
+        // Activities without heart rate (band not connected): MET estimate for the missing minutes.
+        var uncoveredActivityMinutes = 0.0
+        for activity in day.activities where !activity.kind.isRest {
+            let missing = max(0, activity.minutes - activity.minutesWithHeartRate)
+            guard missing > 0 else { continue }
+            uncoveredActivityMinutes += missing
+            let perMinute = metCalories(kind: activity.kind, minutes: 1, weightKg: profile.weightKg)
+            total += max(0, perMinute - restingPerMinute) * missing
+        }
+
+        // Steps: only for the part of the day nothing else measured, so nothing counts twice.
+        if let steps = day.steps, steps > 0, elapsed > 0 {
+            let measured = Double(day.minuteHeartRates.count) + uncoveredActivityMinutes
+            let share = max(0, 1 - measured / elapsed)
+            total += stepCalories(steps: steps, weightKg: profile.weightKg, heightCm: profile.heightCm) * share
+        }
+        return total.rounded()
+    }
+}

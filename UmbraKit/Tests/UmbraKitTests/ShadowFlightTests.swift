@@ -37,14 +37,27 @@ final class ShadowFlightTests: XCTestCase {
         XCTAssertTrue(spinning)
     }
 
-    func testMovesFasterThanBefore() {
-        // The old version took 2.5-5 s per hop with pauses; now it covers ground quickly.
+    func testKeepsMovingBetweenHovers() {
         let poses = frames(makeFlight(seed: 11))
         var distance = 0.0
         for (a, b) in zip(poses, poses.dropFirst()) {
             distance += hypot(b.position.x - a.position.x, b.position.y - a.position.y)
         }
-        XCTAssertGreaterThan(distance / 600, 60, "average speed in pt/s")
+        XCTAssertGreaterThan(distance / 600, 45, "average speed in pt/s")
+        XCTAssertLessThan(distance / 600, 110, "30% slower than the first version")
+    }
+
+    func testHoversOnTheSpotToTalk() {
+        let poses = frames(makeFlight(seed: 5))
+        let hovering = poses.filter { $0.hoverNumber != nil }
+        XCTAssertGreaterThan(hovering.count, 60 * 30, "Stops to talk for at least 30 s in 10 min")
+        // While hovering it only floats up and down a little.
+        let first = try! XCTUnwrap(hovering.first?.hoverNumber)
+        let one = poses.filter { $0.hoverNumber == first }
+        let xs = one.map(\.position.x), ys = one.map(\.position.y)
+        XCTAssertLessThan(xs.max()! - xs.min()!, 0.5)
+        XCTAssertLessThan(ys.max()! - ys.min()!, 8.5)
+        XCTAssertGreaterThan(one.count, Int(2.7 * 60), "Long enough to read a line")
     }
 
     func testSameSeedSameFlight() {

@@ -1,0 +1,199 @@
+import Foundation
+
+/// One gym exercise, chosen for athletes: strong, fast and hard to injure, not just big.
+public struct Movement: Identifiable, Equatable, Sendable {
+    public enum Category: String, Sendable, CaseIterable {
+        case power = "Power"
+        case strength = "Strength"
+        case prehab = "Injury-proofing"
+        case core = "Core"
+
+        public var symbol: String {
+            switch self {
+            case .power: return "bolt"
+            case .strength: return "dumbbell"
+            case .prehab: return "cross.case"
+            case .core: return "circle.grid.cross"
+            }
+        }
+    }
+
+    public let id: String
+    public let name: String
+    public let symbol: String
+    public let category: Category
+    public let sets: Int
+    /// "5", "8 each leg", "30 s each side"
+    public let reps: String
+    public let restSeconds: Int
+    public let areas: [BodyArea]
+    public let how: String
+    /// Why an athlete does this one.
+    public let why: String
+
+    /// "4 × 5"
+    public var dose: String { "\(sets) × \(reps)" }
+}
+
+public struct Workout: Identifiable, Equatable, Sendable {
+    public let id: String
+    public let title: String
+    public let subtitle: String
+    public let symbol: String
+    public let minutes: Int
+    public let movementIDs: [String]
+    /// Stretch routines that go before and after.
+    public let warmUpID: String
+    public let coolDownID: String
+
+    public var movements: [Movement] { movementIDs.compactMap(TrainingLibrary.movement) }
+}
+
+/// The athletic gym program: power first, then strength, then injury-proofing.
+///
+/// Built around tennis and volleyball: jumping and landing (knees, ankles), rotation (core,
+/// upper back) and overhead hitting (shoulders, elbows). Sources: NSCA/WTA tennis strength
+/// guidelines, the FIVB injury-prevention notes (jumper's knee, ankle sprains) and shoulder
+/// programs for overhead athletes.
+public enum TrainingLibrary {
+    public static func movement(_ id: String) -> Movement? { movements.first { $0.id == id } }
+    public static func workout(_ id: String) -> Workout? { workouts.first { $0.id == id } }
+
+    private static func m(_ id: String, _ name: String, _ symbol: String, _ category: Movement.Category, _ sets: Int, _ reps: String,
+                          rest: Int, _ areas: [BodyArea], how: String, why: String) -> Movement {
+        Movement(id: id, name: name, symbol: symbol, category: category, sets: sets, reps: reps, restSeconds: rest,
+                 areas: areas, how: how, why: why)
+    }
+
+    public static let movements: [Movement] = [
+        // Power: always first, while you're fresh. Few reps, full speed.
+        m("box-jump", "Box jump", "figure.step.training", .power, 4, "3", rest: 90, [.quads, .glutes, .calves],
+          how: "Swing the arms, jump onto a box, land soft and quiet. Step down, don't jump down.",
+          why: "Teaches explosive take-off and soft landings: higher jumps, safer knees."),
+        m("lateral-bound", "Lateral bound", "figure.cross.training", .power, 3, "5 each side", rest: 60, [.glutes, .hips, .ankles],
+          how: "Jump sideways off one leg, land on the other and hold for a second.",
+          why: "Side-to-side power for wide balls and blocking footwork."),
+        m("med-ball-rotation", "Med-ball rotational throw", "figure.taichi", .power, 4, "5 each side", rest: 60, [.core, .hips, .shoulders],
+          how: "Side-on to a wall, load the back hip, throw the ball hard into the wall by turning the hips first.",
+          why: "Hip-to-shoulder power: the engine of forehands, backhands and serves."),
+        m("med-ball-slam", "Med-ball overhead slam", "figure.volleyball", .power, 3, "6", rest: 60, [.core, .shoulders],
+          how: "Reach tall with the ball overhead, then slam it into the floor with your whole body.",
+          why: "Overhead power for spikes and serves, without stress on the shoulder joint."),
+        m("pogo-jumps", "Pogo jumps", "figure.jumprope", .power, 3, "20", rest: 45, [.calves, .ankles],
+          how: "Quick bounces on the balls of your feet, short ground contact, knees nearly straight.",
+          why: "Springy ankles and Achilles for quick first steps."),
+        m("kb-swing", "Kettlebell swing", "figure.strengthtraining.functional", .power, 4, "10", rest: 60, [.glutes, .hamstrings, .core],
+          how: "Hinge at the hips, snap them forward so the bell floats to chest height. Arms just guide it.",
+          why: "Powerful hips for jumping and sprinting, and a strong back."),
+        // Strength
+        m("trap-bar-deadlift", "Trap-bar deadlift", "figure.strengthtraining.traditional", .strength, 4, "5", rest: 150, [.glutes, .hamstrings, .quads, .lowerBack],
+          how: "Stand in the bar, hips back, chest up. Push the floor away and stand tall.",
+          why: "The safest heavy lift for whole-body strength."),
+        m("split-squat", "Rear-foot elevated split squat", "figure.strengthtraining.functional", .strength, 3, "6 each leg", rest: 90, [.quads, .glutes, .hips],
+          how: "Back foot on a bench, sink straight down until the front thigh is level, drive back up.",
+          why: "Single-leg strength, the way you actually move on court."),
+        m("goblet-squat", "Goblet squat", "figure.strengthtraining.traditional", .strength, 3, "8", rest: 90, [.quads, .glutes],
+          how: "Hold a dumbbell at your chest, sit down between your heels, elbows inside the knees.",
+          why: "Deep, upright squat strength with a light load."),
+        m("single-leg-rdl", "Single-leg Romanian deadlift", "figure.strengthtraining.functional", .strength, 3, "8 each leg", rest: 75, [.hamstrings, .glutes, .ankles],
+          how: "Stand on one leg, hinge forward with a dumbbell, back leg straight behind you. Hips stay level.",
+          why: "Hamstrings, balance and ankle stability in one move."),
+        m("pull-up", "Pull-up", "figure.strengthtraining.traditional", .strength, 4, "6", rest: 120, [.upperBack, .shoulders],
+          how: "Hang with straight arms, pull your chest to the bar, lower slowly. Use a band if needed.",
+          why: "Strong lats and upper back balance all the pushing and hitting."),
+        m("db-row", "One-arm dumbbell row", "figure.strengthtraining.functional", .strength, 3, "10 each side", rest: 75, [.upperBack],
+          how: "Hand and knee on a bench, pull the dumbbell to your hip, squeeze the shoulder blade back.",
+          why: "Upper-back strength that keeps the shoulder healthy."),
+        m("landmine-press", "Half-kneeling landmine press", "figure.strengthtraining.functional", .strength, 3, "8 each side", rest: 75, [.shoulders, .core],
+          how: "Kneel on one knee, press the end of the bar up and forward, ribs down.",
+          why: "Overhead strength that's kind to the shoulder, plus anti-rotation core."),
+        m("push-up", "Push-up", "figure.core.training", .strength, 3, "10", rest: 60, [.chest, .shoulders, .core],
+          how: "Body in one straight line, lower your chest to a fist above the floor, push away.",
+          why: "Pushing strength with free shoulder blades. Add a vest or go explosive when easy."),
+        m("inverted-row", "Inverted row", "figure.strengthtraining.functional", .strength, 3, "10", rest: 60, [.upperBack],
+          how: "Under a bar or rings, body straight, pull your chest up to it.",
+          why: "Balances push-ups, great for posture."),
+        // Injury-proofing
+        m("nordic-curl", "Nordic hamstring curl", "figure.core.training", .prehab, 3, "5", rest: 90, [.hamstrings],
+          how: "Kneel with your heels held down. Lower your body forward as slowly as you can, catch with your hands.",
+          why: "Cuts hamstring strains by about half in studies on sprinting sports."),
+        m("copenhagen", "Copenhagen plank", "figure.core.training", .prehab, 3, "20 s each side", rest: 45, [.hips, .core],
+          how: "Side plank with the top leg on a bench, bottom leg free. Start with the knee on the bench.",
+          why: "Strong groin muscles for lunges and lateral moves."),
+        m("spanish-squat", "Spanish squat hold", "figure.strengthtraining.traditional", .prehab, 3, "45 s", rest: 60, [.quads],
+          how: "Band behind your knees tied to something solid, sit back into a squat with upright shins.",
+          why: "Loads the knee tendon gently: the go-to for jumper's knee."),
+        m("calf-raise", "Slow single-leg calf raise", "figure.walk", .prehab, 3, "12 each leg", rest: 45, [.calves, .ankles],
+          how: "On a step, rise up on one foot, lower slowly below the step over 3 seconds.",
+          why: "Strong Achilles and calves for all the jumping and pushing off."),
+        m("external-rotation", "External rotation at 90°", "figure.arms.open", .prehab, 3, "12 each side", rest: 45, [.shoulders],
+          how: "Band at head height, elbow up at shoulder height and bent 90°. Rotate the hand up and back slowly.",
+          why: "Rotator cuff strength that brakes the arm after serving and spiking."),
+        m("ytw", "Y-T-W raises", "figure.arms.open", .prehab, 2, "8 each letter", rest: 45, [.upperBack, .shoulders],
+          how: "Lying face down on an incline bench, light weights, lift the arms into a Y, then a T, then a W.",
+          why: "Wakes up the small muscles that hold the shoulder blade in place."),
+        m("wrist-eccentric", "Slow wrist extension", "figure.strengthtraining.functional", .prehab, 3, "15", rest: 30, [.wrists],
+          how: "Forearm on your thigh, palm down, light dumbbell. Help it up with the other hand, lower slowly alone.",
+          why: "The best-known exercise against tennis elbow."),
+        m("single-leg-balance", "Single-leg balance reach", "figure.stand", .prehab, 2, "8 each leg", rest: 30, [.ankles, .hips],
+          how: "Stand on one leg, reach the other foot forward, sideways and back without touching down.",
+          why: "Ankle control that prevents sprains when you land on someone's foot."),
+        // Core
+        m("pallof-press", "Pallof press", "figure.core.training", .core, 3, "10 each side", rest: 45, [.core],
+          how: "Side-on to a cable or band, press it straight out from your chest and don't let it turn you.",
+          why: "A core that resists rotation, so power goes into the ball."),
+        m("dead-bug", "Dead bug", "figure.core.training", .core, 3, "8 each side", rest: 30, [.core],
+          how: "On your back, arms and knees up. Lower the opposite arm and leg slowly, lower back stays down.",
+          why: "Deep core control that protects the lower back."),
+        m("side-plank", "Side plank", "figure.core.training", .core, 3, "30 s each side", rest: 30, [.core, .hips],
+          how: "On one forearm and the side of your foot, body straight, hips high.",
+          why: "Side core and hip strength for cutting and landing.")
+    ]
+
+    public static let workouts: [Workout] = [
+        Workout(id: "lower-power", title: "Lower body + power", subtitle: "Jumps, deadlift, single-leg strength", symbol: "figure.strengthtraining.traditional",
+                minutes: 60, movementIDs: ["box-jump", "pogo-jumps", "trap-bar-deadlift", "split-squat", "single-leg-rdl", "nordic-curl", "copenhagen", "calf-raise"],
+                warmUpID: "warmup-gym", coolDownID: "post-lower"),
+        Workout(id: "upper-shoulders", title: "Upper body + shoulders", subtitle: "Pull, press, throw, healthy shoulders", symbol: "figure.strengthtraining.functional",
+                minutes: 55, movementIDs: ["med-ball-rotation", "med-ball-slam", "pull-up", "landmine-press", "db-row", "push-up", "external-rotation", "ytw", "pallof-press"],
+                warmUpID: "warmup-gym", coolDownID: "post-upper"),
+        Workout(id: "full-athletic", title: "Full-body athletic", subtitle: "Power and strength in one session", symbol: "figure.cross.training",
+                minutes: 50, movementIDs: ["kb-swing", "lateral-bound", "goblet-squat", "push-up", "inverted-row", "single-leg-rdl", "side-plank"],
+                warmUpID: "warmup-gym", coolDownID: "full-body"),
+        Workout(id: "prehab", title: "Injury-proofing", subtitle: "Light: knees, ankles, shoulders, elbows", symbol: "cross.case",
+                minutes: 25, movementIDs: ["external-rotation", "ytw", "wrist-eccentric", "spanish-squat", "calf-raise", "single-leg-balance", "dead-bug"],
+                warmUpID: "warmup-gym", coolDownID: "rest-day")
+    ]
+
+    /// Exercises for a goal, sport or body part ("jump higher", "tennis elbow", "shoulder", "core").
+    public static func find(_ text: String) -> [Movement] {
+        let lower = text.lowercased()
+        func pick(_ ids: [String]) -> [Movement] { ids.compactMap(movement) }
+        if lower.contains("elbow") || lower.contains("wrist") || lower.contains("forearm") {
+            return pick(["wrist-eccentric", "external-rotation", "db-row"])
+        }
+        if lower.contains("knee") || lower.contains("patella") || lower.contains("jumper") {
+            return pick(["spanish-squat", "split-squat", "calf-raise", "single-leg-balance"])
+        }
+        if lower.contains("ankle") { return pick(["single-leg-balance", "calf-raise", "pogo-jumps"]) }
+        if lower.contains("shoulder") { return pick(["external-rotation", "ytw", "landmine-press", "db-row"]) }
+        if lower.contains("hamstring") { return pick(["nordic-curl", "single-leg-rdl", "kb-swing"]) }
+        if lower.contains("groin") || lower.contains("adductor") { return pick(["copenhagen", "lateral-bound"]) }
+        if lower.contains("back") { return pick(["dead-bug", "side-plank", "trap-bar-deadlift", "db-row"]) }
+        if lower.contains("jump") || lower.contains("vertical") || lower.contains("volley") {
+            return pick(["box-jump", "pogo-jumps", "trap-bar-deadlift", "split-squat", "spanish-squat", "calf-raise"])
+        }
+        if lower.contains("serve") || lower.contains("forehand") || lower.contains("rotation") || lower.contains("tennis") {
+            return pick(["med-ball-rotation", "pallof-press", "landmine-press", "external-rotation", "lateral-bound"])
+        }
+        if lower.contains("speed") || lower.contains("quick") || lower.contains("agility") || lower.contains("footwork") {
+            return pick(["lateral-bound", "pogo-jumps", "single-leg-rdl", "copenhagen"])
+        }
+        if lower.contains("core") || lower.contains("abs") { return pick(["pallof-press", "dead-bug", "side-plank", "med-ball-rotation"]) }
+        if lower.contains("strong") || lower.contains("strength") {
+            return pick(["trap-bar-deadlift", "split-squat", "pull-up", "landmine-press", "push-up"])
+        }
+        let category = Movement.Category.allCases.first { lower.contains($0.rawValue.lowercased()) }
+        return category.map { cat in movements.filter { $0.category == cat } } ?? []
+    }
+}
