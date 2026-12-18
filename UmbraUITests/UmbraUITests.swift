@@ -23,6 +23,16 @@ final class UmbraUITests: XCTestCase {
         return XCTWaiter.wait(for: [gone], timeout: timeout) == .completed
     }
 
+    /// Closes the Coach sheet (waits for the chat to settle, taps again if the first tap was swallowed).
+    private func closeCoach() -> Bool {
+        let close = element("closeCoach")
+        sleep(1)
+        close.tap()
+        if waitForGone(close, timeout: 3) { return true }
+        if close.exists { close.tap() }
+        return waitForGone(close, timeout: 5)
+    }
+
     private func element(_ identifier: String) -> XCUIElement {
         app.descendants(matching: .any)[identifier].firstMatch
     }
@@ -262,8 +272,7 @@ final class UmbraUITests: XCTestCase {
         element("coachBubble").tap()
         XCTAssertTrue(element("closeCoach").waitForExistence(timeout: 5))
         screenshot("17-coach-sheet")
-        element("closeCoach").tap()
-        XCTAssertTrue(waitForGone(element("closeCoach")))
+        XCTAssertTrue(closeCoach())
         XCTAssertTrue(element("trainingHeadline").exists, "Back on the same tab")
     }
 
@@ -307,8 +316,7 @@ final class UmbraUITests: XCTestCase {
         screenshot("10-companion")
 
         // The alarm really changed: the Home card shows it.
-        element("closeCoach").tap()
-        XCTAssertTrue(waitForGone(element("closeCoach")))
+        XCTAssertTrue(closeCoach())
         element("tab-home").tap()
         let alarm = element("alarmButton")
         XCTAssertTrue(alarm.waitForExistence(timeout: 5))
@@ -558,8 +566,7 @@ final class UmbraUITests: XCTestCase {
         element("companionSend").tap()
         XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label BEGINSWITH 'Got it'")).firstMatch.waitForExistence(timeout: 5))
 
-        element("closeCoach").tap()
-        XCTAssertTrue(waitForGone(element("closeCoach")))
+        XCTAssertTrue(closeCoach())
         element("tab-home").tap()
         element("profileButton").tap()
         let row = element("memoryRow")
