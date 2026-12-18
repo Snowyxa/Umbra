@@ -21,7 +21,8 @@ class UmbraUITestCase: XCTestCase {
         app.launchArguments = ["-UITests"] + (Self.launchExtras[testName].map { [$0] } ?? [])
         app.launch()
         // Wait until the app has finished its launch animation and can be tapped.
-        if app.launchArguments == ["-UITests"] {
+        // (Not for the splash test, which wants to see that animation.)
+        if !app.launchArguments.contains("-SplashTest") {
             let ready = NSPredicate(format: "hittable == true")
             let header = app.descendants(matching: .any)["dayTitleButton"].firstMatch
             _ = XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: ready, object: header)], timeout: 30)
