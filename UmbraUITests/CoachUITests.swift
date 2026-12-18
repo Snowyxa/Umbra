@@ -56,7 +56,6 @@ final class CoachUITests: UmbraUITestCase {
         sleep(1)
         screenshot("15-memory")
     }
-}
 
     func testCompanionSetsTheAlarm() {
         XCTAssertTrue(element("coachBubble").waitForExistence(timeout: 10))
