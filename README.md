@@ -8,21 +8,21 @@ An iPhone app for the WHOOP 5.0 band. Private, on your phone, no subscription.
 
 ## Install (once)
 
-1. In **AltStore** on your iPhone, open **Sources** → **+**.
+1. In **SideStore** on your iPhone, open **Sources** → **+**.
 2. Paste: `https://github.com/Snowyxa/Umbra/releases/download/latest/altstore-source.json`
 3. Open the Umbra source and tap **Get**.
 
 ## Update
 
-Push to `main`. About 10 minutes later AltStore shows **Update** next to Umbra
-(**My Apps**, pull down to refresh). AltServer needs to be running on your PC.
+Push to `main`. About 15 minutes later SideStore shows **Update** next to Umbra
+(**My Apps**, pull down to refresh).
 
 ## What's where
 
 - `UmbraKit/`: all the logic (band messages, formulas). Every file is tested.
 - `Umbra/`: the screens and the Bluetooth connection.
 - `RecipeKit/`: the Kitchen logic (reading captions, ingredients, scaling, unit convert). Tested too.
-- `UmbraShare/`: the Share extension. It uses one more AltStore app slot (3 with AltStore and Umbra).
+- `UmbraShare/`: the Share extension. It uses one more app slot (3 with SideStore and Umbra).
 - `design/`: logo, band drawing and the Python check of every formula.
 
 ## Progress
@@ -30,9 +30,11 @@ Push to `main`. About 10 minutes later AltStore shows **Update** next to Umbra
 - ✅ **1. Basics:** Home, Profile, Device settings, Sleep Planner, live heart rate, battery, logo
 - ✅ **2. Saving data:** every heart-rate reading saved on the phone, recorded in the background
 - ✅ **3. Auto-detection:** sleep, naps and workouts found from heart rate; add, edit or delete them
-- ✅ **4. Companion:** chat or talk; on-device AI (iOS 26 with Apple Intelligence) or a built-in parser
+- ✅ **4. Coach:** chat or talk with Umbra AI, a free open model (Qwen 3) downloaded once and run on the iPhone
 - ✅ **Kitchen:** save recipes from Instagram, TikTok, YouTube or any recipe site (Share → Umbra), and log what you ate. Switch it off in Profile.
 - ⬜ **5. Band history:** pulling stored data off the band (needs older firmware)
 - ⬜ **6. Sensors:** blood oxygen, skin temperature, breathing rate (needs older firmware)
+
+**Something wrong?** Profile → Troubleshooting → Export error log, and send the file.
 
 Home shows your own data for days Umbra recorded. **Demo data** fills the other days; turn it off in Profile.

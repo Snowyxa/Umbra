@@ -236,60 +236,40 @@ struct AvatarSettingRow: View {
 }
 
 
-/// Umbra's shadow drifting around the logo on the Profile page. Now and then it floats
-/// straight through the middle of the U, at random moments, never in a fixed loop.
+/// Umbra's shadow flying around the logo on the Profile page: smooth curves, loops, spins and
+/// now and then a dive straight through the U. The path itself lives in `ShadowFlight` (tested).
+/// It always stays inside this view, so it never slides under the header.
 struct FloatingShadow: View {
     /// Where the U's hollow middle is, in this view's space.
     let logoCenter: CGPoint
     let logoSize: CGFloat
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var position: CGPoint?
-    @State private var tilt: Double = 0
+    @State private var flight: ShadowFlight?
+    @State private var started = Date()
 
     var body: some View {
         GeometryReader { geometry in
-            CoachAvatar(mood: .idle, size: 34)
-                .rotationEffect(.degrees(tilt))
-                .position(position ?? start(in: geometry.size))
-                .task(id: geometry.size) {
-                    guard !reduceMotion, geometry.size.width > 0 else { return }
-                    await wander(in: geometry.size)
-                }
+            // 60 frames a second only while the Profile page is open.
+            TimelineView(.animation(minimumInterval: 1.0 / 60, paused: reduceMotion)) { context in
+                let pose = currentFlight(for: geometry.size).pose(at: context.date.timeIntervalSince(started))
+                CoachAvatar(mood: .idle, size: 34)
+                    .rotationEffect(.degrees(pose.angle))
+                    .position(x: pose.position.x, y: pose.position.y)
+            }
         }
         .allowsHitTesting(false)
     }
 
-    private func start(in size: CGSize) -> CGPoint {
-        CGPoint(x: logoCenter.x - logoSize * 0.9, y: logoCenter.y - logoSize * 0.35)
-    }
-
-    private func wander(in size: CGSize) async {
-        if position == nil { position = start(in: size) }
-        while !Task.isCancelled {
-            if Double.random(in: 0...1) < 0.3 {
-                // Through the U: in from above, down through the middle, out below.
-                let above = CGPoint(x: logoCenter.x + .random(in: -6...6), y: logoCenter.y - logoSize * 0.75)
-                let below = CGPoint(x: logoCenter.x + .random(in: -6...6), y: logoCenter.y + logoSize * 0.8)
-                let (from, to) = Bool.random() ? (above, below) : (below, above)
-                await glide(to: from, seconds: .random(in: 2.2...3.4))
-                await glide(to: to, seconds: .random(in: 1.6...2.4))
-            } else {
-                let point = CGPoint(x: .random(in: 24...(size.width - 24)),
-                                    y: .random(in: 20...(size.height - 20)))
-                await glide(to: point, seconds: .random(in: 2.5...5))
-            }
-            // A random pause before the next move.
-            try? await Task.sleep(for: .seconds(.random(in: 0.4...2.5)))
+    /// Makes a new flight when the area changes size (the first layout, or rotation).
+    private func currentFlight(for size: CGSize) -> ShadowFlight {
+        if let flight, flight.width == Double(size.width), flight.height == Double(size.height) { return flight }
+        let made = ShadowFlight(width: Double(size.width), height: Double(size.height), margin: 22,
+                                logoCenter: .init(x: Double(logoCenter.x), y: Double(logoCenter.y)),
+                                logoSize: Double(logoSize))
+        DispatchQueue.main.async {
+            flight = made
+            started = Date()
         }
-    }
-
-    private func glide(to point: CGPoint, seconds: Double) async {
-        let from = position ?? point
-        withAnimation(.easeInOut(duration: seconds)) {
-            position = point
-            tilt = max(-12, min(12, Double(point.x - from.x) / 12))
-        }
-        try? await Task.sleep(for: .seconds(seconds))
-        withAnimation(.easeOut(duration: 0.6)) { tilt = 0 }
+        return made
     }
 }

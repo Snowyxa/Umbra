@@ -637,7 +637,11 @@ final class AppModel {
             aiStatus = nil
         }
         if localModel.isReady {
-            rawReply = try? await localAI.respond(to: trimmed, instructions: instructions, partial: show)
+            do {
+                rawReply = try await localAI.respond(to: trimmed, instructions: instructions, partial: show)
+            } catch {
+                rawReply = "Something went wrong while I was thinking. I've written it to the error log (Profile → Troubleshooting). Try again?"
+            }
         } else if case .failed(let message) = localModel.state {
             rawReply = message
         } else {

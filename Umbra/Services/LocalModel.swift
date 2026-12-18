@@ -2,12 +2,15 @@ import Foundation
 import os
 import Observation
 import HuggingFace
+import MLX
 import MLXHuggingFace
 import MLXLLM
 import MLXLMCommon
 import Tokenizers
 
-/// Umbra's own AI: an open-weight model (Qwen 3.5, 2B, Apache-2.0) that runs on the iPhone with MLX.
+/// Umbra's own AI: an open-weight model (Qwen 3, Apache-2.0) that runs on the iPhone with MLX.
+/// Qwen 3 replaced Qwen 3.5 (Dec 18 2026): Qwen 3.5's newer design crashed while answering
+/// in the MLX version we can build with; Qwen 3 is the proven, well-supported one.
 /// It's downloaded once, only after the user says yes, and kept in Application Support so iOS
 /// doesn't clear it. Nothing is sent anywhere when it runs.
 @MainActor
@@ -25,13 +28,14 @@ final class LocalModel {
     enum Variant: String, CaseIterable, Identifiable {
         case standard, smarter
         var id: String { rawValue }
-        var repo: String { self == .standard ? "mlx-community/Qwen3.5-2B-4bit" : "mlx-community/Qwen3.5-4B-4bit" }
-        var displayName: String { self == .standard ? "Qwen 3.5 2B" : "Qwen 3.5 4B" }
+        var repo: String { self == .standard ? "mlx-community/Qwen3-1.7B-4bit" : "mlx-community/Qwen3-4B-4bit" }
+        /// The folder name the download lands in, used to check it's on disk.
+        var folderName: String { "models--" + repo.replacingOccurrences(of: "/", with: "--") }
+        var displayName: String { self == .standard ? "Qwen 3 1.7B" : "Qwen 3 4B" }
         var title: String { self == .standard ? "Standard" : "Smarter" }
-        var downloadSize: String { self == .standard ? "1.75 GB" : "3.0 GB" }
-        /// Free memory needed while it runs.
-        /// Free memory needed to run it: the weights plus a little room to think.
-        var neededBytes: UInt64 { self == .standard ? 1_900_000_000 : 2_900_000_000 }
+        var downloadSize: String { self == .standard ? "1.0 GB" : "2.3 GB" }
+        /// Free memory needed to run it: the weights plus room to think.
+        var neededBytes: UInt64 { self == .standard ? 1_400_000_000 : 2_800_000_000 }
     }
 
     private static let variantKey = "umbra.localModel.variant"
@@ -62,16 +66,38 @@ final class LocalModel {
     @ObservationIgnored private(set) var container: ModelContainer?
     @ObservationIgnored private var task: Task<Void, Never>?
 
-    /// Installed means: we finished a download AND the weights are still on disk.
-    var isInstalled: Bool { UserDefaults.standard.bool(forKey: Self.installedKey) && Self.weightsOnDisk }
+    /// Installed means: we finished a download AND this model's weights are still on disk.
+    var isInstalled: Bool { UserDefaults.standard.bool(forKey: Self.installedKey) && weightsOnDisk }
 
-    /// True when a .safetensors file is still in the Models folder.
-    static var weightsOnDisk: Bool {
+    /// True when a .safetensors file of the chosen model is still in the Models folder.
+    var weightsOnDisk: Bool {
         let root = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
             .appendingPathComponent("Models", isDirectory: true)
         guard let files = FileManager.default.enumerator(at: root, includingPropertiesForKeys: nil) else { return false }
-        for case let url as URL in files where url.pathExtension == "safetensors" { return true }
+        for case let url as URL in files where url.pathExtension == "safetensors" && url.path.contains(variant.folderName) {
+            return true
+        }
         return false
+    }
+
+    /// Deletes downloads of models Umbra no longer uses (the old Qwen 3.5), freeing their space.
+    private static func removeOldModels() {
+        let root = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent("Models", isDirectory: true)
+        let current = Variant.allCases.map(\.folderName)
+        guard let items = try? FileManager.default.contentsOfDirectory(atPath: root.path) else { return }
+        // HubCache keeps each model in a "models--owner--name" folder (sometimes one level down).
+        func sweep(_ folder: URL, names: [String]) {
+            for name in names where name.hasPrefix("models--") && !current.contains(name) {
+                try? FileManager.default.removeItem(at: folder.appendingPathComponent(name))
+                AppLog.info("Removed old model \(name)", "ai")
+            }
+        }
+        sweep(root, names: items)
+        for item in items where !item.hasPrefix("models--") {
+            let sub = root.appendingPathComponent(item)
+            if let inner = try? FileManager.default.contentsOfDirectory(atPath: sub.path) { sweep(sub, names: inner) }
+        }
     }
 
     /// Checks the disk again, so the screens notice right away when the model is gone.
@@ -81,7 +107,7 @@ final class LocalModel {
             container = nil
             state = .notInstalled
         }
-        if !Self.weightsOnDisk { UserDefaults.standard.set(false, forKey: Self.installedKey) }
+        if !weightsOnDisk { UserDefaults.standard.set(false, forKey: Self.installedKey) }
     }
     var isReady: Bool { state == .ready }
 
@@ -98,6 +124,9 @@ final class LocalModel {
     }
 
     init(isUITesting: Bool) {
+        guard !isUITesting else { return }
+        Self.removeOldModels()
+        if !weightsOnDisk { UserDefaults.standard.set(false, forKey: Self.installedKey) }
     }
 
     /// Downloads (first time) and loads the model. Safe to call again; it does nothing while busy.
@@ -124,14 +153,21 @@ final class LocalModel {
     private func load() async {
         // Don't start something iOS would close the app for.
         let free = UInt64(os_proc_available_memory())
+        AppLog.info("Loading \(variant.displayName) (installed: \(isInstalled)), free memory \(AppLog.freeMemory)", "ai")
         if free > 0, free < variant.neededBytes {
             let gb = { (bytes: UInt64) in String(format: "%.1f GB", Double(bytes) / 1_000_000_000) }
             state = .failed("iOS gives Umbra \(gb(free)) of memory right now; the \(variant.title) model needs about \(gb(variant.neededBytes)).")
+            AppLog.error("Not enough memory to load: \(gb(free)) free", "ai")
             return
         }
+        // Keep MLX's spare-buffer cache small, so memory goes back to iOS instead of piling up.
+        Memory.cacheLimit = 32 * 1024 * 1024
+        AppLog.busy("loading \(variant.displayName)")
+        defer { AppLog.notBusy() }
         do {
             let hub = HubClient(cache: HubCache(cacheDirectory: Self.folder))
-            let loaded = try await loadModelContainer(
+            // withError turns MLX errors into Swift errors instead of closing the app.
+            let loaded = try await withError { try await loadModelContainer(
                 from: #hubDownloader(hub),
                 using: #huggingFaceTokenizerLoader(),
                 configuration: configuration,
@@ -143,13 +179,18 @@ final class LocalModel {
                         self.state = fraction >= 0.999 ? .loading : .downloading(fraction)
                     }
                 }
-            )
+            ) }
             container = loaded
+            AppLog.info("\(variant.displayName) ready, free memory \(AppLog.freeMemory)", "ai")
             UserDefaults.standard.set(true, forKey: Self.installedKey)
             state = .ready
         } catch is CancellationError {
             state = .notInstalled
+        } catch let error as MLXError {
+            AppLog.error("Loading failed: \(error.localizedDescription)", "ai")
+            state = .failed("Umbra AI couldn't start. Export the error log in Profile and send it over.")
         } catch {
+            AppLog.error("Download or load failed: \(error)", "ai")
             state = .failed("Download failed. Check your Wi-Fi and try again.")
         }
     }
@@ -162,6 +203,7 @@ final class LocalModel {
             task = nil
         }
         container = nil
+        Memory.clearCache()
         if state == .ready || (state == .loading && isInstalled) { state = .notInstalled }
     }
 

@@ -288,6 +288,7 @@ extension BandManager: CBCentralManagerDelegate {
     }
 
     nonisolated func centralManager(_ central: CBCentralManager, didConnect peripheral: CBPeripheral) {
+        AppLog.info("Band connected", "band")
         MainActor.assumeIsolated {
             log.note("connected")
             isReady = false
@@ -297,6 +298,7 @@ extension BandManager: CBCentralManagerDelegate {
     }
 
     nonisolated func centralManager(_ central: CBCentralManager, didFailToConnect peripheral: CBPeripheral, error: Error?) {
+        AppLog.error("Band failed to connect: \(error?.localizedDescription ?? "no reason")", "band")
         MainActor.assumeIsolated {
             log.note("connect failed: \(error?.localizedDescription ?? "unknown")")
             status.connection = .disconnected
@@ -305,6 +307,7 @@ extension BandManager: CBCentralManagerDelegate {
     }
 
     nonisolated func centralManager(_ central: CBCentralManager, didDisconnectPeripheral peripheral: CBPeripheral, error: Error?) {
+        AppLog.info("Band disconnected\(error.map { ": \($0.localizedDescription)" } ?? "")", "band")
         MainActor.assumeIsolated {
             log.note("disconnected: \(error?.localizedDescription ?? "by request")")
             status.connection = .disconnected

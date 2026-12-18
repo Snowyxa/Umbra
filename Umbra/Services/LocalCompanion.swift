@@ -1,5 +1,6 @@
 import Foundation
 import UmbraKit
+import MLX
 import MLXLMCommon
 
 /// The Companion running on Umbra's own downloaded model (see `LocalModel`).
@@ -26,12 +27,28 @@ final class LocalCompanion {
         let session = self.session ?? makeSession(container, instructions: instructions)
         self.session = session
 
+        AppLog.info("Answering (\(text.count) characters), free memory \(AppLog.freeMemory)", "ai")
+        AppLog.busy("Umbra AI answering a message")
+        defer { AppLog.notBusy() }
+        let started = Date()
         var reply = ""
-        for try await chunk in session.streamResponse(to: text) {
-            reply += chunk
-            let shown = Self.clean(reply)
-            if !shown.isEmpty { partial(shown) }
+        do {
+            // withError turns MLX errors into Swift errors instead of closing the app.
+            try await withError {
+                for try await chunk in session.streamResponse(to: text) {
+                    reply += chunk
+                    let shown = Self.clean(reply)
+                    if !shown.isEmpty { await partial(shown) }
+                }
+            }
+        } catch {
+            // A broken conversation can't continue: start fresh next time.
+            self.session = nil
+            Memory.clearCache()
+            AppLog.error("Answer failed after \(reply.count) characters: \(error.localizedDescription)", "ai")
+            throw error
         }
+        AppLog.info(String(format: "Answered in %.1f s (%d characters), free memory %@", Date().timeIntervalSince(started), reply.count, AppLog.freeMemory), "ai")
         return Self.clean(reply)
     }
 
@@ -40,7 +57,9 @@ final class LocalCompanion {
         return ChatSession(
             container,
             instructions: instructions,
-            generateParameters: GenerateParameters(maxTokens: 400, temperature: 0.3),
+            // maxKVSize caps how much of the chat the model keeps in memory, so long chats can't
+            // grow until iOS closes the app.
+            generateParameters: GenerateParameters(maxTokens: 400, maxKVSize: 4096, temperature: 0.3),
             // Answer straight away: no long "thinking" before the reply.
             additionalContext: ["enable_thinking": false],
             tools: Self.tools,

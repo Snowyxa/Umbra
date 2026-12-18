@@ -160,12 +160,13 @@ struct ProfileView: View {
                             .scaledToFit()
                             .frame(width: 220)
                     }
-                    .padding(.top, 28)
+                    // Room above the U, so the shadow can dive in from the top without leaving the page.
+                    .padding(.top, 48)
                     .frame(maxWidth: .infinity)
                     // The shadow floats behind the logo, so it seems to pass through the U.
                     .background {
                         GeometryReader { geometry in
-                            FloatingShadow(logoCenter: CGPoint(x: geometry.size.width / 2, y: 28 + 59), logoSize: 118)
+                            FloatingShadow(logoCenter: CGPoint(x: geometry.size.width / 2, y: 48 + 59), logoSize: 118)
                         }
                     }
                     .accessibilityElement(children: .ignore)
@@ -284,6 +285,10 @@ struct ProfileView: View {
                             .font(.footnote)
                             .foregroundStyle(Theme.mist)
                             .padding(.bottom, 6)
+                    }
+
+                    ProfileSection(title: "TROUBLESHOOTING") {
+                        LogRows()
                     }
                 }
                 .padding(.horizontal, 24)
@@ -471,4 +476,61 @@ private struct ModelSettingControl: View {
             Text("The Coach needs it to chat. You can download it again anytime.")
         }
     }
+}
+
+
+/// Export or clear Umbra's error log (crashes, AI and band problems). See `AppLog`.
+private struct LogRows: View {
+    @Environment(AppModel.self) private var model
+    @State private var file: ExportedFile?
+    @State private var confirmClear = false
+
+    struct ExportedFile: Identifiable {
+        let url: URL
+        var id: String { url.path }
+    }
+
+    var body: some View {
+        Button {
+            let ai = "Coach AI: \(model.localModel.variant.displayName) · \(model.companionStatus)"
+            file = ExportedFile(url: AppLog.exportFile(extra: ai))
+        } label: {
+            ProfileRow(title: "Export error log") {
+                Image(systemName: "square.and.arrow.up")
+                    .font(.system(size: 15, weight: .medium))
+                    .foregroundStyle(Theme.accent)
+            }
+            .contentShape(Rectangle())
+        }
+        .accessibilityIdentifier("exportLog")
+        RowDivider()
+        Button { confirmClear = true } label: {
+            ProfileRow(title: "Clear error log") { EmptyView() }
+                .contentShape(Rectangle())
+        }
+        .accessibilityIdentifier("clearLog")
+        Text("If something goes wrong, export the log and send it to Claude. It says what Umbra was doing and why it closed.")
+            .font(.footnote)
+            .foregroundStyle(Theme.mist)
+            .padding(.bottom, 6)
+            .sheet(item: $file) { file in
+                ShareSheet(items: [file.url])
+                    .presentationDetents([.medium, .large])
+            }
+            .confirmationDialog("Clear the error log?", isPresented: $confirmClear, titleVisibility: .visible) {
+                Button("Clear", role: .destructive) { AppLog.clear() }
+                Button("Cancel", role: .cancel) {}
+            }
+    }
+}
+
+/// iOS's share sheet (AirDrop, Files, Mail, Messages…).
+struct ShareSheet: UIViewControllerRepresentable {
+    let items: [Any]
+
+    func makeUIViewController(context: Context) -> UIActivityViewController {
+        UIActivityViewController(activityItems: items, applicationActivities: nil)
+    }
+
+    func updateUIViewController(_ controller: UIActivityViewController, context: Context) {}
 }
