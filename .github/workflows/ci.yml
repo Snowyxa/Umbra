@@ -81,6 +81,9 @@ jobs:
             -clonedSourcePackagesDirPath SourcePackages \
             -skipMacroValidation -skipPackagePluginValidation CODE_SIGNING_ALLOWED=NO | tee ui.log | grep -iE "error:|test case .*(passed|failed)|TEST (SUCCEEDED|FAILED)" || true
           grep -q "TEST SUCCEEDED" ui.log
+      - name: Show the screen at each failure
+        if: failure()
+        run: grep -A120 "UI TREE at failure" ui.log | head -400 || true
       - name: Export screenshots
         if: always()
         run: |
