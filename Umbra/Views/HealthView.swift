@@ -124,25 +124,91 @@ private struct HeartRateCard: View {
     }
 }
 
-/// "16 more days to unlock your Umbra Age", with a progress bar.
+/// Calibrating: a softly glowing ring that fills as Umbra learns you, and one pixel per night.
 private struct CalibrationCard: View {
     let calibration: HealthState.Calibration
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            Text("UNLOCK UMBRA AGE")
-                .font(.umbraWide(13))
-                .tracking(1.6)
-                .foregroundStyle(Theme.paper)
-            Text("\(calibration.nightsLeft) more \(calibration.nightsLeft == 1 ? "day" : "days") to learn your long-term baseline.")
-                .font(.umbraWide(15, .medium))
-                .foregroundStyle(Theme.paper)
-                .fixedSize(horizontal: false, vertical: true)
-            ProgressBar(fraction: calibration.progress, color: Theme.accent)
+        VStack(alignment: .leading, spacing: 18) {
+            HStack(spacing: 18) {
+                CalibrationRing(progress: calibration.progress)
+                    .frame(width: 76, height: 76)
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("CALIBRATING")
+                        .font(.umbraWide(13))
+                        .tracking(1.6)
+                        .foregroundStyle(Theme.accent)
+                    Text("\(calibration.nightsLeft) more \(calibration.nightsLeft == 1 ? "day" : "days") to learn your normal and unlock Umbra Age.")
+                        .font(.umbraWide(15, .medium))
+                        .foregroundStyle(Theme.paper)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            PixelNights(recorded: calibration.nightsRecorded, needed: calibration.nightsNeeded)
         }
         .umbraCard()
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("calibrationCard")
+    }
+}
+
+/// The ring: a dim track, the filled part in blue, a light that slowly circles and a breathing glow.
+private struct CalibrationRing: View {
+    let progress: Double
+
+    var body: some View {
+        TimelineView(.animation(minimumInterval: 1.0 / 30)) { timeline in
+            let t = timeline.date.timeIntervalSinceReferenceDate
+            let breathe = 0.5 + 0.5 * sin(t * 1.4)
+            ZStack {
+                Circle()
+                    .fill(Theme.accent.opacity(0.10 + 0.10 * breathe))
+                    .blur(radius: 14)
+                Circle()
+                    .stroke(Theme.hairline, lineWidth: 5)
+                Circle()
+                    .trim(from: 0, to: max(0.02, progress))
+                    .stroke(Theme.accent, style: StrokeStyle(lineWidth: 5, lineCap: .round))
+                    .rotationEffect(.degrees(-90))
+                    .shadow(color: Theme.accent.opacity(0.4 + 0.4 * breathe), radius: 6)
+                Circle()
+                    .trim(from: 0, to: 0.12)
+                    .stroke(AngularGradient(colors: [Theme.paper.opacity(0), Theme.paper.opacity(0.8)], center: .center,
+                                            startAngle: .degrees(0), endAngle: .degrees(43)),
+                            style: StrokeStyle(lineWidth: 5, lineCap: .round))
+                    .rotationEffect(.radians(t * 0.9))
+                Text("\(Int((progress * 100).rounded()))%")
+                    .font(.umbraNumber(18))
+                    .foregroundStyle(Theme.paper)
+            }
+        }
+    }
+}
+
+/// One square per night: lit when recorded, the next one blinking like a pixel cursor.
+private struct PixelNights: View {
+    let recorded: Int
+    let needed: Int
+
+    var body: some View {
+        TimelineView(.periodic(from: .now, by: 0.5)) { timeline in
+            let blinkOn = Int(timeline.date.timeIntervalSinceReferenceDate * 2) % 2 == 0
+            HStack(spacing: 4) {
+                ForEach(0..<max(needed, 1), id: \.self) { index in
+                    Rectangle()
+                        .fill(color(index, blinkOn: blinkOn))
+                        .frame(height: 8)
+                        .shadow(color: index < recorded ? Theme.accent.opacity(0.6) : .clear, radius: 3)
+                }
+            }
+        }
+        .accessibilityLabel("\(recorded) of \(needed) nights recorded")
+    }
+
+    private func color(_ index: Int, blinkOn: Bool) -> Color {
+        if index < recorded { return Theme.accent }
+        if index == recorded { return blinkOn ? Theme.accent.opacity(0.55) : Theme.hairline }
+        return Theme.hairline
     }
 }
 

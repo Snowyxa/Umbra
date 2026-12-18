@@ -32,6 +32,17 @@ struct ModelGate: View {
                 title("That didn't work")
                 body(message)
                 actionButton("TRY AGAIN") { local.install() }
+                if local.variant == .smarter {
+                    Button {
+                        model.switchModel(to: .standard)
+                    } label: {
+                        Text("Use the lighter model · \(LocalModel.Variant.standard.downloadSize)")
+                            .font(.umbraWide(13, .semibold))
+                            .foregroundStyle(Theme.accent)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("useStandardModel")
+                }
             default:
                 title("Get Umbra AI")
                 body("The Coach runs on a free, open AI model that lives on your iPhone. Download it once to start chatting.")

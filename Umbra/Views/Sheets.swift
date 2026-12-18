@@ -161,6 +161,13 @@ struct ProfileView: View {
                             .frame(width: 220)
                     }
                     .padding(.top, 28)
+                    .frame(maxWidth: .infinity)
+                    // The shadow floats behind the logo, so it seems to pass through the U.
+                    .background {
+                        GeometryReader { geometry in
+                            FloatingShadow(logoCenter: CGPoint(x: geometry.size.width / 2, y: 28 + 59), logoSize: 118)
+                        }
+                    }
                     .accessibilityElement(children: .ignore)
                     .accessibilityLabel("Umbra")
 

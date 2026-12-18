@@ -30,7 +30,8 @@ final class LocalModel {
         var title: String { self == .standard ? "Standard" : "Smarter" }
         var downloadSize: String { self == .standard ? "1.75 GB" : "3.0 GB" }
         /// Free memory needed while it runs.
-        var neededBytes: UInt64 { self == .standard ? 2_300_000_000 : 3_700_000_000 }
+        /// Free memory needed to run it: the weights plus a little room to think.
+        var neededBytes: UInt64 { self == .standard ? 1_900_000_000 : 2_900_000_000 }
     }
 
     private static let variantKey = "umbra.localModel.variant"
@@ -124,9 +125,8 @@ final class LocalModel {
         // Don't start something iOS would close the app for.
         let free = UInt64(os_proc_available_memory())
         if free > 0, free < variant.neededBytes {
-            state = .failed(variant == .smarter
-                ? "Not enough free memory for the Smarter model. Close other apps or switch to Standard in Profile."
-                : "Not enough free memory right now. Close other apps and try again.")
+            let gb = { (bytes: UInt64) in String(format: "%.1f GB", Double(bytes) / 1_000_000_000) }
+            state = .failed("iOS gives Umbra \(gb(free)) of memory right now; the \(variant.title) model needs about \(gb(variant.neededBytes)).")
             return
         }
         do {
