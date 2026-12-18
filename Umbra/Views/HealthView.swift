@@ -157,7 +157,8 @@ private struct CalibrationRing: View {
     let progress: Double
 
     var body: some View {
-        TimelineView(.animation(minimumInterval: 1.0 / 30)) { timeline in
+        // Paused in UI tests: a never-ending animation makes every tap wait for the screen to settle.
+        TimelineView(.animation(minimumInterval: 1.0 / 30, paused: AppModel.isUITesting)) { timeline in
             let t = timeline.date.timeIntervalSinceReferenceDate
             let breathe = 0.5 + 0.5 * sin(t * 1.4)
             ZStack {
@@ -191,7 +192,7 @@ private struct PixelNights: View {
     let needed: Int
 
     var body: some View {
-        TimelineView(.periodic(from: .now, by: 0.5)) { timeline in
+        TimelineView(AppModel.isUITesting ? .periodic(from: .distantPast, by: 3600) : .periodic(from: .now, by: 0.5)) { timeline in
             let blinkOn = Int(timeline.date.timeIntervalSinceReferenceDate * 2) % 2 == 0
             HStack(spacing: 4) {
                 ForEach(0..<max(needed, 1), id: \.self) { index in

@@ -41,7 +41,7 @@ jobs:
   ui-tests:
     name: UI tests + screenshots (iPhone simulator)
     runs-on: macos-15-intel
-    needs: [tests-macos]
+    # Starts right away (no waiting for the package tests): it is the slowest job.
     steps:
       - uses: actions/checkout@v4
       - name: Use the newest Xcode
@@ -56,6 +56,12 @@ jobs:
           echo "$RUNNER_TEMP/xcodegen/bin" >> "$GITHUB_PATH"
       - name: Generate Xcode project
         run: xcodegen generate
+      - name: Cache Swift packages
+        uses: actions/cache@v4
+        with:
+          path: SourcePackages
+          key: spm-${{ hashFiles('project.yml', '**/Package.resolved') }}
+          restore-keys: spm-
       - name: Pick a simulator
         id: sim
         run: |
@@ -70,6 +76,8 @@ jobs:
             -scheme Umbra \
             -destination "platform=iOS Simulator,name=${{ steps.sim.outputs.name }}" \
             -resultBundlePath UITests.xcresult \
+            -parallel-testing-enabled YES -parallel-testing-worker-count 3 \
+            -clonedSourcePackagesDirPath SourcePackages \
             -skipMacroValidation -skipPackagePluginValidation CODE_SIGNING_ALLOWED=NO | tee ui.log | grep -E "error:|Test Case|TEST (SUCCEEDED|FAILED)" || true
           grep -q "TEST SUCCEEDED" ui.log
       - name: Export screenshots
