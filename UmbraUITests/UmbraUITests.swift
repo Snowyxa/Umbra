@@ -326,6 +326,9 @@ final class UmbraUITests: XCTestCase {
         element("selectActivity").tap()
         XCTAssertTrue(element("kind-tennis").waitForExistence(timeout: 5))
         screenshot("11b-pick-activity")
+        // Demo days can already have tennis today, so count the tennis rows.
+        let tennisRows = app.descendants(matching: .any).matching(identifier: "activity-tennis")
+        let before = tennisRows.count
         element("kind-tennis").tap()
         element("saveActivity").tap()
 
@@ -341,7 +344,8 @@ final class UmbraUITests: XCTestCase {
         confirm.tap()
         XCTAssertTrue(waitForGone(element("deleteActivity"), timeout: 15), "Editor closes")
         XCTAssertTrue(add.waitForExistence(timeout: 10))
-        XCTAssertTrue(waitForGone(element("activity-tennis"), timeout: 15), "Deleted")
+        let deleted = XCTNSPredicateExpectation(predicate: NSPredicate(format: "count == %d", before), object: tennisRows)
+        XCTAssertEqual(XCTWaiter.wait(for: [deleted], timeout: 15), .completed, "Deleted")
     }
 
     func testCompanionLogsAnActivity() {

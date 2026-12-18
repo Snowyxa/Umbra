@@ -57,6 +57,7 @@ struct WorkoutView: View {
                             .buttonStyle(.plain)
                         }
                     }
+                    finishButton
                 }
                 .padding(.horizontal, 20)
                 .padding(.bottom, 120)
@@ -64,10 +65,12 @@ struct WorkoutView: View {
             .scrollIndicators(.hidden)
         }
         .background(Theme.ink.ignoresSafeArea())
-        .safeAreaInset(edge: .bottom) {
-            let total = workout.movements.reduce(0) { $0 + $1.sets }
-            let done = doneSets.values.reduce(0, +)
-            Button {
+    }
+
+    private var finishButton: some View {
+        let total = workout.movements.reduce(0) { $0 + $1.sets }
+        let done = doneSets.values.reduce(0, +)
+        return Button {
                 model.finishWorkout(workout, startedAt: startedAt ?? Date().addingTimeInterval(-Double(workout.minutes) * 60))
                 finished = true
             } label: {
@@ -79,10 +82,7 @@ struct WorkoutView: View {
                     .background(finished ? Theme.mist : Theme.accent, in: Capsule())
             }
             .disabled(finished)
-            .padding(.horizontal, 20)
-            .padding(.bottom, 8)
             .accessibilityIdentifier("finishWorkout")
-        }
     }
 }
 

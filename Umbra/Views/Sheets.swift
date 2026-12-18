@@ -225,8 +225,8 @@ struct ProfileView: View {
                             Text("\(Int(model.restingBurn.kcal)) kcal a day")
                                 .font(.umbraWide(15, .medium))
                                 .foregroundStyle(Theme.mist)
+                                .accessibilityIdentifier("restingBurn")
                         }
-                        .accessibilityIdentifier("restingBurn")
                         RowDivider()
                         ProfileRow(title: "Max heart rate") {
                             Text("\(Int(model.profile.maxHeartRate(on: Date(), calendar: model.calendar))) bpm")

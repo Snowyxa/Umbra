@@ -37,7 +37,7 @@ struct CompanionView: View {
             }
             .frame(maxWidth: .infinity)
             .overlay(alignment: .topLeading) {
-                Button { dismiss() } label: {
+                Button { model.coachOpen = false } label: {
                     Image(systemName: "chevron.down")
                         .font(.system(size: 18, weight: .medium))
                         .foregroundStyle(Theme.accent)

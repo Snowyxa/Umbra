@@ -26,6 +26,16 @@ struct RoutineDetailView: View {
                         Text(routine.areas.prefix(5).map(\.title).joined(separator: " · "))
                             .font(.umbraWide(12, .semibold))
                             .foregroundStyle(Theme.accent)
+                        Button { playing = true } label: {
+                            Label("Start", systemImage: "play.fill")
+                                .font(.umbraWide(16, .semibold))
+                                .foregroundStyle(Theme.ink)
+                                .frame(maxWidth: .infinity)
+                                .frame(height: 52)
+                                .background(Theme.accent, in: Capsule())
+                        }
+                        .padding(.top, 10)
+                        .accessibilityIdentifier("startRoutine")
                     }
                     VStack(spacing: 0) {
                         ForEach(Array(routine.stretches.enumerated()), id: \.offset) { index, stretch in
@@ -40,19 +50,6 @@ struct RoutineDetailView: View {
             .scrollIndicators(.hidden)
         }
         .background(Theme.ink.ignoresSafeArea())
-        .safeAreaInset(edge: .bottom) {
-            Button { playing = true } label: {
-                Label("Start", systemImage: "play.fill")
-                    .font(.umbraWide(16, .semibold))
-                    .foregroundStyle(Theme.ink)
-                    .frame(maxWidth: .infinity)
-                    .frame(height: 54)
-                    .background(Theme.accent, in: Capsule())
-            }
-            .padding(.horizontal, 20)
-            .padding(.bottom, 8)
-            .accessibilityIdentifier("startRoutine")
-        }
         .fullScreenCover(isPresented: $playing) {
             StretchPlayerView(routine: routine)
         }

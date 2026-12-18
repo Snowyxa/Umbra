@@ -42,12 +42,13 @@ struct RootView: View {
             }
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            TabBar(tabs: Tab.allCases.filter { $0 != .kitchen || model.settings.kitchenEnabled }, selection: $tab)
-        }
-        .overlay(alignment: .bottomTrailing) {
-            CoachBubble { model.coachOpen = true }
-                .padding(.trailing, 18)
-                .padding(.bottom, 78)
+            // The Coach sits next to the tab bar, so it never covers what's on the page.
+            HStack(spacing: 10) {
+                TabBar(tabs: Tab.allCases.filter { $0 != .kitchen || model.settings.kitchenEnabled }, selection: $tab)
+                CoachBubble { model.coachOpen = true }
+            }
+            .padding(.horizontal, 16)
+            .padding(.bottom, 4)
         }
         .sheet(isPresented: $model.coachOpen) {
             CompanionView()
@@ -104,7 +105,5 @@ private struct TabBar: View {
         .background(.ultraThinMaterial, in: Capsule())
         .background(Theme.cardRaised.opacity(0.7), in: Capsule())
         .overlay(Capsule().stroke(Theme.hairline, lineWidth: 0.5))
-        .padding(.horizontal, 20)
-        .padding(.bottom, 4)
     }
 }
