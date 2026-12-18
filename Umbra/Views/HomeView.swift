@@ -138,7 +138,7 @@ struct HomeView: View {
             SleepPlannerView()
         }
         .fullScreenCover(item: $editing) { target in
-            ActivityEditorView(target: target)
+            ActivityEditorView(target: target) { editing = nil }
         }
         .fullScreenCover(item: $detail) { metric in
             MetricDetailView(metric: metric)

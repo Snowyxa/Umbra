@@ -17,6 +17,9 @@ struct ActivityEditorView: View {
     }
 
     let target: Target
+    /// Closes the editor from the screen that opened it. `dismiss()` called from inside the delete
+    /// confirmation only closes the confirmation on recent iOS, which left the editor stuck open.
+    var close: (() -> Void)? = nil
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
     @State private var kind: ActivitySummary.Kind = .activity
@@ -41,7 +44,7 @@ struct ActivityEditorView: View {
                     .tracking(1.6)
                     .foregroundStyle(Theme.paper)
                 HStack {
-                    Button { dismiss() } label: {
+                    Button { finish() } label: {
                         Image(systemName: "xmark")
                             .font(.system(size: 20, weight: .medium))
                             .foregroundStyle(Theme.accent)
@@ -157,7 +160,8 @@ struct ActivityEditorView: View {
         .confirmationDialog("Delete this activity?", isPresented: $confirmDelete, titleVisibility: .visible) {
             Button("Delete", role: .destructive) {
                 if let original { model.removeActivity(original) }
-                dismiss()
+                // Let the confirmation finish closing first, then close the editor.
+                DispatchQueue.main.async { finish() }
             }
             Button("Cancel", role: .cancel) {}
         }
@@ -190,7 +194,11 @@ struct ActivityEditorView: View {
         } else {
             model.addActivity(kind: kind, start: start, end: end)
         }
-        dismiss()
+        finish()
+    }
+
+    private func finish() {
+        if let close { close() } else { dismiss() }
     }
 }
 

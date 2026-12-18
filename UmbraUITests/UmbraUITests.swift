@@ -327,6 +327,9 @@ final class UmbraUITests: XCTestCase {
         let add = element("addActivityButton")
         XCTAssertTrue(add.waitForExistence(timeout: 10))
         sleep(1)
+        // Demo days can already have tennis today, so count the tennis rows while Home is on screen.
+        let tennisRows = app.descendants(matching: .any).matching(identifier: "activity-tennis")
+        let before = tennisRows.count
         add.tap()
         XCTAssertTrue(element("saveActivity").waitForExistence(timeout: 5))
         screenshot("11-add-activity")
@@ -334,9 +337,6 @@ final class UmbraUITests: XCTestCase {
         element("selectActivity").tap()
         XCTAssertTrue(element("kind-tennis").waitForExistence(timeout: 5))
         screenshot("11b-pick-activity")
-        // Demo days can already have tennis today, so count the tennis rows.
-        let tennisRows = app.descendants(matching: .any).matching(identifier: "activity-tennis")
-        let before = tennisRows.count
         element("kind-tennis").tap()
         element("saveActivity").tap()
 
