@@ -89,7 +89,8 @@ final class ProfileAndBandUITests: UmbraUITestCase {
         element("kind-tennis").tap()
         element("saveActivity").tap()
 
-        let row = element("activity-tennis")
+        // The new row is the one that isn't a demo ("AUTO") entry.
+        let row = tennisRows.matching(NSPredicate(format: "NOT (label CONTAINS 'AUTO')")).firstMatch
         XCTAssertTrue(row.waitForExistence(timeout: 15), "The new activity shows under My Day")
         screenshot("11c-my-day")
 

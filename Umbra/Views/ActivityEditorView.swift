@@ -176,7 +176,7 @@ struct ActivityEditorView: View {
             start = activity.start
             end = activity.end
         case .new(let day):
-            // Default: the last hour today, or 18:00–19:00 on an earlier day.
+            // Default: the last hour today (from midnight at the latest), or 18:00–19:00 on an earlier day.
             let now = Date()
             if day == model.today {
                 let rounded = (now.timeIntervalSinceReferenceDate / 300).rounded(.down) * 300
@@ -184,7 +184,8 @@ struct ActivityEditorView: View {
             } else {
                 end = day.startDate(in: model.calendar).addingTimeInterval(19 * 3600)
             }
-            start = end.addingTimeInterval(-3600)
+            // Never before midnight, so an activity added from Today stays on Today.
+            start = max(end.addingTimeInterval(-3600), day.startDate(in: model.calendar))
         }
     }
 

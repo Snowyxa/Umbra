@@ -31,7 +31,7 @@ class UmbraUITestCase: XCTestCase {
 
     /// When a test fails, keep a screenshot ("FAIL-<test>") and print what was on screen to the CI log.
     override func tearDownWithError() throws {
-        if let run = testRun, !run.hasSucceeded, let app {
+        if let run = testRun, run.totalFailureCount > 0, let app {
             let testName = name.split(separator: " ").last.map { String($0.dropLast()) } ?? "test"
             screenshot("FAIL-" + testName)
             print("UI TREE at failure of \(testName):\n" + app.debugDescription)
