@@ -13,7 +13,7 @@ struct TrainingView: View {
 
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: 36) {
+                VStack(alignment: .leading, spacing: 44) {
                     Text("TRAINING")
                         .font(.umbraWide(14))
                         .tracking(1.6)
@@ -66,27 +66,69 @@ struct TrainingView: View {
 
     // MARK: Today
 
+    @ViewBuilder
     private func today(_ day: TrainingDay) -> some View {
-        VStack(alignment: .leading, spacing: 14) {
-            Text(WeekPlan.name(day.weekday).uppercased())
+        if model.weekPlan.isEmpty {
+            emptyWeek
+        } else {
+            plannedToday(day)
+        }
+    }
+
+    /// Nothing planned yet: one quiet invitation instead of a pre-filled week.
+    private var emptyWeek: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text(WeekPlan.name(model.todayWeekday).uppercased())
                 .font(.umbraWide(12))
                 .tracking(1.6)
                 .foregroundStyle(Theme.mist)
-            HStack(alignment: .firstTextBaseline) {
-                Text(day.headline)
-                    .font(.umbraWide(26))
-                    .foregroundStyle(Theme.paper)
-                    .accessibilityIdentifier("trainingHeadline")
+            Text("Plan your week")
+                .font(.umbraWide(28))
+                .foregroundStyle(Theme.paper)
+                .accessibilityIdentifier("trainingHeadline")
+            Text("Tap a day below to add gym, tennis, volleyball or stretching. Umbra adjusts each day to your recovery.")
+                .font(.umbraWide(15, .medium))
+                .foregroundStyle(Theme.mist)
+                .lineSpacing(3)
+                .fixedSize(horizontal: false, vertical: true)
+            Button {
+                withAnimation(.snappy) { model.weekPlan = .starter }
+            } label: {
+                Text("Start from a suggestion")
+                    .font(.umbraWide(14, .semibold))
+                    .foregroundStyle(Theme.accent)
+                    .padding(.top, 4)
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("useSuggestedWeek")
+        }
+    }
+
+    private func plannedToday(_ day: TrainingDay) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack {
+                Text(WeekPlan.name(day.weekday).uppercased())
+                    .font(.umbraWide(12))
+                    .tracking(1.6)
+                    .foregroundStyle(Theme.mist)
                 Spacer()
                 Text(day.intensity.rawValue.uppercased())
-                    .font(.umbraWide(11))
+                    .font(.umbraWide(10))
                     .tracking(1.4)
-                    .foregroundStyle(day.intensity == .easy ? Theme.crimson : Theme.accent)
+                    .foregroundStyle(day.intensity == .easy ? Theme.amber : Theme.paper.opacity(0.8))
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 5)
+                    .background(Theme.card, in: Capsule())
             }
+            Text(day.headline)
+                .font(.umbraWide(28))
+                .foregroundStyle(Theme.paper)
+                .accessibilityIdentifier("trainingHeadline")
             Text(day.advice)
                 .font(.umbraWide(15, .medium))
                 .foregroundStyle(Theme.mist)
                 .lineSpacing(3)
+                .lineLimit(3)
                 .fixedSize(horizontal: false, vertical: true)
 
             VStack(spacing: 0) {
@@ -108,6 +150,7 @@ struct TrainingView: View {
                 }
             }
             .buttonStyle(.plain)
+            .padding(.top, 6)
         }
     }
 
@@ -137,12 +180,19 @@ struct TrainingView: View {
     // MARK: Stretching
 
     private var stretching: some View {
-        VStack(alignment: .leading, spacing: 18) {
-            TrainingTitle("STRETCHING")
-            HStack(spacing: 0) {
-                BigNumber(value: "\(model.stretchStreak)", label: "DAY STREAK", symbol: "flame.fill")
-                Rectangle().fill(Theme.hairline).frame(width: 1, height: 44)
-                BigNumber(value: "\(model.stretchConsistency)%", label: "LAST 2 WEEKS", symbol: "figure.flexibility")
+        VStack(alignment: .leading, spacing: 16) {
+            HStack(alignment: .firstTextBaseline) {
+                TrainingTitle("STRETCHING")
+                Spacer()
+                HStack(spacing: 4) {
+                    Image(systemName: "flame.fill")
+                        .font(.system(size: 11))
+                        .foregroundStyle(model.stretchStreak > 0 ? Theme.accent : Theme.mist)
+                    Text("\(model.stretchStreak) day streak · \(model.stretchConsistency)%")
+                        .font(.umbraWide(12, .medium))
+                        .foregroundStyle(Theme.mist)
+                }
+                .accessibilityElement(children: .combine)
             }
             ConsistencyDots(log: model.trainingLog, today: model.today, calendar: model.calendar)
 
@@ -150,17 +200,17 @@ struct TrainingView: View {
                 HStack(alignment: .top, spacing: 22) {
                     ForEach(StretchLibrary.browsable) { routine in
                         NavigationLink(value: Route.routine(routine.id)) {
-                            VStack(alignment: .leading, spacing: 8) {
+                            VStack(alignment: .leading, spacing: 10) {
                                 Image(systemName: routine.symbol)
-                                    .font(.system(size: 30, weight: .light))
-                                    .foregroundStyle(Theme.accent)
-                                    .frame(height: 40)
+                                    .font(.system(size: 24, weight: .light))
+                                    .foregroundStyle(Theme.paper.opacity(0.85))
+                                    .frame(height: 30)
                                 Text(routine.title)
-                                    .font(.umbraWide(14, .semibold))
+                                    .font(.umbraWide(13, .semibold))
                                     .foregroundStyle(Theme.paper)
                                     .lineLimit(2)
                                 Text(routine.lengthText)
-                                    .font(.umbraWide(12, .medium))
+                                    .font(.umbraWide(11, .medium))
                                     .foregroundStyle(Theme.mist)
                             }
                             .frame(width: 104, alignment: .leading)
@@ -176,40 +226,60 @@ struct TrainingView: View {
 
     // MARK: Week
 
+    /// The week as one calm strip: a letter and a soft dot per day. Tap a day to plan it.
     private var week: some View {
-        VStack(alignment: .leading, spacing: 4) {
+        VStack(alignment: .leading, spacing: 16) {
             TrainingTitle("YOUR WEEK")
-            ForEach(1...7, id: \.self) { weekday in
-                let sessions = model.weekPlan.sessions(on: weekday)
-                Button { editingDay = weekday } label: {
-                    HStack(spacing: 14) {
-                        Text(String(WeekPlan.name(weekday).prefix(3)).uppercased())
-                            .font(.umbraWide(12))
-                            .tracking(1.2)
-                            .foregroundStyle(weekday == model.todayWeekday ? Theme.accent : Theme.mist)
-                            .frame(width: 40, alignment: .leading)
-                        HStack(spacing: 6) {
-                            ForEach(sessions) { session in
-                                Image(systemName: session.kind.symbol)
-                                    .font(.system(size: 13))
-                                    .foregroundStyle(session.kind == .rest ? Theme.mist : Theme.paper)
+            HStack(spacing: 0) {
+                ForEach(1...7, id: \.self) { weekday in
+                    let sessions = model.weekPlan.sessions(on: weekday)
+                    let isToday = weekday == model.todayWeekday
+                    Button { editingDay = weekday } label: {
+                        VStack(spacing: 10) {
+                            Text(String(WeekPlan.name(weekday).prefix(1)))
+                                .font(.umbraWide(12, isToday ? .bold : .medium))
+                                .foregroundStyle(isToday ? Theme.paper : Theme.mist)
+                            ZStack {
+                                Circle()
+                                    .fill(sessions.isEmpty ? Color.clear : Theme.card)
+                                Circle()
+                                    .strokeBorder(isToday ? Theme.accent.opacity(0.8) : (sessions.isEmpty ? Theme.hairline : Color.clear),
+                                                  style: StrokeStyle(lineWidth: 1, dash: sessions.isEmpty && !isToday ? [2, 3] : []))
+                                if let first = sessions.first {
+                                    Image(systemName: first.kind.symbol)
+                                        .font(.system(size: 14))
+                                        .foregroundStyle(first.kind == .rest ? Theme.mist : Theme.paper)
+                                } else {
+                                    Image(systemName: "plus")
+                                        .font(.system(size: 10, weight: .semibold))
+                                        .foregroundStyle(Theme.mist.opacity(0.5))
+                                }
+                            }
+                            .frame(width: 40, height: 40)
+                            .overlay(alignment: .topTrailing) {
+                                if sessions.count > 1 {
+                                    Text("\(sessions.count)")
+                                        .font(.system(size: 9, weight: .bold))
+                                        .foregroundStyle(Theme.ink)
+                                        .frame(width: 15, height: 15)
+                                        .background(Theme.paper, in: Circle())
+                                        .offset(x: 3, y: -3)
+                                }
                             }
                         }
-                        Text(sessions.isEmpty ? "Nothing planned" : sessions.map(\.title).joined(separator: " + "))
-                            .font(.umbraWide(14, weekday == model.todayWeekday ? .semibold : .medium))
-                            .foregroundStyle(sessions.isEmpty ? Theme.mist : Theme.paper)
-                            .lineLimit(1)
-                        Spacer(minLength: 8)
-                        Image(systemName: "chevron.right")
-                            .font(.system(size: 11, weight: .semibold))
-                            .foregroundStyle(Theme.mist.opacity(0.6))
+                        .frame(maxWidth: .infinity)
+                        .contentShape(Rectangle())
                     }
-                    .padding(.vertical, 13)
-                    .contentShape(Rectangle())
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("\(WeekPlan.name(weekday)): \(sessions.isEmpty ? "nothing planned" : sessions.map(\.title).joined(separator: " and "))")
+                    .accessibilityIdentifier("weekday-\(weekday)")
                 }
-                .buttonStyle(.plain)
-                .accessibilityIdentifier("weekday-\(weekday)")
-                if weekday < 7 { RowDivider() }
+            }
+            if !model.weekPlan.isEmpty {
+                let tomorrow = model.weekPlan.sessions(on: model.todayWeekday % 7 + 1)
+                Text("Tomorrow: " + (tomorrow.isEmpty ? "nothing planned" : tomorrow.map(\.title).joined(separator: " + ")))
+                    .font(.umbraWide(13, .medium))
+                    .foregroundStyle(Theme.mist)
             }
         }
     }
@@ -265,8 +335,8 @@ struct TrainingRow: View {
     var body: some View {
         HStack(spacing: 14) {
             Image(systemName: symbol)
-                .font(.system(size: 18))
-                .foregroundStyle(done ? Theme.mist : Theme.accent)
+                .font(.system(size: 17, weight: .light))
+                .foregroundStyle(done ? Theme.mist : Theme.paper.opacity(0.85))
                 .frame(width: 28)
             VStack(alignment: .leading, spacing: 3) {
                 Text(title)
@@ -288,30 +358,6 @@ struct TrainingRow: View {
     }
 }
 
-private struct BigNumber: View {
-    let value: String
-    let label: String
-    let symbol: String
-
-    var body: some View {
-        VStack(spacing: 4) {
-            HStack(spacing: 5) {
-                Image(systemName: symbol)
-                    .font(.system(size: 13))
-                    .foregroundStyle(Theme.accent)
-                Text(value)
-                    .font(.umbraNumber(30))
-                    .foregroundStyle(Theme.paper)
-            }
-            Text(label)
-                .font(.umbraWide(11))
-                .tracking(1.4)
-                .foregroundStyle(Theme.mist)
-        }
-        .frame(maxWidth: .infinity)
-    }
-}
-
 /// One dot per day for the last two weeks: filled when you stretched.
 private struct ConsistencyDots: View {
     let log: TrainingLog
@@ -324,8 +370,8 @@ private struct ConsistencyDots: View {
             ForEach((0..<14).reversed(), id: \.self) { offset in
                 let day = today.adding(days: -offset, calendar: calendar)
                 Circle()
-                    .fill(stretched.contains(day) ? Theme.accent : Theme.hairline)
-                    .frame(width: 9, height: 9)
+                    .fill(stretched.contains(day) ? Theme.accent.opacity(0.9) : Theme.hairline)
+                    .frame(width: 7, height: 7)
                     .frame(maxWidth: .infinity)
             }
         }

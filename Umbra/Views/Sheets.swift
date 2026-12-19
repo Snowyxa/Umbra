@@ -204,6 +204,8 @@ struct ProfileView: View {
                     }
 
                     ProfileSection(title: "ABOUT YOU") {
+                        ProfilePhotoRow()
+                        RowDivider()
                         ProfileRow(title: "Name") {
                             TextField("Your name", text: $model.profile.name)
                                 .multilineTextAlignment(.trailing)

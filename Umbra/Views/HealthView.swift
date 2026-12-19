@@ -18,9 +18,8 @@ struct HealthView: View {
                         .tracking(1.6)
                         .foregroundStyle(Theme.paper)
                         .padding(.top, 14)
-                        .padding(.bottom, 6)
 
-                    HeartRateCard(state: state)
+                    HeartVortex(state: state)
 
                     if !state.umbraAge.isDone {
                         CalibrationCard(calibration: state.umbraAge)
@@ -89,38 +88,99 @@ struct HealthView: View {
     }
 }
 
-private struct HeartRateCard: View {
+/// The page's eye-catcher: a vortex of dots spinning around your live heart rate.
+/// Inner dots turn faster than outer ones, so the arms slowly wind up like a galaxy, and the whole
+/// swirl gives a small push on every heartbeat. It spins with your heart rate when the band is live
+/// and drifts slowly when it isn't.
+private struct HeartVortex: View {
     let state: HealthState
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private var bpm: Double? { state.isLive ? Double(state.heartRate) : nil }
 
     var body: some View {
-        HStack(alignment: .center) {
-            VStack(alignment: .leading, spacing: 6) {
-                Text("HEART RATE")
-                    .font(.umbraWide(12))
-                    .tracking(1.6)
-                    .foregroundStyle(Theme.paper)
-                HStack(alignment: .firstTextBaseline, spacing: 6) {
+        VStack(spacing: 18) {
+            ZStack {
+                TimelineView(.animation(minimumInterval: 1.0 / 30, paused: reduceMotion || AppModel.isUITesting)) { timeline in
+                    Canvas { context, size in
+                        Self.draw(in: &context, size: size, time: timeline.date.timeIntervalSinceReferenceDate,
+                                  bpm: bpm, live: state.isLive)
+                    }
+                }
+                VStack(spacing: 2) {
                     Text(state.isLive ? state.heartRate : "--")
-                        .font(.umbraNumber(52))
+                        .font(.umbraNumber(56))
                         .foregroundStyle(Theme.paper)
                         .contentTransition(.numericText())
                     Text("BPM")
-                        .font(.umbraWide(13))
+                        .font(.umbraWide(12))
+                        .tracking(2)
                         .foregroundStyle(Theme.mist)
                 }
-                Text(state.isLive ? "Live from your band" : "Connect your band to see it live")
-                    .font(.footnote)
-                    .foregroundStyle(Theme.mist)
             }
-            Spacer()
-            Image(systemName: "heart.fill")
-                .font(.system(size: 40))
-                .foregroundStyle(state.isLive ? Theme.accent : Theme.hairline)
-                .symbolEffect(.pulse, isActive: state.isLive)
+            .frame(width: 310, height: 310)
+            .frame(maxWidth: .infinity)
+
+            Text(state.isLive ? "Live from your band" : "Connect your band to see it live")
+                .font(.footnote)
+                .foregroundStyle(Theme.mist)
         }
-        .umbraCard()
-        .accessibilityElement(children: .combine)
+        .padding(.vertical, 8)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(state.isLive ? "Heart rate \(state.heartRate) beats per minute" : "Heart rate not live")
         .accessibilityIdentifier("heartRateCard")
+    }
+
+    /// 3 spiral arms of dots plus loose dust, all seeded, so the picture is the same every time.
+    private static let dots: [(r: Double, angle: Double, size: Double, shade: Double)] = {
+        var generator = SplitMix(seed: 7)
+        return (0..<420).map { index in
+            let arm = Double(index % 3) * (2 * .pi / 3)
+            let r = 0.16 + 0.84 * generator.next().squareRoot()   // 0.16 … 1 of the radius, evenly spread
+            let spread = (generator.next() - 0.5) * (index % 6 == 0 ? 1.4 : 0.35)
+            let angle = arm + r * 4.2 + spread                      // the arms curl outwards
+            return (r, angle, 0.8 + 2.0 * generator.next(), generator.next())
+        }
+    }()
+
+    private static func draw(in context: inout GraphicsContext, size: CGSize, time: TimeInterval, bpm: Double?, live: Bool) {
+        let center = CGPoint(x: size.width / 2, y: size.height / 2)
+        let radius = min(size.width, size.height) / 2
+        let beatsPerSecond = (bpm ?? 55) / 60
+        // Faster with a higher heart rate; a slow drift when the band isn't live.
+        let speed = live ? 0.15 + 0.22 * min(beatsPerSecond, 3) : 0.1
+        // A soft push outwards right after each beat, fading before the next one.
+        let phase = (time * beatsPerSecond).truncatingRemainder(dividingBy: 1)
+        let pulse = live ? exp(-phase * 6) * 0.035 : 0
+        // The arms wind up and unwind a little (bounded), so the spiral never smears into rings.
+        let twist = 0.5 * sin(time * 0.35)
+        for dot in dots {
+            let angle = dot.angle + time * speed + twist * (1 - dot.r)
+            let r = radius * dot.r * (1 + pulse * (1.2 - dot.r)) * 0.94
+            let x = center.x + cos(angle) * r
+            let y = center.y + sin(angle) * r
+            // Brightest halfway out, fading at the hole in the middle and at the edge.
+            let glow = sin(.pi * min(1, (dot.r - 0.14) / 0.86))
+            let alpha = (0.15 + 0.85 * glow) * (live ? 1 : 0.6)
+            let d = dot.size * (0.6 + 0.6 * glow)
+            let color = dot.shade > 0.75 ? Theme.paper : Theme.accent
+            context.fill(Path(ellipseIn: CGRect(x: x - d / 2, y: y - d / 2, width: d, height: d)),
+                         with: .color(color.opacity(alpha)))
+        }
+    }
+}
+
+/// Tiny seeded random numbers (0 ..< 1), so the vortex looks the same every time.
+private struct SplitMix {
+    var state: UInt64
+    init(seed: UInt64) { state = seed }
+    mutating func next() -> Double {
+        state &+= 0x9E3779B97F4A7C15
+        var z = state
+        z = (z ^ (z >> 30)) &* 0xBF58476D1CE4E5B9
+        z = (z ^ (z >> 27)) &* 0x94D049BB133111EB
+        z ^= z >> 31
+        return Double(z >> 11) / Double(1 << 53)
     }
 }
 

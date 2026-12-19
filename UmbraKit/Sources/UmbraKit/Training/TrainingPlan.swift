@@ -74,7 +74,13 @@ public struct WeekPlan: Codable, Equatable, Sendable {
 
     public func sessions(on weekday: Int) -> [PlannedSession] { days[weekday] ?? [] }
 
-    /// Start: gym Monday and Wednesday, tennis Friday to Sunday, mobility in between.
+    /// Nothing planned yet: new installs start here, so the week is yours to fill in.
+    public static let empty = WeekPlan(days: [:])
+
+    /// True when no day has anything on it (rest days count as planned).
+    public var isEmpty: Bool { (1...7).allSatisfy { sessions(on: $0).isEmpty } }
+
+    /// A suggestion you can start from: gym Monday and Wednesday, tennis Friday to Sunday, mobility in between.
     public static let starter = WeekPlan(days: [
         1: [PlannedSession(id: "mon-gym", kind: .gym, workoutID: "lower-power")],
         2: [PlannedSession(id: "tue-mobility", kind: .mobility, routineID: "hips")],

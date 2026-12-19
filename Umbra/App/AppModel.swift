@@ -31,6 +31,8 @@ final class AppModel {
     let kitchen: KitchenModel
     /// The Coach's avatar picture (yours, or Umbra's shadow).
     let avatar = AvatarStore()
+    /// Your own profile picture for the header button (or the default monogram).
+    let profilePhoto = ProfilePhotoStore()
     @ObservationIgnored private var recordedDays: Set<DayKey> = []
     @ObservationIgnored private var lastLiveRefresh = Date.distantPast
 
@@ -122,7 +124,10 @@ final class AppModel {
         storedTrackedDays = Self.load(Set<DayKey>.self, key: Keys.trackedDays) ?? []
         storedActivityLog = Self.isUITesting ? ActivityLog() : (Self.load(ActivityLog.self, key: Keys.activityLog) ?? ActivityLog())
         storedMemory = Self.isUITesting ? UserMemory() : (Self.load(UserMemory.self, key: Keys.memory) ?? UserMemory())
-        storedWeekPlan = Self.isUITesting ? .starter : (Self.load(WeekPlan.self, key: Keys.weekPlan) ?? .starter)
+        // New installs start with an empty week. A saved week that is still the untouched old
+        // starter (never edited) is cleared too, so it doesn't look pre-filled.
+        let savedWeek = Self.load(WeekPlan.self, key: Keys.weekPlan)
+        storedWeekPlan = Self.isUITesting ? .starter : (savedWeek == .starter ? .empty : (savedWeek ?? .empty))
         storedTrainingLog = Self.isUITesting ? TrainingLog() : (Self.load(TrainingLog.self, key: Keys.trainingLog) ?? TrainingLog())
         storedWeighIns = Self.isUITesting ? [] : (Self.load([WeighIn].self, key: Keys.weighIns) ?? [])
         if Self.isUITesting { readings.eraseAll() }

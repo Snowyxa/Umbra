@@ -5,9 +5,9 @@ import UmbraKit
 /// small ice-blue accents. Recovery keeps the familiar green / yellow / red meaning, in softer tones.
 enum Theme {
     static let ink = Color(hex: 0x0B1218)
-    static let card = Color(hex: 0x111A20)
+    static let card = Color(hex: 0x0F171D)
     static let cardRaised = Color(hex: 0x17222A)
-    static let hairline = Color(hex: 0x23313A)
+    static let hairline = Color(hex: 0x1C2830)
     static let paper = Color(hex: 0xEAF4F8)
     static let mist = Color(hex: 0x8A9BA4)
     /// Ice blue, the edge of light on the blade: the one accent colour, used sparingly.
@@ -47,8 +47,9 @@ enum Theme {
         }
     }
 
-    static let cornerRadius: CGFloat = 18
-    static let spacing: CGFloat = 16
+    static let cornerRadius: CGFloat = 22
+    /// Space between sections. Generous on purpose: calm apps (Oura, Bevel, Gentler Streak) let things breathe.
+    static let spacing: CGFloat = 22
 }
 
 extension Color {
@@ -82,15 +83,12 @@ extension Font {
 }
 
 extension View {
-    /// The standard card: dark surface, soft corners, thin outline.
+    /// The standard card: a soft, barely lifted surface with no outline, so pages read as one calm
+    /// surface instead of a stack of boxes.
     func umbraCard() -> some View {
-        padding(Theme.spacing)
+        padding(18)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.cornerRadius, style: .continuous))
-            .overlay(
-                RoundedRectangle(cornerRadius: Theme.cornerRadius, style: .continuous)
-                    .stroke(Theme.hairline, lineWidth: 0.5)
-            )
     }
 
     func umbraLabelStyle() -> some View {

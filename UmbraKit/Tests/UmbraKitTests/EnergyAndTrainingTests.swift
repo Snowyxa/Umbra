@@ -206,4 +206,14 @@ final class TrainingTests: XCTestCase {
         let data = try JSONEncoder().encode(WeekPlan.starter)
         XCTAssertEqual(try JSONDecoder().decode(WeekPlan.self, from: data), .starter)
     }
+
+    func testEmptyWeekHasNothingPlanned() {
+        XCTAssertTrue(WeekPlan.empty.isEmpty)
+        XCTAssertFalse(WeekPlan.starter.isEmpty)
+        var plan = WeekPlan.empty
+        plan.days[4] = [PlannedSession(kind: .rest)]
+        XCTAssertFalse(plan.isEmpty, "a rest day is still a plan")
+        let day = TrainingDay.make(weekday: 2, plan: .empty, recovery: 70, yesterdayStrain: nil)
+        XCTAssertTrue(day.sessions.allSatisfy { $0.kind == .rest } || day.sessions.isEmpty)
+    }
 }

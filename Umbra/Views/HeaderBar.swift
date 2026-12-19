@@ -20,12 +20,7 @@ struct HeaderBar: View {
             HStack {
                 Button(action: onProfile) {
                     HStack(spacing: 8) {
-                        Text(initials)
-                            .font(.system(size: 13, weight: .semibold, design: .serif))
-                            .foregroundStyle(Theme.paper)
-                            .frame(width: 34, height: 34)
-                            .background(Theme.card, in: Circle())
-                            .overlay(Circle().stroke(Theme.accent.opacity(0.7), lineWidth: 1))
+                        ProfileAvatar(initials: initials, size: 34)
                         HStack(spacing: 3) {
                             Image(systemName: "flame.fill")
                                 .font(.system(size: 11))

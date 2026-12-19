@@ -24,8 +24,11 @@ PALETTES = {
 def _hx(c): c = c.lstrip("#"); return tuple(int(c[i:i + 2], 16) for i in (0, 2, 4))
 def _mix(a, b, t): a, b = _hx(a), _hx(b); return "#%02X%02X%02X" % tuple(round(a[i] + (b[i] - a[i]) * t) for i in range(3))
 
+BOOST = 0.20   # Dec 19: the blade's gradient lifted 20% so it reads better on the Home Screen
+
 def recolor(svg, name):
     bg, deep, mid, light, acc = PALETTES[name]
+    deep, mid = _mix(deep, mid, BOOST * 1.5), _mix(mid, light, BOOST)
     table = {"#0E1015": bg, "#05060A": deep, "#1A1E26": _mix(bg, mid, .18), "#2A303B": _mix(bg, mid, .38),
              "#3A4250": _mix(bg, mid, .55), "#6B7686": mid, "#9AA3B0": _mix(mid, light, .4), "#F2F4F7": light, "#2E9BFF": acc}
     return re.sub(r"#[0-9A-Fa-f]{6}\b", lambda m: table.get(m.group(0).upper(), m.group(0)), svg)
@@ -62,7 +65,7 @@ def mark_group():
             f'<path d="{rim}" fill="url(#um-rim)"/><path d="{edge}" fill="url(#um-edge)"/></g>')
 
 MARK_BOX = (6.5, 13, 175)   # square around the mark: x, y, side (in the 200 box)
-ICON_BOX = (12, 12, 176)    # app icon crop
+ICON_BOX = (-2.5, 0.5, 200)   # app icon crop: wider than the mark box, so the blade sits ~12% smaller with more air
 
 def svg(inner, box, bg=None):
     x, y, s = box
