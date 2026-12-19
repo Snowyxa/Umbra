@@ -4,13 +4,18 @@ on:
   push:
     branches: [main]
   pull_request:
+  # Run it yourself: GitHub → Actions → CI → Run workflow. This also runs the UI tests.
   workflow_dispatch:
+  # Every night at 03:17 UTC (04:17 in Belgium): the full run, UI tests included.
+  schedule:
+    - cron: "17 3 * * *"
 
 permissions:
   contents: write
 
 concurrency:
-  group: ci-${{ github.ref }}
+  # Pushes cancel older pushes, but never the nightly or a manual run.
+  group: ci-${{ github.ref }}-${{ github.event_name }}
   cancel-in-progress: true
 
 # All Mac jobs use Intel Macs: GitHub is short on Apple-silicon (arm64) Mac runners.
@@ -41,7 +46,9 @@ jobs:
   ui-tests:
     name: UI tests + screenshots (iPhone simulator)
     runs-on: macos-15-intel
-    # Starts right away (no waiting for the package tests): it is the slowest job.
+    # The slowest job (about 35 minutes), so it doesn't run on every push: only nightly, when run
+    # by hand, or when a commit message contains [ui].
+    if: github.event_name != 'push' || contains(github.event.head_commit.message, '[ui]')
     steps:
       - uses: actions/checkout@v4
       - name: Use the newest Xcode
@@ -120,6 +127,8 @@ jobs:
     name: Build Umbra.ipa
     runs-on: macos-15-intel
     needs: [tests-linux]
+    # The nightly run only checks the tests; your installable app comes from pushes.
+    if: github.event_name != 'schedule'
     steps:
       - uses: actions/checkout@v4
       - name: Use the newest Xcode
