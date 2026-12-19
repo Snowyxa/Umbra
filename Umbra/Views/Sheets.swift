@@ -314,6 +314,10 @@ struct ProfileView: View {
                             .padding(.bottom, 6)
                     }
 
+                    ProfileSection(title: "APP ICON") {
+                        AppIconPicker()
+                    }
+
                     ProfileSection(title: "KITCHEN") {
                         ProfileRow(title: "Kitchen") {
                             Toggle("", isOn: $model.settings.kitchenEnabled)
