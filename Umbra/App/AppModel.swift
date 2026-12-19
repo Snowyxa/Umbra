@@ -302,7 +302,13 @@ final class AppModel {
             age: profile.age(on: now, calendar: calendar),
             sex: profile.sex
         )
-        let detected = ActivityDetector.detect(minutes, settings: detectorSettings, calendar: calendar)
+        // Name detected workouts (tennis, gym…) from the ones you labelled before and your week plan.
+        let detected = ActivityLabeler.label(
+            ActivityDetector.detect(minutes, settings: detectorSettings, calendar: calendar),
+            examples: activityLog.manual, plan: weekPlan,
+            settings: .init(restingHeartRate: resting, maxHeartRate: detectorSettings.maxHeartRate),
+            calendar: calendar
+        )
         let activities = activityLog.merged(with: detected).filter { $0.day(calendar: calendar) == day }
         return DayBuilder.build(.init(
             day: day, minutes: minutes, samples: dayReadings, activities: activities,
