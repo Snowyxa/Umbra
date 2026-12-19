@@ -45,6 +45,15 @@ public enum MaxHeartRate {
     public static func estimated(age: Int) -> Double {
         208 - 0.7 * Double(age)
     }
+
+    /// Max heart rate learned from your own days, like WHOOP refining its age formula over time.
+    /// Uses the second-highest daily peak, so one glitchy reading can't set it. Nil until two days
+    /// have a peak above `floor` (the formula or your own entry); capped at 220.
+    public static func learned(dailyPeaks: [Double], floor: Double) -> Double? {
+        let peaks = dailyPeaks.filter { $0 > floor && $0 <= 220 }.sorted(by: >)
+        guard peaks.count >= 2 else { return nil }
+        return peaks[1]
+    }
 }
 
 public enum Sex: String, Codable, Sendable, CaseIterable {
@@ -237,5 +246,56 @@ public enum VO2Max {
     public static func uth(maxHeartRate: Double, restingHeartRate: Double) -> Double? {
         guard restingHeartRate > 0, maxHeartRate > restingHeartRate else { return nil }
         return 15.3 * maxHeartRate / restingHeartRate
+    }
+}
+
+/// HRV compared the way sports scientists do it (Plews et al.; the Australian Institute of Sport's
+/// HRV best-practice guide):
+/// - **ln RMSSD**, the natural log, because raw HRV's day-to-day wobble grows with its size.
+/// - **7-day rolling average**, because one night's HRV is noisy (late training, a bad night).
+/// - **Smallest worthwhile change (SWC) = 0.5 × your normal day-to-day spread.** Inside it, nothing changed.
+///
+/// Recovery still reacts to last night (70% of the signal) but a single odd reading counts less.
+public enum HRVReadiness {
+    public static let baselineNights = 30
+    public static let rollingNights = 7
+    /// Share of the signal from last night; the rest is the 7-night average.
+    public static let lastNightWeight = 0.7
+
+    public static func ln(_ rmssd: Double) -> Double? { rmssd > 0 ? log(rmssd) : nil }
+
+    /// Last night blended with the 7-night average, on the ln scale.
+    /// `earlier`: earlier nights' RMSSD, newest first.
+    public static func blended(lastNight: Double, earlier: [Double]) -> Double? {
+        guard let tonight = ln(lastNight) else { return nil }
+        let week = [tonight] + earlier.prefix(rollingNights - 1).compactMap(ln)
+        let average = week.reduce(0, +) / Double(week.count)
+        return lastNightWeight * tonight + (1 - lastNightWeight) * average
+    }
+
+    /// Your normal: ln RMSSD of up to 30 earlier nights (newest first).
+    public static func baseline(earlier: [Double]) -> Baseline? {
+        Baseline(values: earlier.prefix(baselineNights).compactMap(ln))
+    }
+
+    public enum Trend: String, Sendable {
+        /// The week is clearly above your normal: coping well, room to push.
+        case above
+        case normal
+        /// The week is clearly below: tiredness building, ease off.
+        case below
+    }
+
+    /// The 7-night average against the 30 nights before it, using the SWC.
+    /// `nights`: RMSSD values, newest first, last night included. Needs two weeks.
+    public static func trend(nights: [Double]) -> Trend? {
+        let values = nights.compactMap(ln)
+        guard values.count >= rollingNights * 2,
+              let week = Statistics.mean(Array(values.prefix(rollingNights))),
+              let normal = Baseline(values: Array(values.dropFirst(rollingNights).prefix(baselineNights))) else { return nil }
+        let swc = 0.5 * normal.standardDeviation
+        if week > normal.mean + swc { return .above }
+        if week < normal.mean - swc { return .below }
+        return .normal
     }
 }

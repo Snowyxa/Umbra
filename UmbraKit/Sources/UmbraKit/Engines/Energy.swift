@@ -94,6 +94,24 @@ public enum Energy {
         return max(0, kilojoules / 4.184)
     }
 
+    /// Your personal "flex point": below this share of your heart-rate reserve, heart rate says little
+    /// about burn (sitting, standing, stress), so those minutes count as resting. Flex-HR method.
+    public static let flexShare = 0.3
+
+    /// Burn per minute calibrated to you: the share of your heart-rate reserve matches the share of
+    /// your oxygen reserve (Swain 1997, used in ACSM guidelines), and 1 litre of oxygen ≈ 5 kcal.
+    /// Research on heart-rate calories keeps finding that calibrating to the person (resting HR,
+    /// max HR, fitness) is what makes the biggest difference. Returns nil below the flex point.
+    public static func calibratedPerMinute(heartRate: Double, restingHeartRate: Double, maxHeartRate: Double,
+                                           vo2Max: Double, weightKg: Double) -> Double? {
+        let reserve = maxHeartRate - restingHeartRate
+        guard reserve > 0, vo2Max > 3.5, weightKg > 0 else { return nil }
+        let share = Statistics.clamp((heartRate - restingHeartRate) / reserve, 0, 1)
+        guard share >= flexShare else { return nil }
+        let vo2 = 3.5 + share * (vo2Max - 3.5)   // ml O₂ per kg per minute
+        return vo2 * weightKg / 1000 * 5
+    }
+
     /// How hard an activity is, in METs (1 MET = sitting still), from the Compendium of Physical Activities.
     public static func met(for kind: ActivitySummary.Kind) -> Double {
         switch kind {
@@ -146,16 +164,27 @@ public enum Energy {
     }
 
     /// A day's total burn so far.
+    /// With `restingHeartRate`, `maxHeartRate` and `vo2Max` known it uses your calibrated burn
+    /// (see `calibratedPerMinute`); otherwise Keytel above a fixed 90 bpm.
     public static func dayTotal(_ day: DayInputs, profile: UserProfile, age: Int, vo2Max: Double?,
-                                activeThreshold: Double = 90) -> Double {
+                                activeThreshold: Double = 90,
+                                restingHeartRate: Double? = nil, maxHeartRate: Double? = nil) -> Double {
         let restingPerMinute = restingPerDay(profile, age: age) / 1440
         let elapsed = min(1440, max(0, day.elapsedMinutes))
         var total = elapsed * restingPerMinute
 
         // Heart rate: every working minute adds what it burns above resting.
-        for heartRate in day.minuteHeartRates where heartRate >= activeThreshold {
-            let burn = activePerMinute(heartRate: heartRate, weightKg: profile.weightKg, age: age, sex: profile.sex, vo2Max: vo2Max)
-            total += max(0, burn - restingPerMinute)
+        if let rest = restingHeartRate, let peak = maxHeartRate, let vo2Max, peak > rest {
+            for heartRate in day.minuteHeartRates {
+                guard let burn = calibratedPerMinute(heartRate: heartRate, restingHeartRate: rest, maxHeartRate: peak,
+                                                     vo2Max: vo2Max, weightKg: profile.weightKg) else { continue }
+                total += max(0, burn - restingPerMinute)
+            }
+        } else {
+            for heartRate in day.minuteHeartRates where heartRate >= activeThreshold {
+                let burn = activePerMinute(heartRate: heartRate, weightKg: profile.weightKg, age: age, sex: profile.sex, vo2Max: vo2Max)
+                total += max(0, burn - restingPerMinute)
+            }
         }
 
         // Activities without heart rate (band not connected): MET estimate for the missing minutes.

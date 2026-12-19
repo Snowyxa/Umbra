@@ -198,6 +198,13 @@ private struct SleepDetailContent: View {
                     ("Awake in bed", "\(sleep.awakeMinutes) min"),
                     ("Consistency", Insights.sleepConsistency(all, calendar: model.calendar).map { "\(Int($0))%" } ?? "—")
                 ])
+                if let light = sleep.lightMinutes, let deep = sleep.deepMinutes, let rem = sleep.remMinutes {
+                    MetricGrid(items: [
+                        ("Light", Insights.duration(Double(light) / 60)),
+                        ("Deep", Insights.duration(Double(deep) / 60)),
+                        ("REM", Insights.duration(Double(rem) / 60))
+                    ])
+                }
             }
 
             if let debt = Insights.sleepDebt(all) {
@@ -207,7 +214,7 @@ private struct SleepDetailContent: View {
 
             WeekChart(title: "HOURS OF SLEEP", days: all, color: Theme.moon) { $0.sleepHours }
 
-            Text("Heart rate shows when you settled and woke up. Sleep stages (REM, deep) need the band's other sensors, so they're not shown.")
+            Text("Heart rate shows when you settled and woke up. Light, deep and REM are estimated from how fast and how steady your heart is and how far into the night you are, so treat them as a guide.")
                 .font(.footnote)
                 .foregroundStyle(Theme.mist)
         }

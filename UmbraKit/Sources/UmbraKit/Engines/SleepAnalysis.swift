@@ -3,8 +3,8 @@ import Foundation
 /// The details of one night, read from heart rate alone.
 ///
 /// Heart rate drops and steadies when you fall asleep and jumps when you wake up, so a night's
-/// minutes can be split into "settling in", asleep and awake. This can't tell REM from deep sleep;
-/// those need the band's motion and temperature sensors.
+/// minutes can be split into "settling in", asleep and awake. The asleep part is then split into
+/// light, deep and REM by `SleepStages` (an estimate from heart rate only, see there).
 public struct SleepDetail: Equatable, Sendable, Codable {
     public var bedtime: Date
     public var wakeTime: Date
@@ -17,6 +17,10 @@ public struct SleepDetail: Equatable, Sendable, Codable {
     public var awakeMinutes: Int
     /// Times you woke up for two minutes or more.
     public var disturbances: Int
+    /// Estimated stages (nil when the night was too short or too patchy to say).
+    public var lightMinutes: Int?
+    public var deepMinutes: Int?
+    public var remMinutes: Int?
 
     /// Share of time in bed actually asleep, 0–100.
     public var efficiency: Double {
@@ -25,7 +29,8 @@ public struct SleepDetail: Equatable, Sendable, Codable {
     }
 
     public init(bedtime: Date, wakeTime: Date, inBedMinutes: Int, asleepMinutes: Int,
-                latencyMinutes: Int, awakeMinutes: Int, disturbances: Int) {
+                latencyMinutes: Int, awakeMinutes: Int, disturbances: Int,
+                lightMinutes: Int? = nil, deepMinutes: Int? = nil, remMinutes: Int? = nil) {
         self.bedtime = bedtime
         self.wakeTime = wakeTime
         self.inBedMinutes = inBedMinutes
@@ -33,6 +38,9 @@ public struct SleepDetail: Equatable, Sendable, Codable {
         self.latencyMinutes = latencyMinutes
         self.awakeMinutes = awakeMinutes
         self.disturbances = disturbances
+        self.lightMinutes = lightMinutes
+        self.deepMinutes = deepMinutes
+        self.remMinutes = remMinutes
     }
 }
 
@@ -81,8 +89,23 @@ public enum SleepAnalysis {
         if run >= 2 { awake += run }
 
         let asleep = max(0, inBed - latency - awake)
+
+        // Stages, from the recorded minutes that look asleep.
+        let asleepMask = night.indices.map { night[$0].time >= asleepFrom && smooth[$0] < awakeAbove }
+        var light: Int?, deep: Int?, rem: Int?
+        if let stages = SleepStages.classify(heartRates: night.map(\.bpm), asleep: asleepMask) {
+            let counted = Double(max(1, stages.filter { $0 != .awake }.count))
+            // Scale recorded minutes up to the night's asleep total (a few minutes may be missing).
+            func share(_ stage: SleepStages.Stage) -> Int {
+                Int((Double(stages.filter { $0 == stage }.count) / counted * Double(asleep)).rounded())
+            }
+            deep = share(.deep)
+            rem = share(.rem)
+            light = max(0, asleep - (deep ?? 0) - (rem ?? 0))
+        }
         return SleepDetail(bedtime: start, wakeTime: end, inBedMinutes: inBed, asleepMinutes: asleep,
-                           latencyMinutes: latency, awakeMinutes: awake, disturbances: disturbances)
+                           latencyMinutes: latency, awakeMinutes: awake, disturbances: disturbances,
+                           lightMinutes: light, deepMinutes: deep, remMinutes: rem)
     }
 
     static func rollingMedian(_ values: [Double], radius: Int) -> [Double] {
@@ -90,6 +113,82 @@ public enum SleepAnalysis {
             let window = values[max(0, index - radius)...min(values.count - 1, index + radius)].sorted()
             return window[window.count / 2]
         }
+    }
+}
+
+/// Light, deep and REM sleep, estimated from heart rate alone.
+///
+/// Big picture: in deep sleep the heart is slow and very steady; in REM it is faster and jumpy
+/// (dreaming). Deep sleep comes mostly early in the night, REM mostly late. Studies on wrist
+/// wearables (Walch et al. 2019; Altini & Kinnunen 2021) found the useful signals are exactly
+/// these: heart rate, its local spread (standard deviation over a few minutes) and a "clock" for
+/// how far into the night you are. Adding them took 4-stage accuracy from 57% (motion alone)
+/// to 79%. Without motion or a trained model this is a rule-based estimate, not a lab result.
+public enum SleepStages {
+    public enum Stage: String, Sendable { case awake, light, deep, rem }
+
+    /// Minutes either side for the local spread.
+    public static let spreadRadius = 5
+    /// No REM in the first hour after falling asleep (the first REM period starts ~70–90 min in).
+    public static let noREMMinutes = 60
+
+    /// One stage per minute, or nil with under two hours of sleep.
+    public static func classify(heartRates: [Double], asleep: [Bool]) -> [Stage]? {
+        guard heartRates.count == asleep.count else { return nil }
+        let sleeping = asleep.indices.filter { asleep[$0] }
+        guard sleeping.count >= 120, let first = sleeping.first, let last = sleeping.last, last > first else { return nil }
+
+        // Features for each asleep minute.
+        let spread: [Double] = heartRates.indices.map { index in
+            let window = Array(heartRates[max(0, index - spreadRadius)...min(heartRates.count - 1, index + spreadRadius)])
+            return Statistics.standardDeviation(window) ?? 0
+        }
+        guard let hrBase = Baseline(values: sleeping.map { heartRates[$0] }),
+              let spreadBase = Baseline(values: sleeping.map { spread[$0] }) else { return nil }
+
+        var deepScore: [Int: Double] = [:]
+        var remScore: [Int: Double] = [:]
+        for index in sleeping {
+            let clock = Double(index - first) / Double(last - first)   // 0 = fell asleep … 1 = woke up
+            let hr = hrBase.zScore(heartRates[index])
+            let jumpy = spreadBase.zScore(spread[index])
+            deepScore[index] = -hr - jumpy + (0.5 - clock)
+            remScore[index] = jumpy + 0.5 * hr + (clock - 0.5) - (index - first < noREMMinutes ? 3 : 0)
+        }
+
+        // A minute is deep or REM only when it clearly looks like it (absolute bar) and is among
+        // the night's most typical minutes for that stage (so one odd night isn't all deep).
+        let deepBar = max(0.8, Statistics.percentile(Array(deepScore.values), 0.75) ?? 0.8)
+        var stages = [Stage](repeating: .awake, count: heartRates.count)
+        for index in sleeping { stages[index] = (deepScore[index] ?? 0) >= deepBar ? .deep : .light }
+        let lightScores = sleeping.filter { stages[$0] == .light }.compactMap { remScore[$0] }
+        let remBar = max(0.6, Statistics.percentile(lightScores, 0.7) ?? 0.6)
+        for index in sleeping where stages[index] == .light && (remScore[index] ?? 0) >= remBar { stages[index] = .rem }
+
+        return tidy(stages, asleep: asleep)
+    }
+
+    /// Majority vote over 5 minutes, then stage bouts under 3 minutes become light sleep.
+    static func tidy(_ stages: [Stage], asleep: [Bool]) -> [Stage] {
+        var voted = stages
+        for index in stages.indices where asleep[index] {
+            let window = stages[max(0, index - 2)...min(stages.count - 1, index + 2)].filter { $0 != .awake }
+            let counts = Dictionary(grouping: window, by: { $0 }).mapValues(\.count)
+            if let best = counts.max(by: { $0.value < $1.value }),
+               best.value > window.count / 2 {
+                voted[index] = best.key
+            }
+        }
+        var index = 0
+        while index < voted.count {
+            var end = index
+            while end + 1 < voted.count && voted[end + 1] == voted[index] { end += 1 }
+            if voted[index] == .deep || voted[index] == .rem, end - index + 1 < 3 {
+                for short in index...end { voted[short] = .light }
+            }
+            index = end + 1
+        }
+        return voted
     }
 }
 

@@ -56,7 +56,11 @@ public enum DayBuilder {
         guard !dayMinutes.isEmpty || !activities.isEmpty || (input.steps ?? 0) > 0 || isToday else { return nil }
 
         let age = input.profile.age(on: input.now, calendar: calendar)
-        let maxHR = input.profile.maxHeartRate(on: input.now, calendar: calendar)
+        let profileMax = input.profile.maxHeartRate(on: input.now, calendar: calendar)
+        let dailyPeaks = input.history.filter { !$0.isDemo }.compactMap { day in
+            day.activities.filter { !$0.kind.isRest }.map { Double($0.maxHeartRate) }.max()
+        }
+        let maxHR = MaxHeartRate.learned(dailyPeaks: dailyPeaks, floor: profileMax) ?? profileMax
 
         // Sleep: the longest sleep that ends this morning, plus naps.
         let sleeps = activities.filter { $0.kind == .sleep }
@@ -103,7 +107,9 @@ public enum DayBuilder {
         let calories: Double? = elapsed > 0
             ? Energy.dayTotal(.init(elapsedMinutes: elapsed, minuteHeartRates: dayMinutes.map(\.bpm),
                                     activities: activityParts, steps: input.steps),
-                              profile: input.profile, age: age, vo2Max: vo2Max ?? input.history.compactMap(\.vo2Max).first)
+                              profile: input.profile, age: age, vo2Max: vo2Max ?? input.history.compactMap(\.vo2Max).first,
+                              restingHeartRate: restingHR ?? awakeResting ?? input.history.compactMap(\.restingHeartRate).first,
+                              maxHeartRate: maxHR)
             : nil
 
         // Strain from every recorded minute of the day.
@@ -149,16 +155,23 @@ public enum DayBuilder {
     }
 
     /// Recovery once there are a few earlier nights with HRV and resting heart rate.
+    /// HRV goes in as ln RMSSD, blended with the 7-night average (see `HRVReadiness`);
+    /// the baselines are the 30 nights before.
     static func recoveryScore(hrv: Double?, restingHR: Double?, sleepPerformance: Double?, history: [DaySummary]) -> Double? {
         guard let hrv, let restingHR else { return nil }
-        let earlier = history.filter { $0.hrv != nil && $0.restingHeartRate != nil && !$0.isDemo }
+        let earlier = history
+            .filter { $0.hrv != nil && $0.restingHeartRate != nil && !$0.isDemo }
+            .sorted { $0.day > $1.day }
+        let earlierHRV = earlier.compactMap(\.hrv)
         guard earlier.count >= recoveryCalibrationDays,
-              let hrvBase = Baseline(values: earlier.compactMap(\.hrv)),
-              let rhrBase = Baseline(values: earlier.compactMap(\.restingHeartRate)) else { return nil }
-        let sleepBase = Baseline(values: earlier.compactMap(\.sleepPerformance)) ?? Baseline(mean: 85, standardDeviation: 10)
+              let hrvBase = HRVReadiness.baseline(earlier: earlierHRV),
+              let hrvToday = HRVReadiness.blended(lastNight: hrv, earlier: earlierHRV),
+              let rhrBase = Baseline(values: Array(earlier.prefix(HRVReadiness.baselineNights).compactMap(\.restingHeartRate))) else { return nil }
+        let sleepBase = Baseline(values: earlier.prefix(HRVReadiness.baselineNights).compactMap(\.sleepPerformance))
+            ?? Baseline(mean: 85, standardDeviation: 10)
         let neutralBreathing = Baseline(mean: 15, standardDeviation: 1)
         let score = Recovery.score(
-            .init(hrv: hrv, restingHeartRate: restingHR, sleepPerformance: sleepPerformance ?? sleepBase.mean, respiratoryRate: 15),
+            .init(hrv: hrvToday, restingHeartRate: restingHR, sleepPerformance: sleepPerformance ?? sleepBase.mean, respiratoryRate: 15),
             baselines: .init(hrv: hrvBase, restingHeartRate: rhrBase, sleepPerformance: sleepBase, respiratoryRate: neutralBreathing)
         )
         return score.rounded()
