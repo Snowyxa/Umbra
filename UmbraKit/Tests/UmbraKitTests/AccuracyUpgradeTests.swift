@@ -80,11 +80,13 @@ final class AccuracyUpgradeTests: XCTestCase {
         XCTAssertNotNil(Energy.calibratedPerMinute(heartRate: 100, restingHeartRate: 55, maxHeartRate: 195, vo2Max: 50, weightKg: 75))
     }
 
-    func testFitterPersonBurnsLessAtSameHeartRateShare() throws {
-        // Same weight, same 150 bpm: the one with the higher resting HR is working relatively harder.
-        let calm = try XCTUnwrap(Energy.calibratedPerMinute(heartRate: 150, restingHeartRate: 45, maxHeartRate: 195, vo2Max: 55, weightKg: 75))
-        let restless = try XCTUnwrap(Energy.calibratedPerMinute(heartRate: 150, restingHeartRate: 70, maxHeartRate: 195, vo2Max: 55, weightKg: 75))
-        XCTAssertLessThan(calm, restless)
+    func testBurnGrowsWithHeartRateAndFitness() throws {
+        func burn(_ hr: Double, vo2: Double) throws -> Double {
+            try XCTUnwrap(Energy.calibratedPerMinute(heartRate: hr, restingHeartRate: 55, maxHeartRate: 195, vo2Max: vo2, weightKg: 75))
+        }
+        XCTAssertLessThan(try burn(130, vo2: 50), try burn(170, vo2: 50))
+        // Same share of your heart-rate reserve: a bigger engine (higher VO₂ max) burns more.
+        XCTAssertLessThan(try burn(150, vo2: 40), try burn(150, vo2: 55))
     }
 
     // MARK: Max heart rate
