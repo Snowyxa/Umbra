@@ -245,30 +245,45 @@ struct AvatarSettingRow: View {
 /// says something in a little speech bubble. The path itself lives in `ShadowFlight` (tested).
 /// It always stays inside this view, so it never slides under the header.
 struct FloatingShadow: View {
+    /// What this copy draws. The page uses two copies of the same flight: the shadow behind the
+    /// logo (so it seems to pass through the U) and its speech bubble above it (so the U never
+    /// cuts through the words).
+    enum Layer { case shadow, bubble }
+
     /// Where the U's hollow middle is, in this view's space.
     let logoCenter: CGPoint
     let logoSize: CGFloat
     /// What it says while it hovers, in turn.
     var lines: [String] = []
+    var layer: Layer = .shadow
+    /// Both layers share the seed and start time, so they follow exactly the same path.
+    var seed: UInt64 = 1
+    var started: Date = Date()
+
+    /// 10% bigger than the first version (34 pt).
+    static let avatarSize: CGFloat = 37
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var flight: ShadowFlight?
-    @State private var started = Date()
 
     var body: some View {
         GeometryReader { geometry in
             // 60 frames a second only while the Profile page is open. Still in UI tests.
             TimelineView(.animation(minimumInterval: 1.0 / 60, paused: reduceMotion || AppModel.isUITesting)) { context in
-                let pose = currentFlight(for: geometry.size).pose(at: context.date.timeIntervalSince(started))
+                let pose = currentFlight(for: geometry.size).pose(at: max(0, context.date.timeIntervalSince(started)))
                 let line = pose.hoverNumber.flatMap { lines.isEmpty ? nil : lines[$0 % lines.count] }
                 ZStack {
-                    CoachAvatar(mood: line == nil ? .idle : .talking, size: 34, animated: !AppModel.isUITesting)
-                        .rotationEffect(.degrees(pose.angle))
-                        .position(x: pose.position.x, y: pose.position.y)
-                    if let line {
-                        SpeechBubble(text: line, pointsDown: pose.position.y > 70)
-                            .fixedSize()
-                            .position(bubblePosition(for: pose.position, in: geometry.size, above: pose.position.y > 70))
-                            .transition(.opacity.combined(with: .scale(scale: 0.85)))
+                    switch layer {
+                    case .shadow:
+                        CoachAvatar(mood: line == nil ? .idle : .talking, size: Self.avatarSize, animated: !AppModel.isUITesting)
+                            .rotationEffect(.degrees(pose.angle))
+                            .position(x: pose.position.x, y: pose.position.y)
+                    case .bubble:
+                        if let line {
+                            SpeechBubble(text: line, pointsDown: pose.position.y > 70)
+                                .fixedSize()
+                                .position(bubblePosition(for: pose.position, in: geometry.size, above: pose.position.y > 70))
+                                .transition(.opacity.combined(with: .scale(scale: 0.85)))
+                        }
                     }
                 }
                 .animation(.easeOut(duration: 0.2), value: line)
@@ -280,20 +295,18 @@ struct FloatingShadow: View {
     /// Above the shadow (or below it near the top), kept inside the area.
     private func bubblePosition(for point: ShadowFlight.Point, in size: CGSize, above: Bool) -> CGPoint {
         let x = min(max(point.x, 90), max(90, size.width - 90))
-        let y = above ? point.y - 42 : point.y + 42
+        let gap = Self.avatarSize / 2 + 26
+        let y = above ? point.y - gap : point.y + gap
         return CGPoint(x: x, y: y)
     }
 
-    /// Makes a new flight when the area changes size (the first layout, or rotation).
+    /// Makes the flight once per area size (the first layout, or rotation).
     private func currentFlight(for size: CGSize) -> ShadowFlight {
         if let flight, flight.width == Double(size.width), flight.height == Double(size.height) { return flight }
         let made = ShadowFlight(width: Double(size.width), height: Double(size.height), margin: 22,
                                 logoCenter: .init(x: Double(logoCenter.x), y: Double(logoCenter.y)),
-                                logoSize: Double(logoSize))
-        DispatchQueue.main.async {
-            flight = made
-            started = Date()
-        }
+                                logoSize: Double(logoSize), seed: seed)
+        DispatchQueue.main.async { flight = made }
         return made
     }
 }
@@ -309,12 +322,13 @@ private struct SpeechBubble: View {
         VStack(spacing: -1) {
             if !pointsDown { tail.rotationEffect(.degrees(180)) }
             Text(text)
-                .font(.umbraWide(13, .semibold))
+                .font(.umbraWide(14, .semibold))
                 .foregroundStyle(Theme.paper)
-                .padding(.horizontal, 12)
-                .padding(.vertical, 8)
-                .background(Theme.cardRaised, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-                .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(Theme.hairline, lineWidth: 0.5))
+                .padding(.horizontal, 14)
+                .padding(.vertical, 9)
+                .background(Theme.cardRaised, in: RoundedRectangle(cornerRadius: 15, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 15, style: .continuous).stroke(Theme.hairline, lineWidth: 0.5))
+                .shadow(color: .black.opacity(0.5), radius: 8, y: 3)
             if pointsDown { tail }
         }
     }
