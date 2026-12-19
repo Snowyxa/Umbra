@@ -12,15 +12,15 @@ public struct AppIconOption: Identifiable, Equatable, Sendable {
     public var previewAsset: String { "IconPreview-\(id)" }
 }
 
-/// The icons Umbra ships. The first one is the main icon.
+/// The icons Umbra ships: the blade logo in four colours. The first one is the main icon.
 /// Each alternate needs an `<alternateName>.appiconset` in the asset catalog and its name
 /// in `ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES` (project.yml). Tests check both.
 public enum AppIconCatalog {
     public static let all: [AppIconOption] = [
-        AppIconOption(id: "ice", title: "Shadow swing · Ice", alternateName: nil),
-        AppIconOption(id: "navy", title: "Shadow swing · Navy", alternateName: "AppIcon-Navy"),
-        AppIconOption(id: "solidv", title: "Twin blades · Solid V", alternateName: "AppIcon-SolidV"),
-        AppIconOption(id: "spark", title: "Twin blades · Blue spark", alternateName: "AppIcon-Spark"),
+        AppIconOption(id: "ice", title: "Ice", alternateName: nil),
+        AppIconOption(id: "navy", title: "Navy", alternateName: "AppIcon-Navy"),
+        AppIconOption(id: "silver", title: "Silver", alternateName: "AppIcon-Silver"),
+        AppIconOption(id: "original", title: "Original", alternateName: "AppIcon-Original"),
     ]
 
     /// The option for what iOS reports as the current alternate icon (unknown names fall back to the main icon).

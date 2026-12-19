@@ -1,15 +1,20 @@
 # Logo
 
-**Main logo (mark):** a Roman inscription capital **U** (typeface: Cinzel, SIL Open Font License)
-whose tips fade into ring blue, with a faint ring blue glow behind them on the app icon.
-**Wordmark:** UMBRA in Cinzel, letter-spaced, with a short ring blue line beneath.
+**Mark:** the blade (Follow-through), mirrored and 10% taller. One blade swings down into the dark
+and up again; light catches its edge. **Wordmark:** UMBRA in Syncopate Bold (Apache 2.0), wide and
+letter-spaced, with a short ice-blue line beneath.
 
 ## What it means
 
-- **Umbra** is Latin for "shadow". In astronomy it is the darkest part of a shadow:
-  during a lunar eclipse the Moon passes through Earth's umbra.
-- **The U** is you. The ring blue tips are where you are heading: light rising out of the shadow.
-  ring blue recalls Tyrian purple, the colour of Roman emperors, and is only a small accent.
+- **Umbra** is Latin for "shadow": the darkest part of a shadow.
+- **The blade** is darkness that holds an edge of light: the shadow at the bottom is rest and
+  recovery, the light rising up the tall tip is effort and getting stronger.
 
-Colours: ink `#0E0F12`, white `#EEEEF2`, ring blue `#2EA8FF`.
-The SVGs contain the letter outlines as paths, so no font is needed to render them.
+Main colours (Ice): ink `#0B1218`, ice white `#EAF8FF`, ice blue `#7FE0FF`.
+The app icon also comes in Navy, Silver and Original (Settings > App icon).
+
+## Making the files
+
+`python3 design/brand.py` (needs `pip install cairosvg pillow`) writes every logo file from
+`source/`: the four app icons and their previews, LogoMark, Wordmark, the SVGs here and
+`app-icon-preview.png` (the icon SideStore shows). The SVGs hold the letters as paths, so no font is needed.

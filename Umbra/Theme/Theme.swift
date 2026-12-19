@@ -1,18 +1,17 @@
 import SwiftUI
 import UmbraKit
 
-/// Umbra's look: black ink, clean white and small ring-blue accents.
-/// Recovery keeps the familiar green / yellow / red meaning, in softer tones.
+/// Umbra's look, taken from the app icon (the blade, Ice): blue-black ink, ice white and
+/// small ice-blue accents. Recovery keeps the familiar green / yellow / red meaning, in softer tones.
 enum Theme {
-    static let ink = Color(hex: 0x0E0F12)
-    static let card = Color(hex: 0x16181D)
-    static let cardRaised = Color(hex: 0x1E2127)
-    static let hairline = Color(hex: 0x2A2E35)
-    static let paper = Color(hex: 0xEEEEF2)
-    static let mist = Color(hex: 0x8A8C96)
-    /// The one accent colour, used sparingly.
-    /// Glowing ring blue: the one accent colour.
-    static let accent = Color(hex: 0x2EA8FF)
+    static let ink = Color(hex: 0x0B1218)
+    static let card = Color(hex: 0x111A20)
+    static let cardRaised = Color(hex: 0x17222A)
+    static let hairline = Color(hex: 0x23313A)
+    static let paper = Color(hex: 0xEAF4F8)
+    static let mist = Color(hex: 0x8A9BA4)
+    /// Ice blue, the edge of light on the blade: the one accent colour, used sparingly.
+    static let accent = Color(hex: 0x7FE0FF)
 
     static let jade = Color(hex: 0x5FB49C)
     /// Bright green for "band connected" dots, like WHOOP's.

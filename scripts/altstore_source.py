@@ -17,7 +17,7 @@ source = {
         "subtitle": "Sleep, strain and recovery from your WHOOP 5.0.",
         "localizedDescription": "Umbra reads your WHOOP 5.0 band over Bluetooth and keeps everything on your phone.",
         "iconURL": f"https://raw.githubusercontent.com/{repo}/main/design/app-icon-preview.png",
-        "tintColor": "2EA8FF",
+        "tintColor": "7FE0FF",
         "category": "lifestyle",
         "versions": [{
             "version": version,
