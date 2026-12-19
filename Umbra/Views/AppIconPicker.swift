@@ -20,9 +20,12 @@ struct AppIconPicker: View {
                             .accessibilityIdentifier("appIcon-\(option.id)")
                     }
                 }
+                // Room for the selection ring (it sits 4 pt outside each tile), so the first
+                // tile's ring isn't cut off by the scroll view's edge.
                 .padding(.vertical, 6)
-                .padding(.horizontal, 2)
+                .padding(.horizontal, 6)
             }
+            .scrollClipDisabled()
             Text(failed ? "Couldn't change the icon. Try again." : current.title)
                 .font(.footnote)
                 .foregroundStyle(Theme.mist)

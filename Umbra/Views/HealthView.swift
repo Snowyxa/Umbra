@@ -88,18 +88,20 @@ struct HealthView: View {
     }
 }
 
-/// The page's eye-catcher: a vortex of dots spinning around your live heart rate.
-/// Inner dots turn faster than outer ones, so the arms slowly wind up like a galaxy, and the whole
-/// swirl gives a small push on every heartbeat. It spins with your heart rate when the band is live
-/// and drifts slowly when it isn't.
+/// The page's eye-catcher: a 3D vortex of dots around Umbra Age, like WHOOP's Healthspan.
+/// The galaxy is tilted towards you with real perspective: near dots are bigger and brighter,
+/// far dots small and dim, drawn back to front. It beats with your heart: every beat sends a ring
+/// of light out from the middle that fades and starts again on the next beat. Heart rate itself
+/// is not shown here; it lives in the Health Monitor.
 private struct HeartVortex: View {
     let state: HealthState
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var bpm: Double? { state.isLive ? Double(state.heartRate) : nil }
+    private var age: HealthState.Calibration { state.umbraAge }
 
     var body: some View {
-        VStack(spacing: 18) {
+        VStack(spacing: 14) {
             ZStack {
                 TimelineView(.animation(minimumInterval: 1.0 / 30, paused: reduceMotion || AppModel.isUITesting)) { timeline in
                     Canvas { context, size in
@@ -107,65 +109,107 @@ private struct HeartVortex: View {
                                   bpm: bpm, live: state.isLive)
                     }
                 }
-                VStack(spacing: 2) {
-                    Text(state.isLive ? state.heartRate : "--")
-                        .font(.umbraNumber(56))
-                        .foregroundStyle(Theme.paper)
-                        .contentTransition(.numericText())
-                    Text("BPM")
-                        .font(.umbraWide(12))
+                VStack(spacing: 4) {
+                    Text("UMBRA AGE")
+                        .font(.umbraWide(11))
                         .tracking(2)
                         .foregroundStyle(Theme.mist)
+                    Text(age.isDone ? "Ready soon" : "Calculating")
+                        .font(.umbraWide(24, .semibold))
+                        .foregroundStyle(Theme.paper)
+                    Text(age.isDone ? "Your normal is learned" : "\(age.nightsRecorded) of \(age.nightsNeeded) days")
+                        .font(.footnote)
+                        .foregroundStyle(Theme.mist)
+                        .contentTransition(.numericText())
                 }
             }
-            .frame(width: 310, height: 310)
+            .frame(width: 330, height: 300)
             .frame(maxWidth: .infinity)
 
-            Text(state.isLive ? "Live from your band" : "Connect your band to see it live")
+            Text(state.isLive ? "Beating with your heart" : "Connect your band to bring it to life")
                 .font(.footnote)
                 .foregroundStyle(Theme.mist)
         }
         .padding(.vertical, 8)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(state.isLive ? "Heart rate \(state.heartRate) beats per minute" : "Heart rate not live")
+        .accessibilityLabel(age.isDone ? "Umbra Age: your normal is learned" : "Umbra Age: calculating, \(age.nightsRecorded) of \(age.nightsNeeded) days")
         .accessibilityIdentifier("heartRateCard")
     }
 
-    /// 3 spiral arms of dots plus loose dust, all seeded, so the picture is the same every time.
-    private static let dots: [(r: Double, angle: Double, size: Double, shade: Double)] = {
+    private struct Dot {
+        var r: Double, angle: Double, height: Double, size: Double, shade: Double
+    }
+
+    /// 3 spiral arms plus loose dust, seeded so the picture is the same every time.
+    /// The disc is thicker near the middle, like a real galaxy's bulge.
+    private static let dots: [Dot] = {
         var generator = SplitMix(seed: 7)
-        return (0..<420).map { index in
+        return (0..<520).map { index in
             let arm = Double(index % 3) * (2 * .pi / 3)
-            let r = 0.16 + 0.84 * generator.next().squareRoot()   // 0.16 … 1 of the radius, evenly spread
+            let r = 0.12 + 0.88 * generator.next().squareRoot()
             let spread = (generator.next() - 0.5) * (index % 6 == 0 ? 1.4 : 0.35)
-            let angle = arm + r * 4.2 + spread                      // the arms curl outwards
-            return (r, angle, 0.8 + 2.0 * generator.next(), generator.next())
+            let height = (generator.next() - 0.5) * 0.28 * (1.1 - r)
+            return Dot(r: r, angle: arm + r * 4.2 + spread, height: height,
+                       size: 0.9 + 2.2 * generator.next(), shade: generator.next())
         }
     }()
 
+    /// Viewer distance in radii: smaller = stronger perspective.
+    private static let camera = 2.8
+
+    /// Disc point (x, y on the disc, z up out of it) → screen point and depth (+ = nearer).
+    private static func project(x: Double, y: Double, z: Double, tilt: Double, center: CGPoint, radius: Double) -> (CGPoint, Double, Double) {
+        let screenY = y * cos(tilt) - z * sin(tilt)
+        let depth = y * sin(tilt) + z * cos(tilt)
+        let scale = camera / (camera - depth)
+        return (CGPoint(x: center.x + x * scale * radius, y: center.y + screenY * scale * radius), depth, scale)
+    }
+
     private static func draw(in context: inout GraphicsContext, size: CGSize, time: TimeInterval, bpm: Double?, live: Bool) {
         let center = CGPoint(x: size.width / 2, y: size.height / 2)
-        let radius = min(size.width, size.height) / 2
+        let radius = min(size.width, size.height * 1.4) / 2 * 0.78
         let beatsPerSecond = (bpm ?? 55) / 60
-        // Faster with a higher heart rate; a slow drift when the band isn't live.
-        let speed = live ? 0.15 + 0.22 * min(beatsPerSecond, 3) : 0.1
-        // A soft push outwards right after each beat, fading before the next one.
-        let phase = (time * beatsPerSecond).truncatingRemainder(dividingBy: 1)
-        let pulse = live ? exp(-phase * 6) * 0.035 : 0
-        // The arms wind up and unwind a little (bounded), so the spiral never smears into rings.
+        let speed = live ? 0.12 + 0.18 * min(beatsPerSecond, 3) : 0.08
+        // 0 right on a beat, rising to 1 just before the next one.
+        let phase = live ? (time * beatsPerSecond).truncatingRemainder(dividingBy: 1) : 0.5
+        let kick = live ? exp(-phase * 7) : 0
+        // Tilted about 62° towards you, rocking gently so the depth reads.
+        let tilt = 1.08 + 0.08 * sin(time * 0.23)
         let twist = 0.5 * sin(time * 0.35)
+
+        // The heartbeat ring: starts in the middle on each beat, travels out, fades, resets.
+        if live {
+            let ringR = 0.15 + 0.9 * phase
+            var ring = Path()
+            for step in 0...72 {
+                let a = Double(step) / 72 * 2 * .pi
+                let (point, _, _) = project(x: cos(a) * ringR, y: sin(a) * ringR, z: 0, tilt: tilt, center: center, radius: radius)
+                if step == 0 { ring.move(to: point) } else { ring.addLine(to: point) }
+            }
+            context.stroke(ring, with: .color(Theme.accent.opacity(0.45 * (1 - phase))), lineWidth: 1.2)
+        }
+
+        var projected: [(CGPoint, Double, Double, Dot)] = []
+        projected.reserveCapacity(dots.count)
         for dot in dots {
             let angle = dot.angle + time * speed + twist * (1 - dot.r)
-            let r = radius * dot.r * (1 + pulse * (1.2 - dot.r)) * 0.94
-            let x = center.x + cos(angle) * r
-            let y = center.y + sin(angle) * r
-            // Brightest halfway out, fading at the hole in the middle and at the edge.
-            let glow = sin(.pi * min(1, (dot.r - 0.14) / 0.86))
-            let alpha = (0.15 + 0.85 * glow) * (live ? 1 : 0.6)
-            let d = dot.size * (0.6 + 0.6 * glow)
+            // Each beat gives the swirl a small push outwards and lifts the bulge.
+            let r = dot.r * (1 + kick * 0.04 * (1.2 - dot.r))
+            let z = dot.height * (1 + kick * 0.5)
+            let (point, depth, scale) = project(x: cos(angle) * r, y: sin(angle) * r, z: z, tilt: tilt, center: center, radius: radius)
+            projected.append((point, depth, scale, dot))
+        }
+        projected.sort { $0.1 < $1.1 }   // far first, near on top
+
+        for (point, depth, scale, dot) in projected {
+            // Brightest halfway out, fading at the hole in the middle and at the rim.
+            let glow = sin(.pi * min(1, (dot.r - 0.1) / 0.9))
+            let nearness = (depth + 1) / 2   // 0 far … 1 near
+            let alpha = (0.12 + 0.88 * glow) * (0.35 + 0.65 * nearness) * (live ? 1 : 0.6) * (1 + 0.3 * kick)
+            let d = dot.size * (0.6 + 0.6 * glow) * scale
             let color = dot.shade > 0.75 ? Theme.paper : Theme.accent
-            context.fill(Path(ellipseIn: CGRect(x: x - d / 2, y: y - d / 2, width: d, height: d)),
-                         with: .color(color.opacity(alpha)))
+            context.fill(Path(ellipseIn: CGRect(x: point.x - d / 2, y: point.y - d / 2, width: d, height: d)),
+                         with: .color(color.opacity(min(1, alpha))))
         }
     }
 }
@@ -450,6 +494,35 @@ private struct HealthMonitorDetail: View {
                         .foregroundStyle(Theme.mist)
                         .padding(.top, 24)
                         .padding(.bottom, 20)
+
+                    // Live heart rate lives here now, like WHOOP's Health Monitor.
+                    HStack(spacing: 16) {
+                        Image(systemName: "heart.fill")
+                            .font(.system(size: 22, weight: .light))
+                            .foregroundStyle(state.isLive ? Theme.accent : Theme.mist)
+                            .symbolEffect(.pulse, isActive: state.isLive && !AppModel.isUITesting)
+                            .frame(width: 30)
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text("Heart rate")
+                                .font(.umbraWide(15, .semibold))
+                                .foregroundStyle(Theme.paper)
+                            Text(state.isLive ? "Live from your band" : "Band not connected")
+                                .font(.footnote)
+                                .foregroundStyle(Theme.mist)
+                        }
+                        Spacer()
+                        HStack(alignment: .firstTextBaseline, spacing: 3) {
+                            Text(state.isLive ? state.heartRate : "--")
+                                .font(.umbraNumber(22))
+                                .foregroundStyle(Theme.paper)
+                                .contentTransition(.numericText())
+                            Text("bpm").font(.caption).foregroundStyle(Theme.mist)
+                        }
+                    }
+                    .padding(.vertical, 16)
+                    .accessibilityElement(children: .combine)
+                    .accessibilityIdentifier("liveHeartRate")
+                    RowDivider()
 
                     ForEach(state.metrics) { metric in
                         HStack(spacing: 16) {
