@@ -25,6 +25,12 @@ Push to `main`. About 15 minutes later SideStore shows **Update** next to Umbra
 - `UmbraShare/`: the Share extension. It uses one more app slot (3 with SideStore and Umbra).
 - `design/`: logo, band drawing and the Python check of every formula.
 
+## Tests on GitHub
+
+- **Every push:** the logic tests run and a new Umbra.ipa is built (about 15 minutes).
+- **Every night (04:17 Belgian time):** the screen tests also run (about 35 minutes).
+- **Run them now:** GitHub → Actions → CI → Run workflow. Or put `[ui]` in a commit message.
+
 ## Progress
 
 - ✅ **1. Basics:** Home, Profile, Device settings, Sleep Planner, live heart rate, battery, logo
