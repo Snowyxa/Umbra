@@ -55,13 +55,22 @@ class UmbraUITestCase: XCTestCase {
         return waitForGone(close, timeout: 15)
     }
 
-    /// Scrolls until the element can be tapped, then taps it. Rows low on a page (Height, Body fat)
-    /// move when the layout above them grows, so never tap one that is off screen.
+    /// Scrolls until the element sits clear of the floating tab bar, then taps it.
+    /// The bar floats over every page (Profile too), so a row behind it looks tappable but the tap
+    /// lands on a tab instead. That's what broke testProfileOpens once the Profile logo grew.
     func tapScrolling(_ identifier: String, maxSwipes: Int = 6) {
         let target = element(identifier)
         XCTAssertTrue(target.waitForExistence(timeout: 15), "\(identifier) exists")
-        for _ in 0..<maxSwipes where !target.isHittable { app.swipeUp() }
-        XCTAssertTrue(target.isHittable, "\(identifier) is on screen")
+        let screen = app.windows.firstMatch.frame
+        // The tab bar and its shadow take the bottom ~130 pt; the header the top ~110 pt.
+        let safe = screen.insetBy(dx: 0, dy: 0).divided(atDistance: 130, from: .maxYEdge).remainder
+        func clear() -> Bool { target.isHittable && target.frame.maxY < safe.maxY && target.frame.minY > 110 }
+        for _ in 0..<maxSwipes where !clear() {
+            // A short drag so the row doesn't fly past the top.
+            let start = app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.7))
+            start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -220)))
+        }
+        XCTAssertTrue(clear(), "\(identifier) is on screen and clear of the tab bar")
         target.tap()
     }
 

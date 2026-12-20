@@ -17,6 +17,12 @@ final class KitchenUITests: UmbraUITestCase {
         XCTAssertTrue(waitForGone(bowl), "Breakfast hides the rice bowl")
         element("folder-All").tap()
         XCTAssertTrue(bowl.waitForExistence(timeout: 15))
+        // Holding a recipe lifts it for dragging. This used to close the app (the drag preview read the
+        // app's environment, which previews don't get).
+        bowl.press(forDuration: 1.5)
+        sleep(1)
+        XCTAssertEqual(app.state, .runningForeground, "Holding a recipe must not crash the app")
+        XCTAssertTrue(bowl.waitForExistence(timeout: 15))
 
         // Search.
         let search = element("recipeSearch")
@@ -82,13 +88,6 @@ final class KitchenUITests: UmbraUITestCase {
         XCTAssertTrue(weeknight.waitForExistence(timeout: 15), "The new folder shows next to the others")
         XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label BEGINSWITH 'Nothing here yet'")).firstMatch.waitForExistence(timeout: 15),
                       "A new folder starts empty")
-
-        // Holding a recipe lifts it for dragging. This used to close the app (the drag preview read the
-        // app's environment, which previews don't get).
-        bowl.press(forDuration: 1.5)
-        sleep(1)
-        XCTAssertEqual(app.state, .runningForeground, "Holding a recipe must not crash the app")
-        XCTAssertTrue(bowl.waitForExistence(timeout: 15))
 
         // Put a recipe in the folder from its menu. (Dragging works on a real iPhone, but the
         // simulator can't drive SwiftUI drag and drop from a test.)
