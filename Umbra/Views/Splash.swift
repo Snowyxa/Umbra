@@ -191,19 +191,14 @@ struct SplashView: View {
         ZStack {
             Theme.ink.ignoresSafeArea()
 
-            VStack(spacing: 26) {
+            VStack(spacing: 18) {
                 TimelineView(.animation(paused: AppModel.isUITesting)) { timeline in
                     let elapsed = AppModel.isUITesting ? 3 : timeline.date.timeIntervalSince(start) - 0.15
                     logo(elapsed: elapsed)
                 }
                 .frame(width: Self.logoSize, height: Self.logoSize)
 
-                Text("UMBRA")
-                    .font(.umbraWide(30, .semibold))
-                    .tracking(9)
-                    .foregroundStyle(Theme.paper)
-                    // Tracking adds space after the last letter too; this keeps the word centred under the blade.
-                    .padding(.leading, 9)
+                UmbraName()
                     .opacity(showName ? 1 : 0)
                     .offset(y: showName ? 0 : 8)
             }
@@ -287,5 +282,19 @@ struct UmbraLoader: View {
 
     static func ease(_ t: Double) -> Double {
         t < 0.5 ? 2 * t * t : 1 - pow(-2 * t + 2, 2) / 2
+    }
+}
+
+/// The name under the logo, the same everywhere: lowercase "umbra" in Comfortaa, close-set
+/// letters, a little narrower than the blade so the logo stays the bigger of the two.
+struct UmbraName: View {
+    var size: CGFloat = 40
+
+    var body: some View {
+        Text("umbra")
+            .font(.umbraName(size))
+            .tracking(1)
+            .foregroundStyle(Theme.paper)
+            .accessibilityLabel("Umbra")
     }
 }

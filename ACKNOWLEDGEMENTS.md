@@ -27,6 +27,11 @@ WhoopBLE MIT notice:
     copies or substantial portions of the Software.
     THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND.
 
+## Comfortaa
+
+Typeface by Johan Aakerlund and the Comfortaa Project Authors, SIL Open Font License 1.1
+(`Umbra/Resources/Fonts/Comfortaa-OFL.txt`). Used for the umbra name on the startup screen and Profile.
+
 ## Montserrat
 
 Typeface by Julieta Ulanovsky and the Montserrat Project Authors, SIL Open Font License 1.1

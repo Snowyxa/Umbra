@@ -168,18 +168,15 @@ struct ProfileView: View {
 
             ScrollView {
                 VStack(spacing: 40) {
-                    VStack(spacing: 22) {
+                    VStack(spacing: 14) {
                         // The mark in the colours of the app icon you picked.
                         Image("LogoMark-\(appIconID)")
                             .resizable()
                             .scaledToFit()
                             .frame(width: 118, height: 118)
                             .scaleEffect(appeared ? 1 : 0.85)
-                        // Same wide letters as "UMBRA AGE" on the Health page.
-                        Text("UMBRA")
-                            .font(.umbraWide(30, .semibold))
-                            .tracking(9)
-                            .foregroundStyle(Theme.paper)
+                        // The name in Comfortaa, the same as on the startup screen.
+                        UmbraName()
                     }
                     // Room above the U, so the shadow can dive in from the top without leaving the page.
                     .padding(.top, 48)

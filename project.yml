@@ -76,6 +76,7 @@ targets:
           - Montserrat-Bold.ttf
           - Montserrat-SemiBold.ttf
           - Montserrat-Medium.ttf
+          - Comfortaa-Medium.ttf
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationPortrait
         UIBackgroundModes:
