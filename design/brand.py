@@ -67,10 +67,10 @@ def mark_group():
             f'<path d="{rim}" fill="url(#um-rim)"/><path d="{edge}" fill="url(#um-edge)"/></g>')
 
 MARK_BOX = (6.5, 13, 175)   # square around the mark: x, y, side (in the 200 box)
-# App icon crop (Dec 20): the blade fills 64% of the icon's height (was 82%), like most logo icons
+# App icon crop (Dec 20): the blade fills 70% of the icon's height (was 82%, briefly 64%), like most logo icons
 # (Apple's grid keeps a glyph within roughly 60-66%). Centred left-right on the blade, and set a little
 # high because the heavy bowl sits low, so it looks centred rather than measures centred.
-ICON_FILL = 0.64
+ICON_FILL = 0.70
 _ICON_SIDE = 164.8 / ICON_FILL   # 164.8 = the blade's height in the 200 box
 ICON_BOX = (97.5 - _ICON_SIDE / 2, 107 - _ICON_SIDE / 2, _ICON_SIDE)
 
