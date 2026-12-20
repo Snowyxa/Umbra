@@ -414,6 +414,10 @@ struct ProfileView: View {
                                         .padding(.bottom, 6)
                                 }
 
+                                ProfileSection(title: "BACKUP") {
+                                    BackupRows()
+                                }
+
                                 ProfileSection(title: "TROUBLESHOOTING") {
                                     LogRows()
                                 }
