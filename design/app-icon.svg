@@ -1,9 +1,9 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="-2.5 0.5 200 200" width="200" height="200"><rect x="-2.5" y="0.5" width="200" height="200" fill="#0B1218"/><defs>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-31.25 -21.75 257.5 257.5" width="257.5" height="257.5"><rect x="-31.25" y="-21.75" width="257.5" height="257.5" fill="#0B1218"/><defs>
 <linearGradient id="um-swing" x1="0" y1="172" x2="0" y2="24" gradientUnits="userSpaceOnUse">
-<stop offset="0" stop-color="#1F2A30"/><stop offset="0.22" stop-color="#1F2930"/><stop offset="0.45" stop-color="#485963"/><stop offset="0.7" stop-color="#7A93A0"/><stop offset="0.88" stop-color="#A7BBC6"/><stop offset="1" stop-color="#EAF8FF"/>
+<stop offset="0" stop-color="#41555F"/><stop offset="0.22" stop-color="#252F36"/><stop offset="0.45" stop-color="#5B6B73"/><stop offset="0.7" stop-color="#9DB3BE"/><stop offset="0.88" stop-color="#BCCFD8"/><stop offset="1" stop-color="#EAF8FF"/>
 </linearGradient>
 <linearGradient id="um-rim" x1="170" y1="0" x2="36" y2="0" gradientUnits="userSpaceOnUse">
-<stop offset="0" stop-color="#7A93A0" stop-opacity="0"/><stop offset="0.4" stop-color="#A7BBC6" stop-opacity="0.9"/><stop offset="0.72" stop-color="#EAF8FF"/><stop offset="1" stop-color="#EAF8FF" stop-opacity="0"/>
+<stop offset="0" stop-color="#9DB3BE" stop-opacity="0"/><stop offset="0.4" stop-color="#BCCFD8" stop-opacity="0.9"/><stop offset="0.72" stop-color="#EAF8FF"/><stop offset="1" stop-color="#EAF8FF" stop-opacity="0"/>
 </linearGradient>
 <linearGradient id="um-edge" x1="0" y1="150" x2="0" y2="24" gradientUnits="userSpaceOnUse">
 <stop offset="0" stop-color="#7FE0FF" stop-opacity="0.25"/><stop offset="0.35" stop-color="#7FE0FF"/><stop offset="0.8" stop-color="#7FE0FF"/><stop offset="1" stop-color="#7FE0FF" stop-opacity="0.2"/>

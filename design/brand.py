@@ -24,11 +24,13 @@ PALETTES = {
 def _hx(c): c = c.lstrip("#"); return tuple(int(c[i:i + 2], 16) for i in (0, 2, 4))
 def _mix(a, b, t): a, b = _hx(a), _hx(b); return "#%02X%02X%02X" % tuple(round(a[i] + (b[i] - a[i]) * t) for i in range(3))
 
-BOOST = 0.20   # Dec 19: the blade's gradient lifted 20% so it reads better on the Home Screen
+BOOST = 0.20        # Dec 19: the blade's gradient lifted 20% so it reads better on the Home Screen
+ICON_BOOST = 0.45   # Dec 20: the app icon's blade lifted more, so the whole U stands out (not just its edge)
 
-def recolor(svg, name):
+def recolor(svg, name, boost=None):
+    boost = BOOST if boost is None else boost
     bg, deep, mid, light, acc = PALETTES[name]
-    deep, mid = _mix(deep, mid, BOOST * 1.5), _mix(mid, light, BOOST)
+    deep, mid = _mix(deep, mid, boost * 1.5), _mix(mid, light, boost)
     table = {"#0E1015": bg, "#05060A": deep, "#1A1E26": _mix(bg, mid, .18), "#2A303B": _mix(bg, mid, .38),
              "#3A4250": _mix(bg, mid, .55), "#6B7686": mid, "#9AA3B0": _mix(mid, light, .4), "#F2F4F7": light, "#2E9BFF": acc}
     return re.sub(r"#[0-9A-Fa-f]{6}\b", lambda m: table.get(m.group(0).upper(), m.group(0)), svg)
@@ -65,7 +67,12 @@ def mark_group():
             f'<path d="{rim}" fill="url(#um-rim)"/><path d="{edge}" fill="url(#um-edge)"/></g>')
 
 MARK_BOX = (6.5, 13, 175)   # square around the mark: x, y, side (in the 200 box)
-ICON_BOX = (-2.5, 0.5, 200)   # app icon crop: wider than the mark box, so the blade sits ~12% smaller with more air
+# App icon crop (Dec 20): the blade fills 64% of the icon's height (was 82%), like most logo icons
+# (Apple's grid keeps a glyph within roughly 60-66%). Centred left-right on the blade, and set a little
+# high because the heavy bowl sits low, so it looks centred rather than measures centred.
+ICON_FILL = 0.64
+_ICON_SIDE = 164.8 / ICON_FILL   # 164.8 = the blade's height in the 200 box
+ICON_BOX = (97.5 - _ICON_SIDE / 2, 107 - _ICON_SIDE / 2, _ICON_SIDE)
 
 def svg(inner, box, bg=None):
     x, y, s = box
@@ -137,13 +144,13 @@ ICONS = [("ice", "AppIcon", "Ice"), ("navy", "AppIcon-Navy", "Navy"), ("silver",
 if __name__ == "__main__":
     group = mark_group()
     for oid, setname, pal in ICONS:
-        icon = svg(recolor(group, pal), ICON_BOX, PALETTES[pal][0])
+        icon = svg(recolor(group, pal, ICON_BOOST), ICON_BOX, PALETTES[pal][0])
         _iconset(setname, png(icon, 1024, rgb=True))
         _imageset(f"IconPreview-{oid}", [(1, 180)], lambda px, icon=icon: png(icon, px))
         # The see-through mark in this icon's colours, for the Profile page (follows the chosen icon).
         tinted = svg(recolor(group, pal), MARK_BOX)
         _imageset(f"LogoMark-{oid}", [(1, 240), (2, 480), (3, 720)], lambda px, tinted=tinted: png(tinted, px))
-    ice_icon = svg(recolor(group, "Ice"), ICON_BOX, PALETTES["Ice"][0])
+    ice_icon = svg(recolor(group, "Ice", ICON_BOOST), ICON_BOX, PALETTES["Ice"][0])
     mark = svg(recolor(group, "Ice"), MARK_BOX)
     _imageset("LogoMark", [(1, 240), (2, 480), (3, 720)], lambda px: png(mark, px))
     _imageset("Wordmark", [(1, (240, 60)), (2, (480, 120)), (3, (720, 180))], lambda size: wordmark_png(*size))
