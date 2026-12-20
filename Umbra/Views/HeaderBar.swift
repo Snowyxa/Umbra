@@ -21,6 +21,7 @@ struct HeaderBar: View {
                 Button(action: onProfile) {
                     HStack(spacing: 8) {
                         ProfileAvatar(initials: initials, size: 34)
+                            .allowsHitTesting(false)
                         HStack(spacing: 3) {
                             Image(systemName: "flame.fill")
                                 .font(.system(size: 11))
@@ -30,6 +31,7 @@ struct HeaderBar: View {
                                 .foregroundStyle(Theme.paper)
                         }
                     }
+                    .contentShape(Rectangle())
                 }
                 .accessibilityLabel("Profile, streak \(streak) days")
                 .accessibilityIdentifier("profileButton")

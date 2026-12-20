@@ -51,6 +51,12 @@ final class AppSettingsTests: XCTestCase {
         XCTAssertFalse(settings.broadcastHeartRate)
         XCTAssertEqual(settings.sleepGoal, .perform)
         XCTAssertEqual(settings.vortexStyle, .galaxy)
+        XCTAssertEqual(settings.vortexTilt, 60)
+    }
+
+    func testVortexTiltStaysInRange() throws {
+        let saved = #"{"vortexTilt":120}"#
+        XCTAssertEqual(try JSONDecoder().decode(AppSettings.self, from: Data(saved.utf8)).vortexTilt, 80)
     }
 
     func testRoundTrip() throws {

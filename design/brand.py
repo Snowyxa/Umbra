@@ -125,6 +125,9 @@ if __name__ == "__main__":
         icon = svg(recolor(group, pal), ICON_BOX, PALETTES[pal][0])
         _iconset(setname, png(icon, 1024, rgb=True))
         _imageset(f"IconPreview-{oid}", [(1, 180)], lambda px, icon=icon: png(icon, px))
+        # The see-through mark in this icon's colours, for the Profile page (follows the chosen icon).
+        tinted = svg(recolor(group, pal), MARK_BOX)
+        _imageset(f"LogoMark-{oid}", [(1, 240), (2, 480), (3, 720)], lambda px, tinted=tinted: png(tinted, px))
     ice_icon = svg(recolor(group, "Ice"), ICON_BOX, PALETTES["Ice"][0])
     mark = svg(recolor(group, "Ice"), MARK_BOX)
     _imageset("LogoMark", [(1, 240), (2, 480), (3, 720)], lambda px: png(mark, px))

@@ -27,9 +27,20 @@ final class ShadowFlightTests: XCTestCase {
         }
     }
 
-    func testFliesThroughTheU() {
-        let near = frames(makeFlight()).filter { hypot($0.position.x - 171, $0.position.y - 107) < 6 }
-        XCTAssertFalse(near.isEmpty)
+    func testFliesAroundTheLogoNotBehindIt() {
+        for seed: UInt64 in [1, 7, 19] {
+            let flight = makeFlight(seed: seed)
+            for pose in frames(flight) {
+                // The bob can dip it a few points; it never goes behind the logo.
+                XCTAssertGreaterThan(hypot(pose.position.x - 171, pose.position.y - 107), flight.keepOut - 7)
+            }
+        }
+    }
+
+    func testHasVariety() {
+        let poses = frames(makeFlight(seed: 9))
+        XCTAssertTrue(poses.contains { $0.scale > 1.05 }, "stretches on hops")
+        XCTAssertTrue(poses.contains { $0.facingLeft } && poses.contains { !$0.facingLeft }, "turns both ways")
     }
 
     func testSpinsSometimes() {
@@ -43,8 +54,8 @@ final class ShadowFlightTests: XCTestCase {
         for (a, b) in zip(poses, poses.dropFirst()) {
             distance += hypot(b.position.x - a.position.x, b.position.y - a.position.y)
         }
-        XCTAssertGreaterThan(distance / 600, 45, "average speed in pt/s")
-        XCTAssertLessThan(distance / 600, 110, "30% slower than the first version")
+        XCTAssertGreaterThan(distance / 600, 20, "average speed in pt/s")
+        XCTAssertLessThan(distance / 600, 75, "calmer: moves less than before")
     }
 
     func testHoversOnTheSpotToTalk() {

@@ -5,7 +5,12 @@ import UmbraKit
 /// Settings row of app icons to pick from. Tapping one swaps the Home Screen icon
 /// (iOS shows its own short "icon changed" alert). The list lives in `AppIconCatalog`.
 struct AppIconPicker: View {
+    static let storageKey = "appIconID"
+    /// What iOS says the icon is right now.
+    static var currentID: String { AppIconCatalog.option(forAlternateName: UIApplication.shared.alternateIconName).id }
+
     @State private var current = AppIconCatalog.option(forAlternateName: UIApplication.shared.alternateIconName)
+    @AppStorage(AppIconPicker.storageKey) private var storedID = AppIconPicker.currentID
     @State private var failed = false
 
     var body: some View {
@@ -31,6 +36,7 @@ struct AppIconPicker: View {
                 .foregroundStyle(Theme.mist)
         }
         .padding(.vertical, 8)
+        .onAppear { storedID = current.id }
     }
 
     private func tile(_ option: AppIconOption) -> some View {
@@ -51,7 +57,7 @@ struct AppIconPicker: View {
         UIApplication.shared.setAlternateIconName(option.alternateName) { error in
             DispatchQueue.main.async {
                 failed = error != nil
-                if error == nil { withAnimation(.snappy) { current = option } }
+                if error == nil { withAnimation(.snappy) { current = option; storedID = option.id } }
             }
         }
     }

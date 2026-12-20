@@ -117,6 +117,8 @@ struct ProfileView: View {
     /// One flight shared by the shadow (behind the logo) and its speech bubble (above it).
     @State private var shadowSeed = UInt64.random(in: 0...UInt64.max)
     @State private var shadowStart = Date()
+    /// Set by the app icon picker, so the logo here follows the icon.
+    @AppStorage(AppIconPicker.storageKey) private var appIconID = AppIconPicker.currentID
 
     var body: some View {
         @Bindable var model = model
@@ -167,15 +169,17 @@ struct ProfileView: View {
             ScrollView {
                 VStack(spacing: 40) {
                     VStack(spacing: 22) {
-                        Image("LogoMark")
+                        // The mark in the colours of the app icon you picked.
+                        Image("LogoMark-\(appIconID)")
                             .resizable()
                             .scaledToFit()
                             .frame(width: 118, height: 118)
                             .scaleEffect(appeared ? 1 : 0.85)
-                        Image("Wordmark")
-                            .resizable()
-                            .scaledToFit()
-                            .frame(width: 220)
+                        // Same wide letters as "UMBRA AGE" on the Health page.
+                        Text("UMBRA")
+                            .font(.umbraWide(30, .semibold))
+                            .tracking(9)
+                            .foregroundStyle(Theme.paper)
                     }
                     // Room above the U, so the shadow can dive in from the top without leaving the page.
                     .padding(.top, 48)
@@ -339,7 +343,24 @@ struct ProfileView: View {
                                         }
                                         .accessibilityIdentifier("vortexPicker")
                                     }
-                                    Text("Vortex is a spiral galaxy. Stellarator is the twisted ring of a fusion reactor, with the dots flowing along its field lines.")
+                                    RowDivider()
+                                    VStack(alignment: .leading, spacing: 8) {
+                                        HStack {
+                                            Text("Slope")
+                                                .font(.umbraWide(15, .semibold))
+                                                .foregroundStyle(Theme.paper)
+                                            Spacer()
+                                            Text("\(Int(model.settings.vortexTilt))°")
+                                                .font(.umbraWide(15, .medium))
+                                                .foregroundStyle(Theme.mist)
+                                                .monospacedDigit()
+                                        }
+                                        Slider(value: $model.settings.vortexTilt, in: AppSettings.vortexTiltRange, step: 1)
+                                            .tint(Theme.accent)
+                                            .accessibilityIdentifier("vortexTiltSlider")
+                                    }
+                                    .padding(.vertical, 14)
+                                    Text("Left: tipped up towards you, like a hill in front of you. Right: flatter, more from the side. Vortex is a spiral galaxy. Stellarator is the twisted ring of a fusion reactor, with the dots flowing along its field lines.")
                                         .font(.footnote)
                                         .foregroundStyle(Theme.mist)
                                         .padding(.bottom, 6)

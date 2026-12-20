@@ -3,7 +3,9 @@ import Foundation
 /// The path of Umbra's little shadow on the Profile page.
 ///
 /// Big picture: it flies along a smooth curve (a Catmull-Rom spline) through random waypoints.
-/// Now and then it does a trick: a loop, a spin, or a dive straight through the middle of the U.
+/// It mostly drifts calmly and stops to talk. Now and then it does a trick: a loop, a spin,
+/// a hop, a zigzag, a figure eight or a half orbit around the logo. It always flies around
+/// the logo, never behind it, so it never disappears.
 /// Every point is kept inside `bounds`, so it never slips under the header and disappears.
 /// The same seed always gives the same flight, which makes it testable.
 public final class ShadowFlight {
@@ -20,6 +22,10 @@ public final class ShadowFlight {
         public var angle: Double
         /// While it hovers in place: which hover this is (0, 1, 2…), to pick what it says.
         public var hoverNumber: Int? = nil
+        /// Size (1 = normal): it breathes while it floats and squashes on hops and spins.
+        public var scale: Double = 1
+        /// Looking left (it turns to face where it flies).
+        public var facingLeft = false
     }
 
     /// One piece of the flight, from one waypoint to the next.
@@ -30,6 +36,12 @@ public final class ShadowFlight {
         var hoverNumber: Int?
         /// Starts from standing still (right after a hover), so it speeds up gently.
         var easeIn = false
+        /// How it floats while hovering: 0 bob, 1 wiggle, 2 nod, 3 bounce.
+        var style = 0
+        /// A hop: squash and stretch along the way.
+        var hop = false
+        /// Which way it looks when it isn't moving sideways.
+        var facing = false
     }
 
     public let width: Double
@@ -44,12 +56,15 @@ public final class ShadowFlight {
     private var random: SeededRandom
     private var waypoints: [Point] = []
     /// For each waypoint: how the shadow gets there (hover time, spins).
-    private var arrivals: [(hover: Double?, spins: Double)] = []
+    private var arrivals: [(hover: Double?, spins: Double, style: Int, hop: Bool)] = []
     private var segments: [Segment] = []
     private var hovers = 0
+    private var facingLeft = false
+    /// Nothing flies closer than this to the logo's middle.
+    public var keepOut: Double { logoSize * 0.66 }
 
     public init(width: Double, height: Double, margin: Double = 22,
-                logoCenter: Point, logoSize: Double, speed: Double = 105, seed: UInt64 = .random(in: 0...UInt64.max)) {
+                logoCenter: Point, logoSize: Double, speed: Double = 72, seed: UInt64 = .random(in: 0...UInt64.max)) {
         self.width = max(width, margin * 2 + 1)
         self.height = max(height, margin * 2 + 1)
         self.margin = margin
@@ -58,9 +73,9 @@ public final class ShadowFlight {
         self.speed = speed
         random = SeededRandom(seed: seed)
         // Start to the left of the logo; the spline needs one point behind the start.
-        let first = clamp(Point(x: logoCenter.x - logoSize * 0.9, y: logoCenter.y - logoSize * 0.2))
+        let first = clamp(Point(x: logoCenter.x - logoSize * 1.0, y: logoCenter.y - logoSize * 0.2))
         waypoints = [first, first]
-        arrivals = [(nil, 0), (nil, 0)]
+        arrivals = [(nil, 0, 0, false), (nil, 0, 0, false)]
     }
 
     /// The shadow's pose `seconds` after the flight started.
@@ -79,60 +94,140 @@ public final class ShadowFlight {
         let t = segment.easeIn ? 2 * linear * linear - linear * linear * linear : linear
         // Segment i runs from waypoint i+1 to i+2 (waypoint 0 is the extra point behind the start).
         let p0 = waypoints[low], p1 = waypoints[low + 1], p2 = waypoints[low + 2], p3 = waypoints[low + 3]
-        // Hovering: stay on the spot (the bob below makes it float).
-        let position = segment.hoverNumber != nil ? p1 : clamp(Self.catmullRom(p0, p1, p2, p3, t))
+        let hovering = segment.hoverNumber != nil
+        // Hovering: stay on the spot (the float below keeps it alive).
+        let position = hovering ? p1 : avoid(clamp(Self.catmullRom(p0, p1, p2, p3, t)))
         let velocity = Self.catmullRomVelocity(p0, p1, p2, p3, t)
-        // Lean into the curve: more sideways speed, more tilt (max 18°).
-        let lean = segment.hoverNumber != nil ? 0 : max(-18, min(18, velocity.x / segment.duration / 14))
-        let spin = segment.spins * 360 * Self.smoothstep(t)
-        // A gentle bob so it never looks frozen: floating on the spot while it hovers.
-        let bob = sin(time * 2.6) * (segment.hoverNumber != nil ? 4 : 2.5)
-        return Pose(position: clamp(Point(x: position.x, y: position.y + bob)), angle: lean + spin,
-                    hoverNumber: segment.hoverNumber)
+        // Lean into the curve: more sideways speed, more tilt (max 16°).
+        var angle = hovering ? 0 : max(-16, min(16, velocity.x / segment.duration / 14))
+        angle += segment.spins * 360 * Self.smoothstep(t)
+        var scale = 1.0
+        var bob = sin(time * 2.2) * 2
+        if hovering {
+            let local = time - segment.start
+            switch segment.style {
+            case 1: angle += 9 * sin(local * 7) * exp(-local * 0.6)         // a happy wiggle that settles
+            case 2: angle += 7 * sin(local * 2.4)                            // slow nodding
+            case 3: bob = -abs(sin(local * 3.4)) * 6                         // little bounces
+            default: bob = sin(time * 2.6) * 4                               // calm float
+            }
+            scale = 1 + 0.04 * sin(time * 3.1)                               // breathing
+        }
+        if segment.spins != 0 { scale *= 1 - 0.12 * sin(.pi * t) }          // tucks in mid-spin
+        if segment.hop { scale *= 1 + 0.1 * sin(2 * .pi * t) }               // stretch up, squash down
+        let facing = hovering ? segment.facing : velocity.x < -0.5 ? true : velocity.x > 0.5 ? false : segment.facing
+        return Pose(position: clamp(Point(x: position.x, y: position.y + bob)), angle: angle,
+                    hoverNumber: segment.hoverNumber, scale: scale, facingLeft: facing)
     }
 
     // MARK: Building the flight
 
-    /// Adds the next move: a curve to a random spot, a loop, a spin, a dive through the U or a hover.
+    /// Adds the next move. Mostly calm: hovering to talk and slow drifts, with a trick now and then.
     private func extend() {
         let roll = random.double(in: 0...1)
         let current = waypoints[waypoints.count - 1]
-        if roll < 0.22 {
-            // Through the U: above it, the middle, below it (or the other way round).
-            let above = Point(x: logoCenter.x + random.double(in: -4...4), y: logoCenter.y - logoSize * 0.62)
-            let below = Point(x: logoCenter.x + random.double(in: -4...4), y: logoCenter.y + logoSize * 0.62)
-            let middle = Point(x: logoCenter.x, y: logoCenter.y)
-            let path = random.double(in: 0...1) < 0.5 ? [above, middle, below] : [below, middle, above]
-            path.forEach { add($0) }
-        } else if roll < 0.40 {
-            // A loop-the-loop around a nearby spot.
-            let radius = random.double(in: 22...38)
-            let centre = clamp(Point(x: current.x + random.double(in: -50...50), y: current.y + random.double(in: -30...30)),
-                               extra: radius)
+        if roll < 0.34 {
+            // Stop, float on the spot and say something.
+            add(current, hover: random.double(in: 3.2...4.6), style: Int(random.double(in: 0...3.99)))
+        } else if roll < 0.48 {
+            // A short, slow drift to somewhere near.
+            go(to: Point(x: current.x + random.double(in: -70...70), y: current.y + random.double(in: -40...40)))
+        } else if roll < 0.56 {
+            // Half an orbit around the logo, well outside it.
+            let radius = keepOut * 1.3
+            let start = atan2(current.y - logoCenter.y, current.x - logoCenter.x)
+            let direction: Double = random.double(in: 0...1) < 0.5 ? 1 : -1
+            go(to: Point(x: logoCenter.x + cos(start) * radius, y: logoCenter.y + sin(start) * radius))
+            for step in 1...5 {
+                let angle = start + direction * Double(step) * .pi / 5
+                add(Point(x: logoCenter.x + cos(angle) * radius, y: logoCenter.y + sin(angle) * radius))
+            }
+        } else if roll < 0.64 {
+            // A loop-the-loop near where it is (moved off the logo if it would touch it).
+            let radius = random.double(in: 20...32)
+            var centre = Point(x: current.x + random.double(in: -40...40), y: current.y + random.double(in: -25...25))
+            centre = pushedOut(centre, by: keepOut + radius + 6)
+            centre = clamp(centre, extra: radius)
             let clockwise = random.double(in: 0...1) < 0.5
             let startAngle = atan2(current.y - centre.y, current.x - centre.x)
             for step in 1...6 {
                 let angle = startAngle + (clockwise ? 1 : -1) * Double(step) * .pi / 3
                 add(Point(x: centre.x + cos(angle) * radius, y: centre.y + sin(angle) * radius))
             }
-        } else if roll < 0.52 {
+        } else if roll < 0.71 {
             // A spin on the way to the next spot.
-            add(randomPoint(), spins: random.double(in: 0...1) < 0.5 ? 1 : -1)
-        } else if roll < 0.74 {
-            // Stop, float on the spot and say something.
-            add(current, hover: random.double(in: 2.8...4.0))
+            go(to: randomPoint(), spins: random.double(in: 0...1) < 0.5 ? 1 : -1)
+        } else if roll < 0.78 {
+            // Two little hops sideways.
+            let step = current.x < logoCenter.x ? -34.0 : 34.0   // away from the logo
+            for n in 1...2 {
+                let x = current.x + step * Double(n)
+                add(Point(x: x - step / 2, y: current.y - 26), hop: true)
+                add(Point(x: x, y: current.y), hop: true)
+            }
+        } else if roll < 0.85 {
+            // A zigzag.
+            let step = current.x < logoCenter.x ? -26.0 : 26.0   // away from the logo
+            for n in 1...4 { add(Point(x: current.x + step * Double(n), y: current.y + (n % 2 == 0 ? -14 : 14))) }
+        } else if roll < 0.91 {
+            // A small figure eight.
+            let r = 18.0
+            let centre = clamp(pushedOut(current, by: keepOut + r * 2 + 6), extra: r * 2)
+            for step in 1...8 {
+                let a = Double(step) / 8 * 2 * .pi
+                add(Point(x: centre.x + sin(a) * r * 1.6, y: centre.y + sin(2 * a) * r * 0.7))
+            }
         } else {
-            add(randomPoint())
+            go(to: randomPoint())
         }
     }
 
-    private func randomPoint() -> Point {
-        Point(x: random.double(in: margin...(width - margin)), y: random.double(in: margin...(height - margin)))
+    /// Flies to `point`, going round the logo (not through it) if the logo is in the way.
+    private func go(to point: Point, spins: Double = 0) {
+        let from = waypoints[waypoints.count - 1]
+        let to = pushedOut(point, by: keepOut * 1.15)
+        // Closest the straight line comes to the logo's middle.
+        let dx = to.x - from.x, dy = to.y - from.y
+        let length2 = max(dx * dx + dy * dy, 0.0001)
+        let t = max(0, min(1, ((logoCenter.x - from.x) * dx + (logoCenter.y - from.y) * dy) / length2))
+        let closest = Point(x: from.x + dx * t, y: from.y + dy * t)
+        if hypot(closest.x - logoCenter.x, closest.y - logoCenter.y) < keepOut * 1.2 {
+            // Detour: a point beside the logo, on the side the line was already passing.
+            var nx = -dy, ny = dx
+            let norm = max(hypot(nx, ny), 0.0001); nx /= norm; ny /= norm
+            if (closest.x - logoCenter.x) * nx + (closest.y - logoCenter.y) * ny < 0 { nx = -nx; ny = -ny }
+            add(Point(x: logoCenter.x + nx * keepOut * 1.45, y: logoCenter.y + ny * keepOut * 1.45))
+        }
+        add(to, spins: spins)
     }
 
-    private func add(_ point: Point, hover: Double? = nil, spins: Double = 0) {
+    /// `point`, moved straight out from the logo's middle until it's at least `distance` away.
+    private func pushedOut(_ point: Point, by distance: Double) -> Point {
+        let dx = point.x - logoCenter.x, dy = point.y - logoCenter.y
+        let d = hypot(dx, dy)
+        guard d < distance else { return point }
+        let (ux, uy) = d < 0.001 ? (-1.0, 0.0) : (dx / d, dy / d)
+        return Point(x: logoCenter.x + ux * distance, y: logoCenter.y + uy * distance)
+    }
+
+    /// The final safety net: a position that dipped inside the keep-out circle slides along its edge.
+    private func avoid(_ point: Point) -> Point {
+        clamp(pushedOut(point, by: keepOut))
+    }
+
+    /// A random spot in the area, outside the logo when there is room.
+    private func randomPoint() -> Point {
+        var point = Point(x: logoCenter.x, y: logoCenter.y)
+        for _ in 0..<8 {
+            point = Point(x: random.double(in: margin...(width - margin)), y: random.double(in: margin...(height - margin)))
+            if hypot(point.x - logoCenter.x, point.y - logoCenter.y) > keepOut * 1.2 { break }
+        }
+        return point
+    }
+
+    private func add(_ point: Point, hover: Double? = nil, spins: Double = 0, style: Int = 0, hop: Bool = false) {
         waypoints.append(clamp(point))
-        arrivals.append((hover, spins))
+        arrivals.append((hover, spins, style, hop))
         // The spline needs one waypoint past the end, so a piece is only known once the
         // waypoint after it exists: piece k runs from waypoint k+1 to k+2.
         guard waypoints.count >= 4 else { return }
@@ -148,7 +243,9 @@ public final class ShadowFlight {
             hovers += 1
         }
         let afterHover = segments.last?.hoverNumber != nil
-        segments.append(Segment(start: start, duration: duration, spins: arrival.spins, hoverNumber: hoverNumber, easeIn: afterHover))
+        if b.x < a.x - 0.5 { facingLeft = true } else if b.x > a.x + 0.5 { facingLeft = false }
+        segments.append(Segment(start: start, duration: duration, spins: arrival.spins, hoverNumber: hoverNumber,
+                                easeIn: afterHover, style: arrival.style, hop: arrival.hop, facing: facingLeft))
     }
 
     // MARK: Maths

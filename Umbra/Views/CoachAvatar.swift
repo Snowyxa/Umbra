@@ -275,7 +275,9 @@ struct FloatingShadow: View {
                     switch layer {
                     case .shadow:
                         CoachAvatar(mood: line == nil ? .idle : .talking, size: Self.avatarSize, animated: !AppModel.isUITesting)
+                            .scaleEffect(x: pose.facingLeft ? -pose.scale : pose.scale, y: pose.scale)
                             .rotationEffect(.degrees(pose.angle))
+                            .animation(.easeInOut(duration: 0.25), value: pose.facingLeft)
                             .position(x: pose.position.x, y: pose.position.y)
                     case .bubble:
                         if let line {

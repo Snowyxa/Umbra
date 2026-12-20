@@ -82,6 +82,9 @@ public struct AppSettings: Codable, Equatable, Sendable {
     public var webLookupEnabled = true
     /// The shape the dots flow in on the Health page.
     public var vortexStyle: VortexStyle = .galaxy
+    /// How far the Health animation slopes towards you, in degrees (0 = seen from straight above).
+    public var vortexTilt: Double = 60
+    public static let vortexTiltRange: ClosedRange<Double> = 40...80
 
     public init() {}
 
@@ -100,6 +103,8 @@ public struct AppSettings: Codable, Equatable, Sendable {
         memoryEnabled = try container.decodeIfPresent(Bool.self, forKey: .memoryEnabled) ?? defaults.memoryEnabled
         webLookupEnabled = try container.decodeIfPresent(Bool.self, forKey: .webLookupEnabled) ?? defaults.webLookupEnabled
         vortexStyle = try container.decodeIfPresent(VortexStyle.self, forKey: .vortexStyle) ?? defaults.vortexStyle
+        vortexTilt = min(max(try container.decodeIfPresent(Double.self, forKey: .vortexTilt) ?? defaults.vortexTilt,
+                             Self.vortexTiltRange.lowerBound), Self.vortexTiltRange.upperBound)
     }
 
     /// A band name the user typed, cleaned up. Empty becomes the default.

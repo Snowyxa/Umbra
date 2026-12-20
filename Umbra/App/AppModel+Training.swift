@@ -145,7 +145,23 @@ extension AppModel {
         let day = trainingToday
         if let first = day.sessions.first, first.kind != .rest { lines.append("\(first.title) today.") } else { lines.append("Rest day. Recover well.") }
         lines.append(contentsOf: ["Drink some water.", "Sleep is training too.", "Strong, not just big.", "Tap me in the chat."])
-        return lines
+        // A little ghost-type Pokémon flavour, mixed in between the useful lines.
+        let lore = [
+            "A wild Umbra appeared!", "Umbra used Rest. It's super effective!", "Ghost type. Allergic to skipped stretches.",
+            "Gastly → Haunter → Gengar. You → stronger.", "I hide in your shadow, like Gengar.", "Shadow Ball charged. Go train!",
+            "Umbra learned Recover!", "Snorlax would approve of that sleep.", "Gotta stretch 'em all!",
+            "It's not very effective… skipping leg day.", "Your HP is full. Mostly.", "Haunter tip: lights off before midnight.",
+            "I'm level 5. You're levelling up too.", "Boo! …did your heart rate spike?", "Even ghosts need rest days.",
+            "Using Agility: tennis footwork time.", "Ghosts don't sweat. You should.", "Night Shade? No, just night sleep.",
+        ]
+        var mixed: [String] = []
+        var loreIndex = Int(Date().timeIntervalSince1970 / 3600) % lore.count   // a different start every hour
+        for line in lines {
+            mixed.append(line)
+            mixed.append(lore[loreIndex % lore.count]); loreIndex += 1
+            mixed.append(lore[loreIndex % lore.count]); loreIndex += 1
+        }
+        return mixed
     }
 
     // MARK: Tools
