@@ -131,6 +131,10 @@ struct TrainingView: View {
                 .lineLimit(3)
                 .fixedSize(horizontal: false, vertical: true)
 
+            if let trend = model.hrvTrend {
+                HRVTrendLine(trend: trend)
+            }
+
             VStack(spacing: 0) {
                 if let warmUp = day.warmUp {
                     NavigationLink(value: Route.routine(warmUp.id)) {
@@ -313,6 +317,31 @@ struct TrainingView: View {
 }
 
 // MARK: - Pieces
+
+/// One quiet line: how this week's HRV compares with your normal.
+private struct HRVTrendLine: View {
+    let trend: HRVReadiness.Trend
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 10) {
+            Image(systemName: trend == .above ? "arrow.up.right" : trend == .below ? "arrow.down.right" : "arrow.right")
+                .font(.system(size: 13, weight: .semibold))
+                .foregroundStyle(trend == .below ? Theme.amber : Theme.accent)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(trend.title)
+                    .font(.umbraWide(14, .semibold))
+                    .foregroundStyle(Theme.paper)
+                Text(trend.advice)
+                    .font(.footnote)
+                    .foregroundStyle(Theme.mist)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .padding(.top, 2)
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("hrvTrend")
+    }
+}
 
 struct TrainingTitle: View {
     let text: String

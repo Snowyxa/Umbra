@@ -50,6 +50,7 @@ final class AppSettingsTests: XCTestCase {
         XCTAssertEqual(settings.bandName, "My band")
         XCTAssertFalse(settings.broadcastHeartRate)
         XCTAssertEqual(settings.sleepGoal, .perform)
+        XCTAssertEqual(settings.vortexStyle, .galaxy)
     }
 
     func testRoundTrip() throws {
@@ -57,6 +58,7 @@ final class AppSettingsTests: XCTestCase {
         settings.bandName = "Shadow"
         settings.alarmHour = 6
         settings.broadcastHeartRate = true
+        settings.vortexStyle = .stellarator
         let data = try JSONEncoder().encode(settings)
         XCTAssertEqual(try JSONDecoder().decode(AppSettings.self, from: data), settings)
     }
@@ -71,6 +73,7 @@ final class AppSettingsTests: XCTestCase {
         XCTAssertEqual(settings.sleepGoal, .peak)
         XCTAssertEqual(settings.bandName, "My band")
         XCTAssertFalse(settings.broadcastHeartRate)
+        XCTAssertEqual(settings.vortexStyle, .galaxy, "Older settings get the galaxy")
     }
 
     func testCleanBandName() {

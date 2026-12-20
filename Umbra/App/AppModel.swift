@@ -286,8 +286,8 @@ final class AppModel {
         let dayReadings = readings.readings(from: windowStart, to: min(dayEnd, now))
         let minutes = MinuteHeartRate.from(dayReadings)
 
-        // Up to two weeks of earlier real days, for resting heart rate and recovery.
-        let history: [DaySummary] = (1...14).compactMap { offset in
+        // Up to 30 earlier real days: recovery's "your normal" is your last 30 nights.
+        let history: [DaySummary] = (1...HRVReadiness.baselineNights).compactMap { offset in
             let earlier = day.adding(days: -offset, calendar: calendar)
             guard recordedDays.contains(earlier) else { return nil }
             return summary(for: earlier).flatMap { $0.isDemo ? nil : $0 }

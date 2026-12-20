@@ -13,6 +13,15 @@ extension AppModel {
                                 yesterdayStrain: yesterday?.isDemo == true ? nil : yesterday?.dayStrain)
     }
 
+    /// This week's HRV against your normal: needs two weeks of real nights (newest first, today included).
+    var hrvTrend: HRVReadiness.Trend? {
+        let nights = (0..<(HRVReadiness.rollingNights + HRVReadiness.baselineNights)).compactMap { offset -> Double? in
+            guard let day = summary(for: today.adding(days: -offset, calendar: calendar)), !day.isDemo else { return nil }
+            return day.hrv
+        }
+        return HRVReadiness.trend(nights: nights)
+    }
+
     var todayWeekday: Int { WeekPlan.weekday(of: Date(), calendar: calendar) }
 
     var stretchStreak: Int { trainingLog.stretchStreak(today: today, calendar: calendar) }
@@ -99,6 +108,7 @@ extension AppModel {
     func trainingReport() -> String {
         let day = trainingToday
         var lines = ["Training today (\(WeekPlan.name(day.weekday))): \(day.sessions.map(\.title).joined(separator: " + ").nilIfEmpty ?? "nothing planned"). \(day.headline). \(day.advice)"]
+        if let trend = hrvTrend { lines.append("HRV this week vs their 30-night normal: \(trend.rawValue). \(trend.advice)") }
         if let warmUp = day.warmUp { lines.append("Suggested warm-up: \(warmUp.title) (\(warmUp.lengthText))") }
         if let coolDown = day.coolDown { lines.append("Suggested stretch after: \(coolDown.title) (\(coolDown.lengthText))") }
         let done = doneToday.map(\.title)
@@ -183,4 +193,22 @@ extension AppModel {
 
 extension String {
     var nilIfEmpty: String? { isEmpty ? nil : self }
+}
+
+extension HRVReadiness.Trend {
+    var title: String {
+        switch self {
+        case .above: "HRV above your normal"
+        case .normal: "HRV at your normal"
+        case .below: "HRV below your normal"
+        }
+    }
+
+    var advice: String {
+        switch self {
+        case .above: "Your body is coping well this week. Good room to push."
+        case .normal: "A steady week. Train as planned."
+        case .below: "Tiredness is building this week. Ease off and favour rest and stretching."
+        }
+    }
 }

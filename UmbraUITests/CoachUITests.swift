@@ -47,6 +47,10 @@ final class CoachUITests: UmbraUITestCase {
         XCTAssertTrue(closeCoach())
         element("tab-home").tap()
         element("profileButton").tap()
+        let coachPage = element("settingsCoach")
+        XCTAssertTrue(coachPage.waitForExistence(timeout: 15))
+        for _ in 0..<6 where !coachPage.isHittable { app.swipeUp() }
+        coachPage.tap()
         let row = element("memoryRow")
         XCTAssertTrue(row.waitForExistence(timeout: 15))
         for _ in 0..<6 where !row.isHittable { app.swipeUp() }

@@ -257,96 +257,136 @@ struct ProfileView: View {
                             .padding(.bottom, 6)
                     }
 
-                    ProfileSection(title: "COACH") {
-                        AvatarSettingRow()
-                        RowDivider()
-                        NavigationLink {
-                            MemoryView().toolbar(.hidden, for: .navigationBar)
-                        } label: {
-                            ProfileRow(title: "What Umbra knows") {
-                                HStack(spacing: 6) {
-                                    Text(model.settings.memoryEnabled ? "\(model.memory.entries.count)" : "Off")
-                                        .font(.umbraWide(15, .medium))
+                    ProfileSection(title: "SETTINGS") {
+                        SettingsLink(title: "Coach", detail: model.localModel.isInstalled ? model.localModel.variant.title : "Not set up", id: "settingsCoach") {
+                            SettingsPage(title: "COACH") {
+                                ProfileSection(title: "COACH") {
+                                    AvatarSettingRow()
+                                    RowDivider()
+                                    NavigationLink {
+                                        MemoryView().toolbar(.hidden, for: .navigationBar)
+                                    } label: {
+                                        ProfileRow(title: "What Umbra knows") {
+                                            HStack(spacing: 6) {
+                                                Text(model.settings.memoryEnabled ? "\(model.memory.entries.count)" : "Off")
+                                                    .font(.umbraWide(15, .medium))
+                                                    .foregroundStyle(Theme.mist)
+                                                Image(systemName: "chevron.right")
+                                                    .font(.system(size: 12, weight: .semibold))
+                                                    .foregroundStyle(Theme.mist)
+                                            }
+                                        }
+                                    }
+                                    .accessibilityIdentifier("memoryRow")
+                                    RowDivider()
+                                    ProfileRow(title: "Look things up online") {
+                                        Toggle("", isOn: $model.settings.webLookupEnabled)
+                                            .labelsHidden()
+                                            .tint(Theme.accent)
+                                            .accessibilityIdentifier("webLookupToggle")
+                                    }
+                                    Text("The Coach can search Wikipedia. Only the search words are sent, never your data.")
+                                        .font(.footnote)
                                         .foregroundStyle(Theme.mist)
-                                    Image(systemName: "chevron.right")
-                                        .font(.system(size: 12, weight: .semibold))
+                                        .padding(.bottom, 6)
+                                }
+
+                                ProfileSection(title: "COACH AI") {
+                                    if LocalModel.canRunSmarter {
+                                        ProfileRow(title: "Model") {
+                                            Menu {
+                                                ForEach(LocalModel.Variant.allCases) { variant in
+                                                    Button("\(variant.title) · \(variant.downloadSize)") { model.switchModel(to: variant) }
+                                                }
+                                            } label: {
+                                                HStack(spacing: 4) {
+                                                    Text(model.localModel.variant.title)
+                                                    Image(systemName: "chevron.up.chevron.down").font(.system(size: 11))
+                                                }
+                                                .font(.umbraWide(15, .medium))
+                                                .foregroundStyle(Theme.accent)
+                                            }
+                                            .accessibilityIdentifier("modelPicker")
+                                        }
+                                        RowDivider()
+                                    }
+                                    ProfileRow(title: "Umbra AI") {
+                                        ModelSettingControl()
+                                    }
+                                    Text("\(model.localModel.variant.displayName), a free open model that runs on your iPhone. \(model.localModel.isInstalled ? "Downloaded" : "Not downloaded") · \(model.localModel.variant.downloadSize).")
+                                        .font(.footnote)
                                         .foregroundStyle(Theme.mist)
+                                        .padding(.bottom, 6)
                                 }
                             }
                         }
-                        .accessibilityIdentifier("memoryRow")
                         RowDivider()
-                        ProfileRow(title: "Look things up online") {
-                            Toggle("", isOn: $model.settings.webLookupEnabled)
-                                .labelsHidden()
-                                .tint(Theme.accent)
-                                .accessibilityIdentifier("webLookupToggle")
-                        }
-                        Text("The Coach can search Wikipedia. Only the search words are sent, never your data.")
-                            .font(.footnote)
-                            .foregroundStyle(Theme.mist)
-                            .padding(.bottom, 6)
-                    }
-
-                    ProfileSection(title: "COACH AI") {
-                        if LocalModel.canRunSmarter {
-                            ProfileRow(title: "Model") {
-                                Menu {
-                                    ForEach(LocalModel.Variant.allCases) { variant in
-                                        Button("\(variant.title) · \(variant.downloadSize)") { model.switchModel(to: variant) }
+                        SettingsLink(title: "Appearance", detail: model.settings.vortexStyle.title, id: "settingsAppearance") {
+                            SettingsPage(title: "APPEARANCE") {
+                                ProfileSection(title: "HEALTH ANIMATION") {
+                                    ProfileRow(title: "Shape") {
+                                        Menu {
+                                            ForEach(VortexStyle.allCases, id: \.self) { style in
+                                                Button(style.title) { model.settings.vortexStyle = style }
+                                            }
+                                        } label: {
+                                            HStack(spacing: 4) {
+                                                Text(model.settings.vortexStyle.title)
+                                                Image(systemName: "chevron.up.chevron.down").font(.system(size: 11))
+                                            }
+                                            .font(.umbraWide(15, .medium))
+                                            .foregroundStyle(Theme.accent)
+                                        }
+                                        .accessibilityIdentifier("vortexPicker")
                                     }
-                                } label: {
-                                    HStack(spacing: 4) {
-                                        Text(model.localModel.variant.title)
-                                        Image(systemName: "chevron.up.chevron.down").font(.system(size: 11))
-                                    }
-                                    .font(.umbraWide(15, .medium))
-                                    .foregroundStyle(Theme.accent)
+                                    Text("Vortex is a spiral galaxy. Stellarator is the twisted ring of a fusion reactor, with the dots flowing along its field lines.")
+                                        .font(.footnote)
+                                        .foregroundStyle(Theme.mist)
+                                        .padding(.bottom, 6)
                                 }
-                                .accessibilityIdentifier("modelPicker")
+
+                                ProfileSection(title: "APP ICON") {
+                                    AppIconPicker()
+                                }
                             }
-                            RowDivider()
                         }
-                        ProfileRow(title: "Umbra AI") {
-                            ModelSettingControl()
+                        RowDivider()
+                        SettingsLink(title: "Kitchen", detail: model.settings.kitchenEnabled ? "On" : "Off", id: "settingsKitchen") {
+                            SettingsPage(title: "KITCHEN") {
+                                ProfileSection(title: "KITCHEN") {
+                                    ProfileRow(title: "Kitchen") {
+                                        Toggle("", isOn: $model.settings.kitchenEnabled)
+                                            .labelsHidden()
+                                            .tint(Theme.accent)
+                                            .accessibilityIdentifier("kitchenToggle")
+                                    }
+                                    Text("Save recipes from Instagram, TikTok and YouTube, and log what you ate. Off hides it; your recipes stay.")
+                                        .font(.footnote)
+                                        .foregroundStyle(Theme.mist)
+                                        .padding(.bottom, 6)
+                                }
+                            }
                         }
-                        Text("\(model.localModel.variant.displayName), a free open model that runs on your iPhone. \(model.localModel.isInstalled ? "Downloaded" : "Not downloaded") · \(model.localModel.variant.downloadSize).")
-                            .font(.footnote)
-                            .foregroundStyle(Theme.mist)
-                            .padding(.bottom, 6)
-                    }
+                        RowDivider()
+                        SettingsLink(title: "Data and help", detail: nil, id: "settingsData") {
+                            SettingsPage(title: "DATA AND HELP") {
+                                ProfileSection(title: "DATA") {
+                                    ProfileRow(title: "Show demo data") {
+                                        Toggle("", isOn: $model.settings.showDemoData)
+                                            .labelsHidden()
+                                            .tint(Theme.accent)
+                                    }
+                                    Text("Demo days fill the screens until Umbra has recorded your own data.")
+                                        .font(.footnote)
+                                        .foregroundStyle(Theme.mist)
+                                        .padding(.bottom, 6)
+                                }
 
-                    ProfileSection(title: "APP ICON") {
-                        AppIconPicker()
-                    }
-
-                    ProfileSection(title: "KITCHEN") {
-                        ProfileRow(title: "Kitchen") {
-                            Toggle("", isOn: $model.settings.kitchenEnabled)
-                                .labelsHidden()
-                                .tint(Theme.accent)
-                                .accessibilityIdentifier("kitchenToggle")
+                                ProfileSection(title: "TROUBLESHOOTING") {
+                                    LogRows()
+                                }
+                            }
                         }
-                        Text("Save recipes from Instagram, TikTok and YouTube, and log what you ate. Off hides it; your recipes stay.")
-                            .font(.footnote)
-                            .foregroundStyle(Theme.mist)
-                            .padding(.bottom, 6)
-                    }
-
-                    ProfileSection(title: "DATA") {
-                        ProfileRow(title: "Show demo data") {
-                            Toggle("", isOn: $model.settings.showDemoData)
-                                .labelsHidden()
-                                .tint(Theme.accent)
-                        }
-                        Text("Demo days fill the screens until Umbra has recorded your own data.")
-                            .font(.footnote)
-                            .foregroundStyle(Theme.mist)
-                            .padding(.bottom, 6)
-                    }
-
-                    ProfileSection(title: "TROUBLESHOOTING") {
-                        LogRows()
                     }
                 }
                 .padding(.horizontal, 24)
@@ -361,6 +401,76 @@ struct ProfileView: View {
         .onAppear {
             withAnimation(.spring(response: 0.55, dampingFraction: 0.85)) { appeared = true }
         }
+    }
+}
+
+/// A settings row that opens its own page, so Profile stays short.
+private struct SettingsLink<Destination: View>: View {
+    let title: String
+    let detail: String?
+    let id: String
+    @ViewBuilder let destination: () -> Destination
+
+    var body: some View {
+        NavigationLink {
+            destination().toolbar(.hidden, for: .navigationBar)
+        } label: {
+            ProfileRow(title: title) {
+                HStack(spacing: 6) {
+                    if let detail {
+                        Text(detail)
+                            .font(.umbraWide(15, .medium))
+                            .foregroundStyle(Theme.mist)
+                    }
+                    Image(systemName: "chevron.right")
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(Theme.mist)
+                }
+            }
+        }
+        .accessibilityIdentifier(id)
+    }
+}
+
+/// One settings page: a back arrow, a title and its sections.
+private struct SettingsPage<Content: View>: View {
+    let title: String
+    @ViewBuilder let content: () -> Content
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        VStack(spacing: 0) {
+            ZStack {
+                Text(title)
+                    .font(.umbraWide(14))
+                    .tracking(1.6)
+                    .foregroundStyle(Theme.paper)
+                HStack {
+                    Button { dismiss() } label: {
+                        Image(systemName: "chevron.left")
+                            .font(.system(size: 20, weight: .medium))
+                            .foregroundStyle(Theme.accent)
+                            .frame(width: 44, height: 44)
+                    }
+                    .accessibilityLabel("Back")
+                    .accessibilityIdentifier("closeSettingsPage")
+                    Spacer()
+                }
+            }
+            .padding(.horizontal, 12)
+            .padding(.top, 4)
+
+            ScrollView {
+                VStack(spacing: 40) {
+                    content()
+                }
+                .padding(.horizontal, 24)
+                .padding(.top, 16)
+                .padding(.bottom, 40)
+            }
+            .scrollIndicators(.hidden)
+        }
+        .background(Theme.ink.ignoresSafeArea())
     }
 }
 

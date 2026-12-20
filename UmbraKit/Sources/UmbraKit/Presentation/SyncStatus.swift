@@ -57,6 +57,14 @@ private extension String {
 
 /// Settings the user changes in the app. Missing keys (from older versions) fall back to defaults,
 /// so adding a setting never wipes the others.
+/// The Health page's dot animation: a spiral galaxy, or a stellarator (a twisted fusion ring).
+public enum VortexStyle: String, Codable, CaseIterable, Sendable {
+    case galaxy
+    case stellarator
+
+    public var title: String { self == .galaxy ? "Vortex" : "Stellarator" }
+}
+
 public struct AppSettings: Codable, Equatable, Sendable {
     public var showDemoData = true
     public var alarmIsOn = true
@@ -72,6 +80,8 @@ public struct AppSettings: Codable, Equatable, Sendable {
     public var memoryEnabled = true
     /// The Coach may look things up on Wikipedia (only the search words are sent).
     public var webLookupEnabled = true
+    /// The shape the dots flow in on the Health page.
+    public var vortexStyle: VortexStyle = .galaxy
 
     public init() {}
 
@@ -89,6 +99,7 @@ public struct AppSettings: Codable, Equatable, Sendable {
         kitchenEnabled = try container.decodeIfPresent(Bool.self, forKey: .kitchenEnabled) ?? defaults.kitchenEnabled
         memoryEnabled = try container.decodeIfPresent(Bool.self, forKey: .memoryEnabled) ?? defaults.memoryEnabled
         webLookupEnabled = try container.decodeIfPresent(Bool.self, forKey: .webLookupEnabled) ?? defaults.webLookupEnabled
+        vortexStyle = try container.decodeIfPresent(VortexStyle.self, forKey: .vortexStyle) ?? defaults.vortexStyle
     }
 
     /// A band name the user typed, cleaned up. Empty becomes the default.

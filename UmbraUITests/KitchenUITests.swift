@@ -114,6 +114,10 @@ final class KitchenUITests: UmbraUITestCase {
         // Switching it back on in Profile brings the tab back.
         element("tab-home").tap()
         element("profileButton").tap()
+        let kitchenPage = element("settingsKitchen")
+        XCTAssertTrue(kitchenPage.waitForExistence(timeout: 15))
+        for _ in 0..<6 where !kitchenPage.isHittable { app.swipeUp() }
+        kitchenPage.tap()
         let toggle = element("kitchenToggle")
         XCTAssertTrue(toggle.waitForExistence(timeout: 15))
         for _ in 0..<6 where !toggle.isHittable { app.swipeUp() }
@@ -121,6 +125,7 @@ final class KitchenUITests: UmbraUITestCase {
         // Tap the switch knob itself (a plain tap on the row's middle can miss it).
         toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.8, dy: 0.5)).tap()
         XCTAssertEqual(toggle.value as? String, "1", "Kitchen is on")
+        element("closeSettingsPage").tap()
         element("closeProfile").tap()
         XCTAssertTrue(element("tab-kitchen").waitForExistence(timeout: 15))
     }

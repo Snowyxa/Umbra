@@ -88,25 +88,29 @@ struct HealthView: View {
     }
 }
 
-/// The page's eye-catcher: a 3D vortex of dots around Umbra Age, like WHOOP's Healthspan.
-/// The galaxy is tilted towards you with real perspective: near dots are bigger and brighter,
-/// far dots small and dim, drawn back to front. It beats with your heart: every beat sends a ring
-/// of light out from the middle that fades and starts again on the next beat. Heart rate itself
-/// is not shown here; it lives in the Health Monitor.
+/// The page's eye-catcher: a 3D cloud of dots around Umbra Age, like WHOOP's Healthspan.
+/// Two shapes (Profile → Appearance): a spiral galaxy sloped towards you, or a stellarator,
+/// the twisted ring of a fusion reactor, with dots flowing along its field lines.
+/// Real perspective: near dots are bigger and brighter, far dots small and dim, drawn back to front.
+/// The motion is one steady, smooth flow (no beat pulse); heart rate lives in the Health Monitor.
 private struct HeartVortex: View {
     let state: HealthState
+    @Environment(AppModel.self) private var model
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    private var bpm: Double? { state.isLive ? Double(state.heartRate) : nil }
     private var age: HealthState.Calibration { state.umbraAge }
 
     var body: some View {
+        let style = model.settings.vortexStyle
         VStack(spacing: 14) {
             ZStack {
-                TimelineView(.animation(minimumInterval: 1.0 / 30, paused: reduceMotion || AppModel.isUITesting)) { timeline in
+                TimelineView(.animation(minimumInterval: 1.0 / 60, paused: reduceMotion || AppModel.isUITesting)) { timeline in
                     Canvas { context, size in
-                        Self.draw(in: &context, size: size, time: timeline.date.timeIntervalSinceReferenceDate,
-                                  bpm: bpm, live: state.isLive)
+                        let time = timeline.date.timeIntervalSinceReferenceDate
+                        switch style {
+                        case .galaxy: Self.drawGalaxy(in: &context, size: size, time: time, live: state.isLive)
+                        case .stellarator: Self.drawStellarator(in: &context, size: size, time: time, live: state.isLive)
+                        }
                     }
                 }
                 VStack(spacing: 4) {
@@ -126,7 +130,7 @@ private struct HeartVortex: View {
             .frame(width: 330, height: 300)
             .frame(maxWidth: .infinity)
 
-            Text(state.isLive ? "Beating with your heart" : "Connect your band to bring it to life")
+            Text(state.isLive ? "Live from your band" : "Connect your band to bring it to life")
                 .font(.footnote)
                 .foregroundStyle(Theme.mist)
         }
@@ -156,8 +160,12 @@ private struct HeartVortex: View {
 
     /// Viewer distance in radii: smaller = stronger perspective.
     private static let camera = 2.8
+    /// One steady spin, about 10% faster than the old resting speed. Never changes, so it never jumps.
+    private static let spin = 0.31
+    /// Sloped about 71° towards you (15% more than before), with a very slow, small sway.
+    private static func tilt(_ time: TimeInterval) -> Double { 1.24 + 0.03 * sin(time * 0.12) }
 
-    /// Disc point (x, y on the disc, z up out of it) → screen point and depth (+ = nearer).
+    /// Point (x, y on the floor plane, z up) → screen point and depth (+ = nearer).
     private static func project(x: Double, y: Double, z: Double, tilt: Double, center: CGPoint, radius: Double) -> (CGPoint, Double, Double) {
         let screenY = y * cos(tilt) - z * sin(tilt)
         let depth = y * sin(tilt) + z * cos(tilt)
@@ -165,52 +173,89 @@ private struct HeartVortex: View {
         return (CGPoint(x: center.x + x * scale * radius, y: center.y + screenY * scale * radius), depth, scale)
     }
 
-    private static func draw(in context: inout GraphicsContext, size: CGSize, time: TimeInterval, bpm: Double?, live: Bool) {
-        let center = CGPoint(x: size.width / 2, y: size.height / 2)
-        let radius = min(size.width, size.height * 1.4) / 2 * 0.78
-        let beatsPerSecond = (bpm ?? 55) / 60
-        let speed = live ? 0.12 + 0.18 * min(beatsPerSecond, 3) : 0.08
-        // 0 right on a beat, rising to 1 just before the next one.
-        let phase = live ? (time * beatsPerSecond).truncatingRemainder(dividingBy: 1) : 0.5
-        let kick = live ? exp(-phase * 7) : 0
-        // Tilted about 62° towards you, rocking gently so the depth reads.
-        let tilt = 1.08 + 0.08 * sin(time * 0.23)
-        let twist = 0.5 * sin(time * 0.35)
+    private struct Projected {
+        var point: CGPoint, depth: Double, scale: Double, size: Double, glow: Double, shade: Double
+    }
 
-        // The heartbeat ring: starts in the middle on each beat, travels out, fades, resets.
-        if live {
-            let ringR = 0.15 + 0.9 * phase
-            var ring = Path()
-            for step in 0...72 {
-                let a = Double(step) / 72 * 2 * .pi
-                let (point, _, _) = project(x: cos(a) * ringR, y: sin(a) * ringR, z: 0, tilt: tilt, center: center, radius: radius)
-                if step == 0 { ring.move(to: point) } else { ring.addLine(to: point) }
-            }
-            context.stroke(ring, with: .color(Theme.accent.opacity(0.45 * (1 - phase))), lineWidth: 1.2)
-        }
-
-        var projected: [(CGPoint, Double, Double, Dot)] = []
-        projected.reserveCapacity(dots.count)
-        for dot in dots {
-            let angle = dot.angle + time * speed + twist * (1 - dot.r)
-            // Each beat gives the swirl a small push outwards and lifts the bulge.
-            let r = dot.r * (1 + kick * 0.04 * (1.2 - dot.r))
-            let z = dot.height * (1 + kick * 0.5)
-            let (point, depth, scale) = project(x: cos(angle) * r, y: sin(angle) * r, z: z, tilt: tilt, center: center, radius: radius)
-            projected.append((point, depth, scale, dot))
-        }
-        projected.sort { $0.1 < $1.1 }   // far first, near on top
-
-        for (point, depth, scale, dot) in projected {
-            // Brightest halfway out, fading at the hole in the middle and at the rim.
-            let glow = sin(.pi * min(1, (dot.r - 0.1) / 0.9))
-            let nearness = (depth + 1) / 2   // 0 far … 1 near
-            let alpha = (0.12 + 0.88 * glow) * (0.35 + 0.65 * nearness) * (live ? 1 : 0.6) * (1 + 0.3 * kick)
-            let d = dot.size * (0.6 + 0.6 * glow) * scale
-            let color = dot.shade > 0.75 ? Theme.paper : Theme.accent
-            context.fill(Path(ellipseIn: CGRect(x: point.x - d / 2, y: point.y - d / 2, width: d, height: d)),
+    /// Draws dots far to near. `glow` 0…1 sets brightness and size.
+    private static func paint(_ items: inout [Projected], in context: inout GraphicsContext, live: Bool) {
+        items.sort { $0.depth < $1.depth }
+        for item in items {
+            let nearness = min(1, max(0, (item.depth + 1) / 2))   // 0 far … 1 near
+            let alpha = (0.12 + 0.88 * item.glow) * (0.35 + 0.65 * nearness) * (live ? 1 : 0.6)
+            let d = item.size * (0.6 + 0.6 * item.glow) * item.scale
+            let color = item.shade > 0.75 ? Theme.paper : Theme.accent
+            context.fill(Path(ellipseIn: CGRect(x: item.point.x - d / 2, y: item.point.y - d / 2, width: d, height: d)),
                          with: .color(color.opacity(min(1, alpha))))
         }
+    }
+
+    private static func drawGalaxy(in context: inout GraphicsContext, size: CGSize, time: TimeInterval, live: Bool) {
+        let center = CGPoint(x: size.width / 2, y: size.height / 2)
+        let radius = min(size.width, size.height * 1.6) / 2 * 0.8
+        let tilt = tilt(time)
+        var items: [Projected] = []
+        items.reserveCapacity(dots.count)
+        for dot in dots {
+            // The whole disc turns as one at a constant speed, so the arms keep their shape.
+            let angle = dot.angle + time * spin
+            let (point, depth, scale) = project(x: cos(angle) * dot.r, y: sin(angle) * dot.r, z: dot.height,
+                                                tilt: tilt, center: center, radius: radius)
+            // Brightest halfway out, fading at the hole in the middle and at the rim.
+            let glow = sin(.pi * min(1, (dot.r - 0.1) / 0.9))
+            items.append(Projected(point: point, depth: depth, scale: scale, size: dot.size, glow: glow, shade: dot.shade))
+        }
+        paint(&items, in: &context, live: live)
+    }
+
+    /// Each dot rides a field line: `phi` around the ring, `theta` around the tube.
+    private struct FieldDot {
+        var phi: Double, theta: Double, depthIn: Double, size: Double, shade: Double
+    }
+
+    private static let fieldDots: [FieldDot] = {
+        var generator = SplitMix(seed: 11)
+        return (0..<620).map { _ in
+            FieldDot(phi: generator.next() * 2 * .pi, theta: generator.next() * 2 * .pi,
+                     depthIn: 0.55 + 0.45 * generator.next().squareRoot(),
+                     size: 0.8 + 2.0 * generator.next(), shade: generator.next())
+        }
+    }()
+
+    /// Five field periods, like Wendelstein 7-X: the ring wobbles in and out and up and down,
+    /// and its bean-shaped cross-section turns as you go around.
+    private static let periods = 5.0
+    /// How far a field line turns around the tube per trip around the ring (the "twist").
+    private static let iota = 0.9
+
+    private static func drawStellarator(in context: inout GraphicsContext, size: CGSize, time: TimeInterval, live: Bool) {
+        let center = CGPoint(x: size.width / 2, y: size.height / 2)
+        let radius = min(size.width, size.height * 1.6) / 2 * 0.78
+        let tilt = tilt(time)
+        let flow = time * spin * 0.9        // along the ring, steady
+        var items: [Projected] = []
+        items.reserveCapacity(fieldDots.count)
+        for dot in fieldDots {
+            let phi = dot.phi + flow
+            // Following the field line: going around the ring also turns you around the tube.
+            let theta = dot.theta + iota * flow * 2
+            let n = periods * phi
+            let major = 0.7 + 0.08 * cos(n)                    // ring radius wobbles 5 times
+            let lift = 0.1 * sin(n)                             // and rises and dips
+            // The cross-section: an ellipse that rotates half a turn per period.
+            let turn = n / 2
+            let a = 0.24 * dot.depthIn, b = 0.12 * dot.depthIn
+            let u = a * cos(theta), v = b * sin(theta)
+            let radial = u * cos(turn) - v * sin(turn)
+            let vertical = u * sin(turn) + v * cos(turn)
+            let ringR = major + radial
+            let (point, depth, scale) = project(x: cos(phi) * ringR, y: sin(phi) * ringR, z: lift + vertical,
+                                                tilt: tilt, center: center, radius: radius)
+            // Outer edge of the plasma tube glows brightest.
+            let glow = 0.35 + 0.65 * dot.depthIn * dot.depthIn
+            items.append(Projected(point: point, depth: depth, scale: scale, size: dot.size, glow: glow, shade: dot.shade))
+        }
+        paint(&items, in: &context, live: live)
     }
 }
 
