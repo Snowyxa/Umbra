@@ -105,6 +105,27 @@ struct ULetterPath: Shape {
         (0.8200, 0.0286),
     ]
 
+    /// Running length along the line (0 … 1) at each point, so `point(at:)` matches `trim`.
+    private static let lengths: [CGFloat] = {
+        var total: CGFloat = 0
+        var running: [CGFloat] = [0]
+        for (a, b) in zip(points, points.dropFirst()) {
+            total += hypot(b.0 - a.0, b.1 - a.1)
+            running.append(total)
+        }
+        return running.map { $0 / max(total, 0.0001) }
+    }()
+
+    /// Where the drawing tip is at `fraction` of the line, in a square of `side` points.
+    static func point(at fraction: CGFloat, side: CGFloat) -> CGPoint {
+        let f = min(1, max(0, fraction))
+        let index = max(1, lengths.firstIndex { $0 >= f } ?? lengths.count - 1)
+        let a = points[index - 1], b = points[index]
+        let span = max(lengths[index] - lengths[index - 1], 0.0001)
+        let t = (f - lengths[index - 1]) / span
+        return CGPoint(x: (a.0 + (b.0 - a.0) * t) * side, y: (a.1 + (b.1 - a.1) * t) * side)
+    }
+
     func path(in rect: CGRect) -> Path {
         let side = min(rect.width, rect.height)
         let originX = rect.midX - side / 2
@@ -124,18 +145,20 @@ struct ULetterProgress: View {
     var from: CGFloat = 0
     var to: CGFloat
     var showsTrack = true
+    /// Which colouring of the mark to draw (the Profile and splash follow the chosen app icon).
+    var asset = "LogoMark"
 
     var body: some View {
         GeometryReader { geometry in
             let side = min(geometry.size.width, geometry.size.height)
             ZStack {
                 if showsTrack {
-                    Image("LogoMark")
+                    Image(asset)
                         .resizable()
                         .scaledToFit()
                         .opacity(0.12)
                 }
-                Image("LogoMark")
+                Image(asset)
                     .resizable()
                     .scaledToFit()
                     .mask(
@@ -151,41 +174,91 @@ struct ULetterProgress: View {
 
 // MARK: - Startup
 
-/// Startup animation: the blade draws itself from the short tip, down through the shadow, up to the tall tip.
-/// Then the name appears and the app fades in.
+/// Startup animation: the blade draws itself quickly from the short tip to the tall tip, with a
+/// small glowing spark riding the tip. When it's done, a soft light sweeps once across the blade and
+/// a faint glow breathes out behind it. Then the name appears (the same UMBRA as on Profile).
 struct SplashView: View {
     let onFinished: () -> Void
 
-    @State private var drawn: CGFloat = 0
+    @AppStorage(AppIconPicker.storageKey) private var appIconID = AppIconPicker.currentID
+    @State private var start = Date()
     @State private var showName = false
+
+    private static let drawTime = 0.8
+    private static let logoSize: CGFloat = 150
 
     var body: some View {
         ZStack {
             Theme.ink.ignoresSafeArea()
 
-            VStack(spacing: 34) {
-                ULetterProgress(to: drawn)
-                    .frame(width: 128, height: 128)
+            VStack(spacing: 26) {
+                TimelineView(.animation(paused: AppModel.isUITesting)) { timeline in
+                    let elapsed = AppModel.isUITesting ? 3 : timeline.date.timeIntervalSince(start) - 0.15
+                    logo(elapsed: elapsed)
+                }
+                .frame(width: Self.logoSize, height: Self.logoSize)
 
-                Image("Wordmark")
-                    .resizable()
-                    .scaledToFit()
-                    .frame(width: 190)
+                Text("UMBRA")
+                    .font(.umbraWide(30, .semibold))
+                    .tracking(9)
+                    .foregroundStyle(Theme.paper)
+                    // Tracking adds space after the last letter too; this keeps the word centred under the blade.
+                    .padding(.leading, 9)
                     .opacity(showName ? 1 : 0)
-                    .offset(y: showName ? 0 : 10)
+                    .offset(y: showName ? 0 : 8)
             }
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Umbra")
         .accessibilityIdentifier("splash")
         .task {
-            try? await Task.sleep(for: .milliseconds(150))
-            withAnimation(.easeInOut(duration: 1.2)) { drawn = 1 }
-            try? await Task.sleep(for: .milliseconds(1000))
-            withAnimation(.easeOut(duration: 0.6)) { showName = true }
+            start = Date()
+            try? await Task.sleep(for: .milliseconds(150 + 700))
+            withAnimation(.easeOut(duration: 0.5)) { showName = true }
             try? await Task.sleep(for: .milliseconds(AppModel.splashHoldMilliseconds))
             onFinished()
         }
+    }
+
+    @ViewBuilder
+    private func logo(elapsed: Double) -> some View {
+        let asset = "LogoMark-\(appIconID)"
+        let drawn = CGFloat(UmbraLoader.ease(min(1, max(0, elapsed / Self.drawTime))))
+        // After drawing: the sweep crosses in 0.7 s; the glow swells, then settles faint.
+        let after = elapsed - Self.drawTime
+        let sweep = min(1, max(0, after / 0.7))
+        let glow = after < 0 ? 0 : min(1, after / 0.35) * (0.55 - 0.3 * min(1, max(0, (after - 0.35) / 0.8)))
+
+        ZStack {
+            // Soft halo behind the blade: a blurred copy of it, no hard edge.
+            Image(asset).resizable().scaledToFit()
+                .blur(radius: 18)
+                .opacity(glow)
+
+            ULetterProgress(to: drawn, asset: asset)
+
+            // The spark at the drawing tip.
+            if drawn > 0.01 && drawn < 0.999 {
+                let tip = ULetterPath.point(at: drawn, side: Self.logoSize)
+                Circle()
+                    .fill(RadialGradient(colors: [.white.opacity(0.9), Theme.accent.opacity(0.5), .clear],
+                                         center: .center, startRadius: 0, endRadius: 14))
+                    .frame(width: 28, height: 28)
+                    .position(tip)
+                    .blendMode(.plusLighter)
+            }
+
+            // One soft light passing across the finished blade.
+            if sweep > 0 && sweep < 1 {
+                LinearGradient(colors: [.clear, .white.opacity(0.55), .clear], startPoint: .leading, endPoint: .trailing)
+                    .frame(width: Self.logoSize * 0.45)
+                    .rotationEffect(.degrees(18))
+                    .offset(x: (sweep * 1.6 - 0.8) * Self.logoSize)
+                    .blendMode(.plusLighter)
+                    .mask(Image(asset).resizable().scaledToFit())
+            }
+        }
+        .frame(width: Self.logoSize, height: Self.logoSize)
     }
 }
 
