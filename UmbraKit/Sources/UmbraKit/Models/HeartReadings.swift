@@ -67,6 +67,32 @@ public enum HeartReadingCodec {
     }
 }
 
+/// Live readings and downloaded history can cover the same seconds. Keeps one reading per second.
+public enum HeartReadingMerge {
+    /// Sorted by time, one reading per whole second. When two share a second,
+    /// the one with more beat gaps wins (better for HRV); on a tie, the first one stays.
+    public static func deduplicated(_ readings: [HeartReading]) -> [HeartReading] {
+        let sorted = readings.enumerated().sorted {
+            let a = second($0.element.time), b = second($1.element.time)
+            return a != b ? a < b : $0.offset < $1.offset
+        }.map(\.element)
+        var result: [HeartReading] = []
+        result.reserveCapacity(sorted.count)
+        for reading in sorted {
+            if let last = result.last, second(last.time) == second(reading.time) {
+                if reading.rrMs.count > last.rrMs.count { result[result.count - 1] = reading }
+            } else {
+                result.append(reading)
+            }
+        }
+        return result
+    }
+
+    private static func second(_ date: Date) -> Int64 {
+        Int64(date.timeIntervalSinceReferenceDate.rounded(.down))
+    }
+}
+
 /// Average heart rate for one minute.
 public struct MinuteHeartRate: Equatable, Sendable {
     /// Start of the minute.

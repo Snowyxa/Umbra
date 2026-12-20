@@ -137,6 +137,9 @@ final class AppModel {
         band.onHeartRate = { [weak self] bpm, gaps in
             self?.record(bpm: bpm, gaps: gaps)
         }
+        band.onHistory = { [weak self] samples in
+            self?.saveHistory(samples) ?? false
+        }
         steps.onChange = { [weak self] day in
             self?.invalidate([day])
         }
@@ -252,6 +255,18 @@ final class AppModel {
             lastLiveRefresh = now
             invalidate([day])
         }
+    }
+
+    /// Saves a chunk of the band's memory (downloaded history). Returns true once it's on disk,
+    /// so the band may free it. Every day it touches counts as tracked and gets rebuilt.
+    private func saveHistory(_ samples: [HeartSample]) -> Bool {
+        let fresh = HistorySync.readings(from: samples, now: Date())
+        guard !fresh.isEmpty else { return true }
+        let days = readings.saveNow(fresh)
+        recordedDays.formUnion(days)
+        trackedDays.formUnion(days)
+        invalidate(Array(days))
+        return true
     }
 
     private func hasRealData(_ day: DayKey) -> Bool {

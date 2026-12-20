@@ -45,7 +45,20 @@ final class ReadingStore: @unchecked Sendable {
                 }
                 day = day.adding(days: 1, calendar: calendar)
             }
-            return result.sorted { $0.time < $1.time }
+            // Live and downloaded history can overlap: one reading per second.
+            return HeartReadingMerge.deduplicated(result)
+        }
+    }
+
+    /// Saves downloaded history right away (not batched): the band frees its memory
+    /// only after this returns. Overlap with live readings is removed when reading back.
+    /// Returns the days that got new readings.
+    @discardableResult
+    func saveNow(_ readings: [HeartReading]) -> Set<DayKey> {
+        queue.sync {
+            pending += readings
+            flushLocked()
+            return Set(readings.map { DayKey($0.time, calendar: calendar) })
         }
     }
 

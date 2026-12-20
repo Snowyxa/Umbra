@@ -3,7 +3,8 @@
 Umbra's Bluetooth code is written from scratch, using these public references:
 
 - **WhoopBLE** by Asher Cohen — MIT License — https://github.com/Asherlc/whoop-ble-swift
-  Battery event layout, alarm command layout, realtime packet offsets.
+  Battery event layout, alarm command layout, realtime packet offsets,
+  history download steps (range, request, chunk metadata, ack layout).
 - **Dofek WHOOP BLE protocol notes** — https://github.com/Asherlc/dofek/blob/main/docs/whoop-ble-protocol.md
   UUIDs, frame layout, checksums, command and packet numbers, a captured test frame.
 - **OpenWhoop**, **OpenStrap**, **NOOP** and the **reverse-engineering-whoop-post** guide

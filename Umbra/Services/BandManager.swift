@@ -18,6 +18,17 @@ final class BandManager: NSObject {
 
     /// Called for every heart-rate reading (bpm, beat gaps in ms).
     var onHeartRate: ((Int, [Double]) -> Void)?
+    /// Called with each downloaded history chunk. Must save it before returning true:
+    /// the band frees that memory right after.
+    var onHistory: (([HeartSample]) -> Bool)?
+
+    /// Whether the band lets Umbra download its memory. Checked again on every connection,
+    /// so going back to firmware that allows it starts syncing by itself.
+    private(set) var historyAccess = HistoryAccess(rawValue: UserDefaults.standard.string(forKey: "umbra.historyAccess") ?? "") ?? .unknown
+    /// True while history is downloading.
+    private(set) var isDownloadingHistory = false
+    /// Heart readings downloaded in the current run.
+    private(set) var historyReadings = 0
 
     let log: PacketLog
 
@@ -26,6 +37,12 @@ final class BandManager: NSObject {
     private var commandCharacteristic: CBCharacteristic?
     private var assemblers: [CBUUID: FrameAssembler] = [:]
     private var sequencer = CommandSequencer()
+    @ObservationIgnored private var history = HistorySync()
+    @ObservationIgnored private var historyWatch: Task<Void, Never>?
+    @ObservationIgnored private var historyTimer: Task<Void, Never>?
+    /// While connected, look for new history this often (the band also records when the phone is away).
+    private static let historyInterval: Duration = .seconds(30 * 60)
+    private static let historyAccessKey = "umbra.historyAccess"
 
     private static let restoreIdentifier = "app.umbra.band-central"
     private static let savedBandKey = "umbra.savedBandIdentifier"
@@ -74,7 +91,12 @@ final class BandManager: NSObject {
         isSyncing = true
         let before = status.lastSync
         send { WhoopFrame.command(.getBatteryLevel, sequence: $0) }
-        for _ in 0..<20 where status.lastSync == before {
+        startHistory()
+        for _ in 0..<20 where status.lastSync == before && !isDownloadingHistory {
+            try? await Task.sleep(for: .milliseconds(100))
+        }
+        // Stay on "Syncing…" while history downloads (at most two minutes, then it carries on in the background).
+        for _ in 0..<1200 where isDownloadingHistory {
             try? await Task.sleep(for: .milliseconds(100))
         }
         isSyncing = false
@@ -128,6 +150,7 @@ final class BandManager: NSObject {
             if let old { central.cancelPeripheralConnection(old) }
         }
         deviceInfo = [:]
+        stopHistory(reason: "unpaired")
         status.connection = .disconnected
         status.liveHeartRate = nil
         log.note("unpaired")
@@ -135,14 +158,96 @@ final class BandManager: NSObject {
 
     /// Sends one command frame to the band.
     func send(_ makeFrame: (UInt8) -> WhoopFrame?) {
-        guard let band, let characteristic = commandCharacteristic, let frame = makeFrame(sequencer.take()) else {
+        guard band != nil, commandCharacteristic != nil, let frame = makeFrame(sequencer.take()) else {
             log.note("command skipped: band not ready")
             return
         }
+        write(frame)
+    }
+
+    /// Sends a command and returns its sequence number (nil when the band isn't ready).
+    private func sendCommand(_ command: WhoopCommand, _ arguments: [UInt8]) -> UInt8? {
+        guard band != nil, commandCharacteristic != nil else {
+            log.note("command skipped: band not ready")
+            return nil
+        }
+        let sequence = sequencer.take()
+        write(.command(command, sequence: sequence, arguments: arguments))
+        return sequence
+    }
+
+    private func write(_ frame: WhoopFrame) {
+        guard let band, let characteristic = commandCharacteristic else { return }
         let bytes = frame.encoded()
         log.record("TX", bytes)
         let type: CBCharacteristicWriteType = characteristic.properties.contains(.write) ? .withResponse : .withoutResponse
         band.writeValue(Data(bytes), for: characteristic, type: type)
+    }
+
+    // MARK: - History (the band's own memory)
+
+    /// Asks the band for everything it stored. Locked firmware says no (or nothing): then Umbra stays on live data.
+    func startHistory() {
+        guard status.connection == .connected, !history.isRunning else { return }
+        history.start(now: Date()) { [weak self] command, arguments in self?.sendCommand(command, arguments) }
+        guard history.isRunning else {
+            log.note("history: could not start")
+            return
+        }
+        log.note("history: asking the band")
+        isDownloadingHistory = true
+        historyReadings = 0
+        historyWatch?.cancel()
+        historyWatch = Task { [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(2))
+                guard let self else { return }
+                self.history.checkTimeout(now: Date())
+                if !self.history.isRunning {
+                    self.historyFinished()
+                    return
+                }
+            }
+        }
+    }
+
+    private func receiveHistory(_ frame: WhoopFrame) {
+        guard history.isRunning else { return }
+        let send: HistorySync.Send = { [weak self] command, arguments in self?.sendCommand(command, arguments) }
+        if let chunk = history.receive(frame, now: Date(), send: send) {
+            let saved = chunk.samples.isEmpty || (onHistory?(chunk.samples) ?? false)
+            historyReadings = history.samplesReceived
+            if saved, chunk.canAcknowledge {
+                history.acknowledge(now: Date(), send: send)
+            } else if !saved {
+                // Not saved means no ack: the band keeps the data and sends it again next time.
+                history.cancel(reason: "could not save")
+            }
+            if !chunk.samples.isEmpty {
+                status.lastSync = Date()
+                UserDefaults.standard.set(status.lastSync, forKey: Self.lastSyncKey)
+            }
+        }
+        if !history.isRunning { historyFinished() }
+    }
+
+    private func historyFinished() {
+        guard isDownloadingHistory else { return }
+        historyWatch?.cancel()
+        historyWatch = nil
+        isDownloadingHistory = false
+        let outcome = history.outcome
+        historyAccess = historyAccess.after(outcome, chunksSaved: history.chunksSaved)
+        UserDefaults.standard.set(historyAccess.rawValue, forKey: Self.historyAccessKey)
+        log.note("history: \(outcome), \(history.chunksSaved) chunks, \(history.samplesReceived) readings")
+        AppLog.info("History sync \(outcome): \(history.chunksSaved) chunks, \(history.samplesReceived) readings", "band")
+    }
+
+    private func stopHistory(reason: String) {
+        historyTimer?.cancel()
+        historyTimer = nil
+        history.cancel(reason: reason)
+        historyFinished()
     }
 
     // MARK: - Finding the band
@@ -210,6 +315,7 @@ final class BandManager: NSObject {
         assemblers[characteristic] = assembler
 
         for frame in frames {
+            receiveHistory(frame)
             if let update = BatteryDecoder.decode(frame) {
                 status = status.applying(update)
             }
@@ -251,6 +357,16 @@ final class BandManager: NSObject {
         send { WhoopFrame.command(.toggleRealtimeHR, sequence: $0) }
         if broadcastOnConnect {
             send { DeviceInformation.broadcastFrame(enabled: true, sequence: $0) }
+        }
+        // Every connection checks the band's memory again, and again every 30 minutes while connected.
+        startHistory()
+        historyTimer?.cancel()
+        historyTimer = Task { [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(for: Self.historyInterval)
+                guard !Task.isCancelled else { return }
+                self?.startHistory()
+            }
         }
     }
 }
@@ -314,6 +430,7 @@ extension BandManager: CBCentralManagerDelegate {
             status.liveHeartRate = nil
             commandCharacteristic = nil
             isReady = false
+            stopHistory(reason: "disconnected")
             if band?.identifier == peripheral.identifier {
                 connect(peripheral)
             }

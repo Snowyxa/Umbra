@@ -481,6 +481,10 @@ private struct BandInfoPage: View {
                     RowDivider()
                     InfoLine(title: "Firmware", value: info["firmware"])
                     RowDivider()
+                    InfoLine(title: "Band memory", value: model.band.isDownloadingHistory
+                        ? "Downloading… \(model.band.historyReadings) readings"
+                        : model.band.historyAccess.label)
+                    RowDivider()
                     InfoLine(title: "Serial", value: info["serial"])
 
                     Text("A full charge lasts about 14 days.")
