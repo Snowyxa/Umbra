@@ -55,6 +55,16 @@ class UmbraUITestCase: XCTestCase {
         return waitForGone(close, timeout: 15)
     }
 
+    /// Scrolls until the element can be tapped, then taps it. Rows low on a page (Height, Body fat)
+    /// move when the layout above them grows, so never tap one that is off screen.
+    func tapScrolling(_ identifier: String, maxSwipes: Int = 6) {
+        let target = element(identifier)
+        XCTAssertTrue(target.waitForExistence(timeout: 15), "\(identifier) exists")
+        for _ in 0..<maxSwipes where !target.isHittable { app.swipeUp() }
+        XCTAssertTrue(target.isHittable, "\(identifier) is on screen")
+        target.tap()
+    }
+
     func element(_ identifier: String) -> XCUIElement {
         app.descendants(matching: .any)[identifier].firstMatch
     }

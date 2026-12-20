@@ -1,9 +1,9 @@
 """Makes every Umbra logo file from two sources:
   source/blade.svg            the blade (Follow-through), drawn in the base palette below
-  source/syncopate-umbra.json the letters U M B R A from Syncopate Bold (Apache 2.0), as paths
+  Umbra/Resources/Fonts/Comfortaa-Medium.ttf  the name 'umbra' in lowercase (OFL), as in the app
 The final mark is the blade mirrored and 10% taller, with a brighter blue edge.
 
-Run from the repo root:  python3 design/brand.py   (needs: pip install cairosvg pillow)
+Run from the repo root:  python3 design/brand.py   (needs: pip install cairosvg pillow fonttools)
 """
 import io, json, math, os, re
 import cairosvg
@@ -85,16 +85,31 @@ def png(svg_text, px, rgb=False):
     return im.convert("RGB") if rgb else im
 
 # ---- the wordmark ---------------------------------------------------------------------
-def wordmark_svg(fill="#EAF8FF", bar="#7FE0FF", bg=None, w=1200, h=220):
-    data = json.load(open(os.path.join(D, "source", "syncopate-umbra.json")))
-    scale = (w * 0.84) / data["width"]
-    cap = data["cap"] * scale
-    ox = (w - data["width"] * scale) / 2; base = h / 2 + cap / 2 - 8
-    paths = "".join(f'<path transform="translate({ox + x * scale:.2f},{base:.2f}) scale({scale:.5f},{-scale:.5f})" d="{d}"/>'
-                    for x, d in data["parts"])
+# Lowercase "umbra" in Comfortaa Medium, the same font file and spacing the app uses (UmbraName in Splash.swift).
+FONT = os.path.join(ROOT, "Umbra", "Resources", "Fonts", "Comfortaa-Medium.ttf")
+
+def wordmark_svg(fill="#EAF8FF", bg=None, w=1200, h=300, text="umbra", tracking=0.025):
+    from fontTools.ttLib import TTFont
+    from fontTools.pens.svgPathPen import SVGPathPen
+    font = TTFont(FONT)
+    glyphs, cmap, upm = font.getGlyphSet(), font.getBestCmap(), font["head"].unitsPerEm
+    hmtx = font["hmtx"]
+    names = [cmap[ord(c)] for c in text]
+    advances = [hmtx[n][0] + tracking * upm for n in names]
+    total = sum(advances) - tracking * upm
+    scale = (w * 0.62) / total
+    ascender = getattr(font["OS/2"], "sCapHeight", 0) or upm * 0.7   # the stem of b reaches about cap height
+    base = h / 2 + ascender * scale / 2
+    x = (w - total * scale) / 2
+    paths = []
+    for name, adv in zip(names, advances):
+        pen = SVGPathPen(glyphs)
+        glyphs[name].draw(pen)
+        paths.append(f'<path transform="translate({x:.2f},{base:.2f}) scale({scale:.5f},{-scale:.5f})" d="{pen.getCommands()}"/>')
+        x += adv * scale
     back = f'<rect width="{w}" height="{h}" fill="{bg}"/>' if bg else ""
     return (f'<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="{h}" viewBox="0 0 {w} {h}">{back}'
-            f'<g fill="{fill}">{paths}</g><rect x="{w / 2 - 40}" y="{base + 30:.1f}" width="80" height="3" fill="{bar}"/></svg>')
+            f'<g fill="{fill}">{"".join(paths)}</g></svg>')
 
 def wordmark_png(px_w, px_h):
     s = wordmark_svg()
@@ -131,13 +146,17 @@ if __name__ == "__main__":
     ice_icon = svg(recolor(group, "Ice"), ICON_BOX, PALETTES["Ice"][0])
     mark = svg(recolor(group, "Ice"), MARK_BOX)
     _imageset("LogoMark", [(1, 240), (2, 480), (3, 720)], lambda px: png(mark, px))
-    _imageset("Wordmark", [(1, (240, 44)), (2, (480, 88)), (3, (720, 132))], lambda size: wordmark_png(*size))
+    _imageset("Wordmark", [(1, (240, 60)), (2, (480, 120)), (3, (720, 180))], lambda size: wordmark_png(*size))
     open(os.path.join(D, "app-icon.svg"), "w").write(ice_icon)
     open(os.path.join(D, "logo-mark.svg"), "w").write(mark)
     open(os.path.join(D, "wordmark.svg"), "w").write(wordmark_svg())
     open(os.path.join(D, "wordmark-on-black.svg"), "w").write(wordmark_svg(bg=PALETTES["Ice"][0]))
     png(ice_icon, 512, rgb=True).save(os.path.join(D, "app-icon-preview.png"))
-    wordmark_png(1200, 220).save(os.path.join(D, "wordmark.png"))
+    wordmark_png(1200, 300).save(os.path.join(D, "wordmark.png"))
+    # Dark letters for GitHub's light theme (the README picks one).
+    dark = wordmark_svg(fill=PALETTES["Ice"][0])
+    open(os.path.join(D, "wordmark-dark.svg"), "w").write(dark)
+    Image.open(io.BytesIO(cairosvg.svg2png(bytestring=dark.encode(), output_width=1200, output_height=300))).save(os.path.join(D, "wordmark-dark.png"))
     pts = centerline()
     open(os.path.join(D, "source", "blade-centerline.txt"), "w").write("\n".join(f"({x:.4f}, {y:.4f})," for x, y in pts))
     print("done:", len(pts), "centre-line points")

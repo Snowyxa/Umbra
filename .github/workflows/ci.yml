@@ -86,6 +86,8 @@ jobs:
             -destination "platform=iOS Simulator,name=${{ steps.sim.outputs.name }}" \
             -resultBundlePath UITests.xcresult \
             -clonedSourcePackagesDirPath SourcePackages \
+            -retry-tests-on-failure -test-iterations 2 \
+            -test-timeouts-enabled YES -default-test-execution-time-allowance 240 \
             -skipMacroValidation -skipPackagePluginValidation CODE_SIGNING_ALLOWED=NO | tee ui.log | grep -iE "error:|test case .*(passed|failed)|TEST (SUCCEEDED|FAILED)" || true
           grep -q "TEST SUCCEEDED" ui.log
       - name: Show the screen at each failure

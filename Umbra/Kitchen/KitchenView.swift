@@ -315,6 +315,7 @@ private struct ChipButton: View {
 }
 
 private struct RecipeGrid: View {
+    @Environment(AppModel.self) private var model
     let recipes: [Recipe]
 
     var body: some View {
@@ -325,7 +326,8 @@ private struct RecipeGrid: View {
                 }
                 .buttonStyle(.plain)
                 .draggable(recipe.id.uuidString) {
-                    DragPreview(recipe: recipe)
+                    // The preview is drawn outside the app's view tree, so it gets plain values, not the environment.
+                    DragPreview(url: model.kitchen.imageURL(recipe.imageFile), category: recipe.category)
                 }
                 .accessibilityIdentifier("recipe-\(recipe.title)")
             }
@@ -375,12 +377,13 @@ private struct RecipeTile: View {
 }
 
 /// What follows your finger while you drag a recipe to a folder.
+/// No @Environment here: drag previews don't get it, and reading it crashes the app.
 private struct DragPreview: View {
-    @Environment(AppModel.self) private var model
-    let recipe: Recipe
+    let url: URL?
+    let category: RecipeCategory
 
     var body: some View {
-        RecipePhoto(url: model.kitchen.imageURL(recipe.imageFile), category: recipe.category)
+        RecipePhoto(url: url, category: category)
             .frame(width: 96, height: 96)
             .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).stroke(Theme.accent, lineWidth: 2))

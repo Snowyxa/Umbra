@@ -1,4 +1,10 @@
-<p align="center"><img src="design/app-icon-preview.png" alt="Umbra logo" width="140"><br><img src="design/wordmark.png" alt="Umbra" width="360"></p>
+<p align="center">
+  <img src="design/app-icon-preview.png" alt="Umbra logo" width="140"><br>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="design/wordmark.png">
+    <img src="design/wordmark-dark.png" alt="umbra" width="300">
+  </picture>
+</p>
 
 # Umbra
 

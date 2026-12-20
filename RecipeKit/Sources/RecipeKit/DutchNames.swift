@@ -3,23 +3,33 @@ import Foundation
 /// Dutch shop names for ingredients, the words you see on labels in Belgian and Dutch supermarkets.
 /// Works offline. Unknown names return nil, so the app can fall back to Apple's translator.
 public enum DutchNames {
-    /// The Dutch name for an English ingredient name, e.g. "2 large red onions" name "red onions" → "rode uien".
-    /// Tries the whole name first, then shorter parts ("finely chopped fresh parsley" → "peterselie").
+    /// A quick offline answer for common ingredients. Only when the whole name is known (after dropping
+    /// words like "fresh" or "chopped"): "garlic sauce" gives nil, never "knoflook".
+    /// The real names come from the on-device AI (see `clean`); this list is the backup when there's no AI.
     public static func translate(_ name: String, plural: Bool? = nil) -> String? {
         let words = normalize(name)
-        guard !words.isEmpty else { return nil }
-        // Longest run of words first; on a tie the later run wins, since English puts the thing last.
-        for length in stride(from: min(words.count, 5), through: 1, by: -1) {
-            for start in stride(from: words.count - length, through: 0, by: -1) {
-                let phrase = words[start..<(start + length)]
-                let joined = phrase.joined(separator: " ")
-                if let hit = lookup(joined) {
-                    let wantsPlural = plural ?? isPlural(phrase.last ?? "")
-                    return pick(hit.value, plural: wantsPlural || hit.wasPlural)
-                }
-            }
+        guard !words.isEmpty, let hit = lookup(words.joined(separator: " ")) else { return nil }
+        let wantsPlural = plural ?? isPlural(words.last ?? "")
+        return pick(hit.value, plural: wantsPlural || hit.wasPlural)
+    }
+
+    /// Tidies an answer from the AI or a translator into a shop name: no amounts, quotes or trailing dots,
+    /// lowercase unless it's a name like "Parmezaanse kaas". Nil when nothing usable is left.
+    public static func clean(_ answer: String, english: String) -> String? {
+        var text = answer.trimmingCharacters(in: .whitespacesAndNewlines)
+        text = text.trimmingCharacters(in: CharacterSet(charactersIn: "\"'“”‘’.,;:-–*•"))
+        // Drop a leading amount the model may have copied ("2 el sojasaus" → "sojasaus").
+        let units: Set<String> = ["g", "gr", "gram", "kg", "ml", "cl", "dl", "l", "el", "tl", "kl", "eetlepel", "eetlepels",
+                                  "theelepel", "theelepels", "kopje", "kopjes", "snufje", "teentje", "teentjes", "stuk", "stuks"]
+        var words = text.split(separator: " ").map(String.init)
+        while let first = words.first, first.rangeOfCharacter(from: .decimalDigits) != nil || units.contains(first.lowercased()) {
+            words.removeFirst()
         }
-        return nil
+        text = words.joined(separator: " ")
+        guard !text.isEmpty, text.count <= 40, text.rangeOfCharacter(from: .letters) != nil, !text.contains("\n") else { return nil }
+        // Keep capitals only when the model meant a name (Griekse, Parmezaanse); otherwise lowercase like a list.
+        if let first = text.first, first.isUppercase, text.split(separator: " ").count == 1 { text = text.lowercased() }
+        return text
     }
 
     /// Lowercase words without punctuation or brackets.

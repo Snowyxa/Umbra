@@ -23,6 +23,36 @@ final class DutchNamesTests: XCTestCase {
         XCTAssertEqual(DutchNames.translate("Spring-onions (thinly sliced)"), "lente-uitjes")
     }
 
+    func testNoGuessingFromPartOfAName() {
+        XCTAssertNil(DutchNames.translate("garlic sauce"), "must not turn into plain garlic")
+        XCTAssertNil(DutchNames.translate("chicken stock powder"))
+    }
+
+    func testCleaningAnAIAnswer() {
+        XCTAssertEqual(DutchNames.clean(" \"Lente-uitjes.\" ", english: "spring onions"), "lente-uitjes")
+        XCTAssertEqual(DutchNames.clean("2 el sojasaus", english: "soy sauce"), "sojasaus")
+        XCTAssertEqual(DutchNames.clean("Parmezaanse kaas", english: "parmesan"), "Parmezaanse kaas")
+        XCTAssertNil(DutchNames.clean("", english: "x"))
+        XCTAssertNil(DutchNames.clean("200 g", english: "x"))
+    }
+
+    func testRecipeTakesDutchNamesByID() {
+        let onion = Ingredient(quantity: 1, name: "onion")
+        let rice = Ingredient(quantity: 200, unit: .gram, name: "rice")
+        let recipe = Recipe(title: "x", sections: [IngredientSection(items: [onion, rice])])
+        XCTAssertTrue(recipe.needsDutchNames)
+        let named = recipe.withDutchNames([onion.id: "ui"])
+        XCTAssertEqual(named.ingredients.map(\.dutchName), ["ui", nil])
+        XCTAssertTrue(named.needsDutchNames)
+        XCTAssertFalse(named.withDutchNames([rice.id: "rijst"]).needsDutchNames)
+    }
+
+    func testOldSavedRecipesStillLoad() throws {
+        let json = #"{"id":"7C9E6679-7425-40DE-944B-E07FC1F90AE7","name":"flour","original":"flour"}"#
+        let item = try JSONDecoder().decode(Ingredient.self, from: Data(json.utf8))
+        XCTAssertNil(item.dutchName)
+    }
+
     func testLongestMatchWins() {
         XCTAssertEqual(DutchNames.translate("soy sauce"), "sojasaus")
         XCTAssertEqual(DutchNames.translate("red bell pepper"), "rode paprika")

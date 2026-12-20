@@ -11,7 +11,7 @@ final class ProfileAndBandUITests: UmbraUITestCase {
         screenshot("06-profile")
 
         // Tapping a value slides up a wheel picker.
-        element("row-Height").tap()
+        tapScrolling("row-Height")
         let wheel = app.pickerWheels.firstMatch
         XCTAssertTrue(wheel.waitForExistence(timeout: 15))
         wheel.adjust(toPickerWheelValue: "183 cm")
@@ -20,15 +20,13 @@ final class ProfileAndBandUITests: UmbraUITestCase {
         XCTAssertTrue(element("row-Height").label.contains("183"))
 
         // Body fat from the gym scale makes the resting burn use fat-free mass.
-        let fat = element("row-Body fat")
-        for _ in 0..<4 where !fat.isHittable { app.swipeUp() }
         let before = element("restingBurn").label
-        fat.tap()
+        tapScrolling("row-Body fat")
         let fatWheel = app.pickerWheels.firstMatch
         XCTAssertTrue(fatWheel.waitForExistence(timeout: 15))
         fatWheel.adjust(toPickerWheelValue: "12.0 %")
         app.buttons["Done"].tap()
-        XCTAssertTrue(fat.label.contains("12.0"))
+        XCTAssertTrue(element("row-Body fat").label.contains("12.0"))
         XCTAssertNotEqual(element("restingBurn").label, before, "Resting burn changes with body fat")
         screenshot("06c-profile-body")
 

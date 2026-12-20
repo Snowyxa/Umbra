@@ -202,6 +202,7 @@ struct RecipeView: View {
 // MARK: - Ingredients
 
 private struct IngredientsPanel: View {
+    @Environment(AppModel.self) private var model
     let recipe: Recipe
     let people: Int
     let multiplier: Double
@@ -215,20 +216,28 @@ private struct IngredientsPanel: View {
 
     private var inDutch: Bool { showLanguage && dutch }
 
-    /// The Dutch name for a line: the shop-word list first, then Apple's translator, else the English.
+    /// The Dutch name for a line: the on-device AI's (saved with the recipe), then a known exact name,
+    /// then Apple's translator, else the English.
     private func dutchName(_ item: Ingredient) -> String? {
-        DutchNames.translate(item.name) ?? translated[item.name.lowercased()]
+        item.dutchName ?? DutchNames.translate(item.name) ?? translated[item.name.lowercased()]
     }
 
-    /// Names the shop-word list doesn't know, for Apple's translator.
+    /// Names nothing else could do, for Apple's translator. Empty while the AI is still working on this recipe.
     private var unknownNames: [String] {
-        Array(Set(recipe.allIngredients.map { $0.name.lowercased() }
+        // With the on-device AI, wait for it; only lines it couldn't name go to the translator.
+        if RecipeAI.dutchNamer != nil, !model.kitchen.triedDutch(recipe.id) || model.kitchen.namingInDutch.contains(recipe.id) {
+            return []
+        }
+        return Array(Set(recipe.allIngredients.filter { $0.dutchName == nil }.map { $0.name.lowercased() }
             .filter { DutchNames.translate($0) == nil && translated[$0] == nil && !$0.isEmpty })).sorted()
     }
 
     var body: some View {
         let grouped = IngredientGrouper.sections(for: recipe)
         return panel(grouped.sections, guessed: grouped.guessed)
+            .task(id: inDutch) {
+                if inDutch { await model.kitchen.addDutchNames(recipe.id) }
+            }
             .modifier(AppleDutchTranslation(active: inDutch, names: unknownNames) { found in
                 translated.merge(found) { _, new in new }
                 DutchCache.names.merge(found) { _, new in new }
@@ -324,6 +333,16 @@ private struct IngredientsPanel: View {
                         }
                     }
                 }
+            }
+
+            if inDutch, model.kitchen.namingInDutch.contains(recipe.id) {
+                HStack(spacing: 8) {
+                    ProgressView().controlSize(.small).tint(Theme.mist)
+                    Text("Finding the Dutch shop names…")
+                        .font(.umbraWide(12, .medium))
+                        .foregroundStyle(Theme.mist)
+                }
+                .accessibilityIdentifier("dutchNaming")
             }
 
             if guessed {

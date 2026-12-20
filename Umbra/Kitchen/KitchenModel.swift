@@ -13,6 +13,10 @@ final class KitchenModel {
     var importing = false
     var importError: String?
     @ObservationIgnored private var improving = false
+    /// Recipes getting Dutch names right now, so the recipe page can show it's busy.
+    private(set) var namingInDutch: Set<Recipe.ID> = []
+    /// Tried this session already (so a recipe the AI can't do isn't retried in a loop).
+    @ObservationIgnored private var dutchTried: Set<Recipe.ID> = []
 
     @ObservationIgnored let file: RecipeFile
     @ObservationIgnored private let calendar: Calendar
@@ -86,6 +90,9 @@ final class KitchenModel {
         changed.prepMinutes = draft.prepMinutes ?? recipe.prepMinutes
         changed.cookMinutes = draft.cookMinutes ?? recipe.cookMinutes
         update(changed)
+        // New ingredient lines need new Dutch names.
+        dutchTried.remove(recipe.id)
+        await addDutchNames(recipe.id)
     }
 
     /// New recipes are saved instantly with the built-in parser. When the on-device AI is there,
@@ -105,6 +112,26 @@ final class KitchenModel {
             done.insert(recipe.id.uuidString)
             UserDefaults.standard.set(Array(done), forKey: key)
         }
+        // Then Dutch shop names for every recipe that doesn't have them yet.
+        for recipe in recipes where recipe.needsDutchNames { await addDutchNames(recipe.id) }
+    }
+
+    // MARK: Dutch names
+
+    /// Whether the AI already had a go at this recipe's Dutch names this session.
+    func triedDutch(_ id: Recipe.ID) -> Bool { dutchTried.contains(id) }
+
+    /// Asks the on-device AI for the Dutch shop name of every ingredient and saves them with the recipe.
+    /// Does nothing without the AI; the recipe page then uses Apple's translator.
+    func addDutchNames(_ id: Recipe.ID) async {
+        guard let namer = RecipeAI.dutchNamer, let recipe = recipe(id: id), recipe.needsDutchNames,
+              !dutchTried.contains(id), !namingInDutch.contains(id) else { return }
+        dutchTried.insert(id)
+        namingInDutch.insert(id)
+        defer { namingInDutch.remove(id) }
+        let names = await namer(recipe)
+        guard !names.isEmpty, let latest = self.recipe(id: id) else { return }
+        update(latest.withDutchNames(names))
     }
 
     // MARK: Changing

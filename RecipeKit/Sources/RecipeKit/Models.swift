@@ -86,9 +86,11 @@ public struct Ingredient: Codable, Equatable, Identifiable, Hashable, Sendable {
     public var note: String?
     /// The line as it was written.
     public var original: String
+    /// What it's called in a Dutch-speaking supermarket, e.g. "lente-uitjes". Filled in by the on-device AI.
+    public var dutchName: String?
 
     public init(id: UUID = UUID(), quantity: Double? = nil, quantityHigh: Double? = nil, unit: IngredientUnit? = nil,
-                name: String, note: String? = nil, original: String = "") {
+                name: String, note: String? = nil, original: String = "", dutchName: String? = nil) {
         self.id = id
         self.quantity = quantity
         self.quantityHigh = quantityHigh
@@ -96,6 +98,7 @@ public struct Ingredient: Codable, Equatable, Identifiable, Hashable, Sendable {
         self.name = name
         self.note = note
         self.original = original.isEmpty ? name : original
+        self.dutchName = dutchName
     }
 }
 
@@ -162,6 +165,24 @@ public struct Recipe: Codable, Equatable, Identifiable, Hashable, Sendable {
         self.folderID = folderID
         self.savedAt = savedAt
         self.isFavorite = isFavorite
+    }
+
+    /// True when some ingredient still has no Dutch name.
+    public var needsDutchNames: Bool { ingredients.contains { $0.dutchName == nil } }
+
+    /// The recipe with Dutch names filled in, matched by ingredient ID. Unknown IDs are ignored.
+    public func withDutchNames(_ names: [UUID: String]) -> Recipe {
+        var copy = self
+        copy.sections = sections.map { section in
+            var s = section
+            s.items = section.items.map { item in
+                var i = item
+                if let name = names[item.id] { i.dutchName = name }
+                return i
+            }
+            return s
+        }
+        return copy
     }
 
     /// Every ingredient, across all sections.

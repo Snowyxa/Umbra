@@ -1,8 +1,8 @@
 # Logo
 
 **Mark:** the blade (Follow-through), mirrored and 10% taller. One blade swings down into the dark
-and up again; light catches its edge. **Wordmark:** UMBRA in Syncopate Bold (Apache 2.0), wide and
-letter-spaced, with a short ice-blue line beneath.
+and up again; light catches its edge. **Wordmark:** lowercase "umbra" in Comfortaa Medium (OFL), smooth
+and round like the blade, close-set. The same font file the app uses on the startup screen and Profile.
 
 ## What it means
 
