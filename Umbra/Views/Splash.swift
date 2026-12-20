@@ -248,14 +248,19 @@ struct SplashView: View {
                     .blendMode(.plusLighter)
             }
 
-            // One soft light passing across the finished blade.
+            // One soft light passing across the finished blade: the blade itself shines, like polished metal.
+            // The light band moves inside a full-size box, and the whole box is cut to the blade's shape.
             if sweep > 0 && sweep < 1 {
-                LinearGradient(colors: [.clear, .white.opacity(0.55), .clear], startPoint: .leading, endPoint: .trailing)
-                    .frame(width: Self.logoSize * 0.45)
-                    .rotationEffect(.degrees(18))
-                    .offset(x: (sweep * 1.6 - 0.8) * Self.logoSize)
-                    .blendMode(.plusLighter)
-                    .mask(Image(asset).resizable().scaledToFit())
+                ZStack {
+                    LinearGradient(colors: [.clear, .white.opacity(0.5), .clear], startPoint: .leading, endPoint: .trailing)
+                        .frame(width: Self.logoSize * 0.4, height: Self.logoSize * 1.6)
+                        .rotationEffect(.degrees(18))
+                        .offset(x: (sweep * 1.8 - 0.9) * Self.logoSize)
+                }
+                .frame(width: Self.logoSize, height: Self.logoSize)
+                .clipped()
+                .mask(Image(asset).resizable().scaledToFit().frame(width: Self.logoSize, height: Self.logoSize))
+                .blendMode(.plusLighter)
             }
         }
         .frame(width: Self.logoSize, height: Self.logoSize)
