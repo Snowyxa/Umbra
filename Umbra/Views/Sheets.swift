@@ -383,6 +383,20 @@ struct ProfileView: View {
                                         .foregroundStyle(Theme.mist)
                                         .padding(.bottom, 6)
                                 }
+                                if model.settings.kitchenEnabled {
+                                    ProfileSection(title: "INGREDIENTS") {
+                                        ProfileRow(title: "Dutch names button") {
+                                            Toggle("", isOn: $model.settings.dutchNamesEnabled)
+                                                .labelsHidden()
+                                                .tint(Theme.accent)
+                                                .accessibilityIdentifier("dutchNamesToggle")
+                                        }
+                                        Text("Shows an EN | NL button on recipes, so you can see what ingredients are called in Dutch shops. Off hides the button.")
+                                            .font(.footnote)
+                                            .foregroundStyle(Theme.mist)
+                                            .padding(.bottom, 6)
+                                    }
+                                }
                             }
                         }
                         RowDivider()

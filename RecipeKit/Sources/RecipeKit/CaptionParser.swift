@@ -57,7 +57,7 @@ public enum CaptionParser {
             current = IngredientSection(items: [])
         }
 
-        for raw in lines {
+        for (index, raw) in lines.enumerated() {
             let line = IngredientParser.clean(raw)
             // Check the raw line too: cleaning strips the "#" off a hashtag line.
             let rawTrimmed = raw.trimmingCharacters(in: .whitespaces)
@@ -99,7 +99,7 @@ public enum CaptionParser {
 
             switch mode {
             case .ingredients:
-                if let sub = subHeader(line) {
+                if let sub = subHeader(line) ?? partHeader(line, next: nextLine(after: index, in: lines)) {
                     closeSection()
                     current.title = sub
                 } else if IngredientParser.looksLikeIngredient(line), let item = IngredientParser.parse(line) {
@@ -315,6 +315,29 @@ public enum CaptionParser {
         }
         close()
         return (sections, kept, moved)
+    }
+
+    /// A heading without a colon, like "SAUCE" or "Garlic sauce", when the next line is an ingredient with an amount.
+    static func partHeader(_ line: String, next: String?) -> String? {
+        guard let next, IngredientParser.parse(next)?.quantity != nil else { return nil }
+        let trimmed = cleanTitle(line).trimmingCharacters(in: CharacterSet(charactersIn: ":.- "))
+        guard !trimmed.isEmpty, trimmed.count <= 30, trimmed.rangeOfCharacter(from: .decimalDigits) == nil else { return nil }
+        let words = trimmed.split(separator: " ")
+        guard words.count <= 3 else { return nil }
+        let letters = trimmed.filter(\.isLetter)
+        let allCaps = letters.count >= 3 && letters == letters.uppercased()
+        let lastWord = words.last.map { $0.lowercased() } ?? ""
+        guard allCaps || IngredientGrouper.partWords.contains(lastWord) else { return nil }
+        // "Chicken" alone in an ingredient list is usually the ingredient; only treat it as a heading in capitals.
+        if !allCaps, words.count == 1, !IngredientGrouper.headingOnlyWords.contains(lastWord) { return nil }
+        let lower = trimmed.lowercased()
+        // "Soy sauce" with no amount is an ingredient, not a heading.
+        if !allCaps, DutchNames.lookup(lower) != nil { return nil }
+        return lower.prefix(1).uppercased() + lower.dropFirst()
+    }
+
+    static func nextLine(after index: Int, in lines: [String]) -> String? {
+        lines[(index + 1)...].lazy.map(IngredientParser.clean).first { !$0.isEmpty }
     }
 
     static func subHeader(_ line: String) -> String? {

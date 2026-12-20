@@ -29,7 +29,7 @@ enum RecipeAI {
         var prepMinutes: Int
         @Guide(description: "Cook time in minutes, 0 if not mentioned")
         var cookMinutes: Int
-        @Guide(description: "Ingredient groups, in order. Use one group with an empty title when there are no sub-headings.")
+        @Guide(description: "Ingredient groups, in order, like the caption's own parts ('For the sauce', 'For the bread'). Only make a group the caption clearly names; put everything else in one group with an empty title first.")
         var groups: [Group]
         @Guide(description: "The cooking steps in order, one clear sentence or two each, without numbers")
         var steps: [String]
@@ -38,7 +38,7 @@ enum RecipeAI {
     @available(iOS 26.0, *)
     @Generable
     struct Group {
-        @Guide(description: "Sub-heading like 'Sauce', or empty")
+        @Guide(description: "Sub-heading like 'For the sauce', or empty")
         var title: String
         @Guide(description: "One ingredient per line, written like '200 g flour' or '2 cloves garlic, minced'")
         var lines: [String]

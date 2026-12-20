@@ -1,5 +1,8 @@
 import SwiftUI
 import RecipeKit
+#if canImport(Translation)
+import Translation
+#endif
 
 /// One recipe: photo, creator, times, then Ingredients | Directions.
 struct RecipeView: View {
@@ -15,6 +18,8 @@ struct RecipeView: View {
     @State private var confirmDelete = false
     @State private var justAte = false
     @State private var rereading = false
+    /// Remembered across recipes: once you switch to Dutch names, every recipe opens in Dutch.
+    @AppStorage("umbra.kitchen.dutchNames") private var dutchNames = false
 
     enum Tab: String, CaseIterable { case ingredients = "Ingredients", directions = "Directions" }
 
@@ -53,6 +58,7 @@ struct RecipeView: View {
                         IngredientsPanel(
                             recipe: recipe, people: people, multiplier: multiplier,
                             system: $system, checked: $checked,
+                            dutch: $dutchNames, showLanguage: model.settings.dutchNamesEnabled,
                             changePeople: { servings = max(1, min(99, people + $0)) }
                         )
                     case .directions:
@@ -201,9 +207,35 @@ private struct IngredientsPanel: View {
     let multiplier: Double
     @Binding var system: UnitSystem
     @Binding var checked: Set<UUID>
+    @Binding var dutch: Bool
+    let showLanguage: Bool
     let changePeople: (Int) -> Void
+    /// Dutch names Apple's translator found for words the built-in list doesn't know.
+    @State private var translated: [String: String] = DutchCache.names
+
+    private var inDutch: Bool { showLanguage && dutch }
+
+    /// The Dutch name for a line: the shop-word list first, then Apple's translator, else the English.
+    private func dutchName(_ item: Ingredient) -> String? {
+        DutchNames.translate(item.name) ?? translated[item.name.lowercased()]
+    }
+
+    /// Names the shop-word list doesn't know, for Apple's translator.
+    private var unknownNames: [String] {
+        Array(Set(recipe.allIngredients.map { $0.name.lowercased() }
+            .filter { DutchNames.translate($0) == nil && translated[$0] == nil && !$0.isEmpty })).sorted()
+    }
 
     var body: some View {
+        let grouped = IngredientGrouper.sections(for: recipe)
+        return panel(grouped.sections, guessed: grouped.guessed)
+            .modifier(AppleDutchTranslation(active: inDutch, names: unknownNames) { found in
+                translated.merge(found) { _, new in new }
+                DutchCache.names.merge(found) { _, new in new }
+            })
+    }
+
+    private func panel(_ sections: [IngredientSection], guessed: Bool) -> some View {
         VStack(alignment: .leading, spacing: 18) {
             HStack(spacing: 10) {
                 HStack(spacing: 0) {
@@ -223,6 +255,26 @@ private struct IngredientsPanel: View {
                 .background(Theme.card, in: Capsule())
 
                 Spacer()
+
+                if showLanguage {
+                    Button {
+                        withAnimation(.easeInOut(duration: 0.2)) { dutch.toggle() }
+                    } label: {
+                        HStack(spacing: 4) {
+                            Text("EN").foregroundStyle(dutch ? Theme.mist : Theme.paper)
+                            Text("|").foregroundStyle(Theme.hairline)
+                            Text("NL").foregroundStyle(dutch ? Theme.paper : Theme.mist)
+                        }
+                        .font(.umbraWide(13, .semibold))
+                        .padding(.horizontal, 14)
+                        .frame(height: 40)
+                        .background(Theme.card, in: Capsule())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(dutch ? "Ingredient names in Dutch" : "Ingredient names in English")
+                    .accessibilityHint("Switches the ingredient names between English and Dutch")
+                    .accessibilityIdentifier("ingredientLanguage")
+                }
 
                 Menu {
                     Picker("Units", selection: $system) {
@@ -250,7 +302,7 @@ private struct IngredientsPanel: View {
                     .foregroundStyle(Theme.mist)
             }
 
-            ForEach(recipe.sections) { section in
+            ForEach(sections) { section in
                 VStack(alignment: .leading, spacing: 0) {
                     if let title = section.title, !title.isEmpty {
                         Text(title.uppercased())
@@ -262,6 +314,7 @@ private struct IngredientsPanel: View {
                     ForEach(section.items) { item in
                         IngredientRow(
                             item: item, multiplier: multiplier, system: system,
+                            dutchName: inDutch ? dutchName(item) : nil,
                             done: checked.contains(item.id)
                         ) {
                             if checked.contains(item.id) { checked.remove(item.id) } else { checked.insert(item.id) }
@@ -272,7 +325,54 @@ private struct IngredientsPanel: View {
                     }
                 }
             }
+
+            if guessed {
+                Text("Grouped by Umbra from the steps.")
+                    .font(.umbraWide(12, .medium))
+                    .foregroundStyle(Theme.mist)
+                    .accessibilityIdentifier("groupedHint")
+            }
         }
+    }
+}
+
+/// Dutch names from Apple's translator, kept while the app is open so recipes don't translate twice.
+@MainActor
+enum DutchCache {
+    static var names: [String: String] = [:]
+}
+
+/// Asks Apple's on-device translator (iOS 18+) for ingredient names the shop-word list doesn't know.
+/// The first time, iOS may ask to download Dutch. Older iOS just keeps the English for those.
+private struct AppleDutchTranslation: ViewModifier {
+    let active: Bool
+    let names: [String]
+    let found: ([String: String]) -> Void
+
+    func body(content: Content) -> some View {
+        #if canImport(Translation)
+        if #available(iOS 18.0, *) {
+            if active, !names.isEmpty, !ProcessInfo.processInfo.arguments.contains("-UITests") {
+                content.translationTask(source: Locale.Language(identifier: "en"), target: Locale.Language(identifier: "nl")) { session in
+                let requests = names.map { TranslationSession.Request(sourceText: $0, clientIdentifier: $0) }
+                guard let responses = try? await session.translations(from: requests) else { return }
+                var result: [String: String] = [:]
+                for response in responses {
+                    guard let key = response.clientIdentifier else { continue }
+                    let text = response.targetText.trimmingCharacters(in: .whitespaces)
+                    if !text.isEmpty, text.lowercased() != key { result[key] = text.lowercased() }
+                }
+                await MainActor.run { found(result) }
+            }
+            } else {
+                content
+            }
+        } else {
+            content
+        }
+        #else
+        content
+        #endif
     }
 }
 
@@ -280,22 +380,36 @@ private struct IngredientRow: View {
     let item: Ingredient
     let multiplier: Double
     let system: UnitSystem
+    /// Set when showing Dutch: the shop name. Nil shows the English as written.
+    let dutchName: String?
     let done: Bool
     let toggle: () -> Void
 
     var body: some View {
         let shown = item.display(multiplier: multiplier, system: system)
+        let name = dutchName.map { dutch in
+            (item.note?.isEmpty == false) ? dutch + ", " + (item.note ?? "") : dutch
+        } ?? shown.name
         Button(action: toggle) {
             HStack(spacing: 14) {
                 Image(systemName: done ? "checkmark.circle.fill" : "circle")
                     .font(.system(size: 20))
                     .foregroundStyle(done ? Theme.accent : Theme.hairline)
-                (Text(shown.amount.isEmpty ? "" : shown.amount + " ").font(.umbraWide(15, .bold))
-                 + Text(shown.name).font(.umbraWide(15, .medium)))
-                    .foregroundStyle(done ? Theme.mist : Theme.paper)
-                    .strikethrough(done, color: Theme.mist)
-                    .multilineTextAlignment(.leading)
-                    .contentTransition(.numericText())
+                VStack(alignment: .leading, spacing: 2) {
+                    (Text(shown.amount.isEmpty ? "" : shown.amount + " ").font(.umbraWide(15, .bold))
+                     + Text(name).font(.umbraWide(15, .medium)))
+                        .foregroundStyle(done ? Theme.mist : Theme.paper)
+                        .strikethrough(done, color: Theme.mist)
+                        .multilineTextAlignment(.leading)
+                        .contentTransition(.numericText())
+                    // The English underneath, small, so you can still check what it was.
+                    if let dutchName, dutchName.lowercased() != item.name.lowercased() {
+                        Text(item.name)
+                            .font(.umbraWide(12, .medium))
+                            .foregroundStyle(Theme.mist)
+                            .accessibilityLabel("English: \(item.name)")
+                    }
+                }
                 Spacer(minLength: 0)
             }
             .padding(.vertical, 13)

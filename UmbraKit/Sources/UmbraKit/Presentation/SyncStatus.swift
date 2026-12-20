@@ -76,6 +76,8 @@ public struct AppSettings: Codable, Equatable, Sendable {
     public var broadcastHeartRate = false
     /// The Kitchen tab (recipes and "I ate this"). Off hides it; saved recipes stay.
     public var kitchenEnabled = true
+    /// The EN | NL button on recipes, for Dutch shop names of ingredients. Off hides the button.
+    public var dutchNamesEnabled = true
     /// The Companion remembers things you tell it (goals, schedule, injuries). Off: nothing new is saved or used.
     public var memoryEnabled = true
     /// The Coach may look things up on Wikipedia (only the search words are sent).
@@ -100,6 +102,7 @@ public struct AppSettings: Codable, Equatable, Sendable {
         bandName = try container.decodeIfPresent(String.self, forKey: .bandName) ?? defaults.bandName
         broadcastHeartRate = try container.decodeIfPresent(Bool.self, forKey: .broadcastHeartRate) ?? defaults.broadcastHeartRate
         kitchenEnabled = try container.decodeIfPresent(Bool.self, forKey: .kitchenEnabled) ?? defaults.kitchenEnabled
+        dutchNamesEnabled = try container.decodeIfPresent(Bool.self, forKey: .dutchNamesEnabled) ?? defaults.dutchNamesEnabled
         memoryEnabled = try container.decodeIfPresent(Bool.self, forKey: .memoryEnabled) ?? defaults.memoryEnabled
         webLookupEnabled = try container.decodeIfPresent(Bool.self, forKey: .webLookupEnabled) ?? defaults.webLookupEnabled
         vortexStyle = try container.decodeIfPresent(VortexStyle.self, forKey: .vortexStyle) ?? defaults.vortexStyle

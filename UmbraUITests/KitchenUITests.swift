@@ -40,6 +40,14 @@ final class KitchenUITests: UmbraUITestCase {
                       "150 g rice doubles to 300 g")
         screenshot("12b-recipe-ingredients")
 
+        // EN | NL: Dutch shop names, then back to English.
+        element("ingredientLanguage").tap()
+        XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label CONTAINS '300g rijst'")).firstMatch.waitForExistence(timeout: 15),
+                      "rice shows as rijst in Dutch")
+        screenshot("12b2-recipe-ingredients-dutch")
+        element("ingredientLanguage").tap()
+        XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label CONTAINS '300g rice'")).firstMatch.waitForExistence(timeout: 15))
+
         element("tab-directions").tap()
         XCTAssertTrue(element("step-1").waitForExistence(timeout: 15))
         screenshot("12c-recipe-directions")
