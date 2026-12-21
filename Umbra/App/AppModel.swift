@@ -159,6 +159,10 @@ final class AppModel {
         band.onHeartRate = { [weak self] bpm, gaps in
             self?.record(bpm: bpm, gaps: gaps)
         }
+        // Every connection programs the alarm again, so a band that was away still wakes you.
+        band.onReady = { [weak self] in
+            self?.applyAlarmToBand()
+        }
         band.onHistory = { [weak self] samples in
             self?.saveHistory(samples) ?? false
         }
@@ -184,6 +188,8 @@ final class AppModel {
         refreshToday()
         guard !Self.isUITesting else { return }
         band.start()
+        AlarmBackup.requestPermission()
+        applyAlarmToBand()
         location.refresh()
         refreshToday()
         steps.refresh(calendar: calendar)
@@ -530,15 +536,45 @@ final class AppModel {
         applyAlarmToBand()
     }
 
-    /// Saves the alarm and programs it on the band when connected.
+    /// Saves the alarm: programs it on the band when connected (and again on every connection),
+    /// and keeps the phone backup two minutes later in step.
     func applyAlarmToBand() {
-        guard band.status.connection == .connected else { return }
+        AlarmBackup.schedule(bandAlarm: settings.alarmIsOn ? nextAlarm : nil)
+        // While a test alarm is waiting, don't overwrite it; it puts the real alarm back itself.
+        guard band.status.connection == .connected, alarmTestEnds == nil else { return }
         if settings.alarmIsOn {
             let wake = nextAlarm
             band.send { AlarmProtocol.setFrame(wakeAt: wake, sequence: $0) }
+            AppLog.info("Band alarm set for \(wake.formatted(date: .abbreviated, time: .shortened))", "alarm")
         } else {
             band.send { AlarmProtocol.clearFrame(sequence: $0) }
         }
+    }
+
+    /// When the current test alarm should have fired (nil when no test is running).
+    private(set) var alarmTestEnds: Date?
+
+    /// Test: the band vibrates in about a minute. Uses the band's one alarm slot, so the real
+    /// alarm is put back right after. If it buzzes on time, the band's clock is right too.
+    @discardableResult
+    func testBandAlarm() -> Bool {
+        guard band.status.connection == .connected else { return false }
+        let fireAt = Date().addingTimeInterval(60)
+        band.send { AlarmProtocol.setFrame(wakeAt: fireAt, sequence: $0) }
+        alarmTestEnds = fireAt
+        AppLog.info("Test alarm set for \(fireAt.formatted(date: .omitted, time: .standard))", "alarm")
+        Task { @MainActor [weak self] in
+            try? await Task.sleep(for: .seconds(100))
+            guard let self, self.alarmTestEnds == fireAt else { return }
+            self.alarmTestEnds = nil
+            self.applyAlarmToBand()
+        }
+        return true
+    }
+
+    /// Stops the band vibrating (test or real alarm).
+    func stopBandAlarm() {
+        band.send { AlarmProtocol.stopFrame(sequence: $0) }
     }
 
     static var uses24HourClock: Bool {

@@ -308,6 +308,12 @@ private struct AdvancedTab: View {
                            detail: "Forget your band in Umbra and end the Bluetooth connection. Your recorded data stays on your phone.") {
                     confirmUnpair = true
                 }
+                AlarmTestCard()
+                ActionCard(icon: "bell.slash", title: "STOP VIBRATION",
+                           detail: "Stops the band buzzing, from a test or a real alarm.",
+                           isEnabled: model.band.status.connection == .connected) {
+                    model.stopBandAlarm()
+                }
                 ShareLink(item: model.packetLog.exportURL) {
                     ActionCardLabel(icon: "square.and.arrow.up", title: "EXPORT PACKET LOG")
                 }
@@ -527,6 +533,33 @@ private struct InfoLine: View {
     var body: some View {
         ProfileRow(title: title) {
             Text(value ?? Format.missing).foregroundStyle(Theme.mist).textSelection(.enabled)
+        }
+    }
+}
+
+
+/// Sets the band's alarm one minute ahead, shows a countdown, then puts your real alarm back.
+private struct AlarmTestCard: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        let connected = model.band.status.connection == .connected
+        TimelineView(.periodic(from: .now, by: 1)) { context in
+            let left = model.alarmTestEnds.map { Int($0.timeIntervalSince(context.date).rounded(.up)) }
+            VStack(alignment: .leading, spacing: 0) {
+                Button { model.testBandAlarm() } label: {
+                    ActionCardLabel(icon: "bell.and.waves.left.and.right", title: "TEST ALARM")
+                }
+                .buttonStyle(.plain)
+                .disabled(!connected || model.alarmTestEnds != nil)
+                .accessibilityIdentifier("testAlarm")
+                CardDetail(text: {
+                    if !connected { return "Connect your band first." }
+                    if let left, left > 0 { return "Your band should vibrate in \(left) s. Keep it on your wrist." }
+                    if left != nil { return "Did it vibrate? If not, or it came late, the band's clock is off: tell Claude and send the error log." }
+                    return "Your band vibrates in one minute, like a real alarm. Your real alarm is put back right after. The phone also rings 2 minutes after every real alarm, as a backup."
+                }())
+            }
         }
     }
 }

@@ -36,6 +36,8 @@ final class BandManager: NSObject {
     /// Called with each downloaded history chunk. Must save it before returning true:
     /// the band frees that memory right after.
     var onHistory: (([HeartSample]) -> Bool)?
+    /// Called once per connection when commands can be sent (the alarm is programmed again here).
+    var onReady: (() -> Void)?
 
     /// Whether the band lets Umbra download its memory. Checked again on every connection,
     /// so going back to firmware that allows it starts syncing by itself.
@@ -591,6 +593,7 @@ final class BandManager: NSObject {
         if broadcastOnConnect {
             send { DeviceInformation.broadcastFrame(enabled: true, sequence: $0) }
         }
+        onReady?()
         // Every connection checks the band's memory again, and again every 30 minutes while connected.
         startHistory()
         startHistoryTimer()

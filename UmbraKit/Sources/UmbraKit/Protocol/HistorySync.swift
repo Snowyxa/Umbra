@@ -109,8 +109,8 @@ public struct HistorySync: Sendable {
                 samplesReceived += 1
             }
             return nil
-        case .event, .consoleLogs:
-            // The band counts these inside a chunk too.
+        case .event, .consoleLogs, .historicalIMU:
+            // The band counts these inside a chunk too (stored motion included; its bytes are kept in the raw archive).
             if case .chunk(let frames) = phase {
                 phase = .chunk(frames: frames + 1)
                 lastProgress = now
