@@ -109,6 +109,8 @@ public struct AppSettings: Codable, Equatable, Sendable {
     /// How far the Health animation slopes towards you, in degrees (0 = seen from straight above).
     public var vortexTilt: Double = 60
     public static let vortexTiltRange: ClosedRange<Double> = 40...80
+    /// The lines on Home's "My Dashboard", in order. Customize adds and removes them.
+    public var dashboardMetrics: [DashboardMetric] = DashboardMetric.defaults
 
     public init() {}
 
@@ -131,6 +133,9 @@ public struct AppSettings: Codable, Equatable, Sendable {
         vortexStyle = try container.decodeIfPresent(VortexStyle.self, forKey: .vortexStyle) ?? defaults.vortexStyle
         vortexTilt = min(max(try container.decodeIfPresent(Double.self, forKey: .vortexTilt) ?? defaults.vortexTilt,
                              Self.vortexTiltRange.lowerBound), Self.vortexTiltRange.upperBound)
+        // Read as plain names, so a metric from a newer version never wipes the list.
+        dashboardMetrics = (try? container.decodeIfPresent([String].self, forKey: .dashboardMetrics))
+            .map(DashboardMetric.clean) ?? defaults.dashboardMetrics
     }
 
     /// A band name the user typed, cleaned up. Empty becomes the default.

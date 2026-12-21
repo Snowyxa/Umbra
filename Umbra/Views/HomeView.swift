@@ -12,6 +12,8 @@ struct HomeView: View {
     @State private var editing: ActivityEditorView.Target?
     @State private var detail: MetricDetail?
     @State private var showBrief = false
+    @State private var metric: DashboardMetric?
+    @State private var showCustomize = false
 
     enum Sheet: String, Identifiable {
         case calendar
@@ -101,13 +103,25 @@ struct HomeView: View {
                 Button { detail = .stress } label: {
                     StressCard(
                         points: visibleStress(summary),
+                        bands: StressBands.make(day: model.selectedDay, summary: summary, calendar: model.calendar),
                         day: model.selectedDay,
-                        calendar: model.calendar
+                        calendar: model.calendar,
+                        nowMinute: model.navigator.isShowingToday ? minuteNow : nil,
+                        uses24Hour: AppModel.uses24HourClock
                     )
                 }
                 .buttonStyle(.plain)
 
-                StatsGrid(stats: dashboard.stats)
+                Button { detail = .trends } label: {
+                    StrainRecoveryWeekCard(days: model.strainRecoveryWeek, selected: model.selectedDay, calendar: model.calendar)
+                }
+                .buttonStyle(.plain)
+
+                MyDashboardSection(
+                    rows: model.dashboardRows,
+                    onCustomize: { showCustomize = true },
+                    onSelect: { metric = $0 }
+                )
 
                 Text("Umbra · not medical advice")
                     .font(.caption2)
@@ -120,8 +134,14 @@ struct HomeView: View {
         .scrollIndicators(.hidden)
         .refreshable {
             await model.syncNow()
-            // Hold the page down so "Data caught up" can actually be read.
-            try? await Task.sleep(for: .seconds(3.5))
+            // Keep the black sync box out until the band has sent everything (at most 3 minutes),
+            // then 2 more seconds so "Data caught up" can actually be read.
+            var waited = 0
+            while waited < 1800, model.band.isSyncing || model.band.bandHasMore {
+                try? await Task.sleep(for: .milliseconds(100))
+                waited += 1
+            }
+            try? await Task.sleep(for: .seconds(2))
         }
         .safeAreaInset(edge: .top, spacing: 0) {
             if AppModel.showsPulledBanner { Color.clear.frame(height: 90) }
@@ -155,12 +175,23 @@ struct HomeView: View {
         .fullScreenCover(item: $detail) { metric in
             MetricDetailView(metric: metric)
         }
+        .fullScreenCover(item: $metric) { metric in
+            DashboardMetricView(metric: metric)
+        }
+        .sheet(isPresented: $showCustomize) {
+            CustomizeDashboardView()
+        }
         .fullScreenCover(isPresented: $showBrief) {
             if let note = model.dailyNote {
                 BriefView(note: note) { question in model.askFromElsewhere(question) }
             }
         }
         }
+    }
+
+    private var minuteNow: Int {
+        let parts = model.calendar.dateComponents([.hour, .minute], from: Date())
+        return (parts.hour ?? 0) * 60 + (parts.minute ?? 0)
     }
 
     /// For today, only show stress up to now.

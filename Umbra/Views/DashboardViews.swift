@@ -1,0 +1,475 @@
+import Charts
+import SwiftUI
+import UmbraKit
+
+// MARK: - Model helpers
+
+extension AppModel {
+    /// "My Dashboard" for the day on screen: each chosen metric against your usual.
+    var dashboardRows: [DashboardRow] {
+        let day = selectedDay
+        let today = summary(for: day)
+        let history = history(before: day, days: 34)
+        return settings.dashboardMetrics.map { DashboardRow.make($0, today: today, history: history, locale: .current) }
+    }
+
+    /// One bar per day, ending on the day on screen.
+    func series(_ metric: DashboardMetric, days: Int) -> MetricSeries {
+        MetricSeries.make(metric, endingOn: selectedDay, count: days, calendar: calendar) { summary(for: $0) }
+    }
+
+    func setDashboard(_ metrics: [DashboardMetric]) {
+        settings.dashboardMetrics = metrics
+    }
+}
+
+// MARK: - Strain & Recovery, last 7 days
+
+/// WHOOP's Strain & Recovery chart: recovery % as coloured dots on a grey line (right scale),
+/// strain as a blue line (left scale, 0–21), one column per day, the day on screen highlighted.
+struct StrainRecoveryWeekCard: View {
+    struct Day: Identifiable {
+        let day: DayKey
+        let recovery: Double?
+        let zone: RecoveryZone?
+        let strain: Double?
+        var id: DayKey { day }
+    }
+
+    let days: [Day]
+    let selected: DayKey
+    let calendar: Calendar
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            HStack {
+                Text("STRAIN & RECOVERY").umbraLabelStyle()
+                Spacer()
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(Theme.mist)
+            }
+            Chart {
+                if let picked = days.first(where: { $0.day == selected }) {
+                    RectangleMark(x: .value("Day", label(picked.day)), yStart: .value("Low", -8), yEnd: .value("High", 112))
+                        .foregroundStyle(Theme.cardRaised.opacity(0.9))
+                }
+                ForEach(days) { day in
+                    if let recovery = day.recovery {
+                        LineMark(x: .value("Day", label(day.day)), y: .value("Value", recovery), series: .value("Line", "Recovery"))
+                            .foregroundStyle(Theme.mist.opacity(0.6))
+                            .lineStyle(StrokeStyle(lineWidth: 1.5))
+                        PointMark(x: .value("Day", label(day.day)), y: .value("Value", recovery))
+                            .symbol { Circle().stroke(Theme.recovery(day.zone), lineWidth: 2.5).background(Circle().fill(Theme.card)).frame(width: 11, height: 11) }
+                            .annotation(position: .top, spacing: 4) {
+                                Text(Format.percent(recovery))
+                                    .font(.umbraWide(11, .bold))
+                                    .foregroundStyle(Theme.recovery(day.zone))
+                            }
+                    }
+                }
+                ForEach(days) { day in
+                    if let strain = day.strain {
+                        let y = strain / Strain.maximum * 100
+                        LineMark(x: .value("Day", label(day.day)), y: .value("Value", y), series: .value("Line", "Strain"))
+                            .foregroundStyle(Theme.indigo)
+                            .lineStyle(StrokeStyle(lineWidth: 1.5))
+                        PointMark(x: .value("Day", label(day.day)), y: .value("Value", y))
+                            .symbol { Circle().stroke(Theme.indigo, lineWidth: 2.5).background(Circle().fill(Theme.card)).frame(width: 11, height: 11) }
+                            .annotation(position: .bottom, spacing: 4) {
+                                Text(Format.oneDecimal(strain))
+                                    .font(.umbraWide(11, .bold))
+                                    .foregroundStyle(Theme.indigo)
+                            }
+                    }
+                }
+            }
+            .chartXScale(domain: days.map { label($0.day) })
+            .chartYScale(domain: -8...112)
+            .chartYAxis {
+                AxisMarks(position: .leading, values: [0, 33.3, 66.7, 100]) { value in
+                    AxisGridLine().foregroundStyle(Theme.hairline)
+                    AxisValueLabel {
+                        Text("\(Int(((value.as(Double.self) ?? 0) / 100 * Strain.maximum).rounded()))")
+                            .foregroundStyle(Theme.indigo)
+                    }
+                }
+                AxisMarks(position: .trailing, values: [0, 33.3, 66.7, 100]) { value in
+                    AxisValueLabel {
+                        let percent = Int((value.as(Double.self) ?? 0).rounded())
+                        Text("\(percent)%").foregroundStyle(percent >= 67 ? Theme.jade : percent >= 34 ? Theme.amber : Theme.crimson)
+                    }
+                }
+            }
+            .chartXAxis {
+                AxisMarks { value in
+                    AxisValueLabel(centered: true) {
+                        Text(value.as(String.self) ?? "")
+                            .multilineTextAlignment(.center)
+                            .foregroundStyle(Theme.mist)
+                    }
+                }
+            }
+            .frame(height: 220)
+        }
+        .umbraCard()
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("strainRecoveryCard")
+    }
+
+    private func label(_ day: DayKey) -> String {
+        let date = day.startDate(in: calendar)
+        let formatter = DateFormatter()
+        formatter.calendar = calendar
+        formatter.timeZone = calendar.timeZone
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.dateFormat = "EEE\nd"
+        return formatter.string(from: date)
+    }
+}
+
+extension AppModel {
+    /// The 7 days ending on the day on screen, for the Strain & Recovery chart.
+    var strainRecoveryWeek: [StrainRecoveryWeekCard.Day] {
+        (0..<7).reversed().map { back in
+            let day = selectedDay.adding(days: -back, calendar: calendar)
+            let summary = summary(for: day)
+            return .init(day: day, recovery: summary?.recovery, zone: summary?.recoveryZone, strain: summary?.dayStrain)
+        }
+    }
+}
+
+// MARK: - My Dashboard
+
+/// WHOOP's "My Dashboard": one line per metric, today's value with an arrow against your usual
+/// (small grey number under it). Tap a line for its days; Customize picks the lines.
+struct MyDashboardSection: View {
+    let rows: [DashboardRow]
+    let onCustomize: () -> Void
+    let onSelect: (DashboardMetric) -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                Text("My Dashboard")
+                    .font(.umbraWide(22, .bold))
+                    .foregroundStyle(Theme.paper)
+                Spacer()
+                Button(action: onCustomize) {
+                    HStack(spacing: 6) {
+                        Text("CUSTOMIZE").font(.umbraLabel).tracking(1.4)
+                        Image(systemName: "pencil").font(.system(size: 12, weight: .semibold))
+                    }
+                    .foregroundStyle(Theme.paper)
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 7)
+                    .overlay(Capsule().stroke(Theme.accent.opacity(0.7), lineWidth: 1))
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("customizeDashboard")
+            }
+            .padding(.bottom, 4)
+
+            ForEach(rows) { row in
+                Button { onSelect(row.metric) } label: { DashboardRowView(row: row) }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("dashboard-\(row.metric.rawValue)")
+            }
+        }
+    }
+}
+
+private struct DashboardRowView: View {
+    let row: DashboardRow
+
+    var body: some View {
+        HStack(spacing: 14) {
+            Image(systemName: row.metric.symbol)
+                .font(.system(size: 17))
+                .foregroundStyle(Theme.mist)
+                .frame(width: 26)
+            Text(row.metric.title.uppercased())
+                .font(.umbraWide(12, .bold))
+                .tracking(1.2)
+                .foregroundStyle(Theme.paper)
+                .lineLimit(2)
+                .minimumScaleFactor(0.8)
+            Spacer(minLength: 8)
+            VStack(alignment: .trailing, spacing: 2) {
+                Text(row.value)
+                    .font(.umbraNumber(24))
+                    .foregroundStyle(Theme.paper)
+                Text(row.average)
+                    .font(.umbraNumber(13))
+                    .foregroundStyle(Theme.mist)
+            }
+            TrendArrow(trend: row.trend, isGood: row.isGood)
+                .frame(width: 14)
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 14)
+        .background(Theme.card, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .contentShape(Rectangle())
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("\(row.metric.title), \(row.value), usual \(row.average)")
+    }
+}
+
+struct TrendArrow: View {
+    let trend: DashboardRow.Trend?
+    let isGood: Bool?
+
+    var body: some View {
+        switch trend {
+        case .up?, .down?:
+            Image(systemName: trend == .up ? "arrowtriangle.up.fill" : "arrowtriangle.down.fill")
+                .font(.system(size: 9))
+                .foregroundStyle(isGood == nil ? Theme.mist : (isGood! ? Theme.jade : Theme.amber))
+        case .flat?:
+            Image(systemName: "minus").font(.system(size: 9, weight: .bold)).foregroundStyle(Theme.mist)
+        case nil:
+            Color.clear
+        }
+    }
+}
+
+// MARK: - One metric, day by day
+
+/// Tap a dashboard line: a bar per day (7 or 30), the average as a dashed line through them,
+/// and the numbers that matter underneath.
+struct DashboardMetricView: View {
+    @Environment(AppModel.self) private var model
+    let metric: DashboardMetric
+    @State private var range = 7
+
+    var body: some View {
+        let series = model.series(metric, days: range)
+        let row = model.dashboardRows.first { $0.metric == metric }
+            ?? DashboardRow.make(metric, today: model.selectedSummary, history: model.history(before: model.selectedDay, days: 34), locale: .current)
+
+        DetailPage(title: metric.title.uppercased(), closeID: "closeMetric") {
+            VStack(alignment: .leading, spacing: 24) {
+                VStack(spacing: 6) {
+                    HStack(alignment: .firstTextBaseline, spacing: 8) {
+                        Text(row.value)
+                            .font(.umbraNumber(54))
+                            .foregroundStyle(Theme.paper)
+                        if !metric.unit.isEmpty {
+                            Text(metric.unit).font(.umbraWide(14, .medium)).foregroundStyle(Theme.mist)
+                        }
+                        TrendArrow(trend: row.trend, isGood: row.isGood)
+                    }
+                    Text(metric.isWeekly ? "LAST 7 DAYS · USUAL WEEK \(row.average)" : "\(model.dayTitle().uppercased()) · 30-DAY AVERAGE \(row.average)")
+                        .umbraLabelStyle()
+                        .multilineTextAlignment(.center)
+                }
+                .frame(maxWidth: .infinity)
+
+                Picker("Range", selection: $range) {
+                    Text("Week").tag(7)
+                    Text("Month").tag(30)
+                }
+                .pickerStyle(.segmented)
+                .accessibilityIdentifier("metricRange")
+
+                MetricBarChart(metric: metric, series: series, selected: model.selectedDay, calendar: model.calendar, showValues: range == 7)
+
+                VStack(spacing: 0) {
+                    line("Average", metric.format(series.average, locale: .current))
+                    line("Highest", series.highest.map { "\(metric.format($0.value, locale: .current)) · \(weekday($0.day))" } ?? Format.missing)
+                    line("Lowest", series.lowest.map { "\(metric.format($0.value, locale: .current)) · \(weekday($0.day))" } ?? Format.missing)
+                    line("Days with data", "\(series.bars.filter { $0.value != nil }.count) of \(series.bars.count)")
+                }
+
+                Text(explanation)
+                    .font(.footnote)
+                    .foregroundStyle(Theme.mist)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+    }
+
+    private func line(_ title: String, _ value: String) -> some View {
+        HStack {
+            Text(title.uppercased()).umbraLabelStyle()
+            Spacer()
+            Text(value).font(.umbraNumber(17)).foregroundStyle(Theme.paper)
+        }
+        .padding(.vertical, 12)
+        .overlay(alignment: .bottom) { Rectangle().fill(Theme.hairline).frame(height: 0.5) }
+    }
+
+    private func weekday(_ day: DayKey) -> String {
+        let formatter = DateFormatter()
+        formatter.calendar = model.calendar
+        formatter.timeZone = model.calendar.timeZone
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.dateFormat = "EEE d MMM"
+        return formatter.string(from: day.startDate(in: model.calendar))
+    }
+
+    private var explanation: String {
+        switch metric {
+        case .hrv: return "Heart rate variability: how much the time between beats changes, measured during deep sleep. Higher than your normal usually means you're well recovered."
+        case .restingHeartRate: return "Your lowest steady heart rate during sleep. Lower than usual is a sign of good recovery and fitness; a jump can mean stress, alcohol, a late meal or getting ill."
+        case .steps: return "Steps counted by your iPhone."
+        case .hrZones13: return "Easy to moderate effort (50–80% of your heart rate reserve), added up over the last 7 days. This is where most endurance is built."
+        case .hrZones45: return "Hard effort (80% of your reserve and up), added up over the last 7 days."
+        case .strengthTime: return "Time logged as weightlifting."
+        case .vo2Max: return "Estimated from your resting and maximum heart rate. A guide to aerobic fitness, not a lab test."
+        case .calories: return "Calories burned over the whole day: resting energy plus activity."
+        case .breathing: return "Breaths per minute during sleep, from your heart-rate rhythm. Usually very steady; a rise of 1 or more can be an early sign of getting ill."
+        case .dayStrain: return "How much your heart worked today, on WHOOP's 0–21 scale."
+        case .recovery: return "How ready your body is, from HRV, resting heart rate, sleep and breathing against your own 30-day normal."
+        case .sleepHours: return "Time actually asleep, not counting time awake in bed."
+        case .restorativeSleep: return "Deep plus REM sleep: the stages where the body repairs and the brain sorts the day."
+        case .sleepPerformance: return "Hours slept against the hours your body needed."
+        case .sleepEfficiency: return "Share of time in bed that you were asleep."
+        case .sleepNeeded: return "Your baseline need plus extra for yesterday's strain and recent sleep debt."
+        case .timeInBed: return "From lying down to getting up."
+        case .bloodOxygen: return "Blood oxygen during sleep, from the band's red and infrared light."
+        case .skinTemperature: return "Average skin temperature during sleep."
+        }
+    }
+}
+
+struct MetricBarChart: View {
+    let metric: DashboardMetric
+    let series: MetricSeries
+    let selected: DayKey
+    let calendar: Calendar
+    let showValues: Bool
+
+    var body: some View {
+        Chart {
+            ForEach(series.bars) { bar in
+                if let value = bar.value {
+                    BarMark(x: .value("Day", bar.day.startDate(in: calendar), unit: .day), y: .value(metric.title, value))
+                        .foregroundStyle(bar.day == selected ? Theme.accent : Theme.accent.opacity(0.45))
+                        .cornerRadius(4)
+                        .annotation(position: .top, spacing: 4) {
+                            if showValues {
+                                Text(short(value))
+                                    .font(.umbraWide(10, .bold))
+                                    .foregroundStyle(Theme.paper)
+                            }
+                        }
+                }
+            }
+            if let average = series.average {
+                RuleMark(y: .value("Average", average))
+                    .foregroundStyle(Theme.paper.opacity(0.7))
+                    .lineStyle(StrokeStyle(lineWidth: 1, dash: [4, 4]))
+                    .annotation(position: .top, alignment: .leading) {
+                        Text("AVG \(metric.format(average, locale: .current))")
+                            .font(.umbraWide(10, .bold))
+                            .foregroundStyle(Theme.paper.opacity(0.8))
+                    }
+            }
+        }
+        .chartXAxis {
+            AxisMarks(values: .stride(by: .day, count: showValues ? 1 : 7)) { _ in
+                AxisValueLabel(format: showValues ? .dateTime.weekday(.abbreviated) : .dateTime.day().month(.abbreviated), centered: true)
+                    .foregroundStyle(Theme.mist)
+            }
+        }
+        .chartYAxis {
+            AxisMarks(position: .trailing) { value in
+                AxisGridLine().foregroundStyle(Theme.hairline)
+                AxisValueLabel {
+                    if let number = value.as(Double.self) { Text(short(number)).foregroundStyle(Theme.mist) }
+                }
+            }
+        }
+        .frame(height: 240)
+        .accessibilityIdentifier("metricBars")
+    }
+
+    /// Bar labels stay short: 14k, 1:44, 81%.
+    private func short(_ value: Double) -> String {
+        if metric.style == .integer, value >= 10_000 {
+            return "\(Format.oneDecimal(value / 1000).replacingOccurrences(of: ".0", with: ""))k"
+        }
+        return metric.format(value, locale: .current)
+    }
+}
+
+// MARK: - Customize
+
+/// Pick the dashboard lines: tap one on the dashboard to take it off, tap one below to add it,
+/// drag the handles to change the order.
+struct CustomizeDashboardView: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.dismiss) private var dismiss
+    @State private var chosen: [DashboardMetric] = []
+
+    var body: some View {
+        NavigationStack {
+            List {
+                Section {
+                    ForEach(chosen) { metric in
+                        Button { withAnimation { chosen.removeAll { $0 == metric } } } label: {
+                            row(metric, icon: "minus.circle.fill", tint: Theme.mist)
+                        }
+                        .buttonStyle(.plain)
+                        .listRowBackground(Theme.card)
+                    }
+                    .onMove { chosen.move(fromOffsets: $0, toOffset: $1) }
+                } header: {
+                    Text("ON YOUR DASHBOARD").umbraLabelStyle()
+                }
+
+                let rest = DashboardMetric.allCases.filter { !chosen.contains($0) }
+                if !rest.isEmpty {
+                    Section {
+                        ForEach(rest) { metric in
+                            Button { withAnimation { chosen.append(metric) } } label: {
+                                row(metric, icon: "plus", tint: Theme.paper)
+                            }
+                            .buttonStyle(.plain)
+                            .listRowBackground(Theme.card)
+                            .accessibilityIdentifier("add-\(metric.rawValue)")
+                        }
+                    } header: {
+                        Text("ADD").umbraLabelStyle()
+                    }
+                }
+            }
+            .environment(\.editMode, .constant(.active))
+            .scrollContentBackground(.hidden)
+            .background(Theme.ink.ignoresSafeArea())
+            .navigationTitle("Customize dashboard")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button { dismiss() } label: { Image(systemName: "xmark") }
+                        .tint(Theme.accent)
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Save") {
+                        model.setDashboard(chosen)
+                        dismiss()
+                    }
+                    .tint(Theme.accent)
+                    .accessibilityIdentifier("saveDashboard")
+                }
+            }
+        }
+        .onAppear { chosen = model.settings.dashboardMetrics }
+        .preferredColorScheme(.dark)
+    }
+
+    private func row(_ metric: DashboardMetric, icon: String, tint: Color) -> some View {
+        HStack(spacing: 14) {
+            Image(systemName: metric.symbol).foregroundStyle(Theme.mist).frame(width: 24)
+            Text(metric.title.uppercased())
+                .font(.umbraWide(12, .bold))
+                .tracking(1.2)
+                .foregroundStyle(Theme.paper)
+            Spacer()
+            Image(systemName: icon).foregroundStyle(tint)
+        }
+        .padding(.vertical, 6)
+        .contentShape(Rectangle())
+    }
+}

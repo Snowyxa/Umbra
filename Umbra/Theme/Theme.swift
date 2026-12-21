@@ -19,7 +19,8 @@ enum Theme {
     static let amber = Color(hex: 0xE2B04A)
     static let orange = Color(hex: 0xE8893A)
     static let crimson = Color(hex: 0xD64B5A)
-    static let moon = Color(hex: 0xC4C7D4)
+    /// Sleep: a soft light blue, like WHOOP's sleep colour, so it stands out from the dark page.
+    static let moon = Color(hex: 0x8CB8E0)
     static let indigo = Color(hex: 0x6F8FE8)
 
     static func recovery(_ zone: RecoveryZone?) -> Color {

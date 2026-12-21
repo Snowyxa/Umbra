@@ -242,120 +242,153 @@ private struct ActivityRow: View {
     }
 }
 
-/// Stress 0–3 across the day.
+/// Stress 0–3 across the day, like WHOOP's Stress Monitor: when it last updated and the level now on top,
+/// sleep and naps as shaded bands with a moon (or bed) above them, and a dashed line at "now".
 struct StressCard: View {
     let points: [StressPoint]
+    let bands: [StressBands.Band]
     let day: DayKey
     let calendar: Calendar
+    /// Minute of the day it is now, for today; nil for past days (the chart runs to midnight).
+    let nowMinute: Int?
+    let uses24Hour: Bool
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack(alignment: .firstTextBaseline) {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack {
                 Text("STRESS MONITOR").umbraLabelStyle()
                 Spacer()
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(Theme.mist)
+            }
+
+            HStack(alignment: .firstTextBaseline) {
                 if let latest = points.last {
-                    Text(Format.oneDecimal(latest.value))
-                        .font(.umbraNumber(20))
-                        .foregroundStyle(Theme.stress(latest.value))
+                    Text("Last updated \(clock(latest.minuteOfDay))")
+                        .font(.umbraWide(13, .medium))
+                        .foregroundStyle(Theme.mist)
+                    Spacer()
                     Text(StressMonitor.level(for: latest.value).rawValue.uppercased())
-                        .umbraLabelStyle()
+                        .font(.umbraWide(13, .bold))
+                        .tracking(1.4)
+                        .foregroundStyle(Theme.stress(latest.value))
+                    Text(Format.oneDecimal(latest.value))
+                        .font(.umbraNumber(22))
+                        .foregroundStyle(Theme.paper)
+                } else {
+                    Text("No stress data yet")
+                        .font(.subheadline)
+                        .foregroundStyle(Theme.mist)
                 }
             }
 
-            if points.isEmpty {
-                Text("No stress data yet")
-                    .font(.subheadline)
-                    .foregroundStyle(Theme.mist)
-            } else {
-                Chart(points) { point in
-                    AreaMark(
-                        x: .value("Time", time(of: point)),
-                        y: .value("Stress", point.value)
-                    )
+            if !points.isEmpty {
+                chart
+            }
+        }
+        .umbraCard()
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("stressCard")
+    }
+
+    private var chart: some View {
+        Chart {
+            ForEach(Array(bands.enumerated()), id: \.offset) { _, band in
+                // The shaded rest period, full height…
+                RectangleMark(xStart: .value("From", time(band.startMinute)), xEnd: .value("To", time(band.endMinute)),
+                              yStart: .value("Low", 0), yEnd: .value("High", 3))
+                    .foregroundStyle(Theme.moon.opacity(0.10))
+                // …and a solid bar along the top.
+                RectangleMark(xStart: .value("From", time(band.startMinute)), xEnd: .value("To", time(band.endMinute)),
+                              yStart: .value("Low", 2.94), yEnd: .value("High", 3))
+                    .foregroundStyle(Theme.moon.opacity(0.8))
+            }
+
+            ForEach(points) { point in
+                AreaMark(x: .value("Time", time(point.minuteOfDay)), y: .value("Stress", point.value))
                     .foregroundStyle(
                         LinearGradient(colors: [Theme.indigo.opacity(0.35), Theme.indigo.opacity(0.02)], startPoint: .top, endPoint: .bottom)
                     )
-                    .interpolationMethod(.catmullRom)
-
-                    LineMark(
-                        x: .value("Time", time(of: point)),
-                        y: .value("Stress", point.value)
-                    )
+                    .interpolationMethod(.monotone)
+                LineMark(x: .value("Time", time(point.minuteOfDay)), y: .value("Stress", point.value))
                     .foregroundStyle(Theme.paper)
                     .lineStyle(StrokeStyle(lineWidth: 1.5))
-                    .interpolationMethod(.catmullRom)
-                }
-                .chartYScale(domain: 0...3)
-                .chartXScale(domain: time(minute: startMinute)...time(minute: 24 * 60))
-                // Keep the curve inside the card, even where the smoothing overshoots.
-                .chartPlotStyle { $0.clipped() }
-                .chartYAxis {
-                    AxisMarks(values: [0, 1, 2, 3]) { _ in
-                        AxisGridLine().foregroundStyle(Theme.hairline)
-                        AxisValueLabel().foregroundStyle(Theme.mist)
-                    }
-                }
-                .chartXAxis {
-                    AxisMarks(values: [time(minute: 9 * 60), time(minute: 15 * 60), time(minute: 21 * 60)]) { _ in
-                        AxisValueLabel(format: .dateTime.hour()).foregroundStyle(Theme.mist)
-                    }
-                }
-                .frame(height: 130)
+                    .interpolationMethod(.monotone)
+            }
+
+            if let nowMinute {
+                RuleMark(x: .value("Now", time(nowMinute)))
+                    .foregroundStyle(Theme.paper.opacity(0.6))
+                    .lineStyle(StrokeStyle(lineWidth: 1, dash: [3, 3]))
             }
         }
-        .umbraCard()
+        .chartYScale(domain: 0...3)
+        .chartXScale(domain: time(startMinute)...time(endMinute))
+        // Keep the curve inside the card, even where the smoothing overshoots.
+        .chartPlotStyle { $0.clipped() }
+        .chartYAxis {
+            AxisMarks(position: .leading, values: [0, 1, 2, 3]) { value in
+                AxisGridLine().foregroundStyle(Theme.hairline)
+                AxisValueLabel { Text("\(value.as(Int.self) ?? 0)").foregroundStyle(Theme.mist) }
+            }
+        }
+        .chartXAxis {
+            AxisMarks(values: xLabels.map(time)) { value in
+                AxisValueLabel {
+                    if let date = value.as(Date.self) {
+                        Text(Format.clock(date, timeZone: calendar.timeZone, uses24Hour: uses24Hour))
+                            .foregroundStyle(Theme.mist)
+                    }
+                }
+            }
+        }
+        // Moon over sleep, bed over naps, sitting just above the bars.
+        .chartOverlay { proxy in
+            GeometryReader { geometry in
+                if let anchor = proxy.plotFrame {
+                    let plot = geometry[anchor]
+                    ForEach(Array(bands.enumerated()), id: \.offset) { _, band in
+                        if let x = proxy.position(forX: time((band.startMinute + band.endMinute) / 2)) {
+                            Image(systemName: band.isNap ? "bed.double.fill" : "moon.fill")
+                                .font(.system(size: 13))
+                                .foregroundStyle(Theme.paper)
+                                .position(x: plot.minX + x, y: plot.minY - 13)
+                        }
+                    }
+                }
+            }
+        }
+        .padding(.top, 24)
+        .frame(height: 170)
     }
 
-    /// 06:00, or the hour of the first reading when the day started earlier (after a late night).
+    /// 06:00, or earlier when the day's first reading or rest started earlier (after a late night).
     private var startMinute: Int {
-        let first = points.map(\.minuteOfDay).min() ?? 6 * 60
+        let first = (points.map(\.minuteOfDay) + bands.map(\.startMinute)).min() ?? 6 * 60
         return min(6 * 60, max(0, first / 60 * 60))
     }
 
-    private func time(of point: StressPoint) -> Date {
-        time(minute: point.minuteOfDay)
+    private var endMinute: Int {
+        guard let nowMinute else { return 24 * 60 }
+        return min(24 * 60, max(nowMinute, (points.last?.minuteOfDay ?? 0)) + 10)
     }
 
-    private func time(minute: Int) -> Date {
+    /// The start, two hours in between and the end (or now).
+    private var xLabels: [Int] {
+        let end = nowMinute ?? 24 * 60
+        let span = end - startMinute
+        guard span > 3 * 60 else { return [startMinute, end] }
+        let a = (startMinute + span / 3) / 60 * 60
+        let b = (startMinute + 2 * span / 3) / 60 * 60
+        return [startMinute, a, b, end]
+    }
+
+    private func time(_ minute: Int) -> Date {
         day.startDate(in: calendar).addingTimeInterval(Double(minute) * 60)
     }
-}
 
-/// Health numbers in a 3 × 2 grid.
-struct StatsGrid: View {
-    let stats: [DashboardState.Stat]
-
-    private let columns = Array(repeating: GridItem(.flexible(), spacing: 10), count: 3)
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Text("HEALTH").umbraLabelStyle()
-            LazyVGrid(columns: columns, spacing: 10) {
-                ForEach(stats) { stat in
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text(stat.title)
-                            .font(.caption)
-                            .foregroundStyle(Theme.mist)
-                            .lineLimit(1)
-                        HStack(alignment: .firstTextBaseline, spacing: 3) {
-                            Text(stat.value)
-                                .font(.umbraNumber(20))
-                                .foregroundStyle(Theme.paper)
-                                .lineLimit(1)
-                                .minimumScaleFactor(0.7)
-                            if !stat.unit.isEmpty {
-                                Text(stat.unit)
-                                    .font(.caption2)
-                                    .foregroundStyle(Theme.mist)
-                            }
-                        }
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(12)
-                    .background(Theme.cardRaised, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-                }
-            }
-        }
-        .umbraCard()
+    private func clock(_ minute: Int) -> String {
+        Format.clock(time(minute), timeZone: calendar.timeZone, uses24Hour: uses24Hour)
     }
 }
