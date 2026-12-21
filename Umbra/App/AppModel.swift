@@ -13,6 +13,8 @@ final class AppModel {
     let readings: ReadingStore
     /// Every raw byte from the band, by day (Files app: On My iPhone → Umbra → Raw band data).
     let raw: RawRecorder
+    /// The band's motion and skin temperature, per second.
+    let body: BodyStore
 
     var calendar: Calendar = .current
     private(set) var navigator: DayNavigator
@@ -126,6 +128,7 @@ final class AppModel {
         kitchen = KitchenModel(isUITesting: Self.isUITesting, calendar: .current)
         readings = ReadingStore(folderName: Self.isUITesting ? "Readings-UITests" : "Readings")
         raw = RawRecorder(folderName: Self.isUITesting ? "Raw-UITests" : RawRecorder.folderName)
+        body = BodyStore(folderName: Self.isUITesting ? "Body-UITests" : "Body")
         navigator = DayNavigator(today: DayKey(Date(), calendar: .current))
         storedProfile = Self.load(UserProfile.self, key: Keys.profile) ?? UserProfile()
         var settings = Self.load(AppSettings.self, key: Keys.settings) ?? AppSettings()
@@ -148,6 +151,7 @@ final class AppModel {
         if freshStart {
             readings.eraseAll()
             raw.eraseAll()
+            body.eraseAll()
             log.clear()
             UserDefaults.standard.set(true, forKey: Keys.firmwareFreshStart)
             AppLog.info("Fresh start for firmware 50.41: recorded data cleared", "app")
@@ -163,8 +167,8 @@ final class AppModel {
         band.onReady = { [weak self] in
             self?.applyAlarmToBand()
         }
-        band.onHistory = { [weak self] samples in
-            self?.saveHistory(samples) ?? false
+        band.onHistory = { [weak self] samples, body in
+            self?.saveHistory(samples, body: body) ?? false
         }
         steps.onChange = { [weak self] day in
             self?.invalidate([day])
@@ -287,8 +291,10 @@ final class AppModel {
 
     /// Saves a chunk of the band's memory (downloaded history). Returns true once it's on disk,
     /// so the band may free it. Every day it touches counts as tracked and gets rebuilt.
-    private func saveHistory(_ samples: [HeartSample]) -> Bool {
+    private func saveHistory(_ samples: [HeartSample], body bodySamples: [BodySample] = []) -> Bool {
         let fresh = HistorySync.readings(from: samples, now: Date())
+        let earliest = Date(timeIntervalSince1970: 1_672_531_200), latest = Date().addingTimeInterval(600)
+        let goodBody = bodySamples.filter { $0.time >= earliest && $0.time <= latest }
         // If most readings carry an impossible time, the band's clock is wrong (it can reset after a
         // firmware change). Don't let the band free that memory: refuse, so it sends it again later.
         let withReading = samples.filter(\.hasReading).count
@@ -296,7 +302,11 @@ final class AppModel {
             AppLog.error("History refused: \(withReading - fresh.count) of \(withReading) readings have an impossible time (band clock?)", "band")
             return false
         }
-        guard !fresh.isEmpty else { return true }
+        body.saveNow(goodBody)
+        guard !fresh.isEmpty else {
+            if !goodBody.isEmpty { invalidate(Array(Set(goodBody.map { DayKey($0.time, calendar: calendar) }))) }
+            return true
+        }
         let days = readings.saveNow(fresh)
         recordedDays.formUnion(days)
         trackedDays.formUnion(days)
@@ -361,11 +371,13 @@ final class AppModel {
             calendar: calendar
         )
         let activities = activityLog.merged(with: detected).filter { $0.day(calendar: calendar) == day }
-        return DayBuilder.build(.init(
+        var inputs = DayBuilder.Inputs(
             day: day, minutes: minutes, samples: dayReadings, activities: activities,
             profile: profile, baselineSleepHours: settings.baselineSleepHours, history: history, now: now,
             steps: steps.steps[day]
-        ), calendar: calendar)
+        )
+        inputs.body = body.samples(from: windowStart, to: min(dayEnd, now))
+        return DayBuilder.build(inputs, calendar: calendar)
     }
 
     private func invalidate(_ days: [DayKey]) {
@@ -544,27 +556,32 @@ final class AppModel {
         guard band.status.connection == .connected, alarmTestEnds == nil else { return }
         if settings.alarmIsOn {
             let wake = nextAlarm
-            band.send { AlarmProtocol.setFrame(wakeAt: wake, sequence: $0) }
+            let strength = settings.alarmStrength
+            band.send { AlarmProtocol.setFrame(wakeAt: wake, sequence: $0, strength: strength) }
             AppLog.info("Band alarm set for \(wake.formatted(date: .abbreviated, time: .shortened))", "alarm")
         } else {
             band.send { AlarmProtocol.clearFrame(sequence: $0) }
         }
     }
 
+    static let alarmTestDelay: TimeInterval = 10
+
     /// When the current test alarm should have fired (nil when no test is running).
     private(set) var alarmTestEnds: Date?
 
-    /// Test: the band vibrates in about a minute. Uses the band's one alarm slot, so the real
+    /// Test: the band vibrates in about 10 seconds. Uses the band's one alarm slot, so the real
     /// alarm is put back right after. If it buzzes on time, the band's clock is right too.
     @discardableResult
-    func testBandAlarm() -> Bool {
+    func testBandAlarm(strength: AlarmProtocol.Strength? = nil) -> Bool {
         guard band.status.connection == .connected else { return false }
-        let fireAt = Date().addingTimeInterval(60)
-        band.send { AlarmProtocol.setFrame(wakeAt: fireAt, sequence: $0) }
+        // 10 seconds: enough for the command to reach the band and be stored before it's due.
+        let fireAt = Date().addingTimeInterval(Self.alarmTestDelay)
+        let strength = strength ?? settings.alarmStrength
+        band.send { AlarmProtocol.setFrame(wakeAt: fireAt, sequence: $0, strength: strength) }
         alarmTestEnds = fireAt
         AppLog.info("Test alarm set for \(fireAt.formatted(date: .omitted, time: .standard))", "alarm")
         Task { @MainActor [weak self] in
-            try? await Task.sleep(for: .seconds(100))
+            try? await Task.sleep(for: .seconds(Self.alarmTestDelay + 40))
             guard let self, self.alarmTestEnds == fireAt else { return }
             self.alarmTestEnds = nil
             self.applyAlarmToBand()
@@ -701,11 +718,12 @@ final class AppModel {
     /// reads more from the band, so old days get the new numbers. Returns readings found.
     @discardableResult
     func rebuildFromRaw() async -> Int {
-        let raw = raw, readings = readings
+        let raw = raw, readings = readings, bodyStore = body
         let (found, days) = await Task.detached(priority: .userInitiated) { () -> (Int, Set<DayKey>) in
             var found = 0
             var days = Set<DayKey>()
             raw.forEachDay { records in
+                bodyStore.saveNow(RawArchive.bodySamples(from: records))
                 let fresh = RawArchive.heartReadings(from: records)
                 found += fresh.count
                 if !fresh.isEmpty { days.formUnion(readings.saveNow(fresh)) }

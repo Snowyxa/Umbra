@@ -98,10 +98,24 @@ public struct MinuteHeartRate: Equatable, Sendable {
     /// Start of the minute.
     public var time: Date
     public var bpm: Double
+    /// From the band's motion sensor: lying still (sustained inactivity), moving, or nil when unknown.
+    public var still: Bool?
 
-    public init(time: Date, bpm: Double) {
+    public init(time: Date, bpm: Double, still: Bool? = nil) {
         self.time = time
         self.bpm = bpm
+        self.still = still
+    }
+
+    /// Adds the motion sensor's verdict to each minute (van Hees sustained inactivity, see `MotionSleep`).
+    public static func withMotion(_ minutes: [MinuteHeartRate], body: [BodySample]) -> [MinuteHeartRate] {
+        guard !body.isEmpty else { return minutes }
+        let still = MotionSleep.stillMinutes(body)
+        return minutes.map { minute in
+            var copy = minute
+            copy.still = still[Int(minute.time.timeIntervalSince1970 / 60) * 60]
+            return copy
+        }
     }
 
     /// Averages readings per minute. Zero readings (band off the wrist) are skipped.

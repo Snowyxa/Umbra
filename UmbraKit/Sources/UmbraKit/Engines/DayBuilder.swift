@@ -25,6 +25,8 @@ public enum DayBuilder {
         public var now: Date
         /// Steps from the iPhone, when known.
         public var steps: Int?
+        /// The band's motion and skin temperature for the same span (from its stored history).
+        public var body: [BodySample] = []
 
         public init(day: DayKey, minutes: [MinuteHeartRate], samples: [HeartReading], activities: [ActivitySummary],
                     profile: UserProfile, baselineSleepHours: Double, history: [DaySummary], now: Date, steps: Int? = nil) {
@@ -72,8 +74,12 @@ public enum DayBuilder {
         var hrv: Double?
         var breathing: Double?
         var sleepDetail: SleepDetail?
+        var skinTemperature: Double?
         if let sleep = mainSleep {
-            sleepDetail = SleepAnalysis.analyze(minutes: input.minutes, start: sleep.start, end: sleep.end)
+            let nightBody = input.body.filter { $0.time >= sleep.start && $0.time < sleep.end }
+            sleepDetail = SleepAnalysis.analyze(minutes: MinuteHeartRate.withMotion(input.minutes, body: nightBody),
+                                                start: sleep.start, end: sleep.end)
+            skinTemperature = MotionSleep.skinTemperature(nightBody, from: sleep.start, to: sleep.end)
             let sleepMinutes = input.minutes.filter { $0.time >= sleep.start && $0.time < sleep.end }.map(\.bpm)
             restingHR = RestingHeartRate.fromSleep(minuteHeartRates: sleepMinutes).map { ($0 * 10).rounded() / 10 }
             let gaps = input.samples
@@ -144,6 +150,7 @@ public enum DayBuilder {
             steps: input.steps,
             calories: calories,
             vo2Max: vo2Max,
+            skinTemperature: skinTemperature,
             stress: stress(dayMinutes, activities: activities, calendar: calendar),
             activities: activities,
             sleep: sleepDetail,

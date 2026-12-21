@@ -547,6 +547,30 @@ private struct AlarmTestCard: View {
         TimelineView(.periodic(from: .now, by: 1)) { context in
             let left = model.alarmTestEnds.map { Int($0.timeIntervalSince(context.date).rounded(.up)) }
             VStack(alignment: .leading, spacing: 0) {
+                // Strength: tap to choose. Changing it saves to the band right away.
+                Menu {
+                    ForEach(AlarmProtocol.Strength.allCases, id: \.self) { strength in
+                        Button {
+                            model.settings.alarmStrength = strength
+                            model.applyAlarmToBand()
+                        } label: {
+                            if strength == model.settings.alarmStrength {
+                                Label(strength.title, systemImage: "checkmark")
+                            } else {
+                                Text(strength.title)
+                            }
+                        }
+                    }
+                } label: {
+                    HStack {
+                        ActionCardLabel(icon: "waveform", title: "ALARM STRENGTH")
+                        Spacer()
+                        Text(model.settings.alarmStrength.title)
+                            .font(.umbraWide(14, .semibold))
+                            .foregroundStyle(Theme.accent)
+                    }
+                }
+                .accessibilityIdentifier("alarmStrength")
                 Button { model.testBandAlarm() } label: {
                     ActionCardLabel(icon: "bell.and.waves.left.and.right", title: "TEST ALARM")
                 }
@@ -557,7 +581,7 @@ private struct AlarmTestCard: View {
                     if !connected { return "Connect your band first." }
                     if let left, left > 0 { return "Your band should vibrate in \(left) s. Keep it on your wrist." }
                     if left != nil { return "Did it vibrate? If not, or it came late, the band's clock is off: tell Claude and send the error log." }
-                    return "Your band vibrates in one minute, like a real alarm. Your real alarm is put back right after. The phone also rings 2 minutes after every real alarm, as a backup."
+                    return "Your band vibrates in about 10 seconds at the strength above, like a real alarm. Your real alarm is put back right after. The phone also rings 2 minutes after every real alarm, as a backup."
                 }())
             }
         }

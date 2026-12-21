@@ -99,15 +99,18 @@ public struct SleepCardState: Equatable, Sendable {
         needHours: Double?,
         goal: SleepGoal,
         timeZone: TimeZone,
-        uses24Hour: Bool
+        uses24Hour: Bool,
+        now: Date = Date()
     ) -> SleepCardState {
         var bedtime: Date?
         if let alarm, let needHours {
             bedtime = SleepPlanner.recommendedBedtime(wakeAt: alarm, needHours: needHours, goal: goal)
         }
+        // A bedtime that has already passed (with the alarm still ahead) means: go now.
+        let bedPassed = bedtime.map { $0 < now } == true && alarm.map { $0 > now } == true
         return SleepCardState(
             sundown: Format.clock(sundown, timeZone: timeZone, uses24Hour: uses24Hour),
-            bedtime: Format.clock(bedtime, timeZone: timeZone, uses24Hour: uses24Hour),
+            bedtime: bedPassed ? "Now" : Format.clock(bedtime, timeZone: timeZone, uses24Hour: uses24Hour),
             alarmMode: alarmIsOn ? "Exact time" : "Alarm off",
             alarmTime: alarmIsOn ? Format.clock(alarm, timeZone: timeZone, uses24Hour: uses24Hour) : Format.missing,
             alarmIsOn: alarmIsOn

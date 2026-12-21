@@ -120,6 +120,19 @@ public enum RawArchive {
         return HeartReadingMerge.deduplicated(readings.filter { $0.bpm <= 240 })
     }
 
+    /// Motion and skin temperature from stored history records in the archive, one per second.
+    public static func bodySamples(from records: [Record]) -> [BodySample] {
+        var assemblers: [Channel: FrameAssembler] = [:]
+        var body: [BodySample] = []
+        for record in records.sorted(by: { $0.time < $1.time }) where [.commandFromStrap, .events, .data].contains(record.channel) {
+            var assembler = assemblers[record.channel] ?? FrameAssembler()
+            let frames = assembler.feed(record.bytes)
+            assemblers[record.channel] = assembler
+            body += frames.compactMap(BodySampleDecoder.decode)
+        }
+        return BodySampleCodec.deduplicated(body)
+    }
+
     /// "2026-12-21" for a day file name, in the given calendar.
     public static func fileStem(for date: Date, calendar: Calendar) -> String {
         let parts = calendar.dateComponents([.year, .month, .day], from: date)

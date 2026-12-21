@@ -35,7 +35,7 @@ final class BandManager: NSObject {
     var onHeartRate: ((Int, [Double]) -> Void)?
     /// Called with each downloaded history chunk. Must save it before returning true:
     /// the band frees that memory right after.
-    var onHistory: (([HeartSample]) -> Bool)?
+    var onHistory: (([HeartSample], [BodySample]) -> Bool)?
     /// Called once per connection when commands can be sent (the alarm is programmed again here).
     var onReady: (() -> Void)?
 
@@ -280,7 +280,7 @@ final class BandManager: NSObject {
         guard history.isRunning else { return }
         let send: HistorySync.Send = { [weak self] command, arguments in self?.sendCommand(command, arguments) }
         if let chunk = history.receive(frame, now: Date(), send: send) {
-            let saved = chunk.samples.isEmpty || (onHistory?(chunk.samples) ?? false)
+            let saved = (chunk.samples.isEmpty && chunk.body.isEmpty) || (onHistory?(chunk.samples, chunk.body) ?? false)
             historyReadings = history.samplesReceived
             if saved, chunk.canAcknowledge {
                 history.acknowledge(now: Date(), send: send)

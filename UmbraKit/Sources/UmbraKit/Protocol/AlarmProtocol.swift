@@ -20,10 +20,46 @@ public enum AlarmProtocol {
         WhoopFrame.padded(arguments)
     }
 
-    public static func setFrame(wakeAt date: Date, sequence: UInt8) -> WhoopFrame? {
+    /// How hard the alarm buzzes.
+    ///
+    /// The band's motor driver looks like a TI DRV2605: bytes 2–9 of the haptic settings match its
+    /// 8-step waveform sequence, where 1–123 pick a built-in effect and values with the top bit set are
+    /// pauses of (value − 128) × 10 ms. WhoopBLE's pattern is [47, 152] = "Buzz 1, 100 %", pause 240 ms.
+    /// The other levels swap in neighbouring effects from the same built-in library.
+    public enum Strength: String, Codable, CaseIterable, Sendable {
+        case light, standard, strong, maximum
+
+        public var title: String {
+            switch self {
+            case .light: return "Light"
+            case .standard: return "Standard"
+            case .strong: return "Strong"
+            case .maximum: return "Maximum"
+            }
+        }
+
+        /// Waveform steps for the motor driver.
+        var waveform: [UInt8] {
+            switch self {
+            case .light: return [49, 152]       // Buzz 3, 60 %; pause 240 ms
+            case .standard: return [47, 152]    // Buzz 1, 100 %; pause 240 ms
+            case .strong: return [14, 152]      // Strong buzz, 100 %; pause 240 ms
+            case .maximum: return [16, 132]     // 1 s alert, 100 %; pause 40 ms
+            }
+        }
+    }
+
+    static func settings(for strength: Strength) -> [UInt8] {
+        var settings = hapticSettings
+        settings[2] = strength.waveform[0]
+        settings[3] = strength.waveform[1]
+        return settings
+    }
+
+    public static func setFrame(wakeAt date: Date, sequence: UInt8, strength: Strength = .standard) -> WhoopFrame? {
         let seconds = date.timeIntervalSince1970.rounded(.down)
         guard let epoch = UInt32(exactly: seconds) else { return nil }
-        let arguments = [revision, slot] + LittleEndian.bytes(epoch) + hapticSettings
+        let arguments = [revision, slot] + LittleEndian.bytes(epoch) + settings(for: strength)
         return .command(.setAlarm, sequence: sequence, arguments: padded(arguments))
     }
 

@@ -68,6 +68,8 @@ public enum VortexStyle: String, Codable, CaseIterable, Sendable {
 public struct AppSettings: Codable, Equatable, Sendable {
     public var showDemoData = true
     public var alarmIsOn = true
+    /// How hard the band buzzes for the alarm.
+    public var alarmStrength: AlarmProtocol.Strength = .standard
     public var alarmHour = 7
     public var alarmMinute = 0
     public var sleepGoal: SleepGoal = .perform
@@ -95,6 +97,7 @@ public struct AppSettings: Codable, Equatable, Sendable {
         let defaults = AppSettings()
         showDemoData = try container.decodeIfPresent(Bool.self, forKey: .showDemoData) ?? defaults.showDemoData
         alarmIsOn = try container.decodeIfPresent(Bool.self, forKey: .alarmIsOn) ?? defaults.alarmIsOn
+        alarmStrength = (try? container.decodeIfPresent(AlarmProtocol.Strength.self, forKey: .alarmStrength)) ?? defaults.alarmStrength
         alarmHour = try container.decodeIfPresent(Int.self, forKey: .alarmHour) ?? defaults.alarmHour
         alarmMinute = try container.decodeIfPresent(Int.self, forKey: .alarmMinute) ?? defaults.alarmMinute
         sleepGoal = try container.decodeIfPresent(SleepGoal.self, forKey: .sleepGoal) ?? defaults.sleepGoal

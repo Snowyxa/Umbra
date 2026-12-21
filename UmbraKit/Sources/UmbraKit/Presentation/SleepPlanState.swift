@@ -23,17 +23,34 @@ public struct SleepPlanState: Equatable, Sendable {
         goal: SleepGoal,
         alarmIsOn: Bool,
         timeZone: TimeZone,
-        uses24Hour: Bool
+        uses24Hour: Bool,
+        now: Date = Date()
     ) -> SleepPlanState {
         let inBedHours = SleepPlanner.timeInBed(needHours: needHours, goal: goal, efficiency: typicalEfficiency)
             + minutesToFallAsleep / 60
         let bedtime = wake.addingTimeInterval(-inBedHours * 3600)
+        let wakeText = Format.clock(wake, timeZone: timeZone, uses24Hour: uses24Hour)
+        // Bedtime already gone (but not the alarm): plan from now, and say how much sleep is still possible.
+        if bedtime < now, wake > now {
+            let leftInBed = wake.timeIntervalSince(now) / 3600
+            let asleep = max(0, leftInBed - minutesToFallAsleep / 60) * typicalEfficiency
+            let percent = needHours > 0 ? Int((min(1, asleep / needHours) * 100).rounded()) : 0
+            return SleepPlanState(
+                headline: "Your bedtime has passed. Go to bed now to get about \(percent)% of the sleep you need.",
+                bedtime: "Now",
+                wakeTime: wakeText,
+                timeInBed: Format.hoursMinutes(leftInBed),
+                goal: goal,
+                alarmIsOn: alarmIsOn,
+                alarmMode: "Exact time"
+            )
+        }
         let bedText = Format.clock(bedtime, timeZone: timeZone, uses24Hour: uses24Hour)
         let percent = Int((goal.fraction * 100).rounded())
         return SleepPlanState(
             headline: "Go to bed at \(bedText) to get \(percent)% of the sleep you need.",
             bedtime: bedText,
-            wakeTime: Format.clock(wake, timeZone: timeZone, uses24Hour: uses24Hour),
+            wakeTime: wakeText,
             timeInBed: Format.hoursMinutes(inBedHours),
             goal: goal,
             alarmIsOn: alarmIsOn,

@@ -33,6 +33,8 @@ public struct HistorySync: Sendable {
     /// One finished chunk. Save `samples` first; then, if `canAcknowledge`, call `acknowledge`.
     public struct Chunk: Equatable, Sendable {
         public var samples: [HeartSample]
+        /// Motion and skin temperature from the same records.
+        public var body: [BodySample] = []
         public var canAcknowledge: Bool
     }
 
@@ -68,6 +70,7 @@ public struct HistorySync: Sendable {
     private var phase = Phase.idle
     private var lastProgress = Date.distantPast
     private var samples: [HeartSample] = []
+    private var body: [BodySample] = []
     private var lastAcknowledgedToken: [UInt8]?
     private var sawChunk = false
 
@@ -108,6 +111,7 @@ public struct HistorySync: Sendable {
                 samples.append(sample)
                 samplesReceived += 1
             }
+            if let sample = BodySampleDecoder.decode(frame) { body.append(sample) }
             return nil
         case .event, .consoleLogs, .historicalIMU:
             // The band counts these inside a chunk too (stored motion included; its bytes are kept in the raw archive).
@@ -207,6 +211,7 @@ public struct HistorySync: Sendable {
             guard case .betweenChunks = phase else { fail("unexpected chunk start"); return nil }
             phase = .chunk(frames: 0)
             samples = []
+            body = []
             sawChunk = true
             lastProgress = now
             return nil
@@ -224,8 +229,9 @@ public struct HistorySync: Sendable {
             }
             let token = Array(payload[13..<21])
             let cursor = token.uint32LE(at: 0) ?? 0
-            let chunk = Chunk(samples: samples, canAcknowledge: false)
+            let chunk = Chunk(samples: samples, body: body, canAcknowledge: false)
             samples = []
+            body = []
             lastProgress = now
 
             if frames == 0, reported == 0, token.allSatisfy({ $0 == 0xFF }) {
@@ -235,15 +241,15 @@ public struct HistorySync: Sendable {
             }
             if Self.specialCursors.contains(cursor) {
                 finish(.completed)
-                return chunk.samples.isEmpty ? nil : chunk
+                return chunk.samples.isEmpty && chunk.body.isEmpty ? nil : chunk
             }
             guard frames > 0, frames == reported else {
                 // Keep what arrived, but don't ack: the band keeps it and resends next time.
                 fail("chunk count \(frames) ≠ \(reported)")
-                return chunk.samples.isEmpty ? nil : chunk
+                return chunk.samples.isEmpty && chunk.body.isEmpty ? nil : chunk
             }
             phase = .awaitingSave(token: token)
-            return Chunk(samples: chunk.samples, canAcknowledge: true)
+            return Chunk(samples: chunk.samples, body: chunk.body, canAcknowledge: true)
 
         case .complete:
             finish(.completed)
