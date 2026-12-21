@@ -10,38 +10,50 @@ struct MonitorTiles: View {
 
     var body: some View {
         HStack(spacing: 10) {
-            Button(action: onStress) { stressTile }
-                .buttonStyle(.plain)
-                .accessibilityIdentifier("stressMonitorTile")
             Button(action: onHealth) { healthTile }
                 .buttonStyle(.plain)
                 .accessibilityIdentifier("healthMonitorTile")
+            Button(action: onStress) { stressTile }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("stressMonitorTile")
         }
         .fixedSize(horizontal: false, vertical: true)
     }
 
-    private var stressTile: some View {
-        let score = state.stress.score
-        return VStack(alignment: .leading, spacing: 10) {
-            tileTitle("STRESS MONITOR")
-            HStack(alignment: .firstTextBaseline, spacing: 6) {
-                Text(state.stress.value)
-                    .font(.umbraNumber(24))
+    /// WHOOP's tile: title with a chevron, then a small coloured square and two lines.
+    private func tile(_ title: String, @ViewBuilder badge: () -> some View, headline: String, color: Color, detail: String) -> some View {
+        VStack(alignment: .leading, spacing: 14) {
+            HStack(spacing: 6) {
+                Text(title)
+                    .font(.umbraWide(12, .bold))
+                    .tracking(1.4)
                     .foregroundStyle(Theme.paper)
-                if score != nil {
-                    Text(state.stress.level.uppercased())
-                        .font(.umbraWide(11, .bold))
-                        .tracking(1.2)
-                        .foregroundStyle(score.map(Theme.stress) ?? Theme.mist)
-                }
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundStyle(Theme.mist)
             }
-            StressGauge(score: score)
+            HStack(spacing: 10) {
+                badge()
+                    .frame(width: 30, height: 30)
+                    .background(color.opacity(0.16), in: RoundedRectangle(cornerRadius: 5, style: .continuous))
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(headline)
+                        .font(.umbraWide(12, .bold))
+                        .tracking(0.8)
+                        .foregroundStyle(color)
+                    Text(detail)
+                        .font(.umbraWide(12, .medium))
+                        .foregroundStyle(Theme.paper.opacity(0.85))
+                }
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
+            }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .padding(14)
-        .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.cornerRadius, style: .continuous))
-        .accessibilityElement(children: .combine)
-        .accessibilityLabel("Stress monitor, \(state.stress.value), \(state.stress.level)")
+        .background(Theme.cardRaised, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
     }
 
     private var healthTile: some View {
@@ -49,45 +61,29 @@ struct MonitorTiles: View {
         let fine = known.filter { $0.status == .inRange }.count
         let calibrating = !state.monitor.isDone || known.isEmpty
         let allFine = !calibrating && fine == known.count
-        return VStack(alignment: .leading, spacing: 10) {
-            tileTitle("HEALTH MONITOR")
-            HStack(alignment: .firstTextBaseline, spacing: 6) {
-                if calibrating {
-                    Text("\(state.monitor.nightsLeft)")
-                        .font(.umbraNumber(24))
-                        .foregroundStyle(Theme.paper)
-                    Text(state.monitor.nightsLeft == 1 ? "NIGHT LEFT" : "NIGHTS LEFT")
-                        .font(.umbraWide(11, .bold))
-                        .tracking(1.2)
-                        .foregroundStyle(Theme.mist)
-                } else {
-                    Text("\(fine)/\(known.count)")
-                        .font(.umbraNumber(24))
-                        .foregroundStyle(Theme.paper)
-                    Image(systemName: allFine ? "checkmark.circle.fill" : "exclamationmark.circle.fill")
-                        .font(.system(size: 14, weight: .semibold))
-                        .foregroundStyle(allFine ? Theme.jade : Theme.amber)
-                }
-            }
-            Text(calibrating ? "Calibrating" : "Within range")
-                .font(.umbraWide(12, .medium))
-                .foregroundStyle(Theme.mist)
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .padding(14)
-        .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.cornerRadius, style: .continuous))
+        let color = calibrating ? Theme.mist : (allFine ? Theme.connected : Theme.amber)
+        return tile("HEALTH MONITOR", badge: {
+            Image(systemName: calibrating ? "hourglass" : (allFine ? "checkmark" : "exclamationmark"))
+                .font(.system(size: 13, weight: .bold))
+                .foregroundStyle(color)
+        }, headline: calibrating ? "CALIBRATING" : (allFine ? "WITHIN RANGE" : "OUT OF RANGE"),
+           color: color,
+           detail: calibrating ? "\(state.monitor.nightsLeft) nights left" : "\(fine)/\(known.count) Metrics")
         .accessibilityElement(children: .combine)
         .accessibilityLabel("Health monitor, \(state.monitorSummary)")
     }
 
-    private func tileTitle(_ text: String) -> some View {
-        HStack {
-            Text(text).umbraLabelStyle().lineLimit(1).minimumScaleFactor(0.8)
-            Spacer(minLength: 4)
-            Image(systemName: "chevron.right")
-                .font(.system(size: 10, weight: .semibold))
-                .foregroundStyle(Theme.mist)
-        }
+    private var stressTile: some View {
+        let score = state.stress.score
+        let color = score.map(Theme.stress) ?? Theme.mist
+        return tile("STRESS MONITOR", badge: {
+            Text(state.stress.value)
+                .font(.umbraNumber(15))
+                .foregroundStyle(color)
+        }, headline: score == nil ? "NO DATA" : state.stress.level.uppercased(), color: color,
+           detail: score == nil ? "Not measured yet" : state.stress.time)
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("Stress monitor, \(state.stress.value), \(state.stress.level)")
     }
 }
 

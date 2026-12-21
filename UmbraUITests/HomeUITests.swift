@@ -123,7 +123,7 @@ final class HomeUITests: UmbraUITestCase {
         XCTAssertTrue(waitForGone(element("closeDetail"), timeout: 20))
 
         element("ring-RECOVERY").tap()
-        XCTAssertTrue(app.staticTexts["TODAY VS YOUR 30-DAY NORMAL"].waitForExistence(timeout: 15))
+        XCTAssertTrue(element("recoveryContributors").waitForExistence(timeout: 15))
         screenshot("14c-recovery-detail")
         element("closeDetail").tap()
         XCTAssertTrue(waitForGone(element("closeDetail"), timeout: 20))

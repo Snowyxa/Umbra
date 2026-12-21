@@ -24,44 +24,49 @@ struct SyncBanner: View {
     let phase: Phase
 
     var body: some View {
-        HStack(spacing: 12) {
-            Image(systemName: "cloud.fill")
-                .font(.system(size: 22))
+        HStack(spacing: 10) {
+            Image(systemName: "cloud")
+                .font(.system(size: 17, weight: .medium))
                 .foregroundStyle(Theme.paper)
-                .frame(width: 30)
-
-            VStack(alignment: .leading, spacing: 2) {
-                Text(title)
-                    .font(.system(size: 14, weight: .semibold))
-                    .foregroundStyle(Theme.paper)
-                detail
-                    .font(.system(size: 12, weight: .medium))
+            Text(title)
+                .textCase(.uppercase)
+                .font(.umbraWide(12, .bold))
+                .tracking(1.2)
+                .foregroundStyle(Theme.paper)
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
+            Spacer(minLength: 6)
+            VStack(alignment: .trailing, spacing: 1) {
+                switch phase {
+                case .syncing(let lastSynced):
+                    Text("LAST SYNCED").foregroundStyle(Theme.paper)
+                    Text(lastSynced.uppercased()).foregroundStyle(Theme.orange)
+                case .caughtUp(let time):
+                    Text("SYNCED TO").foregroundStyle(Theme.paper)
+                    Text(time).foregroundStyle(Theme.connected)
+                case .notSynced(_, let detail):
+                    Text(detail.uppercased()).foregroundStyle(Theme.mist).lineLimit(2).multilineTextAlignment(.trailing)
+                }
             }
+            .font(.umbraWide(11, .bold))
+            .tracking(0.8)
             .contentTransition(.opacity)
-
-            Spacer(minLength: 0)
-
-            switch phase {
-            case .syncing:
-                SyncSpinner(color: Theme.orange, lineWidth: 2.5)
-                    .frame(width: 22, height: 22)
-                    .transition(.opacity)
-            case .caughtUp:
-                Image(systemName: "checkmark.circle.fill")
-                    .font(.system(size: 22, weight: .semibold))
-                    .foregroundStyle(Theme.connected)
-                    .transition(.scale(scale: 0.6).combined(with: .opacity))
-            case .notSynced:
-                Image(systemName: "xmark.circle.fill")
-                    .font(.system(size: 22, weight: .semibold))
-                    .foregroundStyle(Theme.crimson)
-                    .transition(.opacity)
+            Group {
+                switch phase {
+                case .syncing:
+                    SyncSpinner(color: Theme.orange, lineWidth: 2.2).frame(width: 18, height: 18)
+                case .caughtUp:
+                    Image(systemName: "checkmark").font(.system(size: 17, weight: .bold)).foregroundStyle(Theme.connected)
+                        .transition(.scale(scale: 0.5).combined(with: .opacity))
+                case .notSynced:
+                    Image(systemName: "xmark").font(.system(size: 16, weight: .bold)).foregroundStyle(Theme.crimson)
+                }
             }
+            .frame(width: 20)
         }
         .padding(.horizontal, 16)
-        .padding(.vertical, 12)
-        .background(Color.black, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(Theme.hairline, lineWidth: 0.5))
+        .padding(.vertical, 14)
+        .background(Color.black, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
         .animation(.easeInOut(duration: 0.25), value: phase)
         .accessibilityElement(children: .combine)
     }
@@ -71,17 +76,6 @@ struct SyncBanner: View {
         case .syncing: return "Syncing"
         case .caughtUp: return "Data caught up"
         case .notSynced(let title, _): return title
-        }
-    }
-
-    @ViewBuilder private var detail: some View {
-        switch phase {
-        case .syncing(let lastSynced):
-            Text("Last synced \(lastSynced)").foregroundStyle(Theme.orange)
-        case .caughtUp(let time):
-            (Text("Synced to ").foregroundStyle(Theme.mist) + Text(time).foregroundStyle(Theme.connected))
-        case .notSynced(_, let detail):
-            Text(detail).foregroundStyle(Theme.mist)
         }
     }
 }

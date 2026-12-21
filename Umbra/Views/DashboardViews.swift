@@ -161,9 +161,11 @@ struct MyDashboardSection: View {
                         Image(systemName: "pencil").font(.system(size: 12, weight: .semibold))
                     }
                     .foregroundStyle(Theme.paper)
-                    .padding(.horizontal, 12)
-                    .padding(.vertical, 7)
-                    .overlay(Capsule().stroke(Theme.accent.opacity(0.7), lineWidth: 1))
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 9)
+                    .background(LinearGradient(colors: [Theme.accent.opacity(0.55), Theme.indigo.opacity(0.85)],
+                                               startPoint: .leading, endPoint: .trailing),
+                                in: RoundedRectangle(cornerRadius: 6, style: .continuous))
                 }
                 .buttonStyle(.plain)
                 .accessibilityIdentifier("customizeDashboard")
@@ -183,35 +185,59 @@ private struct DashboardRowView: View {
     let row: DashboardRow
 
     var body: some View {
+        StatRow(symbol: row.metric.symbol, title: row.metric.title, value: row.value, average: row.average,
+                trend: row.trend, isGood: row.isGood)
+            .padding(.horizontal, 18)
+            .padding(.vertical, 6)
+            .background(Theme.cardRaised, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .contentShape(Rectangle())
+    }
+}
+
+/// One WHOOP-style line: icon, spaced capitals, big number with a small arrow, and your usual
+/// (grey) under the number. Used by My Dashboard and the Recovery / Strain pages.
+struct StatRow: View {
+    var symbol: String?
+    let title: String
+    let value: String
+    let average: String?
+    let trend: DashboardRow.Trend?
+    let isGood: Bool?
+
+    var body: some View {
         HStack(spacing: 14) {
-            Image(systemName: row.metric.symbol)
-                .font(.system(size: 17))
-                .foregroundStyle(Theme.mist)
-                .frame(width: 26)
-            Text(row.metric.title.uppercased())
+            if let symbol {
+                Image(systemName: symbol)
+                    .font(.system(size: 18, weight: .light))
+                    .foregroundStyle(Theme.mist)
+                    .frame(width: 28)
+            }
+            Text(title.uppercased())
                 .font(.umbraWide(12, .bold))
-                .tracking(1.2)
+                .tracking(1.8)
                 .foregroundStyle(Theme.paper)
                 .lineLimit(2)
-                .minimumScaleFactor(0.8)
+                .minimumScaleFactor(0.75)
             Spacer(minLength: 8)
-            VStack(alignment: .trailing, spacing: 2) {
-                Text(row.value)
-                    .font(.umbraNumber(24))
-                    .foregroundStyle(Theme.paper)
-                Text(row.average)
-                    .font(.umbraNumber(13))
-                    .foregroundStyle(Theme.mist)
+            VStack(alignment: .trailing, spacing: 0) {
+                HStack(alignment: .center, spacing: 8) {
+                    Text(value)
+                        .font(.umbraNumber(30))
+                        .foregroundStyle(Theme.paper)
+                    TrendArrow(trend: trend, isGood: isGood)
+                        .frame(width: 12)
+                }
+                if let average {
+                    Text(average)
+                        .font(.umbraNumber(15))
+                        .foregroundStyle(Theme.mist)
+                        .padding(.trailing, 20)
+                }
             }
-            TrendArrow(trend: row.trend, isGood: row.isGood)
-                .frame(width: 14)
         }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 14)
-        .background(Theme.card, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-        .contentShape(Rectangle())
+        .padding(.vertical, 12)
         .accessibilityElement(children: .combine)
-        .accessibilityLabel("\(row.metric.title), \(row.value), usual \(row.average)")
+        .accessibilityLabel("\(title), \(value)\(average.map { ", usual \($0)" } ?? "")")
     }
 }
 
@@ -223,8 +249,8 @@ struct TrendArrow: View {
         switch trend {
         case .up?, .down?:
             Image(systemName: trend == .up ? "arrowtriangle.up.fill" : "arrowtriangle.down.fill")
-                .font(.system(size: 9))
-                .foregroundStyle(isGood == nil ? Theme.mist : (isGood! ? Theme.jade : Theme.amber))
+                .font(.system(size: 10))
+                .foregroundStyle(isGood == nil ? Theme.mist : (isGood! ? Theme.connected : Theme.orange))
         case .flat?:
             Image(systemName: "minus").font(.system(size: 9, weight: .bold)).foregroundStyle(Theme.mist)
         case nil:

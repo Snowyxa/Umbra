@@ -177,14 +177,44 @@ private struct SleepDetailContent: View {
         let all = [summary].compactMap { $0 } + history
         VStack(alignment: .leading, spacing: 30) {
             BigRing(fraction: (summary?.sleepPerformance ?? 0) / 100, value: Format.percent(summary?.sleepPerformance),
-                    label: "SLEEP PERFORMANCE", color: Theme.moon)
+                    label: "SLEEP\nPERFORMANCE", color: Theme.moon)
+
+            StatPanel(legend: nil) {
+                ContributorRow(symbol: "moon.zzz", title: "Hours vs. needed",
+                               percent: summary.flatMap { s in s.sleepHours.flatMap { h in s.sleepNeedHours.map { min(100, h / max($0, 0.1) * 100) } } })
+                ContributorRow(symbol: "calendar", title: "Sleep consistency",
+                               percent: Insights.sleepConsistency(all, calendar: model.calendar))
+                ContributorRow(symbol: "bed.double", title: "Sleep efficiency", percent: summary?.sleep?.efficiency)
+                ContributorRow(symbol: "waveform.path.ecg", title: "Restorative sleep",
+                               percent: summary?.sleep.flatMap { sleep in
+                                   SleepStageBreakdown.restorativeMinutes(sleep).map { Double($0) / Double(max(1, sleep.asleepMinutes)) * 100 / 0.45 }
+                               }.map { min(100, $0) })
+            }
+
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Last Night's Sleep").font(.umbraWide(22, .bold)).foregroundStyle(Theme.paper)
+                Text("Today vs. prior 30 days").font(.umbraWide(12, .medium)).foregroundStyle(Theme.mist)
+            }
 
             if let slept = summary?.sleepHours {
-                HStack(spacing: 0) {
-                    HeadlineFact(title: "HOURS OF SLEEP", value: Format.hoursMinutes(slept))
-                    HeadlineFact(title: "SLEEP NEEDED", value: Format.hoursMinutes(summary?.sleepNeedHours))
-                    if let sleep = summary?.sleep, let restorative = SleepStageBreakdown.restorativeMinutes(sleep) {
-                        HeadlineFact(title: "RESTORATIVE", value: Format.hoursMinutes(Double(restorative) / 60))
+                let average = Statistics.mean(history.prefix(30).compactMap(\.sleepHours))
+                HStack(alignment: .lastTextBaseline) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("HOURS OF SLEEP").umbraLabelStyle()
+                        HStack(spacing: 8) {
+                            Text(Format.hoursMinutes(slept)).font(.umbraNumber(34)).foregroundStyle(Theme.paper)
+                            if let average {
+                                TrendArrow(trend: slept > average ? .up : .down, isGood: slept > average)
+                            }
+                        }
+                        if let average {
+                            Text(Format.hoursMinutes(average)).font(.umbraNumber(15)).foregroundStyle(Theme.mist)
+                        }
+                    }
+                    Spacer()
+                    VStack(alignment: .trailing, spacing: 2) {
+                        Text("NEEDED").umbraLabelStyle()
+                        Text(Format.hoursMinutes(summary?.sleepNeedHours)).font(.umbraNumber(20)).foregroundStyle(Theme.paper)
                     }
                 }
             }
@@ -197,14 +227,16 @@ private struct SleepDetailContent: View {
                 if let rows = SleepStageBreakdown.make(sleep) {
                     VStack(alignment: .leading, spacing: 0) {
                         HStack {
-                            Text("SLEEP STAGES").umbraLabelStyle()
+                            RoundedRectangle(cornerRadius: 2).stroke(Theme.mist, style: StrokeStyle(lineWidth: 1, dash: [2, 2]))
+                                .frame(width: 12, height: 12)
+                            Text("TYPICAL RANGE").umbraLabelStyle()
                             Spacer()
-                            Text("TIME").umbraLabelStyle().frame(width: 56, alignment: .trailing)
-                            Text("%").umbraLabelStyle().frame(width: 44, alignment: .trailing)
+                            Text("DURATION").umbraLabelStyle()
+                            Text(Format.hoursMinutes(Double(sleep.inBedMinutes) / 60)).font(.umbraNumber(18)).foregroundStyle(Theme.paper)
                         }
                         .padding(.bottom, 4)
                         ForEach(rows) { row in
-                            ShareRow(row: row, color: SleepColors.color(forTitle: row.title))
+                            ShareRow(row: row, color: SleepColors.color(forTitle: row.title), typical: typicalRange(row.title))
                         }
                     }
                     .accessibilityIdentifier("sleepStages")
@@ -240,14 +272,23 @@ private struct SleepDetailContent: View {
     private func clock(_ date: Date) -> String {
         Format.clock(date, timeZone: model.calendar.timeZone, uses24Hour: AppModel.uses24HourClock)
     }
+
+    /// Your usual share of the night for a stage: the middle half of your last 30 nights.
+    private func typicalRange(_ title: String) -> ClosedRange<Double>? {
+        let shares = history.prefix(30).compactMap { $0.sleep.flatMap(SleepStageBreakdown.make) }
+            .compactMap { rows in rows.first { $0.title == title }.map { Double($0.percent) } }
+        guard shares.count >= 4, let low = Statistics.percentile(shares, 0.25),
+              let high = Statistics.percentile(shares, 0.75) else { return nil }
+        return low...max(high, low + 1)
+    }
 }
 
 /// Stage colours: awake bright, then light, REM and deep from light to deep blue.
 enum SleepColors {
-    static let awake = Theme.paper.opacity(0.85)
-    static let light = Theme.moon
-    static let rem = Color(hex: 0xB3A2F2)
-    static let deep = Color(hex: 0x4E6FD6)
+    static let awake = Color(hex: 0xD9DDE2)
+    static let light = Color(hex: 0xB3A6F5)
+    static let rem = Color(hex: 0xA35BE8)
+    static let deep = Color(hex: 0xEE8FE0)
 
     static func color(_ stage: SleepStages.Stage) -> Color {
         switch stage {
@@ -330,37 +371,40 @@ private struct Hypnogram: View {
     }
 }
 
-/// One line of a time table: colour dot, name, a bar for the share, time and percent.
+/// One line of a time table, WHOOP style: circle, name and coloured percent, time on the right,
+/// and below a bar for the share with your typical range as a dashed box.
 private struct ShareRow: View {
     let row: TimeShare
     let color: Color
+    var typical: ClosedRange<Double>?
 
     var body: some View {
-        HStack(spacing: 10) {
-            Circle().fill(color).frame(width: 8, height: 8)
-            Text(row.title)
-                .font(.umbraWide(14, .semibold))
-                .foregroundStyle(Theme.paper)
-                .frame(width: 92, alignment: .leading)
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 10) {
+                Circle().stroke(Theme.paper, lineWidth: 1.5).frame(width: 22, height: 22)
+                Text(row.title.uppercased()).font(.umbraWide(13, .bold)).tracking(1.2).foregroundStyle(Theme.paper)
+                Text("\(row.percent)%").font(.umbraNumber(15)).foregroundStyle(color)
+                Spacer()
+                Text(Format.hoursMinutes(Double(row.minutes) / 60)).font(.umbraNumber(20)).foregroundStyle(Theme.paper)
+            }
             GeometryReader { proxy in
+                let width = proxy.size.width
                 ZStack(alignment: .leading) {
-                    Capsule().fill(Theme.hairline)
-                    Capsule().fill(color.opacity(0.85))
-                        .frame(width: max(row.minutes > 0 ? 4 : 0, proxy.size.width * Double(row.percent) / 100))
+                    RoundedRectangle(cornerRadius: 3).fill(Theme.hairline.opacity(0.8))
+                    RoundedRectangle(cornerRadius: 3).fill(color)
+                        .frame(width: max(row.minutes > 0 ? 6 : 0, width * Double(row.percent) / 100))
+                    if let typical {
+                        RoundedRectangle(cornerRadius: 2)
+                            .stroke(Theme.paper.opacity(0.7), style: StrokeStyle(lineWidth: 1, dash: [3, 2]))
+                            .background(Theme.paper.opacity(0.08))
+                            .frame(width: max(6, width * (typical.upperBound - typical.lowerBound) / 100))
+                            .offset(x: width * typical.lowerBound / 100)
+                    }
                 }
             }
-            .frame(height: 6)
-            Text(Format.hoursMinutes(Double(row.minutes) / 60))
-                .font(.umbraNumber(15))
-                .foregroundStyle(Theme.paper)
-                .frame(width: 56, alignment: .trailing)
-            Text("\(row.percent)%")
-                .font(.umbraNumber(15))
-                .foregroundStyle(Theme.mist)
-                .frame(width: 44, alignment: .trailing)
+            .frame(height: 18)
         }
-        .padding(.vertical, 11)
-        .overlay(alignment: .bottom) { Rectangle().fill(Theme.hairline).frame(height: 0.5) }
+        .padding(.vertical, 10)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(row.title), \(Format.hoursMinutes(Double(row.minutes) / 60)), \(row.percent) percent")
     }
@@ -409,24 +453,13 @@ private struct RecoveryDetailContent: View {
                 .frame(maxWidth: .infinity)
             }
 
-            VStack(alignment: .leading, spacing: 0) {
-                HStack {
-                    Text("TODAY VS YOUR 30-DAY NORMAL").umbraLabelStyle()
-                    Spacer()
-                }
-                .padding(.bottom, 6)
-                FactorRow(name: "HRV", unit: "ms", value: summary?.hrv, comparison: Insights.compare(summary?.hrv, with: history, \.hrv, days: 30), higherIsBetter: true)
-                FactorRow(name: "Resting heart rate", unit: "bpm", value: summary?.restingHeartRate,
-                          comparison: Insights.compare(summary?.restingHeartRate, with: history, \.restingHeartRate, days: 30), higherIsBetter: false)
-                FactorRow(name: "Respiratory rate", unit: "rpm", value: summary?.respiratoryRate, decimals: 1,
-                          comparison: Insights.compare(summary?.respiratoryRate, with: history, \.respiratoryRate, days: 30), higherIsBetter: nil)
-                FactorRow(name: "Sleep performance", unit: "%", value: summary?.sleepPerformance,
-                          comparison: Insights.compare(summary?.sleepPerformance, with: history, \.sleepPerformance, days: 30), higherIsBetter: true)
-                if summary?.skinTemperature != nil {
-                    FactorRow(name: "Skin temperature", unit: "°C", value: summary?.skinTemperature, decimals: 1,
-                              comparison: Insights.compare(summary?.skinTemperature, with: history, \.skinTemperature, days: 30), higherIsBetter: nil)
+            StatPanel {
+                ForEach([DashboardMetric.hrv, .restingHeartRate, .breathing, .sleepPerformance], id: \.self) { metric in
+                    let row = DashboardRow.make(metric, today: summary, history: history, locale: .current)
+                    StatRow(symbol: metric.symbol, title: metric.title, value: row.value, average: row.average, trend: row.trend, isGood: row.isGood)
                 }
             }
+            .accessibilityIdentifier("recoveryContributors")
 
             if let target = Insights.strainTarget(recovery: summary?.recovery) {
                 InfoLine(title: "Strain target today", value: "\(Int(target.lowerBound))–\(Int(target.upperBound))",
@@ -514,7 +547,15 @@ private struct StrainDetailContent: View {
     var body: some View {
         let all = [summary].compactMap { $0 } + history
         VStack(alignment: .leading, spacing: 28) {
-            BigNumber(value: Format.oneDecimal(summary?.dayStrain), label: "DAY STRAIN", color: Theme.indigo)
+            BigRing(fraction: (summary?.dayStrain ?? 0) / 21, value: Format.oneDecimal(summary?.dayStrain),
+                    label: "STRAIN", color: Theme.indigo)
+
+            StatPanel {
+                ForEach([DashboardMetric.hrZones13, .hrZones45, .strengthTime, .steps], id: \.self) { metric in
+                    let row = DashboardRow.make(metric, today: summary, history: history, locale: .current)
+                    StatRow(symbol: metric.symbol, title: metric.title, value: row.value, average: row.average, trend: row.trend, isGood: row.isGood)
+                }
+            }
 
             if let target = Insights.strainTarget(recovery: summary?.recovery) {
                 StrainTargetBar(strain: summary?.dayStrain ?? 0, target: target)
@@ -720,7 +761,7 @@ private struct TrendsContent: View {
 
 // MARK: - Small parts
 
-/// A large ring with the number inside, like the top of WHOOP's detail pages.
+/// WHOOP's big ring: the number and its name inside, the ring thick and calm.
 private struct BigRing: View {
     let fraction: Double
     let value: String
@@ -729,27 +770,113 @@ private struct BigRing: View {
     @State private var shown: Double = 0
 
     var body: some View {
-        VStack(spacing: 12) {
-            ZStack {
-                Circle().stroke(Theme.hairline, lineWidth: 12)
-                Circle()
-                    .trim(from: 0, to: shown)
-                    .stroke(color, style: StrokeStyle(lineWidth: 12, lineCap: .round))
-                    .rotationEffect(.degrees(-90))
+        ZStack {
+            Circle().stroke(Theme.hairline, lineWidth: 16)
+            Circle()
+                .trim(from: 0, to: shown)
+                .stroke(color, style: StrokeStyle(lineWidth: 16, lineCap: .butt))
+                .rotationEffect(.degrees(-90))
+            VStack(spacing: 6) {
                 Text(value)
-                    .font(.umbraNumber(44))
+                    .font(.umbraNumber(64))
                     .foregroundStyle(Theme.paper)
                     .minimumScaleFactor(0.6)
                     .lineLimit(1)
-                    .padding(24)
+                Text(label)
+                    .font(.umbraWide(12, .bold))
+                    .tracking(1.6)
+                    .foregroundStyle(Theme.paper)
+                    .multilineTextAlignment(.center)
             }
-            .frame(width: 170, height: 170)
-            Text(label).umbraLabelStyle()
+            .padding(36)
         }
+        .frame(width: 240, height: 240)
         .frame(maxWidth: .infinity)
         .accessibilityElement(children: .combine)
         .onAppear { withAnimation(.easeOut(duration: 0.8)) { shown = min(1, max(0, fraction)) } }
         .onChange(of: fraction) { _, new in withAnimation(.easeOut(duration: 0.5)) { shown = min(1, max(0, new)) } }
+    }
+}
+
+/// The rounded panel under a ring: lines split by hairlines, then a small legend.
+private struct StatPanel<Content: View>: View {
+    var legend: String? = "Today vs. last 30 days"
+    @ViewBuilder let content: () -> Content
+
+    var body: some View {
+        VStack(spacing: 0) {
+            _VariadicView.Tree(DividedLayout()) { content() }
+            if let legend {
+                HStack(spacing: 8) {
+                    HStack(spacing: 1) {
+                        Image(systemName: "arrowtriangle.up.fill").foregroundStyle(Theme.connected)
+                        Image(systemName: "arrowtriangle.down.fill").foregroundStyle(Theme.orange)
+                    }
+                    .font(.system(size: 8))
+                    Text(legend).font(.umbraWide(12, .medium)).foregroundStyle(Theme.paper)
+                    Spacer()
+                }
+                .padding(.horizontal, 14)
+                .padding(.vertical, 10)
+                .background(Color.black.opacity(0.35), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                .padding(.top, 10)
+            }
+        }
+        .padding(16)
+        .background(Theme.cardRaised, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+    }
+}
+
+private struct DividedLayout: _VariadicView_MultiViewRoot {
+    func body(children: _VariadicView.Children) -> some View {
+        VStack(spacing: 0) {
+            ForEach(children) { child in
+                child
+                if child.id != children.last?.id {
+                    Rectangle().fill(Theme.hairline).frame(height: 0.5)
+                }
+            }
+        }
+    }
+}
+
+/// A sleep contributor: name, a three-step poor / sufficient / optimal bar, and the percent.
+private struct ContributorRow: View {
+    let symbol: String
+    let title: String
+    let percent: Double?
+    /// Higher is better unless false (high sleep stress).
+    var higherIsBetter = true
+
+    var body: some View {
+        let level = Self.level(percent, higherIsBetter: higherIsBetter)
+        HStack(spacing: 12) {
+            Image(systemName: symbol).font(.system(size: 16, weight: .light)).foregroundStyle(Theme.mist).frame(width: 24)
+            Text(title.uppercased())
+                .font(.umbraWide(12, .bold)).tracking(1.4).foregroundStyle(Theme.paper)
+                .lineLimit(1).minimumScaleFactor(0.75)
+            Spacer(minLength: 6)
+            HStack(spacing: 3) {
+                ForEach(0..<3) { step in
+                    Capsule()
+                        .fill(level == step ? [Theme.orange, Theme.mist, Theme.connected][step] : Theme.hairline)
+                        .frame(width: 18, height: 3)
+                }
+            }
+            Text(percent.map { "\(Int($0.rounded()))%" } ?? "—")
+                .font(.umbraNumber(24))
+                .foregroundStyle(Theme.paper)
+                .frame(width: 66, alignment: .trailing)
+        }
+        .padding(.vertical, 14)
+        .accessibilityElement(children: .combine)
+    }
+
+    /// 0 poor, 1 sufficient, 2 optimal (WHOOP: under 70 poor, 70–84 sufficient, 85+ optimal).
+    static func level(_ percent: Double?, higherIsBetter: Bool) -> Int? {
+        guard let percent else { return nil }
+        if higherIsBetter { return percent >= 85 ? 2 : percent >= 70 ? 1 : 0 }
+        return percent <= 10 ? 2 : percent <= 25 ? 1 : 0
     }
 }
 

@@ -66,7 +66,8 @@ extension Color {
 extension Font {
     /// Roman serif for numbers and titles — the European half of the brand.
     static func umbraNumber(_ size: CGFloat) -> Font {
-        .system(size: size, weight: .semibold, design: .serif)
+        // Condensed bold sans, like the DIN numbers in WHOOP (the serif ones looked odd).
+        .system(size: size, weight: .bold).width(.condensed).monospacedDigit()
     }
 
     /// Small spaced-out capitals for labels.
