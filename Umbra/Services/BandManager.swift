@@ -44,6 +44,13 @@ final class BandManager: NSObject {
     private(set) var historyAccess = HistoryAccess(rawValue: UserDefaults.standard.string(forKey: "umbra.historyAccess") ?? "") ?? .unknown
     /// True while history is downloading.
     private(set) var isDownloadingHistory = false
+    /// True once a history run on this connection finished with nothing left on the band
+    /// (or the firmware is locked, so there's nothing to download). False until then.
+    private(set) var historyUpToDate = false
+    /// Connected, but the band's memory isn't fully downloaded yet: orange dot, "Syncing…".
+    var bandHasMore: Bool {
+        status.connection == .connected && (isDownloadingHistory || (!historyUpToDate && historyAccess != .liveOnly))
+    }
     /// Heart readings downloaded in the current run.
     private(set) var historyReadings = 0
 
@@ -127,6 +134,7 @@ final class BandManager: NSObject {
             return
         }
         isSyncing = true
+        let started = Date()
         let before = status.lastSync
         send { WhoopFrame.command(.getBatteryLevel, sequence: $0) }
         startHistory()
@@ -137,6 +145,9 @@ final class BandManager: NSObject {
         for _ in 0..<1200 where isDownloadingHistory {
             try? await Task.sleep(for: .milliseconds(100))
         }
+        // Show "Syncing…" for at least 1.5 s, so a fast sync is still visible.
+        let shown = Date().timeIntervalSince(started)
+        if shown < 1.5 { try? await Task.sleep(for: .seconds(1.5 - shown)) }
         isSyncing = false
     }
 
@@ -302,6 +313,7 @@ final class BandManager: NSObject {
         historyWatch = nil
         isDownloadingHistory = false
         let outcome = history.outcome
+        historyUpToDate = outcome == .completed || outcome == .locked
         historyAccess = historyAccess.after(outcome, chunksSaved: history.chunksSaved)
         UserDefaults.standard.set(historyAccess.rawValue, forKey: Self.historyAccessKey)
         log.note("history: \(outcome), \(history.chunksSaved) chunks, \(history.samplesReceived) readings")
@@ -585,6 +597,7 @@ final class BandManager: NSObject {
 
     /// Runs once per connection, when the WHOOP command channel has been found.
     private func didBecomeReady() {
+        historyUpToDate = false
         status.connection = .connected
         log.note("ready")
         send { WhoopFrame.command(.getBatteryLevel, sequence: $0) }

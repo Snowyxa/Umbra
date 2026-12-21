@@ -9,6 +9,8 @@ struct HeaderBar: View {
     let canGoForward: Bool
     let battery: BatteryIndicator
     let isConnected: Bool
+    /// Connected but the band still has data to send: orange dot with a turning ring, like WHOOP.
+    var isSyncing = false
     let onProfile: () -> Void
     let onBack: () -> Void
     let onTitle: () -> Void
@@ -39,9 +41,9 @@ struct HeaderBar: View {
                 Spacer()
 
                 Button(action: onBand) {
-                    BandBatteryIcon(indicator: battery, isConnected: isConnected)
+                    BandBatteryIcon(indicator: battery, isConnected: isConnected, isSyncing: isSyncing)
                 }
-                .accessibilityLabel(isConnected ? "Band connected, battery \(battery.label)" : "Band not connected")
+                .accessibilityLabel(isConnected ? (isSyncing ? "Band connected, syncing, battery \(battery.label)" : "Band connected, battery \(battery.label)") : "Band not connected")
                 .accessibilityIdentifier("bandButton")
             }
 
@@ -82,10 +84,21 @@ struct HeaderBar: View {
 }
 
 /// Battery percentage, then a small band drawing with a status dot like WHOOP's:
-/// green when the band is connected, red when it isn't.
+/// green when the band is connected and synced, orange while it still has data to send, red when it isn't connected.
 struct BandBatteryIcon: View {
     let indicator: BatteryIndicator
     let isConnected: Bool
+    var isSyncing = false
+    @State private var spin = false
+
+    private var dot: SyncStatus.Dot { .make(connected: isConnected, bandHasMore: isSyncing) }
+    private var dotColor: Color {
+        switch dot {
+        case .synced: return Theme.connected
+        case .syncing: return Theme.orange
+        case .disconnected: return Theme.crimson
+        }
+    }
 
     private var fillColor: Color {
         switch indicator.level {
@@ -124,12 +137,25 @@ struct BandBatteryIcon: View {
                 .frame(width: 9, height: 13)
             }
             .overlay(alignment: .topTrailing) {
-                Circle()
-                    .fill(isConnected ? Theme.connected : Theme.crimson)
-                    .frame(width: 8, height: 8)
-                    .overlay(Circle().stroke(Theme.ink, lineWidth: 1.5))
-                    .offset(x: 5, y: -1)
-                    .accessibilityIdentifier(isConnected ? "dot-connected" : "dot-disconnected")
+                ZStack {
+                    Circle()
+                        .fill(dotColor)
+                        .frame(width: 8, height: 8)
+                        .overlay(Circle().stroke(Theme.ink, lineWidth: 1.5))
+                    if dot == .syncing {
+                        // A turning ring while data comes in.
+                        Circle()
+                            .trim(from: 0, to: 0.7)
+                            .stroke(Theme.orange, style: StrokeStyle(lineWidth: 1.5, lineCap: .round))
+                            .frame(width: 13, height: 13)
+                            .rotationEffect(.degrees(spin ? 360 : 0))
+                            .animation(.linear(duration: 1).repeatForever(autoreverses: false), value: spin)
+                            .onAppear { spin = true }
+                            .onDisappear { spin = false }
+                    }
+                }
+                .offset(x: 5, y: -1)
+                .accessibilityIdentifier(dot == .synced ? "dot-connected" : dot == .syncing ? "dot-syncing" : "dot-disconnected")
             }
             .overlay(alignment: .bottomTrailing) {
                 if indicator.isCharging && isConnected {

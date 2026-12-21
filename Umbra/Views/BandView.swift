@@ -121,6 +121,7 @@ struct BandView: View {
         switch model.syncStatus.state {
         case .caughtUp: return "checkmark.icloud"
         case .behind, .never: return "xmark.icloud"
+        case .syncing: return "arrow.triangle.2.circlepath.icloud"
         }
     }
 

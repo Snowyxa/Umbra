@@ -50,6 +50,7 @@ struct HomeView: View {
                     canGoForward: model.navigator.canGoForward,
                     battery: BatteryIndicator(percent: model.band.status.batteryPercent, isCharging: model.band.status.isCharging),
                     isConnected: model.band.status.connection == .connected,
+                    isSyncing: model.band.bandHasMore,
                     onProfile: { showProfile = true },
                     onBack: { withAnimation(.snappy) { model.goBack() } },
                     onTitle: { sheet = .calendar },
@@ -119,8 +120,8 @@ struct HomeView: View {
         .scrollIndicators(.hidden)
         .refreshable {
             await model.syncNow()
-            // Hold the page down a moment so the result can be read.
-            try? await Task.sleep(for: .seconds(2.5))
+            // Hold the page down so "Data caught up" can actually be read.
+            try? await Task.sleep(for: .seconds(3.5))
         }
         .safeAreaInset(edge: .top, spacing: 0) {
             if AppModel.showsPulledBanner { Color.clear.frame(height: 90) }

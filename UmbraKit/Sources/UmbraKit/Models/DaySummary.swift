@@ -196,6 +196,12 @@ public struct ActivitySummary: Equatable, Sendable, Codable, Identifiable {
         DayKey(kind.isRest ? end : start, calendar: calendar)
     }
 
+    /// True when the other range covers more than half of this one.
+    public func isMostlyCovered(by otherStart: Date, end otherEnd: Date) -> Bool {
+        let overlap = min(end, otherEnd).timeIntervalSince(max(start, otherStart))
+        return overlap > 0 && overlap > end.timeIntervalSince(start) / 2
+    }
+
     /// True when the two overlap by more than half of the shorter one.
     public func mostlyOverlaps(start otherStart: Date, end otherEnd: Date) -> Bool {
         let overlap = min(end, otherEnd).timeIntervalSince(max(start, otherStart))

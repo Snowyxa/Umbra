@@ -8,12 +8,13 @@ struct SyncBanner: View {
     let isSyncing: Bool
 
     var body: some View {
+        let syncing = isSyncing || status.state == .syncing
         HStack(spacing: 12) {
             ZStack(alignment: .bottomTrailing) {
                 Image(systemName: "cloud.fill")
                     .font(.system(size: 22))
                     .foregroundStyle(Theme.paper)
-                if !isSyncing {
+                if !syncing {
                     Image(systemName: status.state == .caughtUp ? "checkmark.circle.fill" : "xmark.circle.fill")
                         .font(.system(size: 12, weight: .bold))
                         .foregroundStyle(status.state == .caughtUp ? Theme.jade : Theme.crimson, Color.black)
@@ -24,15 +25,15 @@ struct SyncBanner: View {
             .frame(width: 30)
 
             VStack(alignment: .leading, spacing: 2) {
-                Text(isSyncing ? "Syncing…" : status.title)
+                Text(syncing ? "Syncing…" : status.title)
                     .font(.system(size: 14, weight: .semibold))
                     .foregroundStyle(Theme.paper)
-                Text(isSyncing ? "Getting the latest from your band" : status.detail)
+                Text(syncing ? "Getting the latest from your band" : status.detail)
                     .font(.system(size: 12))
                     .foregroundStyle(Theme.mist)
             }
             Spacer(minLength: 0)
-            if isSyncing {
+            if syncing {
                 UmbraLoader(size: 22)
             }
         }

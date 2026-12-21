@@ -454,7 +454,8 @@ final class AppModel {
     // MARK: - Sync
 
     var syncStatus: SyncStatus {
-        SyncStatus.make(lastSync: band.status.lastSync, now: Date(), calendar: calendar, uses24Hour: Self.uses24HourClock)
+        SyncStatus.make(lastSync: band.status.lastSync, now: Date(), calendar: calendar, uses24Hour: Self.uses24HourClock,
+                        bandHasMore: band.bandHasMore)
     }
 
     var lastSyncedLabel: String {

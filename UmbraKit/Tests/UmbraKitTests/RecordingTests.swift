@@ -175,6 +175,15 @@ final class ActivityLogTests: XCTestCase {
         XCTAssertFalse(merged[0].wasAutoDetected)
     }
 
+    func testRemovedPieceDoesNotHideTheWholeNight() {
+        // 21 Dec 2026: a wrong 2 h block was deleted, then the night grew to 03:44–12:30 around it.
+        let night = activity(.sleep, FakeDay.at(16, 3, 44), FakeDay.at(16, 12, 30), auto: true)
+        let log = ActivityLog(dismissed: [.init(start: FakeDay.at(16, 3, 14), end: FakeDay.at(16, 5, 8))])
+        XCTAssertEqual(log.merged(with: [night]).count, 1)
+        let same = activity(.sleep, FakeDay.at(16, 3, 20), FakeDay.at(16, 5, 0), auto: true)
+        XCTAssertTrue(log.merged(with: [same]).isEmpty, "the deleted block itself stays gone")
+    }
+
     func testAWorkoutDoesNotHideASleep() {
         let sleep = activity(.sleep, FakeDay.at(15, 23), FakeDay.at(16, 7), auto: true)
         var log = ActivityLog()

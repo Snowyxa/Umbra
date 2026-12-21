@@ -9,6 +9,22 @@ public struct SyncStatus: Equatable, Sendable {
         case behind
         /// Never synced: cloud with a cross.
         case never
+        /// Connected, but the band still holds data Umbra hasn't downloaded yet (orange, like WHOOP).
+        case syncing
+    }
+
+    /// The small dot on the band icon, top right.
+    public enum Dot: Equatable, Sendable {
+        /// Connected and everything downloaded.
+        case synced
+        /// Connected, still downloading or not checked yet.
+        case syncing
+        case disconnected
+
+        public static func make(connected: Bool, bandHasMore: Bool) -> Dot {
+            guard connected else { return .disconnected }
+            return bandHasMore ? .syncing : .synced
+        }
     }
 
     public static let caughtUpWindow: TimeInterval = 15 * 60
@@ -17,7 +33,11 @@ public struct SyncStatus: Equatable, Sendable {
     public var title: String
     public var detail: String
 
-    public static func make(lastSync: Date?, now: Date, calendar: Calendar, uses24Hour: Bool) -> SyncStatus {
+    /// `bandHasMore`: connected and the band's memory isn't fully downloaded yet.
+    public static func make(lastSync: Date?, now: Date, calendar: Calendar, uses24Hour: Bool, bandHasMore: Bool = false) -> SyncStatus {
+        if bandHasMore {
+            return SyncStatus(state: .syncing, title: "Syncing…", detail: "Your band still has data to send")
+        }
         guard let lastSync else {
             return SyncStatus(state: .never, title: "Not synced yet", detail: "Connect your band to sync")
         }

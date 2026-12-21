@@ -200,7 +200,9 @@ public struct ActivityLog: Equatable, Sendable, Codable {
     /// Detected activities, minus hidden ones and ones your own entries replace, plus your entries.
     public func merged(with detected: [ActivitySummary]) -> [ActivitySummary] {
         let kept = detected.filter { auto in
-            !dismissed.contains { auto.mostlyOverlaps(start: $0.start, end: $0.end) }
+            // A removed piece only hides a detection it covers most of: deleting a wrong 2 h block
+            // must not hide the whole 9 h night that later grew around it.
+            !dismissed.contains { auto.isMostlyCovered(by: $0.start, end: $0.end) }
                 && !manual.contains { $0.kind.isRest == auto.kind.isRest && auto.mostlyOverlaps(start: $0.start, end: $0.end) }
         }
         return (kept + manual).sorted { $0.start < $1.start }

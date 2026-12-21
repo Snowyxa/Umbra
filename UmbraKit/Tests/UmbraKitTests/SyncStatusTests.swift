@@ -114,4 +114,16 @@ final class DeviceInformationTests: XCTestCase {
         XCTAssertEqual(BatteryIndicator(percent: 49, isCharging: false).level, .medium)
         XCTAssertEqual(BatteryIndicator(percent: 19, isCharging: false).level, .low)
     }
+
+    func testBandWithDataLeftIsSyncingNotCaughtUp() {
+        let now = TestSupport.date(2026, 12, 21, 12, 0)
+        let status = SyncStatus.make(lastSync: now, now: now, calendar: calendar, uses24Hour: true, bandHasMore: true)
+        XCTAssertEqual(status.state, .syncing, "a live reading a second ago doesn't mean the band's memory is in")
+    }
+
+    func testDot() {
+        XCTAssertEqual(SyncStatus.Dot.make(connected: true, bandHasMore: false), .synced)
+        XCTAssertEqual(SyncStatus.Dot.make(connected: true, bandHasMore: true), .syncing)
+        XCTAssertEqual(SyncStatus.Dot.make(connected: false, bandHasMore: true), .disconnected)
+    }
 }
