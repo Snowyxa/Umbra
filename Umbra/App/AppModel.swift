@@ -304,15 +304,37 @@ final class AppModel {
         }
         body.saveNow(goodBody)
         guard !fresh.isEmpty else {
-            if !goodBody.isEmpty { invalidate(Array(Set(goodBody.map { DayKey($0.time, calendar: calendar) }))) }
+            if !goodBody.isEmpty { invalidateSoon(Set(goodBody.map { DayKey($0.time, calendar: calendar) })) }
             return true
         }
         let days = readings.saveNow(fresh)
         recordedDays.formUnion(days)
         trackedDays.formUnion(days)
-        invalidate(Array(days))
+        invalidateSoon(days)
         return true
     }
+
+    /// While the band is still sending its memory, chunks arrive many times a second. Rebuilding
+    /// the days after every chunk kept the main thread busy (stuttering animations), so the
+    /// changed days are collected and rebuilt once the download pauses, or every 8 seconds.
+    private func invalidateSoon(_ days: Set<DayKey>) {
+        pendingDays.formUnion(days)
+        guard pendingRebuild == nil else { return }
+        pendingRebuild = Task { @MainActor [weak self] in
+            var waited = 0
+            repeat {
+                try? await Task.sleep(for: .milliseconds(500))
+                waited += 1
+            } while waited < 16 && (self?.band.isDownloadingHistory ?? false)
+            guard let self else { return }
+            let days = self.pendingDays
+            self.pendingDays.removeAll()
+            self.pendingRebuild = nil
+            self.invalidate(Array(days))
+        }
+    }
+    @ObservationIgnored private var pendingDays = Set<DayKey>()
+    @ObservationIgnored private var pendingRebuild: Task<Void, Never>?
 
     private func hasRealData(_ day: DayKey) -> Bool {
         recordedDays.contains(day) || activityLog.manual.contains { $0.day(calendar: calendar) == day }
@@ -464,6 +486,19 @@ final class AppModel {
 
     func syncNow() async {
         await band.syncNow()
+    }
+
+    /// "today 10:42" for "Last synced today 10:42" ("Dec 10, 08:15" stays as it is).
+    var lastSyncedPhrase: String {
+        let label = lastSyncedLabel
+        guard label.hasPrefix("Today") || label.hasPrefix("Yesterday") || label == "Never" else { return label }
+        return label.prefix(1).lowercased() + label.dropFirst()
+    }
+
+    /// The sync box for a status, as it would read right now.
+    var syncBannerPhase: SyncBanner.Phase {
+        SyncBanner.Phase.from(syncStatus, lastSynced: lastSyncedPhrase,
+                              syncedTime: band.status.lastSync.map(clock) ?? clock(Date()))
     }
 
     func setBroadcastHeartRate(_ enabled: Bool) {

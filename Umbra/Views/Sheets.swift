@@ -799,7 +799,7 @@ private struct RawDataRows: View {
                     let found = await model.rebuildFromRaw()
                     result = "Re-read \(found.formatted()) readings."
                     working = false
-                    size = model.raw.totalBytes()
+                    size = await Self.storedBytes(model.raw)
                 }
             } label: {
                 HStack {
@@ -815,11 +815,16 @@ private struct RawDataRows: View {
             .buttonStyle(.plain)
             .disabled(working)
             .accessibilityIdentifier("rebuildFromRaw")
-            Text(result ?? "Everything the band sends is kept as-is, one file per day, in the Files app: On My iPhone → Umbra → Raw band data. After an update that reads more from the band, tap Re-read so your old days get the new numbers too.")
+            Text(result ?? "Everything the band sends is kept, compressed, by day, in the Files app: On My iPhone → Umbra → Raw band data. After an update that reads more from the band, tap Re-read so your old days get the new numbers too.")
                 .font(.footnote)
                 .foregroundStyle(Theme.mist)
                 .padding(.bottom, 6)
         }
-        .task { size = model.raw.totalBytes() }
+        .task { size = await Self.storedBytes(model.raw) }
+    }
+
+    /// Measured off the main thread: the recorder may be compressing a file right now.
+    private static func storedBytes(_ raw: RawRecorder) async -> Int64 {
+        await Task.detached(priority: .utility) { raw.totalBytes() }.value
     }
 }

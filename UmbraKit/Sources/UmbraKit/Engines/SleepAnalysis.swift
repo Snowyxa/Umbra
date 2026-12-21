@@ -21,6 +21,9 @@ public struct SleepDetail: Equatable, Sendable, Codable {
     public var lightMinutes: Int?
     public var deepMinutes: Int?
     public var remMinutes: Int?
+    /// The night as stage blocks from bedtime to wake time, for the WHOOP-style sleep graph.
+    /// nil for nights saved by older versions or nights too patchy to stage.
+    public var hypnogram: [SleepSegment]?
 
     /// Share of time in bed actually asleep, 0–100.
     public var efficiency: Double {
@@ -30,7 +33,8 @@ public struct SleepDetail: Equatable, Sendable, Codable {
 
     public init(bedtime: Date, wakeTime: Date, inBedMinutes: Int, asleepMinutes: Int,
                 latencyMinutes: Int, awakeMinutes: Int, disturbances: Int,
-                lightMinutes: Int? = nil, deepMinutes: Int? = nil, remMinutes: Int? = nil) {
+                lightMinutes: Int? = nil, deepMinutes: Int? = nil, remMinutes: Int? = nil,
+                hypnogram: [SleepSegment]? = nil) {
         self.bedtime = bedtime
         self.wakeTime = wakeTime
         self.inBedMinutes = inBedMinutes
@@ -41,6 +45,39 @@ public struct SleepDetail: Equatable, Sendable, Codable {
         self.lightMinutes = lightMinutes
         self.deepMinutes = deepMinutes
         self.remMinutes = remMinutes
+        self.hypnogram = hypnogram
+    }
+}
+
+/// One block of the sleep graph: a stage, from `startMinute` (minutes after bedtime) for `minutes`.
+public struct SleepSegment: Equatable, Sendable, Codable {
+    public var stage: SleepStages.Stage
+    public var startMinute: Int
+    public var minutes: Int
+
+    public init(stage: SleepStages.Stage, startMinute: Int, minutes: Int) {
+        self.stage = stage
+        self.startMinute = startMinute
+        self.minutes = minutes
+    }
+
+    /// Joins a minute-by-minute night into blocks. A lone awake minute inside sleep is drawn as
+    /// light sleep: wake-ups only count from two minutes (the same rule as the totals).
+    public static func blocks(_ timeline: [SleepStages.Stage]) -> [SleepSegment] {
+        var minutes = timeline
+        for index in minutes.indices.dropFirst().dropLast()
+        where minutes[index] == .awake && minutes[index - 1] != .awake && minutes[index + 1] != .awake {
+            minutes[index] = .light
+        }
+        var blocks: [SleepSegment] = []
+        for (index, stage) in minutes.enumerated() {
+            if let last = blocks.last, last.stage == stage {
+                blocks[blocks.count - 1].minutes += 1
+            } else {
+                blocks.append(SleepSegment(stage: stage, startMinute: index, minutes: 1))
+            }
+        }
+        return blocks
     }
 }
 
@@ -95,7 +132,22 @@ public enum SleepAnalysis {
         // Stages, from the recorded minutes that look asleep.
         let asleepMask = night.indices.map { night[$0].time >= asleepFrom && smooth[$0] < awakeAbove && !moving[$0] }
         var light: Int?, deep: Int?, rem: Int?
+        var hypnogram: [SleepSegment]?
         if let stages = SleepStages.classify(heartRates: night.map(\.bpm), asleep: asleepMask) {
+            // Minute by minute from bedtime: settling in is awake; a minute the band missed takes
+            // the stage of the minute before it.
+            var timeline = [SleepStages.Stage?](repeating: nil, count: inBed)
+            for (index, minute) in night.enumerated() {
+                let offset = Int(minute.time.timeIntervalSince(start) / 60)
+                if offset >= 0 && offset < inBed { timeline[offset] = stages[index] }
+            }
+            var previous = SleepStages.Stage.awake
+            let filled: [SleepStages.Stage] = timeline.enumerated().map { offset, stage in
+                if offset < latency { previous = .awake; return .awake }
+                previous = stage ?? previous
+                return previous
+            }
+            hypnogram = SleepSegment.blocks(filled)
             let counted = Double(max(1, stages.filter { $0 != .awake }.count))
             // Scale recorded minutes up to the night's asleep total (a few minutes may be missing).
             func share(_ stage: SleepStages.Stage) -> Int {
@@ -107,7 +159,7 @@ public enum SleepAnalysis {
         }
         return SleepDetail(bedtime: start, wakeTime: end, inBedMinutes: inBed, asleepMinutes: asleep,
                            latencyMinutes: latency, awakeMinutes: awake, disturbances: disturbances,
-                           lightMinutes: light, deepMinutes: deep, remMinutes: rem)
+                           lightMinutes: light, deepMinutes: deep, remMinutes: rem, hypnogram: hypnogram)
     }
 
     static func rollingMedian(_ values: [Double], radius: Int) -> [Double] {
@@ -127,7 +179,7 @@ public enum SleepAnalysis {
 /// how far into the night you are. Adding them took 4-stage accuracy from 57% (motion alone)
 /// to 79%. Without motion or a trained model this is a rule-based estimate, not a lab result.
 public enum SleepStages {
-    public enum Stage: String, Sendable { case awake, light, deep, rem }
+    public enum Stage: String, Sendable, Codable { case awake, light, deep, rem }
 
     /// Minutes either side for the local spread.
     public static let spreadRadius = 5

@@ -177,14 +177,18 @@ struct ULetterProgress: View {
 /// Startup animation: the blade draws itself quickly from the short tip to the tall tip, with a
 /// small glowing spark riding the tip. When it's done, a soft light sweeps once across the blade and
 /// a faint glow breathes out behind it. Then the name appears (the same UMBRA as on Profile).
+///
+/// The blade is animated with Core Animation, not a SwiftUI timeline: Core Animation runs in the
+/// system's render server, so it stays smooth while the app loads your days behind the splash
+/// (a timeline needs the busy main thread for every frame, which made the logo stick).
 struct SplashView: View {
     let onFinished: () -> Void
 
     @AppStorage(AppIconPicker.storageKey) private var appIconID = AppIconPicker.currentID
-    @State private var start = Date()
     @State private var showName = false
 
-    private static let drawTime = 0.8
+    static let delay = 0.15
+    static let drawTime = 0.8
     private static let logoSize: CGFloat = 150
 
     var body: some View {
@@ -192,11 +196,8 @@ struct SplashView: View {
             Theme.ink.ignoresSafeArea()
 
             VStack(spacing: 18) {
-                TimelineView(.animation(paused: AppModel.isUITesting)) { timeline in
-                    let elapsed = AppModel.isUITesting ? 3 : timeline.date.timeIntervalSince(start) - 0.15
-                    logo(elapsed: elapsed)
-                }
-                .frame(width: Self.logoSize, height: Self.logoSize)
+                SplashBlade(asset: "LogoMark-\(appIconID)", side: Self.logoSize, animated: !AppModel.isUITesting)
+                    .frame(width: Self.logoSize, height: Self.logoSize)
 
                 UmbraName()
                     .opacity(showName ? 1 : 0)
@@ -207,58 +208,165 @@ struct SplashView: View {
         .accessibilityLabel("Umbra")
         .accessibilityIdentifier("splash")
         .task {
-            start = Date()
             try? await Task.sleep(for: .milliseconds(150 + 700))
             withAnimation(.easeOut(duration: 0.5)) { showName = true }
             try? await Task.sleep(for: .milliseconds(AppModel.splashHoldMilliseconds))
             onFinished()
         }
     }
+}
 
-    @ViewBuilder
-    private func logo(elapsed: Double) -> some View {
-        let asset = "LogoMark-\(appIconID)"
-        let drawn = CGFloat(UmbraLoader.ease(min(1, max(0, elapsed / Self.drawTime))))
-        // After drawing: the sweep crosses in 0.7 s; the glow swells, then settles faint.
-        let after = elapsed - Self.drawTime
-        let sweep = min(1, max(0, after / 0.7))
-        let glow = after < 0 ? 0 : min(1, after / 0.35) * (0.55 - 0.3 * min(1, max(0, (after - 0.35) / 0.8)))
+/// The splash blade as Core Animation layers (see `SplashView`).
+struct SplashBlade: UIViewRepresentable {
+    let asset: String
+    let side: CGFloat
+    var animated = true
 
-        ZStack {
-            // Soft halo behind the blade: a blurred copy of it, no hard edge.
-            Image(asset).resizable().scaledToFit()
-                .blur(radius: 18)
-                .opacity(glow)
+    func makeUIView(context: Context) -> SplashBladeView {
+        let view = SplashBladeView(image: UIImage(named: asset)?.cgImage, side: side)
+        view.play(animated: animated)
+        return view
+    }
 
-            ULetterProgress(to: drawn, asset: asset)
+    func updateUIView(_ view: SplashBladeView, context: Context) {}
+}
 
-            // The spark at the drawing tip.
-            if drawn > 0.01 && drawn < 0.999 {
-                let tip = ULetterPath.point(at: drawn, side: Self.logoSize)
-                Circle()
-                    .fill(RadialGradient(colors: [.white.opacity(0.9), Theme.accent.opacity(0.5), .clear],
-                                         center: .center, startRadius: 0, endRadius: 14))
-                    .frame(width: 28, height: 28)
-                    .position(tip)
-                    .blendMode(.plusLighter)
-            }
+final class SplashBladeView: UIView {
+    private let side: CGFloat
+    private let glow = CALayer()
+    private let track = CALayer()
+    private let blade = CALayer()
+    private let drawMask = CAShapeLayer()
+    private let spark = CAGradientLayer()
+    private let shine = CALayer()
+    private let shineBand = CAGradientLayer()
 
-            // One soft light passing across the finished blade: the blade itself shines, like polished metal.
-            // The light band moves inside a full-size box, and the whole box is cut to the blade's shape.
-            if sweep > 0 && sweep < 1 {
-                ZStack {
-                    LinearGradient(colors: [.clear, .white.opacity(0.5), .clear], startPoint: .leading, endPoint: .trailing)
-                        .frame(width: Self.logoSize * 0.4, height: Self.logoSize * 1.6)
-                        .rotationEffect(.degrees(18))
-                        .offset(x: (sweep * 1.8 - 0.9) * Self.logoSize)
-                }
-                .frame(width: Self.logoSize, height: Self.logoSize)
-                .clipped()
-                .mask(Image(asset).resizable().scaledToFit().frame(width: Self.logoSize, height: Self.logoSize))
-                .blendMode(.plusLighter)
-            }
+    init(image: CGImage?, side: CGFloat) {
+        self.side = side
+        super.init(frame: CGRect(x: 0, y: 0, width: side, height: side))
+        isUserInteractionEnabled = false
+        let box = CGRect(x: 0, y: 0, width: side, height: side)
+        let scale = UIScreen.main.scale
+
+        func imageLayer(_ layer: CALayer) {
+            layer.frame = box
+            layer.contents = image
+            layer.contentsGravity = .resizeAspect
+            layer.contentsScale = scale
         }
-        .frame(width: Self.logoSize, height: Self.logoSize)
+
+        // Soft halo: the blade's own shadow, no hard edge. Hidden until the blade is drawn.
+        imageLayer(glow)
+        glow.shadowColor = UIColor(Theme.accent).cgColor
+        glow.shadowRadius = 18
+        glow.shadowOpacity = 1
+        glow.shadowOffset = .zero
+        glow.opacity = 0
+        glow.shouldRasterize = true
+        glow.rasterizationScale = scale
+
+        imageLayer(track)
+        track.opacity = 0.12
+
+        imageLayer(blade)
+        drawMask.frame = box
+        drawMask.path = ULetterPath().path(in: box).cgPath
+        drawMask.fillColor = nil
+        drawMask.strokeColor = UIColor.black.cgColor
+        drawMask.lineWidth = side * 0.3
+        drawMask.lineCap = .round
+        drawMask.lineJoin = .round
+        drawMask.contentsScale = scale
+        drawMask.strokeEnd = 0
+        blade.mask = drawMask
+
+        // The spark at the drawing tip.
+        spark.type = .radial
+        spark.colors = [UIColor.white.withAlphaComponent(0.9).cgColor,
+                        UIColor(Theme.accent).withAlphaComponent(0.5).cgColor,
+                        UIColor.clear.cgColor]
+        spark.startPoint = CGPoint(x: 0.5, y: 0.5)
+        spark.endPoint = CGPoint(x: 1, y: 1)
+        spark.bounds = CGRect(x: 0, y: 0, width: 28, height: 28)
+        spark.position = ULetterPath.point(at: 0, side: side)
+        spark.contentsScale = scale
+        spark.opacity = 0
+
+        // One soft light passing across the finished blade, cut to the blade's shape.
+        shine.frame = box
+        let shineMask = CALayer()
+        imageLayer(shineMask)
+        shine.mask = shineMask
+        shineBand.colors = [UIColor.clear.cgColor, UIColor.white.withAlphaComponent(0.5).cgColor, UIColor.clear.cgColor]
+        shineBand.startPoint = CGPoint(x: 0, y: 0.5)
+        shineBand.endPoint = CGPoint(x: 1, y: 0.5)
+        shineBand.bounds = CGRect(x: 0, y: 0, width: side * 0.4, height: side * 1.6)
+        shineBand.position = CGPoint(x: -side, y: side / 2)
+        shineBand.setAffineTransform(CGAffineTransform(rotationAngle: 18 * .pi / 180))
+        shineBand.contentsScale = scale
+        shine.addSublayer(shineBand)
+
+        for sub in [glow, track, blade, spark, shine] { layer.addSublayer(sub) }
+    }
+
+    required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
+
+    override var intrinsicContentSize: CGSize { CGSize(width: side, height: side) }
+
+    /// Starts when the layers reach the screen (each step is timed from then, not from now, so a
+    /// busy first frame can't skip part of the drawing).
+    func play(animated: Bool) {
+        let draw = SplashView.delay, drawEnd = SplashView.delay + SplashView.drawTime
+        // Final state, kept after the animations end.
+        drawMask.strokeEnd = 1
+        glow.opacity = 0.25
+        guard animated else { return }
+
+        let stroke = CABasicAnimation(keyPath: "strokeEnd")
+        stroke.fromValue = 0
+        stroke.toValue = 1
+        stroke.duration = SplashView.drawTime
+        stroke.timingFunction = CAMediaTimingFunction(controlPoints: 0.45, 0, 0.55, 1)
+        run(stroke, at: draw, on: drawMask)
+
+        let ride = CAKeyframeAnimation(keyPath: "position")
+        ride.path = drawMask.path
+        ride.calculationMode = .paced
+        ride.duration = SplashView.drawTime
+        ride.timingFunction = stroke.timingFunction
+        run(ride, at: draw, on: spark)
+
+        let sparkFade = CAKeyframeAnimation(keyPath: "opacity")
+        sparkFade.values = [0, 1, 1, 0]
+        sparkFade.keyTimes = [0, 0.06, 0.9, 1]
+        sparkFade.duration = SplashView.drawTime
+        run(sparkFade, at: draw, on: spark)
+
+        // The glow swells, then settles faint.
+        let swell = CAKeyframeAnimation(keyPath: "opacity")
+        swell.values = [0, 0.55, 0.25]
+        swell.keyTimes = [0, 0.3, 1]
+        swell.duration = 1.15
+        run(swell, at: drawEnd, on: glow)
+
+        let sweep = CABasicAnimation(keyPath: "position.x")
+        sweep.fromValue = -0.4 * side
+        sweep.toValue = 1.4 * side
+        sweep.duration = 0.7
+        sweep.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
+        run(sweep, at: drawEnd, on: shineBand)
+    }
+
+    /// Runs `animation` `offset` seconds after the layer is on screen, holding its first frame until then.
+    private func run(_ animation: CAAnimation, at offset: Double, on layer: CALayer) {
+        animation.beginTime = offset
+        animation.fillMode = .both
+        let group = CAAnimationGroup()
+        group.animations = [animation]
+        group.duration = offset + animation.duration
+        group.fillMode = .forwards
+        group.isRemovedOnCompletion = false
+        layer.add(group, forKey: (animation as? CAPropertyAnimation)?.keyPath)
     }
 }
 

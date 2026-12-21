@@ -89,7 +89,6 @@ struct BandBatteryIcon: View {
     let indicator: BatteryIndicator
     let isConnected: Bool
     var isSyncing = false
-    @State private var spin = false
 
     private var dot: SyncStatus.Dot { .make(connected: isConnected, bandHasMore: isSyncing) }
     private var dotColor: Color {
@@ -144,14 +143,8 @@ struct BandBatteryIcon: View {
                         .overlay(Circle().stroke(Theme.ink, lineWidth: 1.5))
                     if dot == .syncing {
                         // A turning ring while data comes in.
-                        Circle()
-                            .trim(from: 0, to: 0.7)
-                            .stroke(Theme.orange, style: StrokeStyle(lineWidth: 1.5, lineCap: .round))
+                        SyncSpinner(color: Theme.orange, lineWidth: 1.5, period: 1)
                             .frame(width: 13, height: 13)
-                            .rotationEffect(.degrees(spin ? 360 : 0))
-                            .animation(.linear(duration: 1).repeatForever(autoreverses: false), value: spin)
-                            .onAppear { spin = true }
-                            .onDisappear { spin = false }
                     }
                 }
                 .offset(x: 5, y: -1)

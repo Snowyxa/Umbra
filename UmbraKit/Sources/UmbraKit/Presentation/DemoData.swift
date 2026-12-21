@@ -43,6 +43,12 @@ public enum DemoData {
             inBedMinutes: inBed, asleepMinutes: sleepMinutes, latencyMinutes: latency,
             awakeMinutes: awake, disturbances: Int(random.double(in: 2...8))
         )
+        let demoNight = demoStages(inBed: inBed, latency: latency, awake: awake)
+        var sleepWithStages = sleepDetail
+        sleepWithStages.deepMinutes = demoNight.filter { $0 == .deep }.count
+        sleepWithStages.remMinutes = demoNight.filter { $0 == .rem }.count
+        sleepWithStages.lightMinutes = max(0, sleepMinutes - (sleepWithStages.deepMinutes ?? 0) - (sleepWithStages.remMinutes ?? 0))
+        sleepWithStages.hypnogram = SleepSegment.blocks(demoNight)
         let active = activities.reduce(0) { $0 + $1.durationMinutes }
         let zones = [Int(random.double(in: 60...140)), Int(random.double(in: 20...60)) + active / 3,
                      active / 3, active / 5, active / 12]
@@ -64,7 +70,7 @@ public enum DemoData {
             skinTemperature: (random.double(in: 33.7...34.2) * 100).rounded() / 100,
             stress: stress,
             activities: activities,
-            sleep: sleepDetail,
+            sleep: sleepWithStages,
             zoneMinutes: zones,
             isDemo: true
         )
@@ -92,6 +98,26 @@ public enum DemoData {
             calories: random.double(in: 450...850).rounded(),
             wasAutoDetected: kind == .tennis
         )
+    }
+
+    /// A believable night for the demo, minute by minute: settling in, then ~90-minute cycles with
+    /// more deep sleep early and more REM late, and the night's wake-ups spread over the later cycles.
+    static func demoStages(inBed: Int, latency: Int, awake: Int) -> [SleepStages.Stage] {
+        var night = [SleepStages.Stage](repeating: .awake, count: min(latency, inBed))
+        var awakeLeft = awake
+        var cycle = 0
+        while night.count < inBed {
+            let deep = max(5, 40 - 12 * cycle), rem = min(40, 10 + 9 * cycle)
+            var parts: [(SleepStages.Stage, Int)] = [(.light, 20), (.deep, deep), (.light, max(5, 90 - 20 - deep - rem)), (.rem, rem)]
+            if cycle > 0, awakeLeft > 0 {
+                let wake = min(awakeLeft, max(2, awake / 3))
+                parts.insert((.awake, wake), at: 0)
+                awakeLeft -= wake
+            }
+            for (stage, minutes) in parts { night += Array(repeating: stage, count: minutes) }
+            cycle += 1
+        }
+        return Array(night.prefix(inBed))
     }
 }
 
