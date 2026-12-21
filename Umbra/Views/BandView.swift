@@ -314,7 +314,7 @@ private struct AdvancedTab: View {
                 .buttonStyle(.plain)
                 CardDetail(text: "Share the raw Bluetooth messages from your band. Useful for decoding new band features.")
                 ActionCard(icon: "cpu", title: "INSTALL FIRMWARE IMAGE",
-                           detail: "Flash a firmware image you supply onto the band (for example an older one). You choose the file; your band's bootloader decides whether to accept it. Flashing can brick the band if interrupted.") {
+                           detail: "Flash a firmware image you supply onto the band. Umbra can't check the file, and a downgrade isn't proven to work or to bring data back. Flashing can brick the band.") {
                     showFirmware = true
                 }
                 ActionCard(icon: "arrow.clockwise", title: "REBOOT BAND",

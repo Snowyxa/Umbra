@@ -1,6 +1,7 @@
 import CoreBluetooth
 import Foundation
 import Observation
+import UIKit
 import UmbraKit
 
 /// Talks to the WHOOP 5.0 band over Bluetooth.
@@ -34,6 +35,11 @@ final class BandManager: NSObject {
     private(set) var firmwareOutcome: FirmwareFlash.Outcome = .idle
     /// Upload progress for the firmware image, 0...1.
     private(set) var firmwareProgress: Double = 0
+    /// A cancel is waiting for the band to answer the command in flight.
+    private(set) var firmwareCancelling = false
+    /// An earlier install on this band ended with an unknown result. Kept across app restarts;
+    /// no new flash is allowed until the user has checked the band and cleared it.
+    private(set) var firmwareUnresolved = false
 
     let log: PacketLog
 
@@ -47,6 +53,12 @@ final class BandManager: NSObject {
     @ObservationIgnored private var historyTimer: Task<Void, Never>?
     @ObservationIgnored private var firmware = FirmwareFlash()
     @ObservationIgnored private var firmwareWatch: Task<Void, Never>?
+    /// While true, only firmware commands may be written: no history, alarm, broadcast or other
+    /// traffic can land between blocks, or between verify and install.
+    @ObservationIgnored private var flashOwnsLink = false
+    /// The battery level was read on the current connection (an older reading says nothing now).
+    @ObservationIgnored private var batteryReadThisLink = false
+    private static let firmwareUnresolvedKey = "umbra.firmwareUnresolvedBands"
     /// While connected, look for new history this often (the band also records when the phone is away).
     private static let historyInterval: Duration = .seconds(30 * 60)
     private static let historyAccessKey = "umbra.historyAccess"
@@ -79,6 +91,7 @@ final class BandManager: NSObject {
     init(log: PacketLog) {
         self.log = log
         super.init()
+        refreshFirmwareUnresolved()
         if let saved = UserDefaults.standard.object(forKey: Self.lastSyncKey) as? Date {
             status.lastSync = saved
         }
@@ -148,6 +161,11 @@ final class BandManager: NSObject {
     func unpair() {
         isUnpaired = true
         UserDefaults.standard.set(true, forKey: Self.unpairedKey)
+        if firmware.isActive {
+            // Unpairing cuts the link: mid-install that means "unknown" for this band.
+            firmware.connectionLost()
+            firmwareChanged()
+        }
         UserDefaults.standard.removeObject(forKey: Self.savedBandKey)
         let old = band
         band = nil
@@ -157,7 +175,7 @@ final class BandManager: NSObject {
             if let old { central.cancelPeripheralConnection(old) }
         }
         deviceInfo = [:]
-        if firmware.isActive { cancelFirmware() }
+        batteryReadThisLink = false
         stopHistory(reason: "unpaired")
         status.connection = .disconnected
         status.liveHeartRate = nil
@@ -170,7 +188,7 @@ final class BandManager: NSObject {
             log.note("command skipped: band not ready")
             return
         }
-        write(frame)
+        _ = write(frame)
     }
 
     /// Sends a command and returns its sequence number (nil when the band isn't ready).
@@ -180,23 +198,43 @@ final class BandManager: NSObject {
             return nil
         }
         let sequence = sequencer.take()
-        write(.command(command, sequence: sequence, arguments: arguments))
+        guard write(.command(command, sequence: sequence, arguments: arguments)) else { return nil }
         return sequence
     }
 
-    private func write(_ frame: WhoopFrame) {
-        guard let band, let characteristic = commandCharacteristic else { return }
+    /// The only way a firmware command reaches the band: just the four update commands, only while
+    /// the flash owns the link, and only with acknowledged writes.
+    private func sendFirmwareCommand(_ command: WhoopCommand, _ arguments: [UInt8]) -> UInt8? {
+        guard FirmwareFlash.commands.contains(command), flashOwnsLink,
+              band != nil, commandCharacteristic?.properties.contains(.write) == true else {
+            log.note("firmware command refused: \(command)")
+            return nil
+        }
+        let sequence = sequencer.take()
+        guard write(.command(command, sequence: sequence, arguments: arguments), firmware: true) else { return nil }
+        return sequence
+    }
+
+    /// Writes one frame. While a firmware flash owns the link every other write is held back.
+    @discardableResult
+    private func write(_ frame: WhoopFrame, firmware isFirmware: Bool = false) -> Bool {
+        guard let band, let characteristic = commandCharacteristic else { return false }
+        if flashOwnsLink && !isFirmware {
+            log.note("write held: firmware flash owns the link")
+            return false
+        }
         let bytes = frame.encoded()
         log.record("TX", bytes)
         let type: CBCharacteristicWriteType = characteristic.properties.contains(.write) ? .withResponse : .withoutResponse
         band.writeValue(Data(bytes), for: characteristic, type: type)
+        return true
     }
 
     // MARK: - History (the band's own memory)
 
     /// Asks the band for everything it stored. Locked firmware says no (or nothing): then Umbra stays on live data.
     func startHistory() {
-        guard status.connection == .connected, !history.isRunning, !firmware.isActive else { return }
+        guard status.connection == .connected, !history.isRunning, !flashOwnsLink, !firmwareUnresolved else { return }
         history.start(now: Date()) { [weak self] command, arguments in self?.sendCommand(command, arguments) }
         guard history.isRunning else {
             log.note("history: could not start")
@@ -260,77 +298,106 @@ final class BandManager: NSObject {
 
     // MARK: - Firmware (install a user-supplied image)
 
-    /// Whether a flash could start right now: band connected with its command channel ready.
-    var canFlash: Bool { status.connection == .connected && commandCharacteristic != nil }
+    /// Whether a flash could start right now: band connected and set up, with an acknowledged
+    /// (write-with-response) command channel.
+    var canFlash: Bool {
+        status.connection == .connected && isReady
+            && commandCharacteristic?.properties.contains(.write) == true
+    }
+
+    /// Battery level, but only when it was read on this connection.
+    private var flashBatteryPercent: Double? { batteryReadThisLink ? status.batteryPercent : nil }
 
     /// Why a flash of this image can't start now, or `.none`.
     func firmwareBlocker(imageBytes: Int) -> FirmwareFlash.Blocker {
-        FirmwareFlash.blocker(imageBytes: imageBytes, batteryPercent: status.batteryPercent, canFlash: canFlash)
+        FirmwareFlash.blocker(imageBytes: imageBytes, batteryPercent: flashBatteryPercent,
+                              canFlash: canFlash, unresolved: firmwareUnresolved)
     }
 
     /// Begin staging a user-supplied firmware image onto the band. Does not install it: that waits
-    /// for `commitFirmware()` after the user confirms. Pauses history so the channel is ours.
+    /// for `commitFirmware()` after the user confirms. Takes the link: nothing else writes meanwhile.
     func startFirmwareFlash(image: [UInt8]) {
         guard !firmware.isActive else { return }
+        if let reason = firmwareBlocker(imageBytes: image.count).reason {
+            firmwareOutcome = .rejected(reason)
+            return
+        }
         stopHistory(reason: "firmware flash")
         historyTimer?.cancel()
         historyTimer = nil
-        let send: FirmwareFlash.Send = { [weak self] command, arguments in self?.sendCommand(command, arguments) }
+        flashOwnsLink = true
+        UIApplication.shared.isIdleTimerDisabled = true
+        firmwareCancelling = false
         firmware = FirmwareFlash()
-        firmware.start(image: image, batteryPercent: status.batteryPercent, canFlash: canFlash, now: Date(), send: send)
-        firmwareOutcome = firmware.outcome
-        firmwareProgress = firmware.progress
+        firmware.start(image: image, batteryPercent: flashBatteryPercent, canFlash: canFlash,
+                       unresolved: firmwareUnresolved, now: Date(), send: firmwareSend)
         log.note("firmware: start \(image.count) bytes → \(firmware.outcome)")
         AppLog.info("Firmware flash started (\(image.count) bytes)", "band")
-        startFirmwareWatch()
+        firmwareChanged()
+        if firmware.isActive { startFirmwareWatch() }
     }
 
     /// Install the staged, verified image. The UI calls this only after the user confirms.
     func commitFirmware() {
-        let send: FirmwareFlash.Send = { [weak self] command, arguments in self?.sendCommand(command, arguments) }
-        firmware.commit(now: Date(), send: send)
-        firmwareOutcome = firmware.outcome
+        firmware.commit(batteryPercent: flashBatteryPercent, now: Date(), send: firmwareSend)
         log.note("firmware: commit → \(firmware.outcome)")
+        firmwareChanged()
     }
 
-    /// Stop a flash before the install.
+    /// Stop a flash before the install. A command in flight is answered first; at the verified
+    /// pause it stops at once. Has no effect once the install was sent.
     func cancelFirmware() {
-        firmware.cancel(reason: "cancelled by user")
-        firmwareOutcome = firmware.outcome
-        firmwareFinished()
+        firmware.cancel()
+        firmwareChanged()
     }
 
-    /// Clear a finished result (installed / unknown / rejected) so the screen is ready for another flash.
-    /// Does nothing while a flash is still active.
+    /// Clear a finished result so the screen is ready for another flash. Does nothing while a
+    /// flash is active or an unknown install still has to be checked.
     func clearFirmwareResult() {
-        guard !firmware.isActive else { return }
+        guard !firmware.isActive, firmwareOutcome != .commitUnknown else { return }
         firmware = FirmwareFlash()
         firmwareOutcome = .idle
         firmwareProgress = 0
     }
 
+    /// The user checked the band's firmware version after an install with an unknown result.
+    /// The only way out of that state.
+    func acknowledgeFirmwareUnresolved() {
+        guard !firmware.isActive else { return }
+        setFirmwareUnresolved(false)
+        firmware = FirmwareFlash()
+        firmwareOutcome = .idle
+        firmwareProgress = 0
+        if status.connection == .connected { startHistory(); startHistoryTimer() }
+    }
+
+    private var firmwareSend: FirmwareFlash.Send {
+        { [weak self] command, arguments in self?.sendFirmwareCommand(command, arguments) }
+    }
+
     private func receiveFirmware(_ frame: WhoopFrame) {
         guard firmware.isActive else { return }
-        let send: FirmwareFlash.Send = { [weak self] command, arguments in self?.sendCommand(command, arguments) }
-        firmware.receive(frame, now: Date(), send: send)
+        firmware.receive(frame, now: Date(), send: firmwareSend)
+        firmwareChanged()
+    }
+
+    /// Copies the flash state to the screen and, once it has ended, hands the link back.
+    private func firmwareChanged() {
         firmwareOutcome = firmware.outcome
         firmwareProgress = firmware.progress
-        if !firmware.isActive { firmwareFinished() }
+        firmwareCancelling = firmware.isCancelling
+        if flashOwnsLink && !firmware.isActive { firmwareFinished() }
     }
 
     private func startFirmwareWatch() {
         firmwareWatch?.cancel()
         firmwareWatch = Task { [weak self] in
             while !Task.isCancelled {
-                try? await Task.sleep(for: .seconds(2))
-                guard let self else { return }
+                try? await Task.sleep(for: .seconds(1))
+                guard let self, !Task.isCancelled else { return }
                 self.firmware.checkTimeout(now: Date())
-                self.firmwareOutcome = self.firmware.outcome
-                self.firmwareProgress = self.firmware.progress
-                if !self.firmware.isActive {
-                    self.firmwareFinished()
-                    return
-                }
+                self.firmwareChanged()
+                if !self.firmware.isActive { return }
             }
         }
     }
@@ -338,13 +405,44 @@ final class BandManager: NSObject {
     private func firmwareFinished() {
         firmwareWatch?.cancel()
         firmwareWatch = nil
-        firmwareProgress = firmware.progress
+        flashOwnsLink = false
+        UIApplication.shared.isIdleTimerDisabled = false
         log.note("firmware: \(firmware.outcome)")
         AppLog.info("Firmware flash: \(firmware.outcome)", "band")
-        // Pick history back up (unless we're left in a state the user still has to resolve).
-        if status.connection == .connected, firmwareOutcome != .commitUnknown {
-            startHistory()
+        switch firmware.outcome {
+        case .commitUnknown:
+            // Remembered across restarts: no new flash until the user has checked the band.
+            setFirmwareUnresolved(true)
+        case .rejected:
+            // Nothing installed: the band runs what it had, so normal traffic can resume.
+            if status.connection == .connected, !isUnpaired { startHistory(); startHistoryTimer() }
+        case .committed:
+            // The band may reboot to apply the image; leave it alone. The next connection
+            // (or the regular timer) picks history back up.
+            if status.connection == .connected, !isUnpaired { startHistoryTimer() }
+        case .idle, .running, .verified, .committing:
+            break
         }
+    }
+
+    private var currentBandKey: String? {
+        band?.identifier.uuidString ?? UserDefaults.standard.string(forKey: Self.savedBandKey)
+    }
+
+    private func refreshFirmwareUnresolved() {
+        let pending = UserDefaults.standard.stringArray(forKey: Self.firmwareUnresolvedKey) ?? []
+        firmwareUnresolved = currentBandKey.map { pending.contains($0) } ?? false
+    }
+
+    private func setFirmwareUnresolved(_ unresolved: Bool, bandKey: String? = nil) {
+        guard let key = bandKey ?? currentBandKey else {
+            firmwareUnresolved = unresolved
+            return
+        }
+        var pending = Set(UserDefaults.standard.stringArray(forKey: Self.firmwareUnresolvedKey) ?? [])
+        if unresolved { pending.insert(key) } else { pending.remove(key) }
+        UserDefaults.standard.set(Array(pending), forKey: Self.firmwareUnresolvedKey)
+        firmwareUnresolved = unresolved
     }
 
     // MARK: - Finding the band
@@ -400,6 +498,7 @@ final class BandManager: NSObject {
         if characteristic == batteryLevel {
             log.record("BATT", bytes)
             if let level = BatteryDecoder.decodeStandardLevel(bytes) {
+                batteryReadThisLink = true
                 status = status.applying(BatteryUpdate(percentage: level))
             }
             return
@@ -415,6 +514,7 @@ final class BandManager: NSObject {
             receiveFirmware(frame)
             receiveHistory(frame)
             if let update = BatteryDecoder.decode(frame) {
+                if update.percentage != nil { batteryReadThisLink = true }
                 status = status.applying(update)
             }
             if let sample = HeartSampleDecoder.decode(frame), sample.hasReading, sample.timestamp == nil {
@@ -458,6 +558,11 @@ final class BandManager: NSObject {
         }
         // Every connection checks the band's memory again, and again every 30 minutes while connected.
         startHistory()
+        startHistoryTimer()
+    }
+
+    /// Looks for new history every 30 minutes while connected.
+    private func startHistoryTimer() {
         historyTimer?.cancel()
         historyTimer = Task { [weak self] in
             while !Task.isCancelled {
@@ -506,6 +611,8 @@ extension BandManager: CBCentralManagerDelegate {
         MainActor.assumeIsolated {
             log.note("connected")
             isReady = false
+            batteryReadThisLink = false
+            refreshFirmwareUnresolved()
             assemblers.removeAll()
             peripheral.discoverServices([heartRateService, batteryService, whoopService, deviceInformationService])
         }
@@ -528,10 +635,10 @@ extension BandManager: CBCentralManagerDelegate {
             status.liveHeartRate = nil
             commandCharacteristic = nil
             isReady = false
+            batteryReadThisLink = false
             if firmware.isActive {
                 firmware.connectionLost()
-                firmwareOutcome = firmware.outcome
-                firmwareFinished()
+                firmwareChanged()
             }
             stopHistory(reason: "disconnected")
             if band?.identifier == peripheral.identifier {
@@ -596,7 +703,13 @@ extension BandManager: CBPeripheralDelegate {
 
     nonisolated func peripheral(_ peripheral: CBPeripheral, didWriteValueFor characteristic: CBCharacteristic, error: Error?) {
         MainActor.assumeIsolated {
-            if let error { log.note("write failed: \(error.localizedDescription)") }
+            if let error {
+                log.note("write failed: \(error.localizedDescription)")
+                if flashOwnsLink {
+                    firmware.writeFailed()
+                    firmwareChanged()
+                }
+            }
         }
     }
 }

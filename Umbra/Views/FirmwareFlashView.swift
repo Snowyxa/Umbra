@@ -6,9 +6,9 @@ import UniformTypeIdentifiers
 /// Install a firmware image you supply onto the band.
 ///
 /// This uses the band's own update commands (start → send blocks → verify → install). Umbra does
-/// not download, bundle or change any firmware: you choose the file, and the band's own bootloader
-/// decides whether to accept it. Installing can brick the band if interrupted, so the screen keeps
-/// the install behind an explicit confirmation and the ≥50% battery / verify-before-install guards.
+/// not download, bundle or change any firmware, and it can't check the image itself. Installing can
+/// brick the band, so the install sits behind an explicit confirmation, a fresh ≥50% battery
+/// reading and the band's own verify step, and you can't leave this screen mid-transfer.
 struct FirmwareFlashView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
@@ -39,6 +39,7 @@ struct FirmwareFlashView: View {
             .scrollIndicators(.hidden)
         }
         .background(Theme.ink.ignoresSafeArea())
+        .interactiveDismissDisabled(isBusy)
         .fileImporter(isPresented: $picking, allowedContentTypes: [.data]) { result in
             handlePick(result)
         }
@@ -53,12 +54,14 @@ struct FirmwareFlashView: View {
                 .tracking(1.6)
                 .foregroundStyle(Theme.paper)
             HStack {
-                Button { dismiss() } label: {
+                Button { close() } label: {
                     Image(systemName: "xmark")
                         .font(.system(size: 20, weight: .medium))
                         .foregroundStyle(Theme.accent)
                         .frame(width: 44, height: 44)
                 }
+                .disabled(isBusy)
+                .opacity(isBusy ? 0.3 : 1)
                 .accessibilityLabel("Close")
                 .accessibilityIdentifier("closeFirmware")
                 Spacer()
@@ -77,7 +80,7 @@ struct FirmwareFlashView: View {
                 Text("This flashes your real band")
                     .font(.umbraWide(15, .semibold))
                     .foregroundStyle(Theme.paper)
-                Text("You pick the image file yourself. Umbra never changes firmware — your band's own bootloader decides whether to accept it, and will refuse an image it isn't happy with. If the install is interrupted or the image is wrong, the band can be bricked. Keep it still and charged.")
+                Text("You pick the image file yourself, and Umbra can't check it. It isn't proven that the band refuses a wrong or older image, or that older firmware brings your data back. If the install is interrupted or the image is wrong, the band can be bricked. Only use an image you trust, and keep the band close and charged.")
                     .font(.umbraWide(14))
                     .foregroundStyle(Theme.mist)
                     .fixedSize(horizontal: false, vertical: true)
@@ -92,7 +95,7 @@ struct FirmwareFlashView: View {
     private var content: some View {
         switch model.band.firmwareOutcome {
         case .idle, .rejected:
-            pickAndStage
+            if model.band.firmwareUnresolved { unresolved } else { pickAndStage }
         case .running:
             staging
         case .verified:
@@ -154,8 +157,11 @@ struct FirmwareFlashView: View {
             ProgressView(value: model.band.firmwareProgress)
                 .tint(Theme.accent)
             Text("\(Int(model.band.firmwareProgress * 100))%").font(.umbraNumber(28)).foregroundStyle(Theme.paper)
-            Text("Keep Umbra open and the band close by.").font(.umbraWide(14)).foregroundStyle(Theme.mist)
-            cancelButton
+            Text(model.band.firmwareCancelling
+                 ? "Cancelling… waiting for the band to answer the last block."
+                 : "Keep Umbra open and the band close by.")
+                .font(.umbraWide(14)).foregroundStyle(Theme.mist)
+            if !model.band.firmwareCancelling { cancelButton }
         }
     }
 
@@ -165,7 +171,7 @@ struct FirmwareFlashView: View {
                 Image(systemName: "checkmark.seal.fill").foregroundStyle(Theme.jade)
                 Text("Image staged and checked").font(.umbraWide(16, .semibold)).foregroundStyle(Theme.paper)
             }
-            Text("The band is happy with the image. The last step installs it and can't be undone. Make sure the band is charged and will stay still.")
+            Text("The band's own check passed. The last step installs it and can't be undone. Make sure the band is charged and stays close.")
                 .font(.umbraWide(14)).foregroundStyle(Theme.mist)
                 .fixedSize(horizontal: false, vertical: true)
             Button { confirmingInstall = true } label: {
@@ -179,7 +185,7 @@ struct FirmwareFlashView: View {
             Button("Install", role: .destructive) { model.band.commitFirmware() }
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text("This writes the image to your band. If it's interrupted the band can be bricked.")
+            Text("This installs the image on your band. It can't be undone, and if it's interrupted the band can be bricked.")
         }
     }
 
@@ -198,10 +204,10 @@ struct FirmwareFlashView: View {
                 Image(systemName: "questionmark.circle.fill").foregroundStyle(Theme.amber)
                 Text("Install result unknown").font(.umbraWide(16, .semibold)).foregroundStyle(Theme.paper)
             }
-            Text("The install was sent but the band didn't answer — it may be rebooting to apply the image. Wait for it to reconnect, then check the firmware version on the Advanced tab to see what it's running. Don't start another flash until you have.")
+            Text("The install was sent, but Umbra doesn't know if it worked (the band went quiet or disconnected). It may be rebooting to apply the image. Wait for it to reconnect, then check the firmware version on the Advanced tab. Umbra won't start another flash, or download history, until you confirm you've checked.")
                 .font(.umbraWide(14)).foregroundStyle(Theme.mist)
                 .fixedSize(horizontal: false, vertical: true)
-            Button { model.band.clearFirmwareResult(); picked = nil } label: {
+            Button { model.band.acknowledgeFirmwareUnresolved(); picked = nil } label: {
                 rowLabel(icon: "checkmark.circle", title: "I CHECKED THE BAND")
             }
             .buttonStyle(.plain)
@@ -233,6 +239,21 @@ struct FirmwareFlashView: View {
 
     // MARK: - Bits
 
+    /// True while a command is in flight (staging or installing): the screen can't be left then.
+    private var isBusy: Bool {
+        switch model.band.firmwareOutcome {
+        case .running, .committing: return true
+        default: return false
+        }
+    }
+
+    /// Leaving at the verified pause abandons the staged image (nothing is installed).
+    private func close() {
+        if model.band.firmwareOutcome == .verified { model.band.cancelFirmware() }
+        model.band.clearFirmwareResult()
+        dismiss()
+    }
+
     private func rowLabel(icon: String, title: String, tint: Color = Theme.accent) -> some View {
         HStack(spacing: 20) {
             Image(systemName: icon).font(.system(size: 24, weight: .light)).foregroundStyle(tint).frame(width: 32)
@@ -250,7 +271,7 @@ struct FirmwareFlashView: View {
             Text(title).font(.umbraWide(13)).foregroundStyle(Theme.mist)
             Spacer()
             Text(value).font(.system(size: 13, weight: .semibold, design: .monospaced))
-                .foregroundStyle(Theme.paper).lineLimit(1).truncationMode(.middle).textSelection(.enabled)
+                .foregroundStyle(Theme.paper).lineLimit(2).truncationMode(.middle).textSelection(.enabled)
         }
     }
 
@@ -262,7 +283,7 @@ struct FirmwareFlashView: View {
         do {
             let data = try Data(contentsOf: url)
             let hash = SHA256.hash(data: data)
-            let fingerprint = hash.prefix(8).map { String(format: "%02x", $0) }.joined()
+            let fingerprint = hash.map { String(format: "%02x", $0) }.joined()
             picked = PickedImage(name: url.lastPathComponent, bytes: [UInt8](data), fingerprint: fingerprint)
         } catch {
             readError = "Couldn't read that file: \(error.localizedDescription)"

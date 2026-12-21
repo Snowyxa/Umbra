@@ -38,6 +38,13 @@ public struct WhoopFrame: Equatable, Sendable {
         WhoopFrame(payload: [WhoopPacketType.command.rawValue, sequence, command.rawValue] + arguments)
     }
 
+    /// Pads command arguments with zeros so `[type][seq][cmd] + arguments` is a multiple of 4 bytes.
+    /// The band expects 4-byte aligned commands (its CRC is taken over the padded form).
+    public static func padded(_ arguments: [UInt8]) -> [UInt8] {
+        let padding = (4 - (3 + arguments.count) % 4) % 4
+        return arguments + [UInt8](repeating: 0, count: padding)
+    }
+
     /// The bytes to write to the band.
     public func encoded() -> [UInt8] {
         let length = UInt16(payload.count + WhoopFrame.trailerLength)

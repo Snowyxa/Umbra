@@ -17,8 +17,7 @@ public enum AlarmProtocol {
 
     /// Commands are padded with zeros so `[type][seq][cmd] + arguments` is a multiple of 4 bytes.
     static func padded(_ arguments: [UInt8]) -> [UInt8] {
-        let padding = (4 - (3 + arguments.count) % 4) % 4
-        return arguments + [UInt8](repeating: 0, count: padding)
+        WhoopFrame.padded(arguments)
     }
 
     public static func setFrame(wakeAt date: Date, sequence: UInt8) -> WhoopFrame? {
