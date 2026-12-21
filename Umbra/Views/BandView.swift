@@ -282,6 +282,7 @@ private struct StatusTab: View {
 private struct AdvancedTab: View {
     @Environment(AppModel.self) private var model
     @State private var confirmUnpair = false
+    @State private var showFirmware = false
 
     var body: some View {
         let info = model.band.deviceInfo
@@ -312,6 +313,10 @@ private struct AdvancedTab: View {
                 }
                 .buttonStyle(.plain)
                 CardDetail(text: "Share the raw Bluetooth messages from your band. Useful for decoding new band features.")
+                ActionCard(icon: "cpu", title: "INSTALL FIRMWARE IMAGE",
+                           detail: "Flash a firmware image you supply onto the band (for example an older one). You choose the file; your band's bootloader decides whether to accept it. Flashing can brick the band if interrupted.") {
+                    showFirmware = true
+                }
                 ActionCard(icon: "arrow.clockwise", title: "REBOOT BAND",
                            detail: "Coming later. Umbra never sends a command to your band that hasn't been decoded.",
                            isEnabled: false) {}
@@ -327,6 +332,9 @@ private struct AdvancedTab: View {
             Button("Cancel", role: .cancel) {}
         } message: {
             Text("Umbra stops connecting to it until you pair again.")
+        }
+        .fullScreenCover(isPresented: $showFirmware) {
+            FirmwareFlashView()
         }
     }
 }

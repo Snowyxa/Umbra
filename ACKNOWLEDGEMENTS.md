@@ -9,6 +9,12 @@ Umbra's Bluetooth code is written from scratch, using these public references:
   UUIDs, frame layout, checksums, command and packet numbers, a captured test frame.
 - **OpenWhoop**, **OpenStrap**, **NOOP** and the **reverse-engineering-whoop-post** guide
   for ideas on formulas and app structure (no code copied).
+- **OpenStrap** (AGPL) — https://github.com/OpenStrap/edge and .../protocol —
+  for the WHOOP 5 firmware-update flow (`UmbraKit/.../FirmwareFlash.swift`): the four
+  steps (start 0x8E, load-block 0x8F, verify 0x53, install 0x90), 128-byte blocks and the
+  verify-before-install / battery / commit-unknown guards. Reimplemented in Swift from the
+  protocol; no OpenStrap (Dart/AGPL) code is copied. Umbra never ships, downloads or modifies
+  firmware — the user supplies the image and the band's own bootloader validates it.
 
 Formulas: Banister TRIMP, Malik RR filtering, RMSSD, Tanaka max heart rate,
 Keytel and Mifflin-St Jeor calories, Uth VO₂ max, NOAA solar equations.

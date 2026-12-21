@@ -21,6 +21,8 @@ public enum WhoopCommand: UInt8, CaseIterable, Sendable {
     case runHapticsPattern = 0x4F
     case startRawData = 0x51
     case stopRawData = 0x52
+    /// Firmware update: ask the band to check the image already staged on it.
+    case firmwareVerifyImage = 0x53
     case getBodyLocationAndStatus = 0x54
     case getExtendedBatteryInfo = 0x62
     case toggleIMUModeHistorical = 0x69
@@ -28,6 +30,12 @@ public enum WhoopCommand: UInt8, CaseIterable, Sendable {
     case toggleOpticalMode = 0x6C
     case stopHaptics = 0x7A
     case selectWrist = 0x7B
+    /// Firmware update: begin receiving a new image (destructive; see FirmwareFlash).
+    case firmwareStartLoad = 0x8E
+    /// Firmware update: one block of the image (offset + bytes).
+    case firmwareLoadData = 0x8F
+    /// Firmware update: install the staged, verified image (the commit; destructive).
+    case firmwareProcessImage = 0x90
     case getHello = 0x91
 }
 
