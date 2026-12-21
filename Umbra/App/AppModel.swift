@@ -346,6 +346,7 @@ final class AppModel {
         let now = Date()
         let dayReadings = readings.readings(from: windowStart, to: min(dayEnd, now))
         let minutes = MinuteHeartRate.from(dayReadings)
+        let bodySamples = body.samples(from: windowStart, to: min(dayEnd, now))
 
         // Up to 30 earlier real days: recovery's "your normal" is your last 30 nights.
         let history: [DaySummary] = (1...HRVReadiness.baselineNights).compactMap { offset in
@@ -365,7 +366,8 @@ final class AppModel {
         )
         // Name detected workouts (tennis, gym…) from the ones you labelled before and your week plan.
         let detected = ActivityLabeler.label(
-            ActivityDetector.detect(minutes, settings: detectorSettings, calendar: calendar),
+            // With the band's motion, so lying awake on your phone isn't logged as sleep.
+            ActivityDetector.detect(MinuteHeartRate.withMotion(minutes, body: bodySamples), settings: detectorSettings, calendar: calendar),
             examples: activityLog.manual, plan: weekPlan,
             settings: .init(restingHeartRate: resting, maxHeartRate: detectorSettings.maxHeartRate),
             calendar: calendar
@@ -376,7 +378,7 @@ final class AppModel {
             profile: profile, baselineSleepHours: settings.baselineSleepHours, history: history, now: now,
             steps: steps.steps[day]
         )
-        inputs.body = body.samples(from: windowStart, to: min(dayEnd, now))
+        inputs.body = bodySamples
         return DayBuilder.build(inputs, calendar: calendar)
     }
 

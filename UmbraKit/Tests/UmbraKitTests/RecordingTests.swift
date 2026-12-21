@@ -134,6 +134,30 @@ final class ActivityDetectorTests: XCTestCase {
         }
         XCTAssertTrue(ActivityDetector.detect(MinuteHeartRate.from(samples), settings: FakeDay.settings, calendar: FakeDay.calendar).isEmpty)
     }
+
+    /// Minutes 21:00–23:00 at a steady heart rate, optionally marked still or moving.
+    private func lyingInBed(bpm: Double, still: Bool?) -> [MinuteHeartRate] {
+        stride(from: 0, to: 120, by: 1).map { offset in
+            MinuteHeartRate(time: FakeDay.at(15, 21).addingTimeInterval(Double(offset) * 60),
+                            bpm: bpm + 2 * sin(Double(offset) / 3), still: still)
+        }
+    }
+
+    func testLyingAwakeInBedIsNotSleep() {
+        // Resting 52: awake in bed watching videos sits around 59, inside the rest band but never down to sleep level.
+        let detected = ActivityDetector.detect(lyingInBed(bpm: 59, still: nil), settings: FakeDay.settings, calendar: FakeDay.calendar)
+        XCTAssertFalse(detected.contains { $0.kind.isRest })
+    }
+
+    func testMovingWristIsNotSleep() {
+        let detected = ActivityDetector.detect(lyingInBed(bpm: 53, still: false), settings: FakeDay.settings, calendar: FakeDay.calendar)
+        XCTAssertFalse(detected.contains { $0.kind.isRest }, "scrolling a phone keeps the wrist moving")
+    }
+
+    func testStillAndLowIsSleep() {
+        let detected = ActivityDetector.detect(lyingInBed(bpm: 53, still: true), settings: FakeDay.settings, calendar: FakeDay.calendar)
+        XCTAssertEqual(detected.map(\.kind), [.sleep])
+    }
 }
 
 final class ActivityLogTests: XCTestCase {

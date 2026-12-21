@@ -2,9 +2,15 @@ import Foundation
 
 /// Finds sleep, naps and workouts in heart rate alone, the way WHOOP auto-detects them.
 ///
-/// Without motion data it works from two patterns:
+/// It works from two patterns:
 /// - **Rest:** heart rate settles close to your resting rate and stays there.
 ///   Long or night-time stretches are sleep; shorter daytime ones are naps.
+///   Lying awake in bed (phone, videos) looks the same at first glance, so a rest also has to pass
+///   the two checks WHOOP-style trackers lean on (Walch 2019; van Hees 2015):
+///   - **Still wrist:** minutes the motion sensor marks as moving never count as rest.
+///   - **Real drop:** sleep pulls heart rate below quiet-awake level, so the block needs a stretch
+///     (20 min for sleep, 10 for a nap) right near your sleeping resting rate. Awake in bed sits a
+///     few beats higher and never gets there.
 /// - **Effort:** heart rate stays well above resting (40% of the way to your max) for 12+ minutes.
 ///
 /// Brief wake-ups during sleep and short pauses during a workout are bridged.
@@ -28,6 +34,10 @@ public enum ActivityDetector {
         /// Gaps bridged inside one block.
         public var restGapMinutes = 20.0
         public var effortGapMinutes = 4.0
+        /// "Real drop": within this many bpm of resting (at least), or 8% of it.
+        public var sleepCoreMarginBpm = 5.0
+        public var sleepCoreMinutes = 20.0
+        public var napCoreMinutes = 10.0
 
         public init(restingHeartRate: Double, maxHeartRate: Double, weightKg: Double = 75, age: Int = 23, sex: Sex = .male) {
             self.restingHeartRate = restingHeartRate
@@ -39,6 +49,7 @@ public enum ActivityDetector {
 
         public var restCeiling: Double { restingHeartRate + max(restMarginBpm, restingHeartRate * 0.12) }
         public var effortFloor: Double { restingHeartRate + effortShare * (maxHeartRate - restingHeartRate) }
+        public var sleepCoreCeiling: Double { restingHeartRate + max(sleepCoreMarginBpm, restingHeartRate * 0.08) }
     }
 
     /// Detected activities, oldest first. IDs are stable for the same start minute.
@@ -46,9 +57,11 @@ public enum ActivityDetector {
         guard minutes.count >= 10 else { return [] }
         let sorted = minutes.sorted { $0.time < $1.time }
 
-        let restMinutes = smoothed(sorted, radiusMinutes: 7).filter { $0.bpm <= settings.restCeiling }
+        let calm = smoothed(sorted, radiusMinutes: 7)
+        // A moving wrist is awake, whatever the heart says (nil = no motion data, trust the heart).
+        let restMinutes = calm.filter { $0.bpm <= settings.restCeiling && $0.still != false }
         let rest = blocks(restMinutes, maxGapMinutes: settings.restGapMinutes)
-            .compactMap { restActivity($0, all: sorted, settings: settings, calendar: calendar) }
+            .compactMap { restActivity($0, all: sorted, calm: calm, settings: settings, calendar: calendar) }
 
         let effortMinutes = smoothed(sorted, radiusMinutes: 2).filter { $0.bpm >= settings.effortFloor }
         let effort = blocks(effortMinutes, maxGapMinutes: settings.effortGapMinutes)
@@ -71,7 +84,7 @@ public enum ActivityDetector {
             if high < index { high = index }
             while high + 1 < minutes.count, minutes[high + 1].time <= minute.time.addingTimeInterval(radius) { high += 1 }
             let window = minutes[low...high].map(\.bpm).sorted()
-            result.append(MinuteHeartRate(time: minute.time, bpm: window[window.count / 2]))
+            result.append(MinuteHeartRate(time: minute.time, bpm: window[window.count / 2], still: minute.still))
         }
         return result
     }
@@ -95,7 +108,29 @@ public enum ActivityDetector {
         return (start, end, end.timeIntervalSince(start) / 60)
     }
 
-    private static func restActivity(_ block: [MinuteHeartRate], all: [MinuteHeartRate], settings: Settings, calendar: Calendar) -> ActivitySummary? {
+    /// Longest run of minutes (gaps up to 2 min allowed) at or below `ceiling`, in minutes.
+    static func longestRun(_ minutes: [MinuteHeartRate], atOrBelow ceiling: Double) -> Double {
+        var best = 0.0
+        var runStart: Date?
+        var last: Date?
+        for minute in minutes {
+            let low = minute.bpm <= ceiling && minute.still != false
+            if low, let previous = last, let start = runStart, minute.time.timeIntervalSince(previous) <= 180 {
+                last = minute.time
+                best = max(best, minute.time.timeIntervalSince(start) / 60 + 1)
+            } else if low {
+                runStart = minute.time
+                last = minute.time
+                best = max(best, 1)
+            } else {
+                runStart = nil
+                last = nil
+            }
+        }
+        return best
+    }
+
+    private static func restActivity(_ block: [MinuteHeartRate], all: [MinuteHeartRate], calm: [MinuteHeartRate], settings: Settings, calendar: Calendar) -> ActivitySummary? {
         let (start, end, length) = span(block)
         guard length >= settings.minimumNapMinutes, Double(block.count) / length >= 0.6 else { return nil }
         let hour = calendar.component(.hour, from: start)
@@ -108,6 +143,9 @@ public enum ActivityDetector {
         } else {
             return nil
         }
+        // Real drop: lying awake stays a few beats above sleeping level, sleep gets down to it.
+        let core = longestRun(calm.filter { $0.time >= start && $0.time < end }, atOrBelow: settings.sleepCoreCeiling)
+        guard core >= (kind == .sleep ? settings.sleepCoreMinutes : settings.napCoreMinutes) else { return nil }
         let inside = all.filter { $0.time >= start && $0.time < end }.map(\.bpm)
         return ActivitySummary(
             id: "auto-\(kind.rawValue)-\(Int(start.timeIntervalSinceReferenceDate / 60))",
