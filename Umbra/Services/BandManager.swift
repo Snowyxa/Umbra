@@ -38,6 +38,10 @@ final class BandManager: NSObject {
     var onHistory: (([HeartSample], [BodySample]) -> Bool)?
     /// Called once per connection when commands can be sent (the alarm is programmed again here).
     var onReady: (() -> Void)?
+    /// Called when the battery level or charging changes.
+    var onBattery: ((Double, Bool) -> Void)?
+    /// Called when the Bluetooth link to the band ends.
+    var onDisconnect: (() -> Void)?
 
     /// Whether the band lets Umbra download its memory. Checked again on every connection,
     /// so going back to firmware that allows it starts syncing by itself.
@@ -51,6 +55,21 @@ final class BandManager: NSObject {
     var bandHasMore: Bool {
         status.connection == .connected && (isDownloadingHistory || (!historyUpToDate && historyAccess != .liveOnly))
     }
+    /// Umbra was just opened, or the band just dropped out: iOS needs a few seconds to hand it back.
+    /// The screens don't call that "not connected" until this runs out.
+    private(set) var isSettling = false
+    @ObservationIgnored private var settling: Task<Void, Never>?
+    private static let settleTime: Duration = .seconds(20)
+
+    /// The link as the screens show it.
+    var link: SyncStatus.Link {
+        switch status.connection {
+        case .connected: return .connected
+        case .bluetoothOff: return .disconnected
+        case .searching, .connecting, .disconnected: return isSettling && !isUnpaired ? .reconnecting : .disconnected
+        }
+    }
+
     /// Heart readings downloaded in the current run.
     private(set) var historyReadings = 0
 
@@ -91,6 +110,11 @@ final class BandManager: NSObject {
     private static let restoreIdentifier = "app.umbra.band-central"
     private static let savedBandKey = "umbra.savedBandIdentifier"
     private static let lastSyncKey = "umbra.lastSync"
+    private static let batteryKey = "umbra.lastBattery"
+    @ObservationIgnored private var lastSyncSaved = Date.distantPast
+    @ObservationIgnored private var lastHistoryEnd: Date?
+    @ObservationIgnored private var historyRetries = 0
+    @ObservationIgnored private var historyRetry: Task<Void, Never>?
     private static let unpairedKey = "umbra.unpaired"
     private var isReady = false
     /// Set by the app from the "Broadcast heart rate" switch; re-sent on every connection.
@@ -120,6 +144,68 @@ final class BandManager: NSObject {
         if let saved = UserDefaults.standard.object(forKey: Self.lastSyncKey) as? Date {
             status.lastSync = saved
         }
+        // The last known battery, so the header isn't empty while the band reconnects.
+        status.batteryPercent = UserDefaults.standard.object(forKey: Self.batteryKey) as? Double
+    }
+
+    // MARK: - Link and sync time
+
+    private func beginSettling() {
+        guard !isUnpaired else { return }
+        isSettling = true
+        settling?.cancel()
+        settling = Task { [weak self] in
+            try? await Task.sleep(for: Self.settleTime)
+            guard !Task.isCancelled else { return }
+            self?.isSettling = false
+        }
+    }
+
+    private func endSettling() {
+        settling?.cancel()
+        settling = nil
+        isSettling = false
+    }
+
+    /// Everything the band has up to `now` is on the phone. This is the only place the sync time moves
+    /// forward, so "Last synced" is never just the current time while data is still missing.
+    private func markSynced(_ now: Date) {
+        status.lastSync = now
+        // Live data calls this every second: write it to disk at most twice a minute.
+        if now.timeIntervalSince(lastSyncSaved) > 30 { saveSyncTime() }
+    }
+
+    /// Writes the sync time to disk (also when the band drops out or Umbra closes).
+    func saveSyncTime() {
+        guard let lastSync = status.lastSync else { return }
+        lastSyncSaved = Date()
+        UserDefaults.standard.set(lastSync, forKey: Self.lastSyncKey)
+    }
+
+    private func applyBattery(_ update: BatteryUpdate) {
+        let before = status
+        status = status.applying(update)
+        guard let percent = status.batteryPercent,
+              percent != before.batteryPercent || status.isCharging != before.isCharging else { return }
+        UserDefaults.standard.set(percent, forKey: Self.batteryKey)
+        onBattery?(percent, status.isCharging)
+    }
+
+    /// Umbra came to the front: get the band back if it's gone, and quietly fetch what's new.
+    func refreshOnOpen() {
+        guard !isUnpaired, central != nil else { return }
+        switch status.connection {
+        case .connected:
+            if lastHistoryEnd.map({ Date().timeIntervalSince($0) > SyncStatus.freshWindow }) ?? true { startHistory() }
+        case .disconnected, .searching:
+            beginSettling()
+            reconnect()
+        case .connecting:
+            // iOS is already waiting for the band; asking again would only start over.
+            beginSettling()
+        case .bluetoothOff:
+            break
+        }
     }
 
     /// The band's Bluetooth identifier on this iPhone, used as the device ID when no serial is available.
@@ -127,28 +213,26 @@ final class BandManager: NSObject {
         UserDefaults.standard.string(forKey: Self.savedBandKey)
     }
 
-    /// Pull-to-sync: ask the band for fresh data and wait briefly for it to arrive.
+    /// Pull-to-sync: get the band back if needed, then fetch everything it still has.
     func syncNow() async {
-        guard status.connection == .connected else {
-            reconnect()
-            return
-        }
+        guard !isSyncing else { return }
         isSyncing = true
-        let started = Date()
-        let before = status.lastSync
-        send { WhoopFrame.command(.getBatteryLevel, sequence: $0) }
-        startHistory()
-        for _ in 0..<20 where status.lastSync == before && !isDownloadingHistory {
-            try? await Task.sleep(for: .milliseconds(100))
+        defer { isSyncing = false }
+        if status.connection != .connected {
+            guard !isUnpaired, status.connection != .bluetoothOff else { return }
+            refreshOnOpen()
+            for _ in 0..<150 where status.connection != .connected {
+                try? await Task.sleep(for: .milliseconds(100))
+            }
         }
-        // Stay on "Syncing…" while history downloads (at most two minutes, then it carries on in the background).
+        guard status.connection == .connected else { return }
+        send { WhoopFrame.command(.getBatteryLevel, sequence: $0) }
+        // Asked less than a minute ago: the live stream has everything since then.
+        if lastHistoryEnd.map({ Date().timeIntervalSince($0) > 60 }) ?? true { startHistory() }
+        // At most two minutes; a longer download carries on in the background.
         for _ in 0..<1200 where isDownloadingHistory {
             try? await Task.sleep(for: .milliseconds(100))
         }
-        // Show "Syncing…" for at least 1.5 s, so a fast sync is still visible.
-        let shown = Date().timeIntervalSince(started)
-        if shown < 1.5 { try? await Task.sleep(for: .seconds(1.5 - shown)) }
-        isSyncing = false
     }
 
     /// Lets gym machines and other apps read heart rate straight from the band.
@@ -161,6 +245,7 @@ final class BandManager: NSObject {
     /// Creates the Bluetooth manager. iOS shows the Bluetooth permission prompt the first time.
     func start() {
         guard central == nil else { return }
+        if savedIdentifier != nil { beginSettling() }
         central = CBCentralManager(
             delegate: self,
             queue: .main,
@@ -189,6 +274,7 @@ final class BandManager: NSObject {
     /// Disconnect and forget the band. Recorded data stays on the phone.
     func unpair() {
         isUnpaired = true
+        endSettling()
         UserDefaults.standard.set(true, forKey: Self.unpairedKey)
         if firmware.isActive {
             // Unpairing cuts the link: mid-install that means "unknown" for this band.
@@ -265,6 +351,7 @@ final class BandManager: NSObject {
     /// Asks the band for everything it stored. Locked firmware says no (or nothing): then Umbra stays on live data.
     func startHistory() {
         guard status.connection == .connected, !history.isRunning, !flashOwnsLink, !firmwareUnresolved else { return }
+        historyRetry?.cancel()
         history.start(now: Date()) { [weak self] command, arguments in self?.sendCommand(command, arguments) }
         guard history.isRunning else {
             log.note("history: could not start")
@@ -299,10 +386,6 @@ final class BandManager: NSObject {
                 // Not saved means no ack: the band keeps the data and sends it again next time.
                 history.cancel(reason: "could not save")
             }
-            if !chunk.samples.isEmpty {
-                status.lastSync = Date()
-                UserDefaults.standard.set(status.lastSync, forKey: Self.lastSyncKey)
-            }
         }
         if !history.isRunning { historyFinished() }
     }
@@ -318,11 +401,36 @@ final class BandManager: NSObject {
         UserDefaults.standard.set(historyAccess.rawValue, forKey: Self.historyAccessKey)
         log.note("history: \(outcome), \(history.chunksSaved) chunks, \(history.samplesReceived) readings")
         AppLog.info("History sync \(outcome): \(history.chunksSaved) chunks, \(history.samplesReceived) readings", "band")
+        if historyUpToDate {
+            lastHistoryEnd = Date()
+            historyRetries = 0
+            if outcome == .completed {
+                markSynced(Date())
+                saveSyncTime()
+            }
+        } else {
+            retryHistorySoon()
+        }
+    }
+
+    /// A download that broke off is tried again after 30 s, 1, 2, 4 and 8 minutes, instead of
+    /// waiting (orange) for the half-hourly check.
+    private func retryHistorySoon() {
+        guard status.connection == .connected, !flashOwnsLink, historyRetries < 5 else { return }
+        let delay = 30 * (1 << historyRetries)
+        historyRetries += 1
+        historyRetry?.cancel()
+        historyRetry = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(delay))
+            guard !Task.isCancelled else { return }
+            self?.startHistory()
+        }
     }
 
     private func stopHistory(reason: String) {
         historyTimer?.cancel()
         historyTimer = nil
+        historyRetry?.cancel()
         history.cancel(reason: reason)
         historyFinished()
     }
@@ -532,7 +640,7 @@ final class BandManager: NSObject {
             log.record("BATT", bytes)
             if let level = BatteryDecoder.decodeStandardLevel(bytes) {
                 batteryReadThisLink = true
-                status = status.applying(BatteryUpdate(percentage: level))
+                applyBattery(BatteryUpdate(percentage: level))
             }
             return
         }
@@ -548,7 +656,7 @@ final class BandManager: NSObject {
             receiveHistory(frame)
             if let update = BatteryDecoder.decode(frame) {
                 if update.percentage != nil { batteryReadThisLink = true }
-                status = status.applying(update)
+                applyBattery(update)
             }
             if let sample = HeartSampleDecoder.decode(frame), sample.hasReading, sample.timestamp == nil {
                 logHeartRate(sample.heartRate, source: "whoop")
@@ -580,10 +688,8 @@ final class BandManager: NSObject {
             recentGaps.append(contentsOf: gaps)
             if recentGaps.count > 120 { recentGaps.removeFirst(recentGaps.count - 120) }
         }
-        if (status.lastSync.map { now.timeIntervalSince($0) } ?? .infinity) > 30 {
-            UserDefaults.standard.set(now, forKey: Self.lastSyncKey)
-        }
-        status.lastSync = now
+        // Live data only counts as "synced" when nothing older is still waiting on the band.
+        if !bandHasMore { markSynced(now) }
         onHeartRate?(bpm, gaps)
     }
 
@@ -598,7 +704,9 @@ final class BandManager: NSObject {
     /// Runs once per connection, when the WHOOP command channel has been found.
     private func didBecomeReady() {
         historyUpToDate = false
+        historyRetries = 0
         status.connection = .connected
+        endSettling()
         log.note("ready")
         send { WhoopFrame.command(.getBatteryLevel, sequence: $0) }
         // Ask for live heart rate on the WHOOP channel. On locked firmware the band answers but sends nothing.
@@ -634,6 +742,7 @@ extension BandManager: CBCentralManagerDelegate {
             case .poweredOn:
                 if band == nil { findBand() } else if let band { connect(band) }
             case .poweredOff, .unauthorized, .unsupported:
+                endSettling()
                 status.connection = .bluetoothOff
             default:
                 break
@@ -682,6 +791,9 @@ extension BandManager: CBCentralManagerDelegate {
         AppLog.info("Band disconnected\(error.map { ": \($0.localizedDescription)" } ?? "")", "band")
         MainActor.assumeIsolated {
             log.note("disconnected: \(error?.localizedDescription ?? "by request")")
+            saveSyncTime()
+            onDisconnect?()
+            if band?.identifier == peripheral.identifier { beginSettling() }
             status.connection = .disconnected
             status.liveHeartRate = nil
             recentLive.removeAll()

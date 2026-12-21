@@ -1,5 +1,6 @@
 import Foundation
 import Observation
+import UIKit
 import UmbraKit
 
 /// The single source of truth for the screens.
@@ -69,6 +70,32 @@ final class AppModel {
         set { storedWeighIns = newValue; if !Self.isUITesting { save(newValue, key: Keys.weighIns) } }
     }
 
+    /// Saves today's visit to the scale: one change to the profile, so one weigh-in.
+    func logWeighIn(weightKg: Double, composition: BodyComposition) {
+        var changed = profile
+        changed.weightKg = weightKg
+        changed.bodyComposition = composition.isEmpty ? nil : composition
+        // The same numbers as last time are a weigh-in too.
+        if changed == profile { recordWeighIn() } else { profile = changed }
+    }
+
+    func removeWeighIn(_ weighIn: WeighIn) {
+        weighIns = weighIns.filter { $0.id != weighIn.id }
+    }
+
+    /// UI tests: 8 weeks of believable weigh-ins, so the Body page has something to show.
+    private static var demoWeighIns: [WeighIn] {
+        (0..<20).reversed().map { step in
+            let days = Double(step) * 3
+            return WeighIn(date: Date().addingTimeInterval(-days * 86400), weightKg: 76 - days * 0.02 + sin(days) * 0.4,
+                           composition: .init(fatPercent: 14 + days * 0.02, musclePercent: 44 - days * 0.02, bonePercent: 3.4))
+        }
+    }
+
+    /// Umbra's few notifications.
+    @ObservationIgnored private let notices = NoticeCenter()
+    @ObservationIgnored private var lastMorningCheck = Date.distantPast
+
     private func recordWeighIn() {
         let entry = WeighIn(date: Date(), weightKg: storedProfile.weightKg, composition: storedProfile.bodyComposition ?? .init())
         var list = weighIns.filter { !calendar.isDate($0.date, inSameDayAs: entry.date) }
@@ -84,6 +111,8 @@ final class AppModel {
             save(newValue, key: Keys.settings)
             if !Self.isUITesting { SharedContainer.kitchenEnabled = newValue.kitchenEnabled }
             if demoChanged { invalidateAll() }
+            notices.enabled = newValue.notices
+            scheduleBedtimeNotice()
         }
     }
 
@@ -146,7 +175,7 @@ final class AppModel {
         let savedWeek = Self.load(WeekPlan.self, key: Keys.weekPlan)
         storedWeekPlan = Self.isUITesting ? .starter : (savedWeek == .starter ? .empty : (savedWeek ?? .empty))
         storedTrainingLog = Self.isUITesting ? TrainingLog() : (Self.load(TrainingLog.self, key: Keys.trainingLog) ?? TrainingLog())
-        storedWeighIns = Self.isUITesting ? [] : (Self.load([WeighIn].self, key: Keys.weighIns) ?? [])
+        storedWeighIns = Self.isUITesting ? Self.demoWeighIns : (Self.load([WeighIn].self, key: Keys.weighIns) ?? [])
         if Self.isUITesting { readings.eraseAll() }
         if freshStart {
             readings.eraseAll()
@@ -170,6 +199,13 @@ final class AppModel {
         band.onHistory = { [weak self] samples, body in
             self?.saveHistory(samples, body: body) ?? false
         }
+        notices.enabled = storedSettings.notices
+        band.onBattery = { [weak self] percent, charging in
+            self?.notices.battery(percent: percent, isCharging: charging)
+        }
+        band.onDisconnect = { [weak self] in
+            self?.notices.stopWatching()
+        }
         steps.onChange = { [weak self] day in
             self?.invalidate([day])
         }
@@ -190,13 +226,53 @@ final class AppModel {
 
     func start() {
         refreshToday()
-        guard !Self.isUITesting else { return }
+        guard !Self.isUITesting, !hasStarted else { return }
+        hasStarted = true
+        NotificationCenter.default.addObserver(forName: UIApplication.willTerminateNotification, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.appIsClosing() }
+        }
         band.start()
         AlarmBackup.requestPermission()
         applyAlarmToBand()
         location.refresh()
         refreshToday()
         steps.refresh(calendar: calendar)
+    }
+
+    @ObservationIgnored private var hasStarted = false
+
+    /// Umbra came to the front.
+    func appBecameActive() {
+        refreshToday()
+        notices.appOpened()
+        band.refreshOnOpen()
+    }
+
+    /// Swiped away: save what's in memory and say that syncing stops.
+    private func appIsClosing() {
+        readings.flush()
+        raw.flush()
+        band.saveSyncTime()
+        if band.savedIdentifier != nil, !band.isUnpaired { notices.appIsClosing() }
+    }
+
+    /// Sends "Recovery 72%" (or "Unusual night") once, when last night has been worked out.
+    private func checkMorningNotice() {
+        let now = Date()
+        guard !Self.isUITesting, now.timeIntervalSince(lastMorningCheck) > 300 else { return }
+        lastMorningCheck = now
+        // In the background nobody turned the page to the new day yet.
+        if DayKey(now, calendar: calendar) != today { refreshToday() }
+        guard !notices.morningIsDone(for: today), let summary = summary(for: today), summary.sleep != nil else { return }
+        if let message = NoticeRules.morning(today: summary, history: history(before: today, days: 30), now: now, enabled: settings.notices) {
+            notices.morning(message, day: today)
+        }
+    }
+
+    private func scheduleBedtimeNotice() {
+        guard settings.notices.contains(.bedtime) else { return }
+        let plan = sleepPlan
+        notices.bedtime(settings.alarmIsOn ? plan.bedtimeDate : nil, label: plan.bedtime)
     }
 
     // MARK: - Days
@@ -287,6 +363,8 @@ final class AppModel {
             lastLiveRefresh = now
             invalidate([day])
         }
+        notices.dataArrived(now: now)
+        checkMorningNotice()
     }
 
     /// Saves a chunk of the band's memory (downloaded history). Returns true once it's on disk,
@@ -331,6 +409,7 @@ final class AppModel {
             self.pendingDays.removeAll()
             self.pendingRebuild = nil
             self.invalidate(Array(days))
+            self.checkMorningNotice()
         }
     }
     @ObservationIgnored private var pendingDays = Set<DayKey>()
@@ -477,7 +556,7 @@ final class AppModel {
 
     var syncStatus: SyncStatus {
         SyncStatus.make(lastSync: band.status.lastSync, now: Date(), calendar: calendar, uses24Hour: Self.uses24HourClock,
-                        bandHasMore: band.bandHasMore)
+                        link: band.link, bandHasMore: band.bandHasMore)
     }
 
     var lastSyncedLabel: String {
@@ -590,6 +669,7 @@ final class AppModel {
     /// and keeps the phone backup two minutes later in step.
     func applyAlarmToBand() {
         AlarmBackup.schedule(bandAlarm: settings.alarmIsOn ? nextAlarm : nil)
+        scheduleBedtimeNotice()
         // While a test alarm is waiting, don't overwrite it; it puts the real alarm back itself.
         guard band.status.connection == .connected, alarmTestEnds == nil else { return }
         if settings.alarmIsOn {
@@ -602,7 +682,26 @@ final class AppModel {
         }
     }
 
-    static let alarmTestDelay: TimeInterval = 10
+    static let alarmTestDelay = AlarmTest.delay
+
+    /// You said the last test alarm didn't buzz: the card shows what to check.
+    private(set) var alarmTestMissed = false
+
+    /// Answer to "Did you feel it?". Ends the test and puts the real alarm back.
+    func finishAlarmTest(felt: Bool) {
+        guard alarmTestEnds != nil else { return }
+        AppLog.info("Test alarm \(felt ? "felt" : "NOT felt") at strength \(settings.alarmStrength.rawValue)", "alarm")
+        alarmTestMissed = !felt
+        alarmTestEnds = nil
+        stopBandAlarm()
+        applyAlarmToBand()
+    }
+
+    func setAlarmStrength(_ strength: AlarmProtocol.Strength) {
+        settings.alarmStrength = strength
+        alarmTestMissed = false
+        applyAlarmToBand()
+    }
 
     /// When the current test alarm should have fired (nil when no test is running).
     private(set) var alarmTestEnds: Date?
@@ -617,6 +716,7 @@ final class AppModel {
         let strength = strength ?? settings.alarmStrength
         band.send { AlarmProtocol.setFrame(wakeAt: fireAt, sequence: $0, strength: strength) }
         alarmTestEnds = fireAt
+        alarmTestMissed = false
         AppLog.info("Test alarm set for \(fireAt.formatted(date: .omitted, time: .standard))", "alarm")
         Task { @MainActor [weak self] in
             try? await Task.sleep(for: .seconds(Self.alarmTestDelay + 40))
@@ -1360,6 +1460,7 @@ final class AppModel {
                 lines.append("Sleep consistency: \(Int(consistency))%")
             }
         }
+        if let body = bodyTrendLine { lines.append(body) }
         if state.isDemo { lines.append("Note: these are demo numbers, not measured.") }
         return lines.joined(separator: "\n")
     }

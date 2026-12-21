@@ -3,7 +3,7 @@ import UIKit
 import UniformTypeIdentifiers
 import RecipeKit
 
-/// Instagram → Share → Umbra. Reads the shared link and saves the recipe into Kitchen.
+/// Instagram → Share → Umbra. Hands the link to Kitchen and closes at once; only a problem shows a card.
 /// iOS decides whether the extension shows in the Share sheet, so when Kitchen is
 /// switched off we just say so instead of saving.
 final class ShareViewController: UIViewController {
@@ -38,19 +38,47 @@ final class ShareViewController: UIViewController {
         Task { await save() }
     }
 
+    /// Drops the link in Umbra's inbox and closes straight away. Reading the post and its photo
+    /// happens in Umbra, so there's nothing to wait for here.
     private func save() async {
-        guard let text = await sharedText() else {
-            state.phase = .failed("Nothing to save here. Share a post or a link.")
+        guard let text = await sharedText(), LinkResolver.resolve(text) != nil else {
+            state.phase = .failed("There's no link here to save. Share a post or a recipe page.")
             return
         }
-        do {
-            let recipe = try await RecipeImporter(file: .shared).importRecipe(from: text)
-            state.phase = .saved(recipe.title, RecipeFile.shared.imageURL(recipe.imageFile ?? ""))
-            try? await Task.sleep(for: .seconds(1.6))
+        if SharedContainer.isShared {
+            do {
+                let file = RecipeFile.shared
+                try file.inbox.add(text)
+                // Recipes an older version saved where only this extension could see them.
+                file.adopt(SharedContainer.privateFolder(named: "Kitchen"))
+                UINotificationFeedbackGenerator().notificationOccurred(.success)
+                finish()
+            } catch {
+                state.phase = .failed("Couldn't save the link. Copy it and use + in Kitchen.")
+            }
+        } else if openUmbra(with: text) {
             finish()
-        } catch {
-            state.phase = .failed(error.localizedDescription)
+        } else {
+            state.phase = .failed("Umbra was installed without its shared folder. Copy the link and use + in Kitchen.")
         }
+    }
+
+    /// Without a shared folder the link goes to Umbra through its own address (umbra://save).
+    private func openUmbra(with text: String) -> Bool {
+        var components = URLComponents()
+        components.scheme = "umbra"
+        components.host = "save"
+        components.queryItems = [URLQueryItem(name: "link", value: text)]
+        guard let url = components.url else { return false }
+        var responder: UIResponder? = self
+        while let current = responder {
+            if let application = current as? UIApplication {
+                application.open(url, options: [:], completionHandler: nil)
+                return true
+            }
+            responder = current.next
+        }
+        return false
     }
 
     /// The link (or text holding a link) that the other app shared.
@@ -81,12 +109,12 @@ final class ShareViewController: UIViewController {
 @Observable
 final class ShareState {
     enum Phase: Equatable {
-        case saving
-        case saved(String, URL)
+        /// Nothing on screen: it's over before you'd read it.
+        case working
         case failed(String)
         case kitchenOff
     }
-    var phase: Phase = .saving
+    var phase: Phase = .working
 }
 
 private struct ShareView: View {
@@ -122,25 +150,8 @@ private struct ShareView: View {
 
                 VStack(spacing: 18) {
                 switch state.phase {
-                case .saving:
-                    ProgressView().tint(.white).padding(.vertical, 10)
-                    Text("Saving recipe…").font(.system(size: 17, weight: .semibold)).foregroundStyle(.white)
-                case .saved(let title, let image):
-                    if let photo = UIImage(contentsOfFile: image.path) {
-                        Image(uiImage: photo)
-                            .resizable()
-                            .scaledToFill()
-                            .frame(width: 96, height: 96)
-                            .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
-                    } else {
-                        Image(systemName: "checkmark.circle.fill").font(.system(size: 40)).foregroundStyle(accent)
-                    }
-                    Text("Saved to Kitchen").font(.system(size: 13, weight: .semibold)).foregroundStyle(accent)
-                    Text(title)
-                        .font(.system(size: 19, weight: .bold))
-                        .foregroundStyle(.white)
-                        .multilineTextAlignment(.center)
-                        .lineLimit(2)
+                case .working:
+                    EmptyView()
                 case .failed(let message):
                     Image(systemName: "exclamationmark.circle").font(.system(size: 34)).foregroundStyle(mist)
                     Text(message)
@@ -169,15 +180,15 @@ private struct ShareView: View {
             .overlay(RoundedRectangle(cornerRadius: 28, style: .continuous).stroke(card, lineWidth: 1))
             .padding(12)
         }
-        .background(Color.black.opacity(0.25).ignoresSafeArea())
+        .background(Color.black.opacity(state.phase == .working ? 0 : 0.25).ignoresSafeArea())
+        .opacity(state.phase == .working ? 0 : 1)
         .preferredColorScheme(.dark)
         .animation(.snappy, value: state.phase)
     }
 
     private var phaseKey: String {
         switch state.phase {
-        case .saving: return "saving"
-        case .saved: return "saved"
+        case .working: return "working"
         case .failed: return "failed"
         case .kitchenOff: return "off"
         }

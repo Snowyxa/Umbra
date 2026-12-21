@@ -323,6 +323,10 @@ struct ProfileView: View {
                             }
                         }
                         RowDivider()
+                        SettingsLink(title: "Notifications", detail: model.settings.notices.isEmpty ? "Off" : "\(model.settings.notices.count) on", id: "settingsNotifications") {
+                            NotificationSettings()
+                        }
+                        RowDivider()
                         SettingsLink(title: "Appearance", detail: model.settings.vortexStyle.title, id: "settingsAppearance") {
                             SettingsPage(title: "APPEARANCE") {
                                 ProfileSection(title: "HEALTH ANIMATION") {
@@ -403,6 +407,10 @@ struct ProfileView: View {
                         RowDivider()
                         SettingsLink(title: "Data and help", detail: nil, id: "settingsData") {
                             SettingsPage(title: "DATA AND HELP") {
+                                ProfileSection(title: "DAY FILE FOR CLAUDE") {
+                                    DayExportRow()
+                                }
+
                                 ProfileSection(title: "RAW BAND DATA") {
                                     RawDataRows()
                                 }
@@ -673,6 +681,97 @@ private struct ModelSettingControl: View {
         } message: {
             Text("The Coach needs it to chat. You can download it again anytime.")
         }
+    }
+}
+
+
+private struct NotificationSettings: View {
+    var body: some View {
+        SettingsPage(title: "NOTIFICATIONS") {
+            ProfileSection(title: "ONLY WHAT MATTERS") {
+                ForEach(Notice.allCases) { NoticeRow(notice: $0) }
+            }
+            Text("The morning message comes once, and an unusual night replaces it. The phone alarm that backs up your wake-up alarm is separate.")
+                .font(.footnote)
+                .foregroundStyle(Theme.mist)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+}
+
+/// One notification: what it is, when it comes, and its switch.
+private struct NoticeRow: View {
+    @Environment(AppModel.self) private var model
+    let notice: Notice
+
+    var body: some View {
+        let isOn = Binding(
+            get: { model.settings.notices.contains(notice) },
+            set: { on in
+                if on { model.settings.notices.insert(notice) } else { model.settings.notices.remove(notice) }
+            }
+        )
+        VStack(spacing: 0) {
+            HStack(spacing: 16) {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(notice.title).font(.umbraWide(15, .semibold)).foregroundStyle(Theme.paper)
+                    Text(notice.detail).font(.footnote).foregroundStyle(Theme.mist).fixedSize(horizontal: false, vertical: true)
+                }
+                Spacer(minLength: 0)
+                Toggle("", isOn: isOn)
+                    .labelsHidden()
+                    .tint(Theme.accent)
+                    .accessibilityLabel(notice.title)
+                    .accessibilityIdentifier("notice-\(notice.rawValue)")
+            }
+            .padding(.vertical, 14)
+            RowDivider()
+        }
+    }
+}
+
+/// One day in one small file: heart rate, HRV, movement and skin temperature per minute, plus Umbra's numbers.
+private struct DayExportRow: View {
+    @Environment(AppModel.self) private var model
+    @State private var file: ExportedDay?
+    @State private var failed = false
+
+    struct ExportedDay: Identifiable {
+        let url: URL
+        var id: String { url.path }
+    }
+
+    var body: some View {
+        ForEach([0, 1], id: \.self) { back in
+            Button {
+                do {
+                    file = ExportedDay(url: try model.exportDay(model.today.adding(days: -back, calendar: model.calendar)))
+                    failed = false
+                } catch {
+                    failed = true
+                }
+            } label: {
+                ProfileRow(title: back == 0 ? "Share today" : "Share yesterday") {
+                    Image(systemName: "square.and.arrow.up")
+                        .font(.system(size: 15, weight: .medium))
+                        .foregroundStyle(Theme.accent)
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier(back == 0 ? "shareToday" : "shareYesterday")
+            RowDivider()
+        }
+        Text(failed ? "Couldn't make the file. Try again." : "Everything the band measured, per minute, with what Umbra made of it. Send yesterday's file to Claude to check and tune the numbers. Your name isn't in it.")
+            .font(.footnote)
+            .foregroundStyle(failed ? Theme.amber : Theme.mist)
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(.top, 10)
+            .padding(.bottom, 6)
+            .sheet(item: $file) { file in
+                ShareSheet(items: [file.url])
+                    .presentationDetents([.medium, .large])
+            }
     }
 }
 

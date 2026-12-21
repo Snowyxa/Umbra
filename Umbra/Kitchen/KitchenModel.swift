@@ -12,6 +12,12 @@ final class KitchenModel {
     private(set) var folders: [RecipeFolder] = []
     var importing = false
     var importError: String?
+    /// Shared links that aren't recipes yet: being read right now, or stuck with a reason.
+    private(set) var incoming: [ShareInbox.Item] = []
+    /// The link being read at this moment.
+    private(set) var reading: ShareInbox.Item.ID?
+    /// The last recipe that came in from the Share sheet, so the page can bring it into view.
+    private(set) var lastArrived: Recipe.ID?
     @ObservationIgnored private var improving = false
     /// Recipes getting Dutch names right now, so the recipe page can show it's busy.
     private(set) var namingInDutch: Set<Recipe.ID> = []
@@ -34,6 +40,7 @@ final class KitchenModel {
             }
         } else {
             file = .shared
+            if SharedContainer.isShared { file.adopt(SharedContainer.privateFolder(named: "Kitchen")) }
         }
         reload()
     }
@@ -46,6 +53,58 @@ final class KitchenModel {
         if loadedFolders != folders { folders = loadedFolders }
         let loadedMeals = file.meals()
         if loadedMeals != meals { meals = loadedMeals }
+        let waiting = file.inbox.items()
+        if waiting != incoming { incoming = waiting }
+    }
+
+    // MARK: From the Share sheet
+
+    /// Turns every shared link that's waiting into a recipe. A link that fails stays on the page with the reason.
+    func importShared() async {
+        guard reading == nil else { return }
+        reload()
+        var tried = Set<ShareInbox.Item.ID>()
+        while let item = incoming.first(where: { $0.isWaiting && !tried.contains($0.id) }) {
+            tried.insert(item.id)
+            await read(item)
+        }
+    }
+
+    func retry(_ item: ShareInbox.Item) async {
+        guard reading == nil else { return }
+        await read(item)
+        await improveRecipes()
+    }
+
+    func dismiss(_ item: ShareInbox.Item) {
+        file.inbox.remove(item.id)
+        reload()
+    }
+
+    /// A link handed over directly (umbra://save).
+    func receive(_ link: String) {
+        try? file.inbox.add(link)
+        Task {
+            await importShared()
+            await improveRecipes()
+        }
+    }
+
+    private func read(_ item: ShareInbox.Item) async {
+        reading = item.id
+        defer { reading = nil }
+        do {
+            let recipe = try await RecipeImporter(file: file).importRecipe(from: item.text)
+            file.inbox.remove(item.id)
+            lastArrived = recipe.id
+        } catch {
+            var failed = item
+            failed.attempts += 1
+            failed.problem = error.localizedDescription
+            try? file.inbox.save(failed)
+            AppLog.error("Shared recipe failed (\(item.source)): \(error.localizedDescription)", "kitchen")
+        }
+        reload()
     }
 
     func recipe(id: Recipe.ID) -> Recipe? { recipes.first { $0.id == id } }

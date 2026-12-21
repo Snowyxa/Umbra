@@ -64,6 +64,11 @@ targets:
       path: Umbra/Info.plist
       properties:
         CFBundleDisplayName: Umbra
+        # umbra://save?link=… (used by the Share sheet when there's no shared folder)
+        CFBundleURLTypes:
+          - CFBundleURLName: app.umbra.personal
+            CFBundleURLSchemes:
+              - umbra
         # Show Umbra's Documents folder (raw band data, exports) in the Files app: On My iPhone → Umbra.
         UIFileSharingEnabled: true
         LSSupportsOpeningDocumentsInPlace: true

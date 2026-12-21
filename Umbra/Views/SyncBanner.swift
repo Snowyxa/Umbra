@@ -2,7 +2,7 @@ import SwiftUI
 import UmbraKit
 
 /// The black box above the dashboard, like WHOOP's:
-/// - syncing: "Syncing", the last sync time in orange, and an orange turning ring;
+/// - syncing (only for a real gap): "Syncing", the last sync time in orange, and an orange turning ring;
 /// - done: "Data caught up", "Synced to" the time in green, and a green check;
 /// - not synced (no band): "Not synced", when it last synced, and a red cross.
 struct SyncBanner: View {
@@ -16,7 +16,7 @@ struct SyncBanner: View {
             switch status.state {
             case .syncing: return .syncing(lastSynced: lastSynced)
             case .caughtUp: return .caughtUp(time: syncedTime)
-            case .behind, .never: return .notSynced(title: status.title, detail: status.detail)
+            case .disconnected, .never: return .notSynced(title: status.title, detail: status.detail)
             }
         }
     }

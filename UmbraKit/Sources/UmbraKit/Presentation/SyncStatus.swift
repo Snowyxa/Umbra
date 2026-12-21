@@ -1,51 +1,88 @@
 import Foundation
 
-/// What the pull-down banner and the Band page say about syncing.
+/// What the pull-down banner, the band dot and the Band page say about syncing.
+///
+/// Like WHOOP: while the band is connected its data streams in all the time, so the normal state is
+/// green. Orange is only for a real gap: more than `freshWindow` of data still has to come in.
+/// Small top-ups happen quietly.
 public struct SyncStatus: Equatable, Sendable {
     public enum State: Equatable, Sendable {
-        /// Synced within the last 15 minutes: cloud with a check mark.
+        /// Everything up to (almost) now is on the phone.
         case caughtUp
-        /// Synced before, but not recently: cloud with a cross.
-        case behind
-        /// Never synced: cloud with a cross.
-        case never
-        /// Connected, but the band still holds data Umbra hasn't downloaded yet (orange, like WHOOP).
+        /// There's a real gap and Umbra is filling it, or getting the connection back to do so.
         case syncing
+        /// Synced before, but the band isn't connected now.
+        case disconnected
+        /// Never synced and not connected.
+        case never
+    }
+
+    /// The Bluetooth link, as the screens should show it.
+    public enum Link: Equatable, Sendable {
+        case connected
+        /// Just opened, or just dropped out: iOS needs a few seconds to hand the band back.
+        /// Not worth showing as "not connected".
+        case reconnecting
+        case disconnected
     }
 
     /// The small dot on the band icon, top right.
     public enum Dot: Equatable, Sendable {
-        /// Connected and everything downloaded.
-        case synced
-        /// Connected, still downloading or not checked yet.
-        case syncing
-        case disconnected
-
-        public static func make(connected: Bool, bandHasMore: Bool) -> Dot {
-            guard connected else { return .disconnected }
-            return bandHasMore ? .syncing : .synced
-        }
+        case synced, syncing, disconnected
     }
 
-    public static let caughtUpWindow: TimeInterval = 15 * 60
+    /// The cloud next to "Last sync" in Device settings.
+    public enum Cloud: Equatable, Sendable {
+        /// Green, with a check mark.
+        case good
+        /// Orange, with an exclamation mark.
+        case behind
+        /// Red, with a cross.
+        case disconnected
+    }
+
+    /// A gap this small isn't worth a "Syncing…": it fills itself in the background.
+    public static let freshWindow: TimeInterval = 5 * 60
 
     public var state: State
     public var title: String
     public var detail: String
 
+    public var dot: Dot {
+        switch state {
+        case .caughtUp: return .synced
+        case .syncing: return .syncing
+        case .disconnected, .never: return .disconnected
+        }
+    }
+
+    public var cloud: Cloud {
+        switch state {
+        case .caughtUp: return .good
+        case .syncing: return .behind
+        case .disconnected, .never: return .disconnected
+        }
+    }
+
+    /// `lastSync`: up to when the band's data is on the phone.
     /// `bandHasMore`: connected and the band's memory isn't fully downloaded yet.
-    public static func make(lastSync: Date?, now: Date, calendar: Calendar, uses24Hour: Bool, bandHasMore: Bool = false) -> SyncStatus {
-        if bandHasMore {
+    public static func make(lastSync: Date?, now: Date, calendar: Calendar, uses24Hour: Bool,
+                            link: Link = .disconnected, bandHasMore: Bool = false) -> SyncStatus {
+        let isFresh = lastSync.map { now.timeIntervalSince($0) <= freshWindow } ?? false
+        let label = lastSyncedLabel(lastSync, now: now, calendar: calendar, uses24Hour: uses24Hour).lowercasedFirstWord
+        switch link {
+        case .connected where isFresh || (lastSync != nil && !bandHasMore), .reconnecting where isFresh:
+            return SyncStatus(state: .caughtUp, title: "Data caught up", detail: "Synced \(label)")
+        case .connected:
             return SyncStatus(state: .syncing, title: "Syncing…", detail: "Your band still has data to send")
+        case .reconnecting:
+            return SyncStatus(state: .syncing, title: "Syncing…", detail: "Connecting to your band")
+        case .disconnected:
+            guard lastSync != nil else {
+                return SyncStatus(state: .never, title: "Not synced yet", detail: "Connect your band to sync")
+            }
+            return SyncStatus(state: .disconnected, title: "Not connected", detail: "Last synced \(label)")
         }
-        guard let lastSync else {
-            return SyncStatus(state: .never, title: "Not synced yet", detail: "Connect your band to sync")
-        }
-        let label = lastSyncedLabel(lastSync, now: now, calendar: calendar, uses24Hour: uses24Hour)
-        if now.timeIntervalSince(lastSync) <= caughtUpWindow {
-            return SyncStatus(state: .caughtUp, title: "Data caught up", detail: "Synced \(label.lowercasedFirstWord)")
-        }
-        return SyncStatus(state: .behind, title: "Not synced", detail: "Last synced \(label.lowercasedFirstWord)")
     }
 
     /// "Today 10:42", "Yesterday 21:40", "Dec 10, 08:15" or "Never".
@@ -111,6 +148,8 @@ public struct AppSettings: Codable, Equatable, Sendable {
     public static let vortexTiltRange: ClosedRange<Double> = 40...80
     /// The lines on Home's "My Dashboard", in order. Customize adds and removes them.
     public var dashboardMetrics: [DashboardMetric] = DashboardMetric.defaults
+    /// The notifications that are switched on.
+    public var notices: Set<Notice> = Notice.defaults
 
     public init() {}
 
@@ -136,6 +175,8 @@ public struct AppSettings: Codable, Equatable, Sendable {
         // Read as plain names, so a metric from a newer version never wipes the list.
         dashboardMetrics = (try? container.decodeIfPresent([String].self, forKey: .dashboardMetrics))
             .map(DashboardMetric.clean) ?? defaults.dashboardMetrics
+        notices = (try? container.decodeIfPresent([String].self, forKey: .notices))
+            .map { Set($0.compactMap(Notice.init(rawValue:))) } ?? defaults.notices
     }
 
     /// A band name the user typed, cleaned up. Empty becomes the default.

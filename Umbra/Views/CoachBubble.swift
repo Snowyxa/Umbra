@@ -8,7 +8,7 @@ struct CoachBubble: View {
 
     var body: some View {
         Button(action: open) {
-            CoachAvatar(mood: model.isThinking ? .thinking : .idle, size: 34, animated: model.isThinking)
+            CoachAvatar(mood: model.isThinking ? .thinking : .idle, size: 42, animated: model.isThinking)
                 .frame(width: 62, height: 62)
                 .background(.ultraThinMaterial, in: Circle())
                 .background(Theme.cardRaised.opacity(0.75), in: Circle())

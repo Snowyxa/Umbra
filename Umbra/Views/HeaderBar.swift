@@ -8,9 +8,10 @@ struct HeaderBar: View {
     let title: String
     let canGoForward: Bool
     let battery: BatteryIndicator
+    /// Connected, or getting the connection back (see `SyncStatus.Link`).
     let isConnected: Bool
-    /// Connected but the band still has data to send: orange dot with a turning ring, like WHOOP.
-    var isSyncing = false
+    /// Green = synced, orange = a real gap is being filled, red = no band.
+    let dot: SyncStatus.Dot
     let onProfile: () -> Void
     let onBack: () -> Void
     let onTitle: () -> Void
@@ -41,9 +42,9 @@ struct HeaderBar: View {
                 Spacer()
 
                 Button(action: onBand) {
-                    BandBatteryIcon(indicator: battery, isConnected: isConnected, isSyncing: isSyncing)
+                    BandBatteryIcon(indicator: battery, isConnected: isConnected, dot: dot)
                 }
-                .accessibilityLabel(isConnected ? (isSyncing ? "Band connected, syncing, battery \(battery.label)" : "Band connected, battery \(battery.label)") : "Band not connected")
+                .accessibilityLabel(isConnected ? (dot == .syncing ? "Band connected, syncing, battery \(battery.label)" : "Band connected, battery \(battery.label)") : "Band not connected")
                 .accessibilityIdentifier("bandButton")
             }
 
@@ -84,13 +85,12 @@ struct HeaderBar: View {
 }
 
 /// Battery percentage, then a small band drawing with a status dot like WHOOP's:
-/// green when the band is connected and synced, orange while it still has data to send, red when it isn't connected.
+/// green when the band is synced, plain orange while a real gap is filled, red when it isn't connected.
 struct BandBatteryIcon: View {
     let indicator: BatteryIndicator
     let isConnected: Bool
-    var isSyncing = false
+    let dot: SyncStatus.Dot
 
-    private var dot: SyncStatus.Dot { .make(connected: isConnected, bandHasMore: isSyncing) }
     private var dotColor: Color {
         switch dot {
         case .synced: return Theme.connected
@@ -136,19 +136,15 @@ struct BandBatteryIcon: View {
                 .frame(width: 9, height: 13)
             }
             .overlay(alignment: .topTrailing) {
-                ZStack {
-                    Circle()
-                        .fill(dotColor)
-                        .frame(width: 8, height: 8)
-                        .overlay(Circle().stroke(Theme.ink, lineWidth: 1.5))
-                    if dot == .syncing {
-                        // A turning ring while data comes in.
-                        SyncSpinner(color: Theme.orange, lineWidth: 1.5, period: 1)
-                            .frame(width: 13, height: 13)
-                    }
-                }
-                .offset(x: 5, y: -1)
-                .accessibilityIdentifier(dot == .synced ? "dot-connected" : dot == .syncing ? "dot-syncing" : "dot-disconnected")
+                // One calm dot that melts from one colour into the other. Nothing turns here:
+                // the pull-down box has the moving part.
+                Circle()
+                    .fill(dotColor)
+                    .frame(width: 8, height: 8)
+                    .overlay(Circle().stroke(Theme.ink, lineWidth: 1.5))
+                    .animation(.easeInOut(duration: 0.7), value: dot)
+                    .offset(x: 5, y: -1)
+                    .accessibilityIdentifier(dot == .synced ? "dot-connected" : dot == .syncing ? "dot-syncing" : "dot-disconnected")
             }
             .overlay(alignment: .bottomTrailing) {
                 if indicator.isCharging && isConnected {

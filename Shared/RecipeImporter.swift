@@ -30,9 +30,7 @@ struct RecipeImporter: Sendable {
     /// Imports the first link in `text`. A link that was already saved returns the saved recipe.
     func importRecipe(from text: String) async throws -> Recipe {
         guard let link = LinkResolver.resolve(text) else { throw ImportError.noLink }
-        if let existing = file.recipes().first(where: { $0.sourceURL == link.url.absoluteString }) {
-            return existing
-        }
+        if let existing = surface(link.url.absoluteString) { return existing }
 
         let source = try await fetch(link)
         let caption = source.caption.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -60,6 +58,18 @@ struct RecipeImporter: Sendable {
         )
         file.updateRecipes { $0.insert(recipe, at: 0) }
         return recipe
+    }
+
+    /// A post you saved before: moves it to the top of the recipe box, so you see it's there.
+    private func surface(_ sourceURL: String) -> Recipe? {
+        guard file.recipes().contains(where: { $0.sourceURL == sourceURL }) else { return nil }
+        var found: Recipe?
+        file.updateRecipes { all in
+            guard let index = all.firstIndex(where: { $0.sourceURL == sourceURL }) else { return }
+            all[index].savedAt = Date()
+            found = all[index]
+        }
+        return found
     }
 
     // MARK: Reading the post

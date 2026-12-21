@@ -61,7 +61,7 @@ struct StrainRecoveryWeekCard: View {
                             .lineStyle(StrokeStyle(lineWidth: 1.5))
                         PointMark(x: .value("Day", label(day.day)), y: .value("Value", recovery))
                             .symbol { Circle().stroke(Theme.recovery(day.zone), lineWidth: 2.5).background(Circle().fill(Theme.card)).frame(width: 11, height: 11) }
-                            .annotation(position: .top, spacing: 4) {
+                            .annotation(position: isRecoveryOnTop(day) ? .top : .bottom, spacing: 4) {
                                 Text(Format.percent(recovery))
                                     .font(.umbraWide(11, .bold))
                                     .foregroundStyle(Theme.recovery(day.zone))
@@ -76,7 +76,7 @@ struct StrainRecoveryWeekCard: View {
                             .lineStyle(StrokeStyle(lineWidth: 1.5))
                         PointMark(x: .value("Day", label(day.day)), y: .value("Value", y))
                             .symbol { Circle().stroke(Theme.indigo, lineWidth: 2.5).background(Circle().fill(Theme.card)).frame(width: 11, height: 11) }
-                            .annotation(position: .bottom, spacing: 4) {
+                            .annotation(position: isRecoveryOnTop(day) ? .bottom : .top, spacing: 4) {
                                 Text(Format.oneDecimal(strain))
                                     .font(.umbraWide(11, .bold))
                                     .foregroundStyle(Theme.indigo)
@@ -115,6 +115,12 @@ struct StrainRecoveryWeekCard: View {
         .umbraCard()
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("strainRecoveryCard")
+    }
+
+    /// The higher dot gets its number above, the lower one below, so they never print over each other.
+    private func isRecoveryOnTop(_ day: Day) -> Bool {
+        guard let recovery = day.recovery, let strain = day.strain else { return day.recovery != nil }
+        return recovery >= strain / Strain.maximum * 100
     }
 
     private func label(_ day: DayKey) -> String {
@@ -275,21 +281,37 @@ struct DashboardMetricView: View {
 
         DetailPage(title: metric.title.uppercased(), closeID: "closeMetric") {
             VStack(alignment: .leading, spacing: 24) {
-                VStack(spacing: 6) {
-                    HStack(alignment: .firstTextBaseline, spacing: 8) {
-                        Text(row.value)
-                            .font(.umbraNumber(54))
-                            .foregroundStyle(Theme.paper)
-                        if !metric.unit.isEmpty {
-                            Text(metric.unit).font(.umbraWide(14, .medium)).foregroundStyle(Theme.mist)
+                VStack(spacing: 26) {
+                    // The number of the day, with room around it.
+                    VStack(spacing: 10) {
+                        Text(metric.isWeekly ? "LAST 7 DAYS" : model.dayTitle().uppercased()).umbraLabelStyle()
+                        HStack(alignment: .firstTextBaseline, spacing: 10) {
+                            Text(row.value)
+                                .font(.umbraNumber(68))
+                                .foregroundStyle(Theme.paper)
+                            if !metric.unit.isEmpty {
+                                Text(metric.unit).font(.umbraWide(16, .medium)).foregroundStyle(Theme.mist)
+                            }
                         }
-                        TrendArrow(trend: row.trend, isGood: row.isGood)
                     }
-                    Text(metric.isWeekly ? "LAST 7 DAYS · USUAL WEEK \(row.average)" : "\(model.dayTitle().uppercased()) · 30-DAY AVERAGE \(row.average)")
-                        .umbraLabelStyle()
-                        .multilineTextAlignment(.center)
+                    .accessibilityElement(children: .combine)
+
+                    // Your normal, and how far today is from it.
+                    HStack(spacing: 0) {
+                        compare(metric.isWeekly ? "USUAL WEEK" : "30-DAY AVERAGE") {
+                            Text(row.average).font(.umbraNumber(26)).foregroundStyle(Theme.paper)
+                        }
+                        Rectangle().fill(Theme.hairline).frame(width: 1, height: 44)
+                        compare("DIFFERENCE") {
+                            HStack(spacing: 8) {
+                                Text(row.change ?? Format.missing).font(.umbraNumber(26)).foregroundStyle(Theme.paper)
+                                if row.trend != nil { TrendArrow(trend: row.trend, isGood: row.isGood) }
+                            }
+                        }
+                    }
                 }
                 .frame(maxWidth: .infinity)
+                .padding(.top, 8)
 
                 Picker("Range", selection: $range) {
                     Text("Week").tag(7)
@@ -313,6 +335,15 @@ struct DashboardMetricView: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
+    }
+
+    private func compare<Value: View>(_ title: String, @ViewBuilder value: () -> Value) -> some View {
+        VStack(spacing: 8) {
+            Text(title).umbraLabelStyle()
+            value()
+        }
+        .frame(maxWidth: .infinity)
+        .accessibilityElement(children: .combine)
     }
 
     private func line(_ title: String, _ value: String) -> some View {
@@ -366,9 +397,28 @@ struct MetricBarChart: View {
     let calendar: Calendar
     let showValues: Bool
 
+    /// The whole week (or month) is always on the page, also when only one day has data.
+    private var span: ClosedRange<Date> {
+        let first = series.bars.first?.day ?? selected
+        let last = (series.bars.last?.day ?? selected).adding(days: 1, calendar: calendar)
+        return first.startDate(in: calendar)...last.startDate(in: calendar)
+    }
+
+    /// Room above the tallest bar for its number.
+    private var top: Double {
+        let highest = max(series.highest?.value ?? 0, series.average ?? 0)
+        return highest > 0 ? highest * 1.2 : 1
+    }
+
     var body: some View {
         Chart {
             ForEach(series.bars) { bar in
+                if bar.value == nil, showValues {
+                    // A day without data keeps its place: a low, dim stub.
+                    BarMark(x: .value("Day", bar.day.startDate(in: calendar), unit: .day), y: .value(metric.title, top * 0.02))
+                        .foregroundStyle(Theme.hairline)
+                        .cornerRadius(4)
+                }
                 if let value = bar.value {
                     BarMark(x: .value("Day", bar.day.startDate(in: calendar), unit: .day), y: .value(metric.title, value))
                         .foregroundStyle(bar.day == selected ? Theme.accent : Theme.accent.opacity(0.45))
@@ -393,6 +443,8 @@ struct MetricBarChart: View {
                     }
             }
         }
+        .chartXScale(domain: span)
+        .chartYScale(domain: 0...top)
         .chartXAxis {
             AxisMarks(values: .stride(by: .day, count: showValues ? 1 : 7)) { _ in
                 AxisValueLabel(format: showValues ? .dateTime.weekday(.abbreviated) : .dateTime.day().month(.abbreviated), centered: true)
@@ -408,6 +460,7 @@ struct MetricBarChart: View {
             }
         }
         .frame(height: 240)
+        .accessibilityElement(children: .contain)
         .accessibilityIdentifier("metricBars")
     }
 

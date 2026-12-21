@@ -176,6 +176,8 @@ public struct DashboardRow: Equatable, Sendable, Identifiable {
     /// Your usual value: 30-day average, or the average of earlier weeks for weekly metrics.
     public var average: String
     public var trend: Trend?
+    /// Today against your usual, with a sign: "+4" or "−0:35". nil when there's nothing to compare.
+    public var change: String?
     /// true = the arrow points the good way, false = the bad way, nil = neither.
     public var isGood: Bool?
     public var id: String { metric.rawValue }
@@ -199,8 +201,11 @@ public struct DashboardRow: Equatable, Sendable, Identifiable {
 
         var trend: Trend?
         var isGood: Bool?
+        var change: String?
         if let current, let usual {
             let difference = current - usual
+            let size = metric.format(abs(difference), locale: locale)
+            change = size == metric.format(0, locale: locale) ? size : (difference > 0 ? "+" : "−") + size
             if abs(difference) <= abs(usual) * flatShare {
                 trend = .flat
             } else {
@@ -209,7 +214,7 @@ public struct DashboardRow: Equatable, Sendable, Identifiable {
             }
         }
         return DashboardRow(metric: metric, value: metric.format(current, locale: locale),
-                            average: metric.format(usual, locale: locale), trend: trend, isGood: isGood)
+                            average: metric.format(usual, locale: locale), trend: trend, change: change, isGood: isGood)
     }
 
     private static func weekTotal(_ metric: DashboardMetric, _ days: some Collection<DaySummary>) -> Double? {

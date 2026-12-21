@@ -853,8 +853,9 @@ private struct ContributorRow: View {
         HStack(spacing: 12) {
             Image(systemName: symbol).font(.system(size: 16, weight: .light)).foregroundStyle(Theme.mist).frame(width: 24)
             Text(title.uppercased())
-                .font(.umbraWide(12, .bold)).tracking(1.4).foregroundStyle(Theme.paper)
-                .lineLimit(1).minimumScaleFactor(0.75)
+                .font(.umbraWide(11, .bold)).tracking(0.8).foregroundStyle(Theme.paper)
+                .lineLimit(2).minimumScaleFactor(0.8)
+                .fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 6)
             HStack(spacing: 3) {
                 ForEach(0..<3) { step in
@@ -943,6 +944,13 @@ struct WeekChart: View {
     let color: Color
     let value: (DaySummary) -> Double?
 
+    private static func span(_ dates: [Date]) -> ClosedRange<Date> {
+        let last = dates.max() ?? Date()
+        let end = Calendar.current.date(byAdding: .day, value: 1, to: last) ?? last
+        let week = Calendar.current.date(byAdding: .day, value: -7, to: end) ?? last
+        return min(dates.min() ?? week, week)...end
+    }
+
     var body: some View {
         let points = days.compactMap { day in value(day).map { (day.day.startDate(in: .current), $0) } }.sorted { $0.0 < $1.0 }
         VStack(alignment: .leading, spacing: 10) {
@@ -955,8 +963,8 @@ struct WeekChart: View {
                         .foregroundStyle(Theme.mist)
                 }
             }
-            if points.count < 2 {
-                Text("Not enough days yet.")
+            if points.isEmpty {
+                Text("No days with data yet.")
                     .font(.footnote)
                     .foregroundStyle(Theme.mist)
             } else {
@@ -965,6 +973,8 @@ struct WeekChart: View {
                         .foregroundStyle(color.gradient)
                         .cornerRadius(3)
                 }
+                // At least a full week, also when only one day has data.
+                .chartXScale(domain: Self.span(points.map(\.0)))
                 .chartXAxis(.hidden)
                 .chartYAxis {
                     AxisMarks(position: .trailing) { _ in AxisGridLine().foregroundStyle(Theme.hairline); AxisValueLabel() }

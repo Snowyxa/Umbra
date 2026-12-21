@@ -64,8 +64,8 @@ struct HomeView: View {
                     title: model.dayTitle(),
                     canGoForward: model.navigator.canGoForward,
                     battery: BatteryIndicator(percent: model.band.status.batteryPercent, isCharging: model.band.status.isCharging),
-                    isConnected: model.band.status.connection == .connected,
-                    isSyncing: model.band.bandHasMore,
+                    isConnected: model.band.link != .disconnected,
+                    dot: model.syncStatus.dot,
                     onProfile: { showProfile = true },
                     onBack: { withAnimation(.snappy) { model.goBack() } },
                     onTitle: { sheet = .calendar },
@@ -200,23 +200,27 @@ struct HomeView: View {
         }
     }
 
-    /// WHOOP's sync box: orange while syncing (with when it last synced), then green "Data caught up"
-    /// with the time it synced to for 2 seconds, then it folds away.
+    /// WHOOP's sync box. Already caught up (the usual case): green straight away, and anything newer
+    /// is fetched quietly. A real gap: orange with the turning ring until it's filled, then green.
     private func startSync() {
         guard syncTask == nil else { return }
-        withAnimation(.snappy(duration: 0.35)) { syncBox = .syncing(lastSynced: model.lastSyncedPhrase) }
+        let caughtUp = model.syncStatus.state == .caughtUp
+        withAnimation(.snappy(duration: 0.35)) {
+            syncBox = caughtUp ? model.syncBannerPhase : .syncing(lastSynced: model.lastSyncedPhrase)
+        }
         syncTask = Task { @MainActor in
-            await model.syncNow()
-            // Stays until the band has sent everything (at most 3 minutes).
-            var waited = 0
-            while waited < 1800, model.band.isSyncing || model.band.bandHasMore {
-                try? await Task.sleep(for: .milliseconds(100))
-                waited += 1
+            if caughtUp {
+                Task { await model.syncNow() }
+            } else {
+                await model.syncNow()
+                // Stays until the band has sent everything (at most 3 minutes).
+                var waited = 0
+                while waited < 1800, model.syncStatus.state == .syncing {
+                    try? await Task.sleep(for: .milliseconds(100))
+                    waited += 1
+                }
+                withAnimation(.snappy(duration: 0.3)) { syncBox = model.syncBannerPhase }
             }
-            let done: SyncBanner.Phase = model.syncStatus.state == .caughtUp
-                ? .caughtUp(time: model.band.status.lastSync.map(model.clock) ?? model.clock(Date()))
-                : model.syncBannerPhase
-            withAnimation(.snappy(duration: 0.3)) { syncBox = done }
             try? await Task.sleep(for: .seconds(2))
             withAnimation(.easeInOut(duration: 0.4)) { syncBox = nil }
             syncTask = nil

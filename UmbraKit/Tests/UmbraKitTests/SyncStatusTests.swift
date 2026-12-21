@@ -5,28 +5,48 @@ final class SyncStatusTests: XCTestCase {
     let calendar = TestSupport.calendar
     let now = TestSupport.date(2026, 12, 13, 10, 42)
 
+    private func status(_ secondsAgo: TimeInterval?, _ link: SyncStatus.Link, more: Bool = false) -> SyncStatus {
+        SyncStatus.make(lastSync: secondsAgo.map { now.addingTimeInterval(-$0) }, now: now, calendar: calendar,
+                        uses24Hour: true, link: link, bandHasMore: more)
+    }
+
     func testNeverSynced() {
-        let status = SyncStatus.make(lastSync: nil, now: now, calendar: calendar, uses24Hour: true)
-        XCTAssertEqual(status.state, .never)
-        XCTAssertEqual(status.title, "Not synced yet")
+        XCTAssertEqual(status(nil, .disconnected).state, .never)
+        XCTAssertEqual(status(nil, .disconnected).title, "Not synced yet")
+        XCTAssertEqual(status(nil, .connected, more: true).state, .syncing, "First sync ever")
     }
 
-    func testCaughtUpWithinFifteenMinutes() {
-        let status = SyncStatus.make(lastSync: now.addingTimeInterval(-5 * 60), now: now, calendar: calendar, uses24Hour: true)
-        XCTAssertEqual(status.state, .caughtUp)
-        XCTAssertEqual(status.title, "Data caught up")
-        XCTAssertEqual(status.detail, "Synced today 10:37")
+    func testConnectedWithNothingLeftIsCaughtUp() {
+        let fresh = status(5 * 60, .connected)
+        XCTAssertEqual(fresh.state, .caughtUp)
+        XCTAssertEqual(fresh.title, "Data caught up")
+        XCTAssertEqual(fresh.detail, "Synced today 10:37")
+        XCTAssertEqual(status(3600, .connected).state, .caughtUp, "Band off the wrist: nothing to send, so not behind")
     }
 
-    func testExactlyFifteenMinutesIsStillCaughtUp() {
-        XCTAssertEqual(SyncStatus.make(lastSync: now.addingTimeInterval(-15 * 60), now: now, calendar: calendar, uses24Hour: true).state, .caughtUp)
-        XCTAssertEqual(SyncStatus.make(lastSync: now.addingTimeInterval(-15 * 60 - 1), now: now, calendar: calendar, uses24Hour: true).state, .behind)
+    func testSmallTopUpStaysGreen() {
+        XCTAssertEqual(status(20, .connected, more: true).dot, .synced, "Synced 20 s ago: no orange flash")
+        XCTAssertEqual(status(5 * 60, .connected, more: true).dot, .synced)
+        XCTAssertEqual(status(5 * 60 + 1, .connected, more: true).dot, .syncing, "A real gap shows orange")
     }
 
-    func testBehindYesterday() {
+    func testReopeningTheAppDoesNotFlashRed() {
+        XCTAssertEqual(status(120, .reconnecting).dot, .synced)
+        XCTAssertEqual(status(3 * 3600, .reconnecting).dot, .syncing)
+        XCTAssertEqual(status(120, .disconnected).dot, .disconnected, "Really gone: say so")
+    }
+
+    func testCloud() {
+        XCTAssertEqual(status(10, .connected).cloud, .good)
+        XCTAssertEqual(status(3600, .connected, more: true).cloud, .behind)
+        XCTAssertEqual(status(10, .disconnected).cloud, .disconnected)
+        XCTAssertEqual(status(nil, .disconnected).cloud, .disconnected)
+    }
+
+    func testDisconnectedKeepsTheRealSyncTime() {
         let status = SyncStatus.make(lastSync: TestSupport.date(2026, 12, 12, 21, 40), now: now, calendar: calendar, uses24Hour: true)
-        XCTAssertEqual(status.state, .behind)
-        XCTAssertEqual(status.title, "Not synced")
+        XCTAssertEqual(status.state, .disconnected)
+        XCTAssertEqual(status.title, "Not connected")
         XCTAssertEqual(status.detail, "Last synced yesterday 21:40")
     }
 
@@ -40,18 +60,6 @@ final class SyncStatusTests: XCTestCase {
     func testOlderDayDetail() {
         let status = SyncStatus.make(lastSync: TestSupport.date(2026, 12, 10, 8, 15), now: now, calendar: calendar, uses24Hour: true)
         XCTAssertEqual(status.detail, "Last synced on Dec 10, 08:15")
-    }
-
-    func testBandWithDataLeftIsSyncingNotCaughtUp() {
-        let now = TestSupport.date(2026, 12, 21, 12, 0)
-        let status = SyncStatus.make(lastSync: now, now: now, calendar: calendar, uses24Hour: true, bandHasMore: true)
-        XCTAssertEqual(status.state, .syncing, "a live reading a second ago doesn't mean the band's memory is in")
-    }
-
-    func testDot() {
-        XCTAssertEqual(SyncStatus.Dot.make(connected: true, bandHasMore: false), .synced)
-        XCTAssertEqual(SyncStatus.Dot.make(connected: true, bandHasMore: true), .syncing)
-        XCTAssertEqual(SyncStatus.Dot.make(connected: false, bandHasMore: true), .disconnected)
     }
 }
 

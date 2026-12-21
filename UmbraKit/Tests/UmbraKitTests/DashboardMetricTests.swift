@@ -13,6 +13,7 @@ final class DashboardMetricTests: XCTestCase {
         let row = DashboardRow.make(.hrv, today: day(0, hrv: 129), history: [day(1, hrv: 110), day(2, hrv: 118)], locale: TestSupport.english)
         XCTAssertEqual(row.value, "129")
         XCTAssertEqual(row.average, "114")
+        XCTAssertEqual(row.change, "+15")
         XCTAssertEqual(row.trend, .up)
         XCTAssertEqual(row.isGood, true)
     }
@@ -20,6 +21,7 @@ final class DashboardMetricTests: XCTestCase {
     func testLowerRestingHeartRateIsGood() {
         let row = DashboardRow.make(.restingHeartRate, today: day(0, rhr: 44), history: [day(1, rhr: 54)], locale: TestSupport.english)
         XCTAssertEqual(row.trend, .down)
+        XCTAssertEqual(row.change, "−10")
         XCTAssertEqual(row.isGood, true)
     }
 
@@ -40,6 +42,7 @@ final class DashboardMetricTests: XCTestCase {
         let row = DashboardRow.make(.hrv, today: day(0, hrv: 80), history: [], locale: TestSupport.english)
         XCTAssertEqual(row.average, "—")
         XCTAssertNil(row.trend)
+        XCTAssertNil(row.change)
     }
 
     func testWeeklyZonesAddUpTheWeekAndCompareWithEarlierWeeks() {

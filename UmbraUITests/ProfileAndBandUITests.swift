@@ -55,6 +55,14 @@ final class ProfileAndBandUITests: UmbraUITestCase {
         XCTAssertTrue(element("row-Firmware").waitForExistence(timeout: 15))
         XCTAssertTrue(element("card-PAIR A BAND").exists)
         screenshot("07b-band-advanced")
+        let strong = element("alarmStrength-strong")
+        for _ in 0..<4 where !strong.isHittable { app.swipeUp() }
+        strong.tap()
+        XCTAssertTrue(strong.isSelected, "Strong is picked")
+        XCTAssertFalse(element("testAlarm").isEnabled, "No band in the simulator, so nothing to test")
+        sleep(1)
+        screenshot("07d-alarm-vibration")
+        for _ in 0..<4 where !element("card-PAIR A BAND").isHittable { app.swipeDown() }
 
         // Rename the band.
         element("bandName").tap()

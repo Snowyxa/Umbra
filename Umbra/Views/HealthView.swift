@@ -6,6 +6,7 @@ struct HealthView: View {
     @Environment(AppModel.self) private var model
     @State private var showMonitor = false
     @State private var detail: MetricDetail?
+    @State private var showBody = false
 
     var body: some View {
         let state = model.healthState
@@ -57,6 +58,10 @@ struct HealthView: View {
                     .buttonStyle(.plain)
                     .accessibilityIdentifier("trendsCard")
 
+                    Button { showBody = true } label: { BodyTrendCard() }
+                        .buttonStyle(.plain)
+                        .accessibilityIdentifier("bodyCard")
+
                     if model.settings.kitchenEnabled {
                         MealsCard()
                     }
@@ -79,6 +84,7 @@ struct HealthView: View {
             .fullScreenCover(item: $detail) { metric in
                 MetricDetailView(metric: metric)
             }
+            .fullScreenCover(isPresented: $showBody) { BodyTrendView() }
         }
     }
 }

@@ -38,10 +38,13 @@ struct KitchenView: View {
                 LazyVStack(alignment: .leading, spacing: 20, pinnedViews: .sectionHeaders) {
                     header
                     SearchField(text: $query)
+                    if !kitchen.incoming.isEmpty { IncomingRecipes() }
 
                     Section {
                         let shown = filtered(kitchen.recipes)
-                        if kitchen.recipes.isEmpty {
+                        if kitchen.recipes.isEmpty, !kitchen.incoming.isEmpty {
+                            EmptyView()
+                        } else if kitchen.recipes.isEmpty {
                             EmptyKitchen { adding = true }
                         } else if shown.isEmpty {
                             Text(query.isEmpty ? "Nothing here yet. Hold a recipe and drag it onto this folder." : "No recipes match “\(query)”.")
@@ -74,7 +77,7 @@ struct KitchenView: View {
             .navigationDestination(for: Recipe.ID.self) { id in
                 RecipeView(recipeID: id)
             }
-            .refreshable { kitchen.reload() }
+            .refreshable { await kitchen.importShared() }
         }
         .overlay(alignment: .bottom) {
             if let toast {
@@ -96,6 +99,12 @@ struct KitchenView: View {
             Button("Cancel", role: .cancel) { naming = nil }
             Button(namingIsNew ? "Create" : "Save") { saveFolderName() }
                 .accessibilityIdentifier("saveFolder")
+        }
+        // A shared recipe came in: show it, whatever folder or search was open.
+        .onChange(of: kitchen.lastArrived) { _, arrived in
+            guard arrived != nil else { return }
+            query = ""
+            withAnimation(.snappy) { folder = .all }
         }
         .onChange(of: kitchen.folders) { _, folders in
             if case .custom(let id) = folder, !folders.contains(where: { $0.id == id }) { folder = .all }
@@ -206,6 +215,53 @@ struct KitchenView: View {
 }
 
 // MARK: - Pieces
+
+/// Links from the Share sheet that are still being read, or that didn't work (with the reason).
+private struct IncomingRecipes: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        let kitchen = model.kitchen
+        VStack(spacing: 10) {
+            ForEach(kitchen.incoming) { item in
+                let isReading = kitchen.reading == item.id || (item.problem == nil && item.isWaiting)
+                HStack(spacing: 14) {
+                    if isReading {
+                        ProgressView().tint(Theme.accent).frame(width: 24)
+                    } else {
+                        Image(systemName: "exclamationmark.circle").font(.system(size: 20)).foregroundStyle(Theme.amber).frame(width: 24)
+                    }
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(isReading ? "Reading your \(item.source) recipe…" : "Couldn't save from \(item.source)")
+                            .font(.umbraWide(14, .semibold))
+                            .foregroundStyle(Theme.paper)
+                        if !isReading, let problem = item.problem {
+                            Text(problem).font(.footnote).foregroundStyle(Theme.mist).fixedSize(horizontal: false, vertical: true)
+                        }
+                    }
+                    Spacer(minLength: 6)
+                    if !isReading {
+                        Button("Retry") { Task { await kitchen.retry(item) } }
+                            .font(.umbraWide(13, .semibold))
+                            .foregroundStyle(Theme.accent)
+                            .buttonStyle(.plain)
+                        Button { withAnimation(.snappy) { kitchen.dismiss(item) } } label: {
+                            Image(systemName: "xmark").font(.system(size: 13, weight: .semibold)).foregroundStyle(Theme.mist)
+                                .frame(width: 32, height: 32)
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("Remove")
+                    }
+                }
+                .padding(.horizontal, 16)
+                .padding(.vertical, 14)
+                .background(Theme.card, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+            }
+        }
+        .animation(.snappy, value: kitchen.incoming)
+        .accessibilityIdentifier("incomingRecipes")
+    }
+}
 
 private struct SearchField: View {
     @Binding var text: String

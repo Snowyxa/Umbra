@@ -19,7 +19,6 @@ struct BandView: View {
 
     var body: some View {
         let status = model.band.status
-        let isConnected = status.connection == .connected
 
         VStack(alignment: .leading, spacing: 0) {
             // Top bar: blue X, title, info.
@@ -56,10 +55,10 @@ struct BandView: View {
             // Connection + name on the left, last sync on the right.
             HStack(alignment: .top) {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(isConnected ? "CONNECTED TO" : connectionWord(status.connection))
+                    Text(connectionWord(status.connection))
                         .font(.umbraLabel)
                         .tracking(1.6)
-                        .foregroundStyle(isConnected ? Theme.jade : Theme.crimson)
+                        .foregroundStyle(connectionColor)
                     Button {
                         draftName = model.settings.bandName
                         isRenaming = true
@@ -86,9 +85,12 @@ struct BandView: View {
                             .font(.system(size: 14, weight: .semibold))
                             .foregroundStyle(Theme.paper)
                     }
-                    Image(systemName: cloudSymbol)
+                    Image(systemName: cloud.symbol)
                         .font(.system(size: 24))
-                        .foregroundStyle(Theme.paper)
+                        .foregroundStyle(cloud.color)
+                        .contentTransition(.symbolEffect(.replace))
+                        .animation(.easeInOut(duration: 0.4), value: model.syncStatus.cloud)
+                        .accessibilityLabel(cloud.label)
                 }
                 .accessibilityElement(children: .combine)
                 .accessibilityIdentifier("lastSync")
@@ -116,12 +118,20 @@ struct BandView: View {
         }
     }
 
-    /// Cloud with a check when caught up, a cross otherwise (same as the pull-down banner).
-    private var cloudSymbol: String {
-        switch model.syncStatus.state {
-        case .caughtUp: return "checkmark.icloud"
-        case .behind, .never: return "xmark.icloud"
-        case .syncing: return "arrow.triangle.2.circlepath.icloud"
+    /// Green check: all in. Orange exclamation mark: still catching up. Red cross: no band.
+    private var cloud: (symbol: String, color: Color, label: String) {
+        switch model.syncStatus.cloud {
+        case .good: return ("checkmark.icloud.fill", Theme.connected, "Synced")
+        case .behind: return ("exclamationmark.icloud.fill", Theme.orange, "Catching up")
+        case .disconnected: return ("xmark.icloud.fill", Theme.crimson, "Band not connected")
+        }
+    }
+
+    private var connectionColor: Color {
+        switch model.band.link {
+        case .connected: return Theme.jade
+        case .reconnecting: return Theme.mist
+        case .disconnected: return Theme.crimson
         }
     }
 
@@ -309,7 +319,7 @@ private struct AdvancedTab: View {
                            detail: "Forget your band in Umbra and end the Bluetooth connection. Your recorded data stays on your phone.") {
                     confirmUnpair = true
                 }
-                AlarmTestCard()
+                AlarmVibrationCard()
                 ActionCard(icon: "bell.slash", title: "STOP VIBRATION",
                            detail: "Stops the band buzzing, from a test or a real alarm.",
                            isEnabled: model.band.status.connection == .connected) {
@@ -534,57 +544,6 @@ private struct InfoLine: View {
     var body: some View {
         ProfileRow(title: title) {
             Text(value ?? Format.missing).foregroundStyle(Theme.mist).textSelection(.enabled)
-        }
-    }
-}
-
-
-/// Sets the band's alarm one minute ahead, shows a countdown, then puts your real alarm back.
-private struct AlarmTestCard: View {
-    @Environment(AppModel.self) private var model
-
-    var body: some View {
-        let connected = model.band.status.connection == .connected
-        TimelineView(.periodic(from: .now, by: 1)) { context in
-            let left = model.alarmTestEnds.map { Int($0.timeIntervalSince(context.date).rounded(.up)) }
-            VStack(alignment: .leading, spacing: 0) {
-                // Strength: tap to choose. Changing it saves to the band right away.
-                Menu {
-                    ForEach(AlarmProtocol.Strength.allCases, id: \.self) { strength in
-                        Button {
-                            model.settings.alarmStrength = strength
-                            model.applyAlarmToBand()
-                        } label: {
-                            if strength == model.settings.alarmStrength {
-                                Label(strength.title, systemImage: "checkmark")
-                            } else {
-                                Text(strength.title)
-                            }
-                        }
-                    }
-                } label: {
-                    HStack {
-                        ActionCardLabel(icon: "waveform", title: "ALARM STRENGTH")
-                        Spacer()
-                        Text(model.settings.alarmStrength.title)
-                            .font(.umbraWide(14, .semibold))
-                            .foregroundStyle(Theme.accent)
-                    }
-                }
-                .accessibilityIdentifier("alarmStrength")
-                Button { model.testBandAlarm() } label: {
-                    ActionCardLabel(icon: "bell.and.waves.left.and.right", title: "TEST ALARM")
-                }
-                .buttonStyle(.plain)
-                .disabled(!connected || model.alarmTestEnds != nil)
-                .accessibilityIdentifier("testAlarm")
-                CardDetail(text: {
-                    if !connected { return "Connect your band first." }
-                    if let left, left > 0 { return "Your band should vibrate in \(left) s. Keep it on your wrist." }
-                    if left != nil { return "Did it vibrate? If not, or it came late, the band's clock is off: tell Claude and send the error log." }
-                    return "Your band vibrates in about 10 seconds at the strength above, like a real alarm. Your real alarm is put back right after. The phone also rings 2 minutes after every real alarm, as a backup."
-                }())
-            }
         }
     }
 }

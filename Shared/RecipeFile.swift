@@ -17,6 +17,8 @@ struct RecipeFile: Sendable {
     var recipesURL: URL { folder.appendingPathComponent("recipes.json") }
     var mealsURL: URL { folder.appendingPathComponent("meals.json") }
     var foldersURL: URL { folder.appendingPathComponent("folders.json") }
+    /// Links from the Share sheet that still have to become recipes.
+    var inbox: ShareInbox { ShareInbox(folder: folder.appendingPathComponent("Inbox", isDirectory: true)) }
     var imagesFolder: URL { folder.appendingPathComponent("Images", isDirectory: true) }
 
     // MARK: Recipes
@@ -64,6 +66,34 @@ struct RecipeFile: Sendable {
         }
     }
 
+    /// Recipes, folders and meals saved before the shared folder was found move over, once.
+    func adopt(_ oldFolder: URL) {
+        let files = FileManager.default
+        guard oldFolder.standardizedFileURL != folder.standardizedFileURL,
+              files.fileExists(atPath: oldFolder.appendingPathComponent("recipes.json").path) else { return }
+        let old = RecipeFile(folder: oldFolder)
+        let recipes = old.recipes(), folders = old.folders(), meals = old.meals()
+        updateRecipes { all in
+            let known = Set(all.map(\.id))
+            all += recipes.filter { !known.contains($0.id) }
+        }
+        updateFolders { all in
+            let known = Set(all.map(\.id))
+            all += folders.filter { !known.contains($0.id) }
+        }
+        updateMeals { all in
+            let known = Set(all.map(\.id))
+            all += meals.filter { !known.contains($0.id) }
+        }
+        for name in (try? files.contentsOfDirectory(atPath: old.imagesFolder.path)) ?? [] where !files.fileExists(atPath: imageURL(name).path) {
+            try? files.copyItem(at: old.imageURL(name), to: imageURL(name))
+        }
+        // Kept under another name instead of deleted, in case anything was missed.
+        let done = oldFolder.deletingLastPathComponent().appendingPathComponent(oldFolder.lastPathComponent + "-moved")
+        try? files.removeItem(at: done)
+        try? files.moveItem(at: oldFolder, to: done)
+    }
+
     func eraseAll() {
         try? FileManager.default.removeItem(at: folder)
         try? FileManager.default.createDirectory(at: imagesFolder, withIntermediateDirectories: true)
@@ -83,18 +113,28 @@ struct RecipeFile: Sendable {
         return decoder
     }()
 
-    private func read<T: Decodable>(_ type: T.Type, at url: URL) -> T? {
-        var result: T?
+    /// Reads a list. Entries that can't be read are skipped, never the whole list.
+    private func read<Element: Decodable>(_ type: [Element].Type, at url: URL) -> [Element]? {
+        var result: [Element]?
         NSFileCoordinator().coordinate(readingItemAt: url, options: [], error: nil) { url in
             guard let data = try? Data(contentsOf: url) else { return }
-            result = try? Self.decoder.decode(T.self, from: data)
+            result = try? Self.decoder.decode(LossyList<Element>.self, from: data).elements
         }
         return result
     }
 
-    private func update<T: Codable>(_ type: T.Type, at url: URL, empty: T, _ change: (inout T) -> Void) {
+    private func update<Element: Codable>(_ type: [Element].Type, at url: URL, empty: [Element], _ change: (inout [Element]) -> Void) {
         NSFileCoordinator().coordinate(writingItemAt: url, options: [], error: nil) { url in
-            var value = (try? Data(contentsOf: url)).flatMap { try? Self.decoder.decode(T.self, from: $0) } ?? empty
+            var value = empty
+            if let data = try? Data(contentsOf: url) {
+                let list = try? Self.decoder.decode(LossyList<Element>.self, from: data)
+                value = list?.elements ?? empty
+                // Something in the file couldn't be read: keep a copy before writing over it.
+                if list == nil || (list?.skipped ?? 0) > 0 {
+                    let copy = url.deletingPathExtension().appendingPathExtension("unreadable.json")
+                    try? data.write(to: copy, options: .atomic)
+                }
+            }
             change(&value)
             if let data = try? Self.encoder.encode(value) {
                 try? data.write(to: url, options: .atomic)

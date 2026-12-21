@@ -14,6 +14,9 @@ public struct SleepPlanState: Equatable, Sendable {
     /// "Exact time"
     public var alarmMode: String
 
+    /// The same bedtime as a moment, for the reminder. nil when it has already passed.
+    public var bedtimeDate: Date?
+
     public static let minutesToFallAsleep = 15.0
     public static let typicalEfficiency = 0.9
 
@@ -54,7 +57,8 @@ public struct SleepPlanState: Equatable, Sendable {
             timeInBed: Format.hoursMinutes(inBedHours),
             goal: goal,
             alarmIsOn: alarmIsOn,
-            alarmMode: "Exact time"
+            alarmMode: "Exact time",
+            bedtimeDate: bedtime
         )
     }
 }

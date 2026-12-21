@@ -114,7 +114,9 @@ final class HomeUITests: UmbraUITestCase {
 
         element("ring-SLEEP").tap()
         XCTAssertTrue(element("closeDetail").waitForExistence(timeout: 15))
-        XCTAssertTrue(app.staticTexts["EFFICIENCY"].waitForExistence(timeout: 15))
+        // The page's rows are combined for VoiceOver, so look for the row, not for a loose word.
+        let efficiency = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS[c] 'sleep efficiency'")).firstMatch
+        XCTAssertTrue(efficiency.waitForExistence(timeout: 15))
         XCTAssertTrue(element("hypnogram").exists, "The night as a stage graph")
         XCTAssertTrue(element("sleepStages").exists, "Awake, Light, SWS and REM with time and %")
         sleep(1)
@@ -152,6 +154,34 @@ final class HomeUITests: UmbraUITestCase {
 
         element("tab-home").tap()
         XCTAssertTrue(element("dayTitleButton").waitForExistence(timeout: 15))
+    }
+
+    /// A dashboard line opens its week: number, average and difference, and a bar chart.
+    func testDashboardMetricShowsAWeek() {
+        let row = element("dashboard-restingHeartRate")
+        XCTAssertTrue(row.waitForExistence(timeout: 20))
+        for _ in 0..<8 where !(row.isHittable && row.frame.maxY < app.windows.firstMatch.frame.maxY - 140) { app.swipeUp() }
+        row.tap()
+        XCTAssertTrue(element("metricBars").waitForExistence(timeout: 15))
+        XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS '30-DAY AVERAGE'")).firstMatch.exists)
+        sleep(1)
+        screenshot("18-metric-week")
+        element("closeMetric").tap()
+        XCTAssertTrue(waitForGone(element("closeMetric"), timeout: 20))
+    }
+
+    func testBodyTrendFromHealth() {
+        XCTAssertTrue(element("tab-health").waitForExistence(timeout: 20))
+        element("tab-health").tap()
+        let card = element("bodyCard")
+        XCTAssertTrue(card.waitForExistence(timeout: 15))
+        for _ in 0..<6 where !(card.isHittable && card.frame.maxY < app.windows.firstMatch.frame.maxY - 140) { app.swipeUp() }
+        card.tap()
+        XCTAssertTrue(element("bodyChart").waitForExistence(timeout: 15))
+        sleep(1)
+        screenshot("19-body")
+        element("closeBody").tap()
+        XCTAssertTrue(waitForGone(element("closeBody"), timeout: 20))
     }
 
     func testTrendsAndStressFromHealth() {
