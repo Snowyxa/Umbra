@@ -64,6 +64,9 @@ targets:
       path: Umbra/Info.plist
       properties:
         CFBundleDisplayName: Umbra
+        # Show Umbra's Documents folder (raw band data, exports) in the Files app: On My iPhone → Umbra.
+        UIFileSharingEnabled: true
+        LSSupportsOpeningDocumentsInPlace: true
         # AltStore renames App Groups when it signs; it writes the real IDs here.
         ALTAppGroups:
           - group.app.umbra.personal

@@ -403,6 +403,10 @@ struct ProfileView: View {
                         RowDivider()
                         SettingsLink(title: "Data and help", detail: nil, id: "settingsData") {
                             SettingsPage(title: "DATA AND HELP") {
+                                ProfileSection(title: "RAW BAND DATA") {
+                                    RawDataRows()
+                                }
+
                                 ProfileSection(title: "BACKUP") {
                                     BackupRows()
                                 }
@@ -770,5 +774,52 @@ private struct CompositionBar: View {
                 .font(.umbraWide(11, .semibold))
                 .foregroundStyle(Theme.mist)
         }
+    }
+}
+
+
+/// Every byte from the band is kept, so later versions can re-read old days.
+private struct RawDataRows: View {
+    @Environment(AppModel.self) private var model
+    @State private var size: Int64?
+    @State private var working = false
+    @State private var result: String?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            ProfileRow(title: "Stored") {
+                Text(size.map { ByteCountFormatter.string(fromByteCount: $0, countStyle: .file) } ?? "…")
+                    .font(.umbraNumber(15))
+                    .foregroundStyle(Theme.mist)
+            }
+            RowDivider()
+            Button {
+                working = true
+                Task {
+                    let found = await model.rebuildFromRaw()
+                    result = "Re-read \(found.formatted()) readings."
+                    working = false
+                    size = model.raw.totalBytes()
+                }
+            } label: {
+                HStack {
+                    Text(working ? "Re-reading…" : "Re-read band data")
+                        .font(.umbraWide(15, .semibold))
+                        .foregroundStyle(Theme.accent)
+                    Spacer()
+                    if working { ProgressView().tint(Theme.accent) }
+                }
+                .padding(.vertical, 14)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .disabled(working)
+            .accessibilityIdentifier("rebuildFromRaw")
+            Text(result ?? "Everything the band sends is kept as-is, one file per day, in the Files app: On My iPhone → Umbra → Raw band data. After an update that reads more from the band, tap Re-read so your old days get the new numbers too.")
+                .font(.footnote)
+                .foregroundStyle(Theme.mist)
+                .padding(.bottom, 6)
+        }
+        .task { size = model.raw.totalBytes() }
     }
 }

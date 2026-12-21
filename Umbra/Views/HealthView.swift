@@ -21,7 +21,9 @@ struct HealthView: View {
 
                     HeartVortex(state: state)
 
-                    if !state.umbraAge.isDone {
+                    if let result = model.umbraAge {
+                        UmbraAgeCard(result: result)
+                    } else if !state.umbraAge.isDone {
                         CalibrationCard(calibration: state.umbraAge)
                     }
 
@@ -91,6 +93,13 @@ private struct HeartVortex: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var age: HealthState.Calibration { state.umbraAge }
+    private var result: UmbraAge.Result? { model.umbraAge }
+
+    static func differenceText(_ years: Double) -> String {
+        let rounded = (abs(years) * 10).rounded() / 10
+        if rounded < 0.1 { return "the same as your age" }
+        return String(format: "%.1f years %@", rounded, years < 0 ? "younger" : "older")
+    }
 
     var body: some View {
         let style = model.settings.vortexStyle
@@ -117,10 +126,10 @@ private struct HeartVortex: View {
                         .font(.umbraWide(11))
                         .tracking(2)
                         .foregroundStyle(Theme.mist)
-                    Text(age.isDone ? "Ready soon" : "Calculating")
-                        .font(.umbraWide(24, .semibold))
+                    Text(result.map { String(format: "%.1f", $0.age) } ?? "Calculating")
+                        .font(result == nil ? Font.umbraWide(24, .semibold) : Font.umbraNumber(44))
                         .foregroundStyle(Theme.paper)
-                    Text(age.isDone ? "Your normal is learned" : "\(age.nightsRecorded) of \(age.nightsNeeded) days")
+                    Text(result.map { Self.differenceText($0.difference) } ?? "\(age.nightsRecorded) of \(age.nightsNeeded) days")
                         .font(.footnote)
                         .foregroundStyle(Theme.mist)
                         .contentTransition(.numericText())
@@ -136,7 +145,7 @@ private struct HeartVortex: View {
         }
         .padding(.vertical, 8)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(age.isDone ? "Umbra Age: your normal is learned" : "Umbra Age: calculating, \(age.nightsRecorded) of \(age.nightsNeeded) days")
+        .accessibilityLabel(result.map { "Umbra Age \(String(format: "%.1f", $0.age)), \(Self.differenceText($0.difference))" } ?? "Umbra Age: calculating, \(age.nightsRecorded) of \(age.nightsNeeded) days")
         .accessibilityIdentifier("heartRateCard")
     }
 
@@ -555,5 +564,42 @@ private struct MealsCard: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Theme.card, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
         .accessibilityIdentifier("mealsCard")
+    }
+}
+
+
+/// What moves your Umbra Age, one row per habit, years added (+) or taken off (−).
+private struct UmbraAgeCard: View {
+    let result: UmbraAge.Result
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text("WHAT SHAPES IT").umbraLabelStyle().padding(.bottom, 8)
+            ForEach(result.factors.sorted { abs($0.years) > abs($1.years) }) { factor in
+                HStack(spacing: 12) {
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(factor.name)
+                            .font(.umbraWide(15, .semibold))
+                            .foregroundStyle(Theme.paper)
+                        Text("\(factor.value) · typical \(factor.reference)")
+                            .font(.footnote)
+                            .foregroundStyle(Theme.mist)
+                    }
+                    Spacer()
+                    Text(String(format: "%+.1f y", factor.years))
+                        .font(.umbraNumber(16))
+                        .foregroundStyle(factor.years <= -0.05 ? Theme.connected : factor.years >= 0.05 ? Theme.amber : Theme.mist)
+                }
+                .padding(.vertical, 12)
+                .accessibilityElement(children: .combine)
+                RowDivider()
+            }
+            Text("Your last 180 days against large studies of how habits change life expectancy. An estimate, not medical advice.")
+                .font(.footnote)
+                .foregroundStyle(Theme.mist)
+                .padding(.top, 10)
+        }
+        .umbraCard()
+        .accessibilityIdentifier("umbraAgeCard")
     }
 }

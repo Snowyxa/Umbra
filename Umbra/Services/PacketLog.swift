@@ -10,6 +10,7 @@ final class PacketLog {
     private let maximumRecentLines = 300
     private let fileURL: URL
     private let timestampFormatter: ISO8601DateFormatter
+    @ObservationIgnored private var writes = 0
 
     init(fileName: String = "umbra-packets.log") {
         let documents = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first
@@ -41,6 +42,15 @@ final class PacketLog {
             recentLines.removeFirst(recentLines.count - maximumRecentLines)
         }
         guard let data = (line + "\n").data(using: .utf8) else { return }
+        // This is a debugging log (the full record is the raw archive), so keep it small:
+        // past 20 MB the old part moves aside and a new file starts.
+        writes += 1
+        if writes % 500 == 0,
+           let size = (try? FileManager.default.attributesOfItem(atPath: fileURL.path)[.size]) as? Int, size > 20_000_000 {
+            let old = fileURL.appendingPathExtension("old")
+            try? FileManager.default.removeItem(at: old)
+            try? FileManager.default.moveItem(at: fileURL, to: old)
+        }
         if let handle = try? FileHandle(forWritingTo: fileURL) {
             defer { try? handle.close() }
             _ = try? handle.seekToEnd()

@@ -11,6 +11,8 @@ final class AppModel {
     let band: BandManager
     let location: LocationService
     let readings: ReadingStore
+    /// Every raw byte from the band, by day (Files app: On My iPhone → Umbra → Raw band data).
+    let raw: RawRecorder
 
     var calendar: Calendar = .current
     private(set) var navigator: DayNavigator
@@ -123,6 +125,7 @@ final class AppModel {
         location = LocationService()
         kitchen = KitchenModel(isUITesting: Self.isUITesting, calendar: .current)
         readings = ReadingStore(folderName: Self.isUITesting ? "Readings-UITests" : "Readings")
+        raw = RawRecorder(folderName: Self.isUITesting ? "Raw-UITests" : RawRecorder.folderName)
         navigator = DayNavigator(today: DayKey(Date(), calendar: .current))
         storedProfile = Self.load(UserProfile.self, key: Keys.profile) ?? UserProfile()
         var settings = Self.load(AppSettings.self, key: Keys.settings) ?? AppSettings()
@@ -144,12 +147,14 @@ final class AppModel {
         if Self.isUITesting { readings.eraseAll() }
         if freshStart {
             readings.eraseAll()
+            raw.eraseAll()
             log.clear()
             UserDefaults.standard.set(true, forKey: Keys.firmwareFreshStart)
             AppLog.info("Fresh start for firmware 50.41: recorded data cleared", "app")
         }
         recordedDays = readings.recordedDays()
 
+        if !Self.isUITesting { band.raw = raw }
         band.broadcastOnConnect = storedSettings.broadcastHeartRate
         band.onHeartRate = { [weak self] bpm, gaps in
             self?.record(bpm: bpm, gaps: gaps)
@@ -543,6 +548,25 @@ final class AppModel {
 
     // MARK: - Health tab
 
+    /// Umbra Age from your recorded days (last 180). Nil until 21 days are recorded.
+    var umbraAge: UmbraAge.Result? {
+        // Cheap to read: worked out again at most every 10 minutes, or when days are added.
+        let key = "\(today)-\(recordedDays.count)-\(Int(Date().timeIntervalSince1970 / 600))"
+        if let cached = umbraAgeCache, cached.key == key { return cached.result }
+        let result = computeUmbraAge()
+        umbraAgeCache = (key, result)
+        return result
+    }
+
+    @ObservationIgnored private var umbraAgeCache: (key: String, result: UmbraAge.Result?)?
+
+    private func computeUmbraAge() -> UmbraAge.Result? {
+        let days = recordedDays.filter { $0 <= today }.sorted().suffix(UmbraAge.windowDays).compactMap { summary(for: $0) }
+        let now = Date()
+        return UmbraAge.calculate(days: days, age: Double(profile.age(on: now, calendar: calendar)),
+                                  sex: profile.sex, now: now, calendar: calendar)
+    }
+
     var healthState: HealthState {
         let history = (1...28).compactMap { offset in
             summary(for: today.adding(days: -offset, calendar: calendar))
@@ -633,6 +657,30 @@ final class AppModel {
     /// The app went to the background: free the model as soon as any answer is finished.
     func appWentToBackground() {
         scheduleAISleep(after: .zero)
+        raw.flush()
+    }
+
+    /// Re-reads every raw day file and adds what it finds to the heart readings. Safe to run any time:
+    /// readings are kept one per second, so nothing is counted twice. Run it after an update that
+    /// reads more from the band, so old days get the new numbers. Returns readings found.
+    @discardableResult
+    func rebuildFromRaw() async -> Int {
+        let raw = raw, readings = readings
+        let (found, days) = await Task.detached(priority: .userInitiated) { () -> (Int, Set<DayKey>) in
+            var found = 0
+            var days = Set<DayKey>()
+            raw.forEachDay { records in
+                let fresh = RawArchive.heartReadings(from: records)
+                found += fresh.count
+                if !fresh.isEmpty { days.formUnion(readings.saveNow(fresh)) }
+            }
+            return (found, days)
+        }.value
+        recordedDays.formUnion(days)
+        trackedDays.formUnion(days)
+        invalidateAll()
+        AppLog.info("Re-read raw band data: \(found) readings over \(days.count) days", "app")
+        return found
     }
 
     private func scheduleAISleep(after delay: Duration) {

@@ -56,6 +56,8 @@ final class BandManager: NSObject {
     private(set) var firmwareUnresolved = false
 
     let log: PacketLog
+    /// Keeps every raw byte from the band in day files, for re-reading with better decoders later.
+    var raw: RawRecorder?
 
     private var central: CBCentralManager?
     private var band: CBPeripheral?
@@ -239,6 +241,7 @@ final class BandManager: NSObject {
         }
         let bytes = frame.encoded()
         log.record("TX", bytes)
+        raw?.record(.sent, bytes)
         let type: CBCharacteristicWriteType = characteristic.properties.contains(.write) ? .withResponse : .withoutResponse
         band.writeValue(Data(bytes), for: characteristic, type: type)
         return true
@@ -496,6 +499,8 @@ final class BandManager: NSObject {
     // MARK: - Incoming data
 
     private func handle(_ bytes: [UInt8], from characteristic: CBUUID) {
+        let isDeviceInfo = DeviceInformation.characteristics[characteristic.uuidString.uppercased()] != nil
+        raw?.record(isDeviceInfo ? .deviceInformation : RawArchive.Channel.forCharacteristic(characteristic.uuidString), bytes)
         if characteristic == heartRateMeasurement {
             guard let measurement = HeartRateMeasurement.parse(bytes) else { return }
             logHeartRate(measurement.beatsPerMinute, source: "standard")
