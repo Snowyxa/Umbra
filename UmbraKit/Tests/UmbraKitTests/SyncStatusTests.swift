@@ -41,6 +41,18 @@ final class SyncStatusTests: XCTestCase {
         let status = SyncStatus.make(lastSync: TestSupport.date(2026, 12, 10, 8, 15), now: now, calendar: calendar, uses24Hour: true)
         XCTAssertEqual(status.detail, "Last synced on Dec 10, 08:15")
     }
+
+    func testBandWithDataLeftIsSyncingNotCaughtUp() {
+        let now = TestSupport.date(2026, 12, 21, 12, 0)
+        let status = SyncStatus.make(lastSync: now, now: now, calendar: calendar, uses24Hour: true, bandHasMore: true)
+        XCTAssertEqual(status.state, .syncing, "a live reading a second ago doesn't mean the band's memory is in")
+    }
+
+    func testDot() {
+        XCTAssertEqual(SyncStatus.Dot.make(connected: true, bandHasMore: false), .synced)
+        XCTAssertEqual(SyncStatus.Dot.make(connected: true, bandHasMore: true), .syncing)
+        XCTAssertEqual(SyncStatus.Dot.make(connected: false, bandHasMore: true), .disconnected)
+    }
 }
 
 final class AppSettingsTests: XCTestCase {
@@ -115,15 +127,4 @@ final class DeviceInformationTests: XCTestCase {
         XCTAssertEqual(BatteryIndicator(percent: 19, isCharging: false).level, .low)
     }
 
-    func testBandWithDataLeftIsSyncingNotCaughtUp() {
-        let now = TestSupport.date(2026, 12, 21, 12, 0)
-        let status = SyncStatus.make(lastSync: now, now: now, calendar: calendar, uses24Hour: true, bandHasMore: true)
-        XCTAssertEqual(status.state, .syncing, "a live reading a second ago doesn't mean the band's memory is in")
-    }
-
-    func testDot() {
-        XCTAssertEqual(SyncStatus.Dot.make(connected: true, bandHasMore: false), .synced)
-        XCTAssertEqual(SyncStatus.Dot.make(connected: true, bandHasMore: true), .syncing)
-        XCTAssertEqual(SyncStatus.Dot.make(connected: false, bandHasMore: true), .disconnected)
-    }
 }
