@@ -298,3 +298,57 @@ struct UmbraName: View {
             .accessibilityLabel("Umbra")
     }
 }
+
+/// The splash screen's shine, softer: each time the view appears, a light passes once across the
+/// logo while a faint halo swells and settles. Used on Profile.
+private struct LogoShine: ViewModifier {
+    let asset: String
+    let size: CGFloat
+    @State private var sweep: CGFloat = 0
+    @State private var glow: Double = 0
+
+    func body(content: Content) -> some View {
+        content
+            .background {
+                // Soft halo: a blurred copy of the logo, no hard edge.
+                Image(asset).resizable().scaledToFit()
+                    .frame(width: size, height: size)
+                    .blur(radius: 16)
+                    .opacity(glow)
+            }
+            .overlay {
+                ZStack {
+                    LinearGradient(colors: [.clear, .white.opacity(0.32), .clear], startPoint: .leading, endPoint: .trailing)
+                        .frame(width: size * 0.4, height: size * 1.6)
+                        .rotationEffect(.degrees(18))
+                        .offset(x: (sweep * 1.8 - 0.9) * size)
+                }
+                .frame(width: size, height: size)
+                .clipped()
+                .mask(Image(asset).resizable().scaledToFit().frame(width: size, height: size))
+                .blendMode(.plusLighter)
+                .allowsHitTesting(false)
+            }
+            .onAppear {
+                guard !AppModel.isUITesting else { return }
+                // Jump back to the start without animating (the light must not slide back across).
+                var reset = Transaction()
+                reset.disablesAnimations = true
+                withTransaction(reset) { sweep = 0; glow = 0 }
+                Task { @MainActor in
+                    try? await Task.sleep(for: .milliseconds(350))
+                    withAnimation(.easeInOut(duration: 0.8)) { sweep = 1 }
+                    withAnimation(.easeOut(duration: 0.35)) { glow = 0.35 }
+                    try? await Task.sleep(for: .milliseconds(400))
+                    withAnimation(.easeInOut(duration: 0.9)) { glow = 0.12 }
+                }
+            }
+    }
+}
+
+extension View {
+    /// A soft one-time shine across a logo each time it appears.
+    func logoShine(asset: String, size: CGFloat) -> some View {
+        modifier(LogoShine(asset: asset, size: size))
+    }
+}

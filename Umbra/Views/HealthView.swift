@@ -59,14 +59,6 @@ struct HealthView: View {
                         MealsCard()
                     }
 
-                    if state.isDemo {
-                        Text("DEMO DATA")
-                            .umbraLabelStyle()
-                            .padding(.horizontal, 12)
-                            .padding(.vertical, 6)
-                            .overlay(Capsule().stroke(Theme.hairline, lineWidth: 0.5))
-                    }
-
                     Text("Umbra · not medical advice")
                         .font(.caption2)
                         .foregroundStyle(Theme.mist.opacity(0.6))
@@ -79,7 +71,7 @@ struct HealthView: View {
             .background(Theme.ink.ignoresSafeArea())
             .toolbar(.hidden, for: .navigationBar)
             .navigationDestination(isPresented: $showMonitor) {
-                HealthMonitorDetail()
+                HealthMonitorView()
             }
             .fullScreenCover(item: $detail) { metric in
                 MetricDetailView(metric: metric)
@@ -515,114 +507,6 @@ private struct StressMonitorCard: View {
         .umbraCard()
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("stressMonitorCard")
-    }
-}
-
-/// The five numbers explained, with your usual range.
-private struct HealthMonitorDetail: View {
-    @Environment(AppModel.self) private var model
-    @Environment(\.dismiss) private var dismiss
-
-    var body: some View {
-        let state = model.healthState
-        VStack(spacing: 0) {
-            ZStack {
-                Text("HEALTH MONITOR")
-                    .font(.umbraWide(14))
-                    .tracking(1.6)
-                    .foregroundStyle(Theme.paper)
-                HStack {
-                    Button { dismiss() } label: {
-                        Image(systemName: "chevron.left")
-                            .font(.system(size: 20, weight: .medium))
-                            .foregroundStyle(Theme.accent)
-                            .frame(width: 44, height: 44)
-                    }
-                    .accessibilityLabel("Back")
-                    .accessibilityIdentifier("closeMonitor")
-                    Spacer()
-                }
-            }
-            .padding(.horizontal, 12)
-            .padding(.top, 4)
-
-            ScrollView {
-                VStack(alignment: .leading, spacing: 0) {
-                    Text(state.monitor.isDone
-                         ? "Last night compared with your usual range. A number outside it isn't a diagnosis, just worth noticing."
-                         : "Umbra learns what's normal for you over your first \(HealthState.monitorNights) nights.")
-                        .font(.umbraWide(15, .medium))
-                        .foregroundStyle(Theme.mist)
-                        .padding(.top, 24)
-                        .padding(.bottom, 20)
-
-                    // Live heart rate lives here now, like WHOOP's Health Monitor.
-                    HStack(spacing: 16) {
-                        Image(systemName: "heart.fill")
-                            .font(.system(size: 22, weight: .light))
-                            .foregroundStyle(state.isLive ? Theme.accent : Theme.mist)
-                            .symbolEffect(.pulse, isActive: state.isLive && !AppModel.isUITesting)
-                            .frame(width: 30)
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text("Heart rate")
-                                .font(.umbraWide(15, .semibold))
-                                .foregroundStyle(Theme.paper)
-                            Text(state.isLive ? "Live from your band" : "Band not connected")
-                                .font(.footnote)
-                                .foregroundStyle(Theme.mist)
-                        }
-                        Spacer()
-                        HStack(alignment: .firstTextBaseline, spacing: 3) {
-                            Text(state.isLive ? state.heartRate : "--")
-                                .font(.umbraNumber(22))
-                                .foregroundStyle(Theme.paper)
-                                .contentTransition(.numericText())
-                            Text("bpm").font(.caption).foregroundStyle(Theme.mist)
-                        }
-                    }
-                    .padding(.vertical, 16)
-                    .accessibilityElement(children: .combine)
-                    .accessibilityIdentifier("liveHeartRate")
-                    RowDivider()
-
-                    ForEach(state.metrics) { metric in
-                        HStack(spacing: 16) {
-                            Image(systemName: MetricLook.icon(metric.title))
-                                .font(.system(size: 22, weight: .light))
-                                .foregroundStyle(MetricLook.color(metric.status))
-                                .frame(width: 30)
-                            VStack(alignment: .leading, spacing: 4) {
-                                Text(metric.name)
-                                    .font(.umbraWide(15, .semibold))
-                                    .foregroundStyle(Theme.paper)
-                                Text(metric.status == .calibrating ? "Calibrating" : metric.range)
-                                    .font(.footnote)
-                                    .foregroundStyle(Theme.mist)
-                            }
-                            Spacer()
-                            VStack(alignment: .trailing, spacing: 4) {
-                                HStack(alignment: .firstTextBaseline, spacing: 3) {
-                                    Text(metric.value).font(.umbraNumber(22)).foregroundStyle(Theme.paper)
-                                    Text(metric.unit).font(.caption).foregroundStyle(Theme.mist)
-                                }
-                                Text(MetricLook.word(metric.status))
-                                    .font(.caption)
-                                    .foregroundStyle(MetricLook.color(metric.status))
-                            }
-                        }
-                        .padding(.vertical, 16)
-                        .accessibilityElement(children: .combine)
-                        .accessibilityIdentifier("metric-\(metric.title)")
-                        RowDivider()
-                    }
-                }
-                .padding(.horizontal, 24)
-                .padding(.bottom, 32)
-            }
-            .scrollIndicators(.hidden)
-        }
-        .background(Theme.ink.ignoresSafeArea())
-        .toolbar(.hidden, for: .navigationBar)
     }
 }
 

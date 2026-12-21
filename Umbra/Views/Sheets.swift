@@ -174,6 +174,7 @@ struct ProfileView: View {
                             .resizable()
                             .scaledToFit()
                             .frame(width: 118, height: 118)
+                            .logoShine(asset: "LogoMark-\(appIconID)", size: 118)
                             .scaleEffect(appeared ? 1 : 0.85)
                         // The name in Comfortaa, the same as on the startup screen.
                         UmbraName()
@@ -402,18 +403,6 @@ struct ProfileView: View {
                         RowDivider()
                         SettingsLink(title: "Data and help", detail: nil, id: "settingsData") {
                             SettingsPage(title: "DATA AND HELP") {
-                                ProfileSection(title: "DATA") {
-                                    ProfileRow(title: "Show demo data") {
-                                        Toggle("", isOn: $model.settings.showDemoData)
-                                            .labelsHidden()
-                                            .tint(Theme.accent)
-                                    }
-                                    Text("Demo days fill the screens until Umbra has recorded your own data.")
-                                        .font(.footnote)
-                                        .foregroundStyle(Theme.mist)
-                                        .padding(.bottom, 6)
-                                }
-
                                 ProfileSection(title: "BACKUP") {
                                     BackupRows()
                                 }
@@ -426,7 +415,8 @@ struct ProfileView: View {
                     }
                 }
                 .padding(.horizontal, 24)
-                .padding(.bottom, 40)
+                // Room for the floating tab bar, so the last rows can scroll clear of it.
+                .padding(.bottom, 140)
                 .opacity(appeared ? 1 : 0)
                 .offset(y: appeared ? 0 : 14)
             }
@@ -502,7 +492,7 @@ private struct SettingsPage<Content: View>: View {
                 }
                 .padding(.horizontal, 24)
                 .padding(.top, 16)
-                .padding(.bottom, 40)
+                .padding(.bottom, 140)
             }
             .scrollIndicators(.hidden)
         }

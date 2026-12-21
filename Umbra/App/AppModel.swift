@@ -103,9 +103,20 @@ final class AppModel {
         static let weekPlan = "umbra.weekPlan"
         static let trainingLog = "umbra.trainingLog"
         static let weighIns = "umbra.weighIns"
+        /// Set once the one-time fresh start for the older band firmware (50.41) has run.
+        static let firmwareFreshStart = "umbra.freshStart.fw5041"
     }
 
     init() {
+        // One-time fresh start now the band runs firmware that hands over its memory: recorded heart rate,
+        // tracked days, auto-detected activities and the band-memory state start clean. Your profile, body
+        // numbers, settings, recipes, training plan and Coach memory stay.
+        let freshStart = !Self.isUITesting && !UserDefaults.standard.bool(forKey: Keys.firmwareFreshStart)
+        if freshStart {
+            for key in [Keys.trackedDays, Keys.activityLog, "umbra.historyAccess", "umbra.lastSync"] {
+                UserDefaults.standard.removeObject(forKey: key)
+            }
+        }
         let log = PacketLog()
         packetLog = log
         band = BandManager(log: log)
@@ -131,6 +142,12 @@ final class AppModel {
         storedTrainingLog = Self.isUITesting ? TrainingLog() : (Self.load(TrainingLog.self, key: Keys.trainingLog) ?? TrainingLog())
         storedWeighIns = Self.isUITesting ? [] : (Self.load([WeighIn].self, key: Keys.weighIns) ?? [])
         if Self.isUITesting { readings.eraseAll() }
+        if freshStart {
+            readings.eraseAll()
+            log.clear()
+            UserDefaults.standard.set(true, forKey: Keys.firmwareFreshStart)
+            AppLog.info("Fresh start for firmware 50.41: recorded data cleared", "app")
+        }
         recordedDays = readings.recordedDays()
 
         band.broadcastOnConnect = storedSettings.broadcastHeartRate
@@ -261,6 +278,13 @@ final class AppModel {
     /// so the band may free it. Every day it touches counts as tracked and gets rebuilt.
     private func saveHistory(_ samples: [HeartSample]) -> Bool {
         let fresh = HistorySync.readings(from: samples, now: Date())
+        // If most readings carry an impossible time, the band's clock is wrong (it can reset after a
+        // firmware change). Don't let the band free that memory: refuse, so it sends it again later.
+        let withReading = samples.filter(\.hasReading).count
+        if withReading > 0, fresh.count * 2 < withReading {
+            AppLog.error("History refused: \(withReading - fresh.count) of \(withReading) readings have an impossible time (band clock?)", "band")
+            return false
+        }
         guard !fresh.isEmpty else { return true }
         let days = readings.saveNow(fresh)
         recordedDays.formUnion(days)
@@ -279,7 +303,8 @@ final class AppModel {
         if recordedDays.contains(day) {
             return realSummary(for: day)
         }
-        guard settings.showDemoData else {
+        // Demo days are only a fixture for the UI tests; the app itself shows only what you recorded.
+        guard Self.isUITesting else {
             return hasRealData(day) ? realSummary(for: day) : nil
         }
         var demo = DemoData.summary(for: day, calendar: calendar)
@@ -528,7 +553,7 @@ final class AppModel {
             today: summary(for: today),
             history: history,
             // Demo days count as a fully calibrated month; real nights count from the band.
-            nightsRecorded: recordedDays.isEmpty && settings.showDemoData ? 28 : recordedDays.count,
+            nightsRecorded: recordedDays.isEmpty && Self.isUITesting ? 28 : recordedDays.count,
             minuteNow: (parts.hour ?? 0) * 60 + (parts.minute ?? 0),
             uses24Hour: Self.uses24HourClock
         )

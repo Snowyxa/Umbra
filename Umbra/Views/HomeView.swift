@@ -6,6 +6,7 @@ struct HomeView: View {
     @Environment(AppModel.self) private var model
     @State private var sheet: Sheet?
     @State private var showProfile = false
+    @State private var showMonitor = false
     @State private var showBand = false
     @State private var showPlanner = false
     @State private var editing: ActivityEditorView.Target?
@@ -63,7 +64,10 @@ struct HomeView: View {
 
                 HStack(spacing: 10) {
                     if let bpm = model.band.status.liveHeartRate {
-                        LiveHeartRatePill(bpm: bpm)
+                        // Tap the live number for the full Health Monitor.
+                        Button { showMonitor = true } label: { LiveHeartRatePill(bpm: bpm) }
+                            .buttonStyle(.plain)
+                            .accessibilityIdentifier("liveHeartRatePill")
                     }
                     if dashboard.isDemo {
                         DemoPill()
@@ -128,6 +132,9 @@ struct HomeView: View {
             }
         }
         .toolbar(.hidden, for: .navigationBar)
+        .navigationDestination(isPresented: $showMonitor) {
+            HealthMonitorView()
+        }
         .navigationDestination(isPresented: $showProfile) {
             ProfileView()
         }

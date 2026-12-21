@@ -17,6 +17,20 @@ final class BandManager: NSObject {
     private(set) var deviceInfo: [String: String] = [:]
     private(set) var isSyncing = false
 
+    /// One live reading, kept briefly for the Health Monitor's moving line.
+    struct LivePoint: Equatable {
+        var time: Date
+        var bpm: Int
+    }
+    /// The last two minutes of live heart rate (newest last).
+    private(set) var recentLive: [LivePoint] = []
+    /// The last beat gaps (ms) from the live stream, newest last. Used for live HRV.
+    private(set) var recentGaps: [Double] = []
+    /// Which channel the newest live reading came on: "WHOOP" (full stream, with beat gaps) or "Standard".
+    private(set) var liveSource: String?
+    private static let liveWindow: TimeInterval = 120
+    @ObservationIgnored private var lastWhoopLive: Date?
+
     /// Called for every heart-rate reading (bpm, beat gaps in ms).
     var onHeartRate: ((Int, [Double]) -> Void)?
     /// Called with each downloaded history chunk. Must save it before returning true:
@@ -485,7 +499,7 @@ final class BandManager: NSObject {
         if characteristic == heartRateMeasurement {
             guard let measurement = HeartRateMeasurement.parse(bytes) else { return }
             logHeartRate(measurement.beatsPerMinute, source: "standard")
-            receiveHeartRate(measurement.beatsPerMinute, gaps: measurement.rrIntervalsMs)
+            receiveHeartRate(measurement.beatsPerMinute, gaps: measurement.rrIntervalsMs, source: "Standard")
             return
         }
         if let key = DeviceInformation.characteristics[characteristic.uuidString.uppercased()] {
@@ -519,7 +533,7 @@ final class BandManager: NSObject {
             }
             if let sample = HeartSampleDecoder.decode(frame), sample.hasReading, sample.timestamp == nil {
                 logHeartRate(sample.heartRate, source: "whoop")
-                receiveHeartRate(sample.heartRate, gaps: sample.rrIntervalsMs.map { Double($0) })
+                receiveHeartRate(sample.heartRate, gaps: sample.rrIntervalsMs.map { Double($0) }, source: "WHOOP")
             }
             if let event = BandEvent(frame: frame) {
                 log.note("event \(event.kind)")
@@ -527,10 +541,26 @@ final class BandManager: NSObject {
         }
     }
 
-    private func receiveHeartRate(_ bpm: Int, gaps: [Double]) {
+    private func receiveHeartRate(_ bpm: Int, gaps: [Double], source: String) {
         guard bpm > 0 else { return }
         status.liveHeartRate = bpm
         let now = Date()
+        // Both channels can send the same beat. The WHOOP stream (with beat gaps) wins while it's flowing,
+        // so the line and live HRV don't count a beat twice.
+        if source == "WHOOP" { lastWhoopLive = now }
+        let whoopFlowing = lastWhoopLive.map { now.timeIntervalSince($0) < 5 } ?? false
+        let isMain = source == "WHOOP" || !whoopFlowing
+        if isMain {
+            liveSource = source
+            recentLive.append(LivePoint(time: now, bpm: bpm))
+        }
+        if let first = recentLive.first, now.timeIntervalSince(first.time) > Self.liveWindow {
+            recentLive.removeAll { now.timeIntervalSince($0.time) > Self.liveWindow }
+        }
+        if isMain, !gaps.isEmpty {
+            recentGaps.append(contentsOf: gaps)
+            if recentGaps.count > 120 { recentGaps.removeFirst(recentGaps.count - 120) }
+        }
         if (status.lastSync.map { now.timeIntervalSince($0) } ?? .infinity) > 30 {
             UserDefaults.standard.set(now, forKey: Self.lastSyncKey)
         }
@@ -633,6 +663,9 @@ extension BandManager: CBCentralManagerDelegate {
             log.note("disconnected: \(error?.localizedDescription ?? "by request")")
             status.connection = .disconnected
             status.liveHeartRate = nil
+            recentLive.removeAll()
+            recentGaps.removeAll()
+            liveSource = nil
             commandCharacteristic = nil
             isReady = false
             batteryReadThisLink = false
