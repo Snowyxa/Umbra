@@ -44,7 +44,9 @@ struct RootView: View {
         .safeAreaInset(edge: .bottom, spacing: 0) {
             // The Coach sits next to the tab bar, so it never covers what's on the page.
             HStack(spacing: 10) {
-                TabBar(tabs: Tab.allCases.filter { $0 != .kitchen || model.settings.kitchenEnabled }, selection: $tab)
+                TabBar(tabs: Tab.allCases.filter { $0 != .kitchen || model.settings.kitchenEnabled }, selection: $tab) { again in
+                    model.tabReselected[again, default: 0] += 1
+                }
                 CoachBubble { model.coachOpen = true }
             }
             .padding(.horizontal, 16)
@@ -76,11 +78,14 @@ struct RootView: View {
 private struct TabBar: View {
     let tabs: [RootView.Tab]
     @Binding var selection: RootView.Tab
+    /// Tapped the tab that was already selected.
+    var onReselect: (RootView.Tab) -> Void = { _ in }
 
     var body: some View {
         HStack(spacing: 0) {
             ForEach(tabs, id: \.self) { tab in
                 Button {
+                    if selection == tab { onReselect(tab) }
                     withAnimation(.snappy(duration: 0.25)) { selection = tab }
                 } label: {
                     VStack(spacing: 4) {

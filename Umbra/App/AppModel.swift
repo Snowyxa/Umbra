@@ -946,6 +946,9 @@ final class AppModel {
     var coachOpen = false
     /// The tab on screen, so the Coach knows what you're looking at.
     var visibleTab: RootView.Tab = .home
+    /// Goes up by one each time you tap the tab you're already on: that tab goes back to its start
+    /// (closes Profile, the Health Monitor…), like tapping a tab in most iPhone apps.
+    var tabReselected: [RootView.Tab: Int] = [:]
     @ObservationIgnored private var lastToldTab: RootView.Tab?
 
     func askFromElsewhere(_ question: String) {

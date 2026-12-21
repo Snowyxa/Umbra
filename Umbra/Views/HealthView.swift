@@ -72,6 +72,7 @@ struct HealthView: View {
             .scrollIndicators(.hidden)
             .background(Theme.ink.ignoresSafeArea())
             .toolbar(.hidden, for: .navigationBar)
+            .onChange(of: model.tabReselected[.health]) { showMonitor = false }
             .navigationDestination(isPresented: $showMonitor) {
                 HealthMonitorView()
             }

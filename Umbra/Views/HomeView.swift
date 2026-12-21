@@ -132,6 +132,10 @@ struct HomeView: View {
             }
         }
         .toolbar(.hidden, for: .navigationBar)
+        .onChange(of: model.tabReselected[.home]) {
+            showProfile = false
+            showMonitor = false
+        }
         .navigationDestination(isPresented: $showMonitor) {
             HealthMonitorView()
         }
