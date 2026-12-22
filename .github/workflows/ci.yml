@@ -38,7 +38,7 @@ jobs:
     container: swift:6.0
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { persist-credentials: false }
       - run: swift test --package-path UmbraKit
       - run: swift test --package-path RecipeKit
@@ -48,7 +48,7 @@ jobs:
     runs-on: macos-15-intel
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { persist-credentials: false }
       - run: swift test --package-path UmbraKit
       - run: swift test --package-path RecipeKit
@@ -68,7 +68,7 @@ jobs:
           - part: Pages, Profile, band
             only: -only-testing:UmbraUITests/PagesUITests -only-testing:UmbraUITests/ProfileAndBandUITests
     steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { persist-credentials: false }
       - uses: ./.github/actions/project
         with: { spec: project-uitests.yml }
@@ -116,7 +116,7 @@ jobs:
                           os.remove("shots/" + item["exportedFileName"])
               os.remove("shots/manifest.json")
           PY
-      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
           name: screenshots-${{ strategy.job-index }}
@@ -154,7 +154,7 @@ jobs:
     # The weekly run only checks the tests.
     if: github.event_name != 'schedule'
     steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { persist-credentials: false }
       - uses: ./.github/actions/project
       # The AI engine takes most of the build and rarely changes: keep it compiled until its version
@@ -163,7 +163,7 @@ jobs:
         run: |
           echo "XCODE=$(xcodebuild -version | tail -1 | cut -d' ' -f3)" >> "$GITHUB_ENV"
           defaults write com.apple.dt.XCBuild IgnoreFileSystemDeviceInodeChanges -bool YES
-      - uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25 # v5
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         id: engine
         with:
           path: build
@@ -187,7 +187,7 @@ jobs:
           rm -rf build/Logs build/Index* build/Build/Products/Release-iphoneos/{Umbra.app,UmbraShare.appex}*
           rm -rf build/Build/Intermediates.noindex/{Umbra.build,UmbraKit.build,RecipeKit.build}
           du -sh build
-      - uses: actions/cache/save@caa296126883cff596d87d8935842f9db880ef25 # v5
+      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         if: steps.engine.outputs.cache-hit != 'true'
         with:
           path: build
@@ -202,7 +202,7 @@ jobs:
           codesign -f -s - --entitlements Umbra/Umbra.entitlements Payload/Umbra.app
           zip -qry Umbra.ipa Payload
           ls -lh Umbra.ipa
-      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: Umbra-ipa
           path: Umbra.ipa
@@ -222,7 +222,7 @@ jobs:
       GH_REPO: ${{ github.repository }}
       VERSION: 0.1.${{ github.run_number }}
     steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { persist-credentials: false }
       - name: Get the tested app
         run: gh run download "$GITHUB_RUN_ID" -n Umbra-ipa
