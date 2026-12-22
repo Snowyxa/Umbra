@@ -42,8 +42,11 @@ public enum ActivityDetector {
         /// and only with a still wrist.
         public var lightSleepMarginBpm = 14.0
         public var lightSleepGapMinutes = 15.0
-        /// How far a sleep can grow on each side.
-        public var maximumGrowthMinutes = 180.0
+        /// How far a sleep can grow. Before it: only a normal drift-off. Someone who can't sleep lies just as
+        /// still for hours, at the same heart rate as light sleep, and that must never count as sleep.
+        public var maximumGrowthBefore = 10.0
+        /// After it: light sleep and REM towards the morning.
+        public var maximumGrowthAfter = 120.0
         /// Your own usual hours, once known.
         public var habits: SleepHabits?
 
@@ -71,7 +74,7 @@ public enum ActivityDetector {
         let restMinutes = calm.filter { $0.bpm <= settings.restCeiling && $0.still != false }
         let found = blocks(restMinutes, maxGapMinutes: settings.restGapMinutes)
             .compactMap { restActivity($0, all: sorted, calm: calm, settings: settings, calendar: calendar) }
-        let rest = grown(found, all: sorted, calm: calm, settings: settings, calendar: calendar)
+        let rest = grown(found, all: sorted, calm: calm, settings: settings)
 
         let effortMinutes = smoothed(sorted, radiusMinutes: 2).filter { $0.bpm >= settings.effortFloor }
         let effort = blocks(effortMinutes, maxGapMinutes: settings.effortGapMinutes)
@@ -113,10 +116,9 @@ public enum ActivityDetector {
     }
 
     /// The strict rule above only finds the calm heart of a night. Light sleep and REM run 10–15 bpm higher,
-    /// so a night that starts light was cut hours short. Here a sure sleep grows over the minutes next to it
-    /// where the wrist lies still and the heart is near sleeping level.
-    static func grown(_ rests: [ActivitySummary], all: [MinuteHeartRate], calm: [MinuteHeartRate], settings: Settings,
-                      calendar: Calendar) -> [ActivitySummary] {
+    /// so mornings were cut short. Here a sure sleep grows over the minutes next to it where the wrist lies
+    /// still and the heart is near sleeping level.
+    static func grown(_ rests: [ActivitySummary], all: [MinuteHeartRate], calm: [MinuteHeartRate], settings: Settings) -> [ActivitySummary] {
         guard rests.contains(where: { $0.kind == .sleep }) else { return rests }
         // Needs the motion sensor: on heart rate alone, lying awake looks the same.
         let light = blocks(calm.filter { $0.still == true && $0.bpm <= settings.lightSleepCeiling },
@@ -125,14 +127,11 @@ public enum ActivityDetector {
         for rest in rests {
             var start = rest.start, end = rest.end
             if rest.kind == .sleep {
-                let limit = settings.maximumGrowthMinutes * 60
                 for block in light {
                     let (from, to, _) = span(block)
                     guard from <= rest.end, to >= rest.start else { continue }
-                    var earliest = max(from, rest.start.addingTimeInterval(-limit))
-                    // An evening on the sofa isn't part of the night: not long before your usual bedtime.
-                    if let usual = settings.habits?.earliestBedtime(for: rest.start, calendar: calendar) { earliest = max(earliest, usual) }
-                    let latest = min(to, rest.end.addingTimeInterval(limit))
+                    let earliest = max(from, rest.start.addingTimeInterval(-settings.maximumGrowthBefore * 60))
+                    let latest = min(to, rest.end.addingTimeInterval(settings.maximumGrowthAfter * 60))
                     if earliest < start, share(of: block, from: earliest, to: start) >= 0.5 { start = earliest }
                     if latest > end, share(of: block, from: end, to: latest) >= 0.5 { end = latest }
                 }

@@ -38,11 +38,4 @@ public struct SleepHabits: Equatable, Sendable {
         let minute = Self.minutes(time, calendar)
         return minute >= bed - 120 && minute <= wake - 60
     }
-
-    /// Two hours before your usual bedtime, on the night `time` belongs to.
-    /// nil when that night already started earlier than that.
-    public func earliestBedtime(for time: Date, calendar: Calendar) -> Date? {
-        let ahead = Self.minutes(time, calendar) - (bed - 120)
-        return ahead > 0 ? time.addingTimeInterval(Double(-ahead * 60)) : nil
-    }
 }

@@ -230,8 +230,7 @@ jobs:
         run: |
           gh release download latest -p altstore-source.json -O previous.json || true
           python3 scripts/altstore_source.py "$VERSION" "$GITHUB_RUN_NUMBER" Umbra.ipa altstore-source.json previous.json
-          git log -1 --format=%B "$GITHUB_SHA" > notes.md
-          gh release create "v$VERSION" Umbra.ipa --target "$GITHUB_SHA" --title "Umbra $VERSION" --notes-file notes.md
+          gh release create "v$VERSION" Umbra.ipa --target "$GITHUB_SHA" --prerelease --title "Umbra $VERSION beta" --notes-file notes.md
           # "latest" keeps its address, because SideStore reads its list there. The list goes last,
           # so SideStore never sees a version that isn't there yet.
           gh release view latest > /dev/null 2>&1 || gh release create latest --prerelease --title "Umbra — latest build" --notes "" --target "$GITHUB_SHA"

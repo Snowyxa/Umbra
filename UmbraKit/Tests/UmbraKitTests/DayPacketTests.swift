@@ -21,6 +21,19 @@ final class DayPacketTests: XCTestCase {
         XCTAssertTrue(text.contains("50.41.1.0"))
     }
 
+    func testLast24HoursLeavesOutOlderMinutes() throws {
+        let start = day.startDate(in: calendar)
+        let readings = [9, 11].map { HeartReading(time: start.addingTimeInterval(Double($0) * 3600), bpm: 50) }
+        let packet = DayPacket.make(day: day, calendar: calendar, readings: readings, body: [], summary: nil,
+                                    profile: UserProfile(), appVersion: "0.1", firmware: nil)
+        let cut = packet.since(start.addingTimeInterval(10 * 3600), day: day, calendar: calendar)
+        XCTAssertEqual(cut.minutes.map(\.m), [660])
+        let bundle = DayPacketBundle(from: start, to: start.addingTimeInterval(86400), days: [cut])
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        XCTAssertEqual(try decoder.decode(DayPacketBundle.self, from: bundle.encoded()).days.map(\.day), ["2026-12-21"])
+    }
+
     func testRmssdSkipsMissedBeats() throws {
         let gaps = (0..<30).map { $0 % 2 == 0 ? 1000 : 1040 }
         XCTAssertEqual(try XCTUnwrap(DayPacket.rmssd(gaps)), 40, accuracy: 0.0001)

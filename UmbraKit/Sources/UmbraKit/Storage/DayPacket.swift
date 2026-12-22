@@ -69,11 +69,21 @@ public struct DayPacket: Codable, Equatable, Sendable {
                          profile: anonymous, summary: summary, minutes: minutes)
     }
 
-    public func encoded() throws -> Data {
+    public func encoded() throws -> Data { try Self.encode(self) }
+
+    static func encode(_ value: some Encodable) throws -> Data {
         let encoder = JSONEncoder()
         encoder.dateEncodingStrategy = .iso8601
         encoder.outputFormatting = [.sortedKeys]
-        return try encoder.encode(self)
+        return try encoder.encode(value)
+    }
+
+    /// Leaves out the minutes before `time`. The day's summary stays: it's about the whole day.
+    public func since(_ time: Date, day: DayKey, calendar: Calendar) -> DayPacket {
+        let start = day.startDate(in: calendar)
+        var copy = self
+        copy.minutes = minutes.filter { start.addingTimeInterval(Double($0.m) * 60) >= time }
+        return copy
     }
 
     /// RMSSD of one minute of beat gaps. Skips impossible gaps and jumps over 20 % (missed or extra beats).
@@ -91,4 +101,20 @@ public struct DayPacket: Codable, Equatable, Sendable {
         let factor = pow(10, Double(digits))
         return (value * factor).rounded() / factor
     }
+}
+
+/// Several days in one file, oldest first: the last 24 hours or the last week.
+public struct DayPacketBundle: Codable, Equatable, Sendable {
+    public var format = 1
+    public var from: Date
+    public var to: Date
+    public var days: [DayPacket]
+
+    public init(from: Date, to: Date, days: [DayPacket]) {
+        self.from = from
+        self.to = to
+        self.days = days
+    }
+
+    public func encoded() throws -> Data { try DayPacket.encode(self) }
 }

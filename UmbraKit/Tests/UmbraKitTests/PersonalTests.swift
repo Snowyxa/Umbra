@@ -10,34 +10,28 @@ final class PersonalSleepTests: XCTestCase {
 
     func at(_ hour: Int, _ minute: Int = 0, day: Int = 16) -> Date { TestSupport.date(2026, 12, day, hour, minute) }
 
-    /// 22:00 on the sofa (62 bpm), 01:00 light sleep (53), 03:40 deep (45), up at 07:30.
+    /// In bed from 01:00 but can't sleep (still, 53 bpm), asleep at 03:40 (45), light sleep from 07:00 (53), up at 08:00.
     func night(motion: Bool) -> [MinuteHeartRate] {
         stride(from: 0, to: 11 * 60, by: 1).map { offset in
             let time = at(22, day: 15).addingTimeInterval(Double(offset) * 60)
             let wobble = sin(Double(offset) / 3)
-            let bpm = time < at(1) ? 62 + wobble : time < at(3, 40) ? 53 + wobble : time < at(7, 30) ? 45 + wobble : 72
-            return MinuteHeartRate(time: time, bpm: bpm, still: motion ? time >= at(1) && time < at(7, 30) : nil)
+            let bpm = time < at(1) ? 62 + wobble : time < at(3, 40) ? 53 + wobble : time < at(7) ? 45 + wobble : time < at(8) ? 53 + wobble : 72
+            return MinuteHeartRate(time: time, bpm: bpm, still: motion ? time >= at(1) && time < at(8) : nil)
         }
     }
 
-    func testLightSleepBeforeDeepSleepBelongsToTheNight() throws {
+    func testLyingAwakeForHoursIsNotSleepButLightMorningSleepIs() throws {
         let rests = ActivityDetector.detect(night(motion: true), settings: settings, calendar: calendar).filter(\.kind.isRest)
         XCTAssertEqual(rests.map(\.kind), [.sleep])
         let sleep = try XCTUnwrap(rests.first)
-        XCTAssertEqual(sleep.start.timeIntervalSince(at(1)), 0, accuracy: 10 * 60)
-        XCTAssertEqual(sleep.end.timeIntervalSince(at(7, 30)), 0, accuracy: 10 * 60)
+        XCTAssertEqual(sleep.start.timeIntervalSince(at(3, 30)), 0, accuracy: 10 * 60, "At most a normal drift-off before the sure part")
+        XCTAssertEqual(sleep.end.timeIntervalSince(at(8)), 0, accuracy: 10 * 60)
     }
 
     func testWithoutMotionOnlyTheSurePartCounts() throws {
         let sleep = try XCTUnwrap(ActivityDetector.detect(night(motion: false), settings: settings, calendar: calendar).first { $0.kind == .sleep })
         XCTAssertEqual(sleep.start.timeIntervalSince(at(3, 40)), 0, accuracy: 10 * 60)
-    }
-
-    func testStillButNotLongBeforeYourUsualBedtimeIsNotSleep() throws {
-        // Usually in bed at 04:30: lying still at 01:00 is the sofa. Two hours before is the limit.
-        settings.habits = SleepHabits(bed: 10 * 60 + 30, wake: 18 * 60)
-        let sleep = try XCTUnwrap(ActivityDetector.detect(night(motion: true), settings: settings, calendar: calendar).first { $0.kind == .sleep })
-        XCTAssertEqual(sleep.start.timeIntervalSince(at(2, 30)), 0, accuracy: 60)
+        XCTAssertEqual(sleep.end.timeIntervalSince(at(7)), 0, accuracy: 10 * 60)
     }
 
     func testLateSleeperGetsSleepNotANap() {

@@ -41,15 +41,27 @@ extension AppModel {
         return line
     }
 
-    /// The day on file as one small JSON file, to send to Claude.
-    func exportDay(_ day: DayKey) throws -> URL {
-        let url = FileManager.default.temporaryDirectory.appendingPathComponent("umbra-day-\(day).json")
-        try dayPacketMaker(day)().write(to: url, options: .atomic)
+    enum ExportSpan: Sendable { case last24Hours, last7Days }
+
+    /// The last day or week in one JSON file, to send to Claude. Made off the main thread: a week is a lot of seconds.
+    func export(_ span: ExportSpan) async throws -> URL {
+        let now = Date()
+        let from = now.addingTimeInterval(span == .last24Hours ? -86400 : -7 * 86400)
+        let calendar = calendar
+        // Yesterday for 24 hours; the day a week ago is a partial one, so it's left to the cut below.
+        let days = ((0...(span == .last24Hours ? 1 : 7)).reversed()).map { today.adding(days: -$0, calendar: calendar) }
+        let makers = days.filter { summary(for: $0) != nil }.map { (day: $0, make: dayPacketMaker($0)) }
+        let url = FileManager.default.temporaryDirectory
+            .appendingPathComponent(span == .last24Hours ? "umbra-day-24h-\(today).json" : "umbra-day-week-\(today).json")
+        try await Task.detached(priority: .userInitiated) {
+            let packets = try makers.map { try $0.make().since(from, day: $0.day, calendar: calendar) }.filter { !$0.minutes.isEmpty }
+            try DayPacketBundle(from: from, to: now, days: packets).encoded().write(to: url, options: .atomic)
+        }.value
         return url
     }
 
     /// Everything the file needs, gathered here; the returned closure does the slow part and may run anywhere.
-    private func dayPacketMaker(_ day: DayKey) -> @Sendable () throws -> Data {
+    private func dayPacketMaker(_ day: DayKey) -> @Sendable () throws -> DayPacket {
         let calendar = calendar, readings = readings, body = body, profile = profile
         let summary = self.summary(for: day), firmware = band.deviceInfo["firmware"]
         let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "?"
@@ -58,7 +70,7 @@ extension AppModel {
             let end = calendar.date(byAdding: .day, value: 1, to: start) ?? start.addingTimeInterval(86400)
             return try DayPacket.make(day: day, calendar: calendar, readings: readings.readings(from: start, to: end),
                                       body: body.samples(from: start, to: end), summary: summary, profile: profile,
-                                      appVersion: version, firmware: firmware).encoded()
+                                      appVersion: version, firmware: firmware)
         }
     }
 
@@ -88,7 +100,8 @@ extension AppModel {
             let url = folder.appendingPathComponent("umbra-day-\(day).json")
             let written = (try? FileManager.default.attributesOfItem(atPath: url.path)[.modificationDate]) as? Date
             if let written, back > 1 || (band.status.lastSync ?? .distantPast) <= written { continue }
-            jobs.append((url, dayPacketMaker(day)))
+            let make = dayPacketMaker(day)
+            jobs.append((url, { try make().encoded() }))
         }
         let table = Data(statsTable.utf8)
         jobs.append((folder.appendingPathComponent("umbra-stats.csv"), { table }))

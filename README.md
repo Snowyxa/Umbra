@@ -49,8 +49,8 @@ skin temperature aren't decoded for the 5.0 yet. Their bytes are already being s
 - **Raw band data:** every byte the band sends is kept, one file per day, in the Files app
   (On My iPhone → Umbra → Raw band data). After an update that decodes more, Profile → Data and help →
   **Re-read band data** fills in your old days.
-- **Day file:** Profile → Data and help → Share yesterday. One small file with the day per minute, to
-  check and tune the numbers.
+- **Export:** Profile → Data and help → Share last 24 hours or last 7 days. One file with every minute and
+  what Umbra made of it, to check and tune the numbers.
 - **App stats:** Share app stats, 30 days. The dashboard numbers as a table (CSV). Yesterday's day file and this
   table are also saved by themselves in Files → Umbra → Day files.
 - **Backups:** Keychain lifeboat (survives reinstall) and automatic full backups in Files → Umbra → Backups.
@@ -99,6 +99,8 @@ SideStore, so a version that fails a test never reaches your phone.
 | Build Umbra.ipa | The real app, AI engine included |
 
 - **Results:** GitHub → Actions → the run. Failures are listed first, with the reason and the slowest steps.
+- **Release notes:** the newest part of `WHATS_NEW.md` is what SideStore shows. Add a part on top with every change you can notice.
+- **Beta:** every version is a beta (0.1.N) until 1.0.
 - **Go back a version:** SideStore keeps the last 5 in its list (or GitHub → Releases).
 - **Adding a test:** numbers and texts belong in `UmbraKit`/`RecipeKit` tests (milliseconds). A screen test
   only when it's about opening, tapping or saving.

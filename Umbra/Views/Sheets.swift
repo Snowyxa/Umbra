@@ -421,6 +421,13 @@ struct ProfileView: View {
 
                                 ProfileSection(title: "TROUBLESHOOTING") {
                                     LogRows()
+                                    RowDivider()
+                                    ProfileRow(title: "Version") {
+                                        Text("Beta \(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "?")")
+                                            .font(.umbraWide(15, .medium))
+                                            .foregroundStyle(Theme.mist)
+                                    }
+                                    .accessibilityIdentifier("appVersion")
                                 }
                             }
                         }
@@ -734,6 +741,7 @@ private struct NoticeRow: View {
 private struct DayExportRow: View {
     @Environment(AppModel.self) private var model
     @State private var file: ExportedDay?
+    @State private var working: AppModel.ExportSpan?
     @State private var failed = false
 
     struct ExportedDay: Identifiable {
@@ -742,24 +750,33 @@ private struct DayExportRow: View {
     }
 
     var body: some View {
-        ForEach([0, 1], id: \.self) { back in
+        ForEach([AppModel.ExportSpan.last24Hours, .last7Days], id: \.self) { span in
             Button {
-                do {
-                    file = ExportedDay(url: try model.exportDay(model.today.adding(days: -back, calendar: model.calendar)))
-                    failed = false
-                } catch {
-                    failed = true
+                working = span
+                Task {
+                    do {
+                        file = ExportedDay(url: try await model.export(span))
+                        failed = false
+                    } catch {
+                        failed = true
+                    }
+                    working = nil
                 }
             } label: {
-                ProfileRow(title: back == 0 ? "Share today" : "Share yesterday") {
-                    Image(systemName: "square.and.arrow.up")
-                        .font(.system(size: 15, weight: .medium))
-                        .foregroundStyle(Theme.accent)
+                ProfileRow(title: span == .last24Hours ? "Share last 24 hours" : "Share last 7 days") {
+                    if working == span {
+                        ProgressView().tint(Theme.accent)
+                    } else {
+                        Image(systemName: "square.and.arrow.up")
+                            .font(.system(size: 15, weight: .medium))
+                            .foregroundStyle(Theme.accent)
+                    }
                 }
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .accessibilityIdentifier(back == 0 ? "shareToday" : "shareYesterday")
+            .disabled(working != nil)
+            .accessibilityIdentifier(span == .last24Hours ? "shareDay" : "shareWeek")
             RowDivider()
         }
         Button {
@@ -780,7 +797,7 @@ private struct DayExportRow: View {
         .buttonStyle(.plain)
         .accessibilityIdentifier("shareStats")
         RowDivider()
-        Text(failed ? "Couldn't make the file. Try again." : "A day file has what the band measured per minute, plus what Umbra worked out. App stats is a table with the numbers you see on your dashboard, one line per day. Both are also saved by themselves in Files, in the folder Umbra → Day files. Your name isn't in them.")
+        Text(failed ? "Couldn't make the file. Try again." : "The first two have what the band measured per minute, plus what Umbra worked out. App stats is a table with the numbers you see on your dashboard, one line per day. Yesterday and the table are also saved by themselves in Files, in the folder Umbra → Day files. Your name isn't in them.")
             .font(.footnote)
             .foregroundStyle(failed ? Theme.amber : Theme.mist)
             .fixedSize(horizontal: false, vertical: true)
