@@ -49,7 +49,7 @@ struct BendMeterView: View {
                             ZStack(alignment: .leading) {
                                 Capsule().fill(Theme.hairline)
                                 Capsule().fill(region == reading.stiffest ? Theme.paper.opacity(0.7) : Theme.accent)
-                                    .frame(width: max(5, geometry.size.width * (reading.regions[region] ?? 0) * (target > 0 ? shown / target : 0)))
+                                    .frame(width: barWidth(region, in: geometry.size.width))
                             }
                         }
                         .frame(height: 5)
@@ -67,6 +67,13 @@ struct BendMeterView: View {
             shown = 0
             bendTo(target)
         }
+    }
+
+    /// The bars grow together with the bending board.
+    private func barWidth(_ region: BendMeter.Region, in width: CGFloat) -> CGFloat {
+        guard target > 0 else { return 5 }
+        let filled: Double = (reading.regions[region] ?? 0) * max(0, min(1, shown / target))
+        return max(5, width * CGFloat(filled))
     }
 
     private func bendTo(_ value: Double) {

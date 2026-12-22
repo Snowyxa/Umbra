@@ -356,17 +356,23 @@ struct HappyGhost: View {
                     .offset(y: move.y)
             } keyframes: { _ in
                 KeyframeTrack(\.y) {
-                    for _ in 0..<3 {
-                        SpringKeyframe(-46, duration: 0.3, spring: .snappy)
-                        SpringKeyframe(0, duration: 0.32, spring: .bouncy)
-                    }
+                    SpringKeyframe(-46, duration: 0.3, spring: .snappy)
+                    SpringKeyframe(0, duration: 0.32, spring: .bouncy)
+                    SpringKeyframe(-46, duration: 0.3, spring: .snappy)
+                    SpringKeyframe(0, duration: 0.32, spring: .bouncy)
+                    SpringKeyframe(-46, duration: 0.3, spring: .snappy)
+                    SpringKeyframe(0, duration: 0.32, spring: .bouncy)
                 }
                 KeyframeTrack(\.stretch) {
-                    for _ in 0..<3 {
-                        CubicKeyframe(1.12, duration: 0.2)
-                        CubicKeyframe(0.88, duration: 0.32)
-                        CubicKeyframe(1, duration: 0.1)
-                    }
+                    CubicKeyframe(1.12, duration: 0.2)
+                    CubicKeyframe(0.88, duration: 0.32)
+                    CubicKeyframe(1, duration: 0.1)
+                    CubicKeyframe(1.12, duration: 0.2)
+                    CubicKeyframe(0.88, duration: 0.32)
+                    CubicKeyframe(1, duration: 0.1)
+                    CubicKeyframe(1.12, duration: 0.2)
+                    CubicKeyframe(0.88, duration: 0.32)
+                    CubicKeyframe(1, duration: 0.1)
                 }
                 KeyframeTrack(\.turn) {
                     CubicKeyframe(-9, duration: 0.3)

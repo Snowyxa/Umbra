@@ -298,13 +298,19 @@ private struct InjuryPanel: View {
 private struct PainLine: View {
     let checks: [Injury.Check]
 
+    private static func points(_ checks: [Injury.Check], in size: CGSize) -> [CGPoint] {
+        let step = size.width / CGFloat(max(1, checks.count - 1))
+        let height = size.height - 8
+        return checks.enumerated().map { index, check in
+            let calm = 1 - CGFloat(check.pain) / 10
+            return CGPoint(x: step * CGFloat(index), y: 4 + height * calm)
+        }
+    }
+
     var body: some View {
         let shown = Array(checks.suffix(21))
         GeometryReader { geometry in
-            let points = shown.enumerated().map { index, check in
-                CGPoint(x: geometry.size.width * Double(index) / Double(max(1, shown.count - 1)),
-                        y: 4 + (geometry.size.height - 8) * (1 - Double(check.pain) / 10))
-            }
+            let points = Self.points(shown, in: geometry.size)
             Path { $0.addLines(points) }
                 .stroke(Theme.accent.opacity(0.8), style: StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
             if let last = points.last {
