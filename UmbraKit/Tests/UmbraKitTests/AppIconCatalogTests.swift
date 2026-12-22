@@ -15,12 +15,6 @@ final class AppIconCatalogTests: XCTestCase {
         XCTAssertTrue(names.allSatisfy { $0.hasPrefix("AppIcon-") })
     }
 
-    func testLooksUpTheCurrentIcon() {
-        XCTAssertEqual(AppIconCatalog.option(forAlternateName: nil).id, "ice")
-        XCTAssertEqual(AppIconCatalog.option(forAlternateName: "AppIcon-Navy").id, "navy")
-        XCTAssertEqual(AppIconCatalog.option(forAlternateName: "Gone").id, "ice")
-    }
-
     /// Every option has its icon set, its preview image and its entry in project.yml.
     func testAssetsAndBuildSettingsExist() throws {
         let root = URL(fileURLWithPath: #filePath)

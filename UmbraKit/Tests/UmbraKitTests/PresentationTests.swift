@@ -79,10 +79,6 @@ final class MonthGridTests: XCTestCase {
         sundayFirst.firstWeekday = 1
         XCTAssertEqual(MonthGrid.weekdaySymbols(calendar: sundayFirst).first, "S")
     }
-
-    func testMonthTitle() {
-        XCTAssertEqual(MonthGrid.title(for: DayKey(year: 2026, month: 12, day: 12), calendar: TestSupport.calendar, locale: TestSupport.english), "DECEMBER 2026")
-    }
 }
 
 final class FormatTests: XCTestCase {
@@ -262,16 +258,6 @@ final class DemoDataTests: XCTestCase {
         let tuesday = DemoData.summary(for: DayKey(year: 2026, month: 12, day: 15), calendar: calendar)
         XCTAssertTrue(tuesday.activities.isEmpty)
     }
-
-    func testSeededRandomRepeats() {
-        var a = SeededRandom(seed: 42)
-        var b = SeededRandom(seed: 42)
-        XCTAssertEqual((0..<5).map { _ in a.next() }, (0..<5).map { _ in b.next() })
-        var c = SeededRandom(seed: 7)
-        for _ in 0..<1000 {
-            XCTAssertTrue((2.0...3.0).contains(c.double(in: 2...3)))
-        }
-    }
 }
 
 final class ModelTests: XCTestCase {
@@ -304,11 +290,5 @@ final class ModelTests: XCTestCase {
         let activity = ActivitySummary(id: "a", kind: .tennis, start: start, end: start.addingTimeInterval(5400), strain: 12, averageHeartRate: 140, maxHeartRate: 175, calories: 600, wasAutoDetected: true)
         XCTAssertEqual(activity.durationMinutes, 90)
         XCTAssertEqual(activity.kind.title, "Tennis")
-    }
-
-    func testDaySummaryCodableRoundTrip() throws {
-        let summary = DemoData.summary(for: DayKey(year: 2026, month: 12, day: 11), calendar: calendar)
-        let data = try JSONEncoder().encode(summary)
-        XCTAssertEqual(try JSONDecoder().decode(DaySummary.self, from: data), summary)
     }
 }

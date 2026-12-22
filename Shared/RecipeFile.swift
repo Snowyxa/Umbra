@@ -45,6 +45,16 @@ struct RecipeFile: Sendable {
         update([MealEntry].self, at: mealsURL, empty: [], change)
     }
 
+    // MARK: Shopping list
+
+    var shoppingURL: URL { folder.appendingPathComponent("shopping.json") }
+
+    func shopping() -> [ShoppingItem] { read([ShoppingItem].self, at: shoppingURL) ?? [] }
+
+    func updateShopping(_ change: (inout [ShoppingItem]) -> Void) {
+        update([ShoppingItem].self, at: shoppingURL, empty: [], change)
+    }
+
     // MARK: Images
 
     /// Saves a photo and returns its file name. Downloaded once, because social links expire.

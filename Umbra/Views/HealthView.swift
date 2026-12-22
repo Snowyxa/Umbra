@@ -113,7 +113,7 @@ private struct HeartVortex: View {
         let tilt = model.settings.vortexTilt * .pi / 180
         VStack(spacing: 14) {
             ZStack {
-                TimelineView(.animation(minimumInterval: 1.0 / 60, paused: reduceMotion || AppModel.isUITesting)) { timeline in
+                TimelineView(.animation(minimumInterval: 1.0 / 60, paused: reduceMotion || AppModel.isUITesting || model.visibleTab != .health || model.coachOpen)) { timeline in
                     Canvas { context, size in
                         let time = timeline.date.timeIntervalSinceReferenceDate
                         switch style {
@@ -328,10 +328,11 @@ private struct CalibrationCard: View {
 /// The ring: a dim track, the filled part in blue, a light that slowly circles and a breathing glow.
 private struct CalibrationRing: View {
     let progress: Double
+    @Environment(AppModel.self) private var model
 
     var body: some View {
         // Paused in UI tests: a never-ending animation makes every tap wait for the screen to settle.
-        TimelineView(.animation(minimumInterval: 1.0 / 30, paused: AppModel.isUITesting)) { timeline in
+        TimelineView(.animation(minimumInterval: 1.0 / 20, paused: AppModel.isUITesting || model.visibleTab != .health)) { timeline in
             let t = timeline.date.timeIntervalSinceReferenceDate
             let breathe = 0.5 + 0.5 * sin(t * 1.4)
             ZStack {
@@ -363,9 +364,10 @@ private struct CalibrationRing: View {
 private struct PixelNights: View {
     let recorded: Int
     let needed: Int
+    @Environment(AppModel.self) private var model
 
     var body: some View {
-        TimelineView(AppModel.isUITesting ? .periodic(from: .distantPast, by: 3600) : .periodic(from: .now, by: 0.5)) { timeline in
+        TimelineView(AppModel.isUITesting || model.visibleTab != .health ? .periodic(from: .distantPast, by: 3600) : .periodic(from: .now, by: 0.5)) { timeline in
             let blinkOn = Int(timeline.date.timeIntervalSinceReferenceDate * 2) % 2 == 0
             HStack(spacing: 4) {
                 ForEach(0..<max(needed, 1), id: \.self) { index in

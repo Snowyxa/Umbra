@@ -374,6 +374,35 @@ struct ProfileView: View {
                             }
                         }
                         RowDivider()
+                        SettingsLink(title: "Training", detail: nil, id: "settingsTraining") {
+                            SettingsPage(title: "TRAINING") {
+                                ProfileSection(title: "BODY CHECKS") {
+                                    ProfileRow(title: "Find the cause") {
+                                        Toggle("", isOn: $model.settings.bodyChecksEnabled)
+                                            .labelsHidden()
+                                            .tint(Theme.accent)
+                                            .accessibilityIdentifier("bodyChecksToggle")
+                                    }
+                                    Text("Small tests that help you find out which muscle, tendon or joint is behind a sore spot. A direction, not a diagnosis.")
+                                        .font(.footnote)
+                                        .foregroundStyle(Theme.mist)
+                                        .padding(.bottom, 6)
+                                }
+                                ProfileSection(title: "SHOES") {
+                                    ProfileRow(title: "Shoe advice") {
+                                        Toggle("", isOn: $model.settings.shoeGuideEnabled)
+                                            .labelsHidden()
+                                            .tint(Theme.accent)
+                                            .accessibilityIdentifier("shoeGuideToggle")
+                                    }
+                                    Text("What to look for in a shoe, for your feet and your sport. Shows at the bottom of Training.")
+                                        .font(.footnote)
+                                        .foregroundStyle(Theme.mist)
+                                        .padding(.bottom, 6)
+                                }
+                            }
+                        }
+                        RowDivider()
                         SettingsLink(title: "Kitchen", detail: model.settings.kitchenEnabled ? "On" : "Off", id: "settingsKitchen") {
                             SettingsPage(title: "KITCHEN") {
                                 ProfileSection(title: "KITCHEN") {

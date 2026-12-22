@@ -141,6 +141,8 @@ public struct Recipe: Codable, Equatable, Identifiable, Hashable, Sendable {
     public var folderID: UUID?
     public var savedAt: Date
     public var isFavorite: Bool
+    /// You typed this name yourself, so Umbra never changes it.
+    public var isNamedByYou: Bool?
 
     public init(id: UUID = UUID(), title: String, sourceURL: String? = nil, platform: RecipePlatform = .manual,
                 creatorName: String = "", creatorHandle: String = "", creatorAvatarFile: String? = nil,

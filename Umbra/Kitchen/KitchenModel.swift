@@ -10,6 +10,12 @@ final class KitchenModel {
     private(set) var recipes: [Recipe] = []
     private(set) var meals: [MealEntry] = []
     private(set) var folders: [RecipeFolder] = []
+    private(set) var shopping: [ShoppingItem] = []
+    /// The shops you go to, in your order.
+    var shops: [Shop] {
+        didSet { UserDefaults.standard.set(shops.map(\.rawValue), forKey: Self.shopsKey) }
+    }
+    private static let shopsKey = "umbra.kitchen.shops"
     var importing = false
     var importError: String?
     /// Shared links that aren't recipes yet: being read right now, or stuck with a reason.
@@ -29,6 +35,8 @@ final class KitchenModel {
 
     init(isUITesting: Bool, calendar: Calendar) {
         self.calendar = calendar
+        let saved = UserDefaults.standard.stringArray(forKey: Self.shopsKey)?.compactMap(Shop.init(rawValue:)) ?? []
+        shops = saved.isEmpty ? Shop.defaults : saved
         if isUITesting {
             file = RecipeFile(folder: FileManager.default.temporaryDirectory.appendingPathComponent("Kitchen-UITests"))
             file.eraseAll()
@@ -53,6 +61,8 @@ final class KitchenModel {
         if loadedFolders != folders { folders = loadedFolders }
         let loadedMeals = file.meals()
         if loadedMeals != meals { meals = loadedMeals }
+        let loadedShopping = file.shopping()
+        if loadedShopping != shopping { shopping = loadedShopping }
         let waiting = file.inbox.items()
         if waiting != incoming { incoming = waiting }
     }
@@ -135,14 +145,17 @@ final class KitchenModel {
     // MARK: Reading a caption again
 
     /// Reads the saved caption again (with on-device AI when it's there) and replaces the ingredients and steps.
-    /// Photos, creator and title stay as they are.
+    /// Photos and creator stay as they are, and so does a title you typed yourself.
     func reread(_ recipe: Recipe) async {
         let caption = recipe.caption.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !caption.isEmpty else { return }
         var draft = await RecipeAI.refiner?(caption)
+        let aiTitle = draft.map { CaptionParser.cleanTitle($0.title) } ?? ""
         if draft == nil || draft?.isEmpty == true { draft = CaptionParser.parse(caption) }
         guard let draft, !draft.isEmpty else { return }
         var changed = recipe
+        // The AI read the whole post, so its name says what the dish is.
+        if (3...60).contains(aiTitle.count), recipe.isNamedByYou != true, recipe.platform != .web { changed.title = aiTitle }
         changed.sections = draft.sections
         changed.steps = draft.steps
         changed.servings = draft.servings ?? recipe.servings
@@ -170,6 +183,14 @@ final class KitchenModel {
             await reread(recipe)
             done.insert(recipe.id.uuidString)
             UserDefaults.standard.set(Array(done), forKey: key)
+        }
+        // Names that say nothing ("You NEED to try this") become the dish.
+        for recipe in recipes where RecipeNamer.needsName(recipe) {
+            let made = await RecipeAI.name(for: recipe)
+            let better = made ?? RecipeNamer.best(title: recipe.title, caption: recipe.caption, ingredients: recipe.ingredients)
+            guard better != recipe.title, var latest = self.recipe(id: recipe.id) else { continue }
+            latest.title = better
+            update(latest)
         }
         // Then Dutch shop names for every recipe that doesn't have them yet.
         for recipe in recipes where recipe.needsDutchNames { await addDutchNames(recipe.id) }
@@ -213,6 +234,54 @@ final class KitchenModel {
         guard var changed = recipe(id: id), changed.folderID != folder else { return }
         changed.folderID = folder
         update(changed)
+    }
+
+    func rename(_ recipe: Recipe, to name: String) {
+        let clean = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !clean.isEmpty, var changed = self.recipe(id: recipe.id) else { return }
+        changed.title = String(clean.prefix(80))
+        changed.isNamedByYou = true
+        update(changed)
+    }
+
+    // MARK: Shopping list
+
+    /// How many things are still to buy.
+    var toBuy: Int { shopping.filter { !$0.done }.count }
+
+    private func changeShopping(_ change: (inout [ShoppingItem]) -> Void) {
+        file.updateShopping(change)
+        reload()
+    }
+
+    /// The word on the shelf: the AI's Dutch name, then the built-in list, then Apple's translation.
+    static func shopName(_ ingredient: Ingredient) -> String? {
+        ingredient.dutchName ?? DutchNames.translate(ingredient.name) ?? DutchCache.names[ingredient.name.lowercased()]
+    }
+
+    func addToShopping(_ ingredients: [Ingredient], from recipe: Recipe) {
+        let names = Dictionary(ingredients.compactMap { item in Self.shopName(item).map { (item.id, $0) } }, uniquingKeysWith: { first, _ in first })
+        changeShopping { $0 = ShoppingList.adding(ingredients, from: recipe.title, to: $0) { names[$0.id] } }
+    }
+
+    func addToShopping(typed text: String) { changeShopping { $0 = ShoppingList.adding(typed: text, to: $0) } }
+
+    func toggleBought(_ id: ShoppingItem.ID) {
+        changeShopping { list in
+            if let index = list.firstIndex(where: { $0.id == id }) { list[index].done.toggle() }
+        }
+    }
+
+    func removeFromShopping(_ id: ShoppingItem.ID) { changeShopping { $0.removeAll { $0.id == id } } }
+
+    func clearBought() { changeShopping { $0.removeAll(where: \.done) } }
+
+    func toggleShop(_ shop: Shop) {
+        if shops.contains(shop) {
+            if shops.count > 1 { shops.removeAll { $0 == shop } }
+        } else {
+            shops.append(shop)
+        }
     }
 
     // MARK: Folders

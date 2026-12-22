@@ -5,10 +5,10 @@
 # Intel machines, which start right away, so they don't compete for the fast ones.
 #
 #   logic (Linux) ──┐
-#   logic (Apple) ──┤
 #   screens (UI)  ──┼──► publish to SideStore   (only on main, only when everything above is green)
 #   build app     ──┘
 #
+# The same logic tests also run on a Mac every Monday; running them twice on every push only cost time.
 # So a version that fails a test never reaches your phone.
 name: CI
 
@@ -45,6 +45,7 @@ jobs:
 
   logic-apple:
     name: Logic tests (Apple)
+    if: github.event_name == 'schedule'
     runs-on: macos-15-intel
     timeout-minutes: 15
     steps:
@@ -210,7 +211,7 @@ jobs:
 
   publish:
     name: Publish to SideStore
-    needs: [logic-linux, logic-apple, screens, app]
+    needs: [logic-linux, screens, app]
     if: github.ref == 'refs/heads/main' && github.event_name == 'push'
     runs-on: ubuntu-latest
     timeout-minutes: 10

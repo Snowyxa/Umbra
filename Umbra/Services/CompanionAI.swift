@@ -34,6 +34,10 @@ final class CompanionAI {
         var planDay: @MainActor @Sendable (String, String) -> String = { _, _ in "" }
         /// Athletic exercises and stretch routines for a goal, sport or body part.
         var findTraining: @MainActor @Sendable (String) -> String = { _ in "" }
+        /// Saves where it hurts: (area, side, pain 0–10).
+        var logInjury: @MainActor @Sendable (String, String, Int?) -> String = { _, _, _ in "" }
+        /// Opens the guided body check for an area.
+        var bodyCheck: @MainActor @Sendable (String) -> String = { _ in "" }
     }
 
     private let actions: Actions
@@ -155,8 +159,9 @@ final class CompanionAI {
         3. Never invent a time.
         4. rememberFact is only for lasting things (goals, weekly routine, injuries). Never for something they did today.
         5. Questions about sleep, recovery, strain or HRV: call getToday, then answer from it.
-        6. Something hurts, or they want a workout or stretches: call suggestExercises with the body part or goal, \
-        then share the plan in short lines. Ask where it hurts if they didn't say. Never diagnose.
+        6. Something hurts: ask where, which side and how much from 0 to 10, then call logInjury. It answers with what to skip, \
+        for how long and what is still fine: share that in short lines. They want to know the cause: call bodyCheck. Never diagnose. \
+        A workout or stretches for a goal: call suggestExercises.
         7. They tell you their weight or height: call updateBody.
         8. Coach feedback: compare with their usual, one reason, one thing to do. Use their body, goals and recovery.
         9. Training questions (what to do today, their week, better exercises, jumping higher, a faster serve, stretching): \
@@ -172,7 +177,9 @@ final class CompanionAI {
         User: I played tennis this morning from 9 to 11
         Coach: (calls logActivity kind=tennis start=09:00 end=11:00) Added tennis today, 09:00–11:00.
         User: my knee hurts after tennis
-        Coach: (calls suggestExercises topic=knee) Sorry to hear that. Try these for a week: ...
+        Coach: Sorry to hear that. Left or right, and how much does it hurt from 0 to 10?
+        User: left, 5
+        Coach: (calls logInjury area=knee side=left pain=5) Saved. No jumps or deep knee bends for 2 days, then we look again. Upper body and wall sits are fine.
         User: how can I jump higher for volleyball?
         Coach: (calls findTraining topic=jump higher) Three things: box jumps for take-off, Spanish squats for your knees, slow calf raises for your Achilles. Want me to put them on a gym day?
         User: put volleyball on tuesday

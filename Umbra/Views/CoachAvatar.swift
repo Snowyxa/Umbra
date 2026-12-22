@@ -4,7 +4,7 @@ import PhotosUI
 import UmbraKit
 
 /// The Coach's little character. Shows the picture you chose (a still image or an animated GIF),
-/// or Umbra's own hooded shadow when you haven't chosen one. Moves with what the Coach is doing.
+/// or Umbra's own ghost when you haven't chosen one. Moves with what the Coach is doing.
 struct CoachAvatar: View {
     enum Mood { case idle, thinking, talking }
 
@@ -15,7 +15,7 @@ struct CoachAvatar: View {
     var animated = true
 
     var body: some View {
-        // Pixel art doesn't need 120 fps: 20 fps when idle, 30 when busy. Saves battery.
+        // A small ghost doesn't need 120 fps: 20 fps when idle, 30 when busy. Saves battery.
         // Paused in UI tests, so the test runner sees a still screen.
         TimelineView(.animation(minimumInterval: mood == .idle ? 1.0 / 20 : 1.0 / 30,
                                 paused: !animated || AppModel.isUITesting)) { timeline in
@@ -43,8 +43,8 @@ struct CoachAvatar: View {
                 .resizable()
                 .scaledToFit()
         } else {
-            ShadowSprite(blinking: blinks(t), mouthOpen: mood == .talking && sin(t * 14) > 0,
-                         frame: animated && !AppModel.isUITesting ? [0, 1, 2, 1][Int(t * 4) % 4] : 0)
+            UmbraGhost(eyes: blinks(t) ? 0 : 1, look: mood == .thinking ? sin(t * 1.3) : 0,
+                       mouthOpen: mood == .talking && sin(t * 14) > 0, sway: animated && !AppModel.isUITesting ? t * 2.2 : 0)
         }
     }
 
@@ -75,162 +75,6 @@ struct CoachAvatar: View {
 
     private func blinks(_ t: TimeInterval) -> Bool {
         t.truncatingRemainder(dividingBy: 3.7) < 0.14
-    }
-}
-
-/// Umbra's own pixel character: a hooded shadow with the app's blade as its horn, a crescent moon
-/// on its chest, a ragged cloak that sways and little lights drifting around it.
-private struct ShadowSprite: View {
-    let blinking: Bool
-    let mouthOpen: Bool
-    /// Which cloak frame to draw (0, 1 or 2).
-    var frame = 0
-
-    private static let side = 28
-
-    /// Three cloak frames, 28 × 28. Letters are colours (see `color`), dots are empty.
-    private static let frames: [[String]] = [
-        [
-            ".....................R......",
-            "....................IR......",
-            "...................HIR......",
-            "..................HLIR......",
-            ".................HLIR.......",
-            "...............HLLLIR.......",
-            "...........OOMMMMMMR........",
-            ".........OOMMMMMMMMR........",
-            "........OLLMMMMMMMMO........",
-            "...W...OLLMMMMMMMMMIO.......",
-            "......OLLMKKKKKKKMDIO.......",
-            "......OLMKKKKKKKKKDDIO......",
-            "......OMKKKKKKKKKKKDIO..W...",
-            "......OKKKKKKKKKKKKKIO......",
-            ".....OMKKKKKKKKKKKKKIO......",
-            ".....OMMKKKKKKKKKKKDIO......",
-            "....OMMMKKKKKKKKKKKDDDOO....",
-            "...OMMMMMMKKKKKKKDDDDDDIO...",
-            "..OMMMMMMMMMDCCDDDDDDDDIO...",
-            "...OOMMMMMMDCCDDDDDDDDIO....",
-            ".....OMMDMDDCCDDDDDDDOO.....",
-            "......OMDDOODCCDODDDO.O.....",
-            ".......ODO..ODDO.ODDO.......",
-            ".......OO...ODO...OO........",
-            "........O....OO....O.....W..",
-            ".............O..............",
-            "............................",
-            "............................"
-        ],
-        [
-            ".....................R......",
-            "....................IR......",
-            "...................HIR......",
-            "..................HLIR......",
-            ".................HLIR.......",
-            "...............HLLLIR.......",
-            "...........OOMMMMMMR........",
-            ".........OOMMMMMMMMR........",
-            "........OLLMMMMMMMMO........",
-            ".......OLLMMMMMMMMMIO.......",
-            "...W..OLLMKKKKKKKMDIO.......",
-            "......OLMKKKKKKKKKDDIO..W...",
-            "......OMKKKKKKKKKKKDIO......",
-            "......OKKKKKKKKKKKKKIO......",
-            ".....OMKKKKKKKKKKKKKIO......",
-            ".....OMMKKKKKKKKKKKDIO......",
-            ".....OMMKKKKKKKKKKKDDDOOO...",
-            "...OOMMMMMKKKKKKKDDDDDDIO...",
-            "..OMMMMMMMMMDCCDDDDDDDDOO...",
-            "...OOMMMMMMDCCDDDDDDDIO.....",
-            ".....OMDMMDDCCDDDDDDODO.....",
-            ".....OMDMOODDCCODDDO.OO.....",
-            "......ODO..ODDO.ODDO........",
-            "......ODO..ODO...OO......W..",
-            ".......O....OO...OO.........",
-            "............................",
-            "............................",
-            "............................"
-        ],
-        [
-            ".....................R......",
-            "....................IR......",
-            "...................HIR......",
-            "..................HLIR......",
-            ".................HLIR.......",
-            "...............HLLLIR.......",
-            "...........OOMMMMMMR........",
-            ".........OOMMMMMMMMR........",
-            "........OLLMMMMMMMMO........",
-            ".......OLLMMMMMMMMMIO.......",
-            "......OLLMKKKKKKKMDIO...W...",
-            "...W..OLMKKKKKKKKKDDIO......",
-            "......OMKKKKKKKKKKKDIO......",
-            "......OKKKKKKKKKKKKKIO......",
-            ".....OMKKKKKKKKKKKKKIO......",
-            ".....OMMKKKKKKKKKKKDIO......",
-            "...OOMMMKKKKKKKKKKKDDIO.....",
-            "..OMMMMMMMKKKKKKKDDDDDDOO...",
-            "...OOMMMMMMMDCCDDDDDDDDIO...",
-            ".....OMMMMMDCCDDDDDDDDDOO...",
-            ".....ODMMODDCCDDDDDOODO.....",
-            ".....ODMO.ODDCCDDDO..OO.....",
-            "......OO..ODDO.ODDO......W..",
-            "......OO..ODO...OO..........",
-            "......O....OO...OO..........",
-            ".................O..........",
-            "............................",
-            "............................"
-        ]
-    ]
-
-    /// Left eye; the right one is its mirror image (x → 26 − x).
-    private static let eye: [(x: Int, y: Int, color: Character)] = [
-        (8, 11, "I"), (8, 12, "E"), (9, 12, "E"), (8, 13, "I"), (9, 13, "E"), (10, 13, "E"), (9, 14, "I"), (10, 14, "E"), (11, 14, "E")
-    ]
-    private static let closedEye: [(x: Int, y: Int, color: Character)] = [(8, 13, "I"), (9, 13, "I"), (10, 13, "I"), (11, 13, "I")]
-    private static let mouth: [(x: Int, y: Int, color: Character)] = [(12, 16, "R"), (13, 16, "R"), (14, 16, "R"), (13, 17, "I")]
-
-    private static func color(_ symbol: Character) -> Color? {
-        switch symbol {
-        case "O": return Color(hex: 0x05080F)   // outline
-        case "D": return Color(hex: 0x141B32)   // cloak, dark side
-        case "M": return Color(hex: 0x222E54)   // cloak
-        case "L": return Color(hex: 0x3C528C)   // cloak, lit side
-        case "H": return Color(hex: 0x688CCD)   // highlight
-        case "K": return Color(hex: 0x04060C)   // inside the hood
-        case "R", "W": return Theme.accent      // blade edge, drifting lights
-        case "I": return Color(hex: 0x46BEF0)   // glow
-        case "E": return Color(hex: 0xECFAFF)   // eyes
-        case "C": return Color(hex: 0xD6F0FC)   // crescent
-        default: return nil
-        }
-    }
-
-    var body: some View {
-        Canvas { context, size in
-            var rows = Self.frames[min(max(frame, 0), Self.frames.count - 1)].map { Array($0) }
-            for pixel in blinking ? Self.closedEye : Self.eye {
-                rows[pixel.y][pixel.x] = pixel.color
-                rows[pixel.y][26 - pixel.x] = pixel.color
-            }
-            if mouthOpen {
-                for pixel in Self.mouth { rows[pixel.y][pixel.x] = pixel.color }
-            }
-            let cell = min(size.width, size.height) / CGFloat(Self.side)
-            // Neighbours with the same colour are drawn as one bar: far fewer shapes per frame.
-            for (y, row) in rows.enumerated() {
-                var x = 0
-                while x < row.count {
-                    var end = x + 1
-                    while end < row.count, row[end] == row[x] { end += 1 }
-                    if let color = Self.color(row[x]) {
-                        let rect = CGRect(x: CGFloat(x) * cell, y: CGFloat(y) * cell,
-                                          width: CGFloat(end - x) * cell + 0.3, height: cell + 0.3)
-                        context.fill(Path(rect), with: .color(color))
-                    }
-                    x = end
-                }
-            }
-        }
     }
 }
 

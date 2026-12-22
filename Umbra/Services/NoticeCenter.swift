@@ -29,7 +29,7 @@ final class NoticeCenter {
     /// A "dead man's switch": every few minutes of incoming data push this notification three hours
     /// further away. If Umbra stops for whatever reason, nothing pushes it any more and iOS shows it.
     func dataArrived(now: Date = Date()) {
-        guard !AppModel.isUITesting, enabled.contains(.umbraClosed), now.timeIntervalSince(lastArmed) > 300 else { return }
+        guard !AppModel.isUITesting, enabled.contains(.umbraClosed), now.timeIntervalSince(lastArmed) > 1200 else { return }
         lastArmed = now
         add(Self.silentID, NoticeRules.silent, after: NoticeRules.silentAfter, sound: false)
     }

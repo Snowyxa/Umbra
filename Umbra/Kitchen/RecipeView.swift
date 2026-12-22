@@ -16,12 +16,14 @@ struct RecipeView: View {
     @State private var system: UnitSystem = .original
     @State private var checked: Set<UUID> = []
     @State private var confirmDelete = false
+    @State private var renaming = false
+    @State private var newName = ""
     @State private var justAte = false
     @State private var rereading = false
     /// Remembered across recipes: once you switch to Dutch names, every recipe opens in Dutch.
     @AppStorage("umbra.kitchen.dutchNames") private var dutchNames = false
 
-    enum Tab: String, CaseIterable { case ingredients = "Ingredients", directions = "Directions" }
+    enum Tab: String, CaseIterable { case ingredients = "Ingredients", directions = "Directions", shopping = "Shopping" }
 
     var body: some View {
         if let recipe = model.kitchen.recipe(id: recipeID) {
@@ -63,6 +65,8 @@ struct RecipeView: View {
                         )
                     case .directions:
                         DirectionsPanel(recipe: recipe)
+                    case .shopping:
+                        RecipeShoppingPanel(recipe: recipe.scaled(to: people))
                     }
 
                     AteButton(done: justAte || model.kitchen.ateToday(recipe)) {
@@ -95,6 +99,11 @@ struct RecipeView: View {
                 model.kitchen.delete(recipe)
             }
             Button("Cancel", role: .cancel) {}
+        }
+        .alert("Rename recipe", isPresented: $renaming) {
+            TextField("Name", text: $newName)
+            Button("Cancel", role: .cancel) {}
+            Button("Save") { model.kitchen.rename(recipe, to: newName) }
         }
     }
 
@@ -143,6 +152,12 @@ struct RecipeView: View {
                             }
                         } label: {
                             Label("Move to folder", systemImage: "folder")
+                        }
+                        Button {
+                            newName = recipe.title
+                            renaming = true
+                        } label: {
+                            Label("Rename", systemImage: "pencil")
                         }
                         Button {
                             Task {
@@ -485,15 +500,15 @@ private struct TabPicker: View {
     @Namespace private var underline
 
     var body: some View {
-        HStack(spacing: 28) {
+        HStack(spacing: 20) {
             ForEach(RecipeView.Tab.allCases, id: \.self) { tab in
                 Button {
                     withAnimation(.snappy(duration: 0.25)) { selection = tab }
                 } label: {
                     VStack(spacing: 8) {
                         Text(tab.rawValue.uppercased())
-                            .font(.umbraWide(13))
-                            .tracking(1.4)
+                            .font(.umbraWide(12))
+                            .tracking(1)
                             .foregroundStyle(selection == tab ? Theme.paper : Theme.mist)
                         ZStack {
                             Capsule().fill(.clear).frame(height: 2)

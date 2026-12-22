@@ -51,7 +51,7 @@ extension AppModel {
         let end = Date()
         let minutes = max(1, Int(end.timeIntervalSince(start) / 60))
         var log = trainingLog
-        log.entries.append(.init(date: end, kind: .mobility, title: routine.title, minutes: minutes, isStretch: true))
+        log.entries.append(.init(date: end, kind: .mobility, title: routine.title, minutes: minutes, isStretch: true, stretchIDs: routine.stretchIDs))
         trainingLog = log
         if end.timeIntervalSince(start) >= 120 {
             _ = addActivity(kind: .stretching, start: start, end: end)
@@ -114,6 +114,8 @@ extension AppModel {
         let done = doneToday.map(\.title)
         lines.append("Done today: \(done.isEmpty ? "nothing yet" : done.joined(separator: ", "))")
         lines.append("Stretch streak: \(stretchStreak) days, stretched \(stretchConsistency)% of the last 2 weeks")
+        lines.append("Bend-O-Meter (whole-body flexibility, last week): \(bend.score) of 100, stiffest: \(bend.stiffest.rawValue)")
+        lines.append(careReport)
         lines.append("Usual week:\n" + weekPlan.text)
         return lines.joined(separator: "\n")
     }

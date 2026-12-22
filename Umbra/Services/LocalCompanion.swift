@@ -125,7 +125,13 @@ final class LocalCompanion {
                                 parameters: [.required("day", type: .string, description: "Weekday name, today or tomorrow"),
                                              .required("sessions", type: .string, description: "Comma list: gym lower, gym upper, gym full, prehab, tennis 120, volleyball 90, stretch hips, rest")]) { _ in "" }.schema,
             Tool<Empty, String>(name: "findTraining", description: "Athletic exercises and stretch routines from Umbra's library for a goal, sport or body part.",
-                                parameters: [.required("topic", type: .string, description: "e.g. jump higher, faster serve, speed, strength, tennis elbow, tight hips, shoulder")]) { _ in "" }.schema
+                                parameters: [.required("topic", type: .string, description: "e.g. jump higher, faster serve, speed, strength, tennis elbow, tight hips, shoulder")]) { _ in "" }.schema,
+            Tool<Empty, String>(name: "logInjury", description: "Save where it hurts and how much. Training is adjusted around it.",
+                                parameters: [.required("area", type: .string, description: "knee, wrist, elbow, shoulder, neck, lower back, hip, groin, hamstring, calf or ankle"),
+                                             .required("pain", type: .int, description: "0 to 10, as the user said it"),
+                                             .optional("side", type: .string, description: "left, right or both")]) { _ in "" }.schema,
+            Tool<Empty, String>(name: "bodyCheck", description: "Open the guided check that helps find the cause of pain.",
+                                parameters: [.required("area", type: .string, description: "knee, wrist, elbow, shoulder, ankle or lower back")]) { _ in "" }.schema
         ]
     }
 
@@ -207,6 +213,10 @@ final class LocalCompanion {
                 return actions.planDay(string("day") ?? "", string("sessions") ?? "")
             case "findTraining":
                 return actions.findTraining(string("topic") ?? "")
+            case "logInjury":
+                return actions.logInjury(string("area") ?? "", string("side") ?? "", int("pain"))
+            case "bodyCheck":
+                return actions.bodyCheck(string("area") ?? "")
             default:
                 return "Unknown tool."
             }

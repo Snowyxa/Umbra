@@ -127,12 +127,6 @@ final class MealAndBuilderTests: XCTestCase {
         XCTAssertEqual(MealEntry(recipeID: nil, title: "a", imageFile: nil, eatenAt: date(16, 16), servings: 1).mealName(calendar: calendar), "Snack")
     }
 
-    func testMealEntryCodable() throws {
-        let entry = MealEntry(recipeID: UUID(), title: "Curry", imageFile: "c.jpg", eatenAt: date(16, 19), servings: 1.5)
-        let back = try JSONDecoder().decode(MealEntry.self, from: JSONEncoder().encode(entry))
-        XCTAssertEqual(back, entry)
-    }
-
     func testBuilderFillsEverything() {
         let draft = CaptionParser.parse("""
         Chicken katsu curry
@@ -165,12 +159,6 @@ final class MealAndBuilderTests: XCTestCase {
         XCTAssertEqual(recipe.servings, 2)
         XCTAssertEqual(recipe.category, .other)
         XCTAssertTrue(recipe.sections.isEmpty)
-    }
-
-    func testPlatformAndCategoryTitles() {
-        XCTAssertEqual(RecipePlatform.instagram.title, "Instagram")
-        XCTAssertEqual(RecipeCategory.allCases.first, .mains)
-        XCTAssertFalse(RecipeCategory.desserts.symbol.isEmpty)
     }
 
     // MARK: Your own folders

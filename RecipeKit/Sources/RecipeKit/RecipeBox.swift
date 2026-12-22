@@ -8,8 +8,9 @@ public enum RecipeBox {
         let sorted = newestFirst(recipes)
         guard !words.isEmpty else { return sorted }
         return sorted.filter { recipe in
-            let haystack = fold([recipe.title, recipe.creatorName, recipe.creatorHandle]
-                .joined(separator: " ") + " " + recipe.ingredients.map(\.name).joined(separator: " "))
+            // Also the Dutch names, the kind of dish and what the post itself said.
+            let haystack = fold(([recipe.title, recipe.creatorName, recipe.creatorHandle, recipe.category.title, recipe.caption]
+                + recipe.ingredients.flatMap { [$0.name, $0.dutchName ?? ""] }).joined(separator: " "))
             return words.allSatisfy { haystack.contains($0) }
         }
     }
@@ -89,8 +90,11 @@ public enum RecipeBuilder {
         let handle = creatorHandle.hasPrefix("@") ? String(creatorHandle.dropFirst()) : creatorHandle
         let title = draft.title.trimmingCharacters(in: .whitespacesAndNewlines)
         let sections = draft.sections.filter { !$0.items.isEmpty }
+        // Recipe websites name their dishes well; social posts often don't.
+        let name = platform == .web && !title.isEmpty ? title
+            : RecipeNamer.best(title: title.isEmpty ? "Untitled recipe" : title, caption: caption, ingredients: sections.flatMap(\.items))
         return Recipe(
-            title: title.isEmpty ? "Untitled recipe" : title,
+            title: name,
             sourceURL: sourceURL,
             platform: platform,
             creatorName: creatorName.isEmpty ? handle : creatorName,
@@ -103,7 +107,7 @@ public enum RecipeBuilder {
             cookMinutes: draft.cookMinutes,
             sections: sections,
             steps: draft.steps.filter { !$0.trimmingCharacters(in: .whitespaces).isEmpty },
-            category: Categorizer.category(title: title, ingredients: sections.flatMap(\.items)),
+            category: Categorizer.category(title: name, ingredients: sections.flatMap(\.items)),
             savedAt: savedAt
         )
     }

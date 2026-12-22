@@ -7,6 +7,7 @@ struct KitchenView: View {
     @State private var query = ""
     @State private var folder: Folder = .all
     @State private var adding = false
+    @State private var shopping = false
     @State private var path: [Recipe.ID] = []
     @State private var naming: FolderNaming?
     @State private var folderName = ""
@@ -109,6 +110,7 @@ struct KitchenView: View {
         .onChange(of: kitchen.folders) { _, folders in
             if case .custom(let id) = folder, !folders.contains(where: { $0.id == id }) { folder = .all }
         }
+        .fullScreenCover(isPresented: $shopping) { ShoppingView() }
         .fullScreenCover(isPresented: $adding) {
             AddRecipeView { recipe in
                 adding = false
@@ -124,6 +126,25 @@ struct KitchenView: View {
                 .tracking(1.6)
                 .foregroundStyle(Theme.paper)
             HStack {
+                Button { shopping = true } label: {
+                    Image(systemName: "cart")
+                        .font(.system(size: 18, weight: .medium))
+                        .foregroundStyle(Theme.accent)
+                        .frame(width: 44, height: 44)
+                        .overlay(alignment: .topTrailing) {
+                            if model.kitchen.toBuy > 0 {
+                                Text("\(model.kitchen.toBuy)")
+                                    .font(.umbraWide(10))
+                                    .foregroundStyle(Theme.ink)
+                                    .padding(.horizontal, 5)
+                                    .frame(minWidth: 17, minHeight: 17)
+                                    .background(Theme.paper, in: Capsule())
+                                    .contentTransition(.numericText())
+                            }
+                        }
+                }
+                .accessibilityLabel("Shopping list, \(model.kitchen.toBuy) to buy")
+                .accessibilityIdentifier("openShopping")
                 Spacer()
                 Button { adding = true } label: {
                     Image(systemName: "plus")

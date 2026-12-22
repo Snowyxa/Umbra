@@ -68,4 +68,35 @@ final class PagesUITests: UmbraUITestCase {
         close("closePlayer")
         XCTAssertTrue(element("startRoutine").waitForExistence(timeout: 15))
     }
+
+    /// Log a sore knee, find a likely cause, and see it back in the log.
+    func testInjuryLogAndBodyCheck() {
+        open("tab-training", expect: "bendMeter")
+        tapScrolling("injuryLog")
+        open("spot-kneeleft", expect: "saveInjury")
+        XCTAssertFalse(element("saveInjury").isEnabled, "First say how much it hurts")
+        element("pain-5").tap()
+        element("saveInjury").tap()
+        XCTAssertTrue(text(containing: "Train around it").waitForExistence(timeout: 15))
+        screenshot("21-injuries")
+
+        tapScrolling("findCause")
+        XCTAssertTrue(element("noDangerSigns").waitForExistence(timeout: 15))
+        element("noDangerSigns").tap()
+        for title in ["Point with one finger", "Slow one-leg squat", "During sport", "Ten small hops"] {
+            XCTAssertTrue(text(containing: title).waitForExistence(timeout: 15), title)
+            element("answer-0").tap()
+        }
+        XCTAssertTrue(text(containing: "jumper's knee").waitForExistence(timeout: 15))
+        screenshot("21b-body-check")
+        for _ in 0..<4 where !element("saveCheck").isHittable { app.swipeUp() }
+        element("saveCheck").tap()
+        XCTAssertTrue(waitForGone(element("saveCheck")))
+        element("back").tap()
+
+        tapScrolling("trainingSetup")
+        XCTAssertTrue(element("chip-Lower abs").waitForExistence(timeout: 15))
+        element("chip-Lower abs").tap()
+        screenshot("21c-made-for-you")
+    }
 }

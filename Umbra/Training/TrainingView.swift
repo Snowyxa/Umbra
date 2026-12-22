@@ -2,7 +2,7 @@ import SwiftUI
 import UmbraKit
 
 /// The Training tab. Big picture, top to bottom:
-/// today (adjusted to recovery) → stretching (Bend-style routines and your streak) → your week → the library.
+/// today (adjusted to recovery and injuries) → the Bend-O-Meter and stretching → your week → your body → the library.
 struct TrainingView: View {
     @Environment(AppModel.self) private var model
     @State private var editingDay: Int?
@@ -24,6 +24,7 @@ struct TrainingView: View {
                     today(day)
                     stretching
                     week
+                    yourBody
                     library
                 }
                 .padding(.horizontal, 20)
@@ -43,6 +44,14 @@ struct TrainingView: View {
                         MovementLibraryView()
                     case .stretches:
                         StretchLibraryView()
+                    case .daily:
+                        RoutineDetailView(routine: model.dailyBend)
+                    case .injuries:
+                        InjuryLogView()
+                    case .setup:
+                        TrainingSetupView()
+                    case .shoes:
+                        ShoeGuideView()
                     }
                 }
                 .toolbar(.hidden, for: .navigationBar)
@@ -68,10 +77,14 @@ struct TrainingView: View {
 
     @ViewBuilder
     private func today(_ day: TrainingDay) -> some View {
-        if model.weekPlan.isEmpty {
-            emptyWeek
-        } else {
-            plannedToday(day)
+        VStack(alignment: .leading, spacing: 24) {
+            if model.weekPlan.isEmpty {
+                emptyWeek
+            } else {
+                plannedToday(day)
+            }
+            // One at a time: the worst one first.
+            if let injury = model.injuriesToCheck.first { InjuryCheckIn(injury: injury) }
         }
     }
 
@@ -134,6 +147,14 @@ struct TrainingView: View {
             if let trend = model.hrvTrend {
                 HRVTrendLine(trend: trend)
             }
+            ForEach(day.sessions) { session in
+                if let line = InjuryAdvice.sport(session.kind, injuries: model.activeInjuries) {
+                    Label(line, systemImage: "cross.case")
+                        .font(.umbraWide(14, .medium))
+                        .foregroundStyle(Theme.amber)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
 
             VStack(spacing: 0) {
                 if let warmUp = day.warmUp {
@@ -185,20 +206,16 @@ struct TrainingView: View {
 
     private var stretching: some View {
         VStack(alignment: .leading, spacing: 16) {
-            HStack(alignment: .firstTextBaseline) {
-                TrainingTitle("STRETCHING")
-                Spacer()
-                HStack(spacing: 4) {
-                    Image(systemName: "flame.fill")
-                        .font(.system(size: 11))
-                        .foregroundStyle(model.stretchStreak > 0 ? Theme.accent : Theme.mist)
-                    Text("\(model.stretchStreak) day streak · \(model.stretchConsistency)%")
-                        .font(.umbraWide(12, .medium))
-                        .foregroundStyle(Theme.mist)
-                }
-                .accessibilityElement(children: .combine)
+            let bend = model.bend
+            TrainingTitle("BEND-O-METER")
+            BendMeterView(reading: bend, streak: model.stretchStreak)
+                .padding(.vertical, 8)
+            NavigationLink(value: Route.daily) {
+                TrainingRow(symbol: "figure.flexibility", title: bend.stretchedToday ? "Stretched today" : "Daily bend",
+                            detail: "\(model.dailyBend.subtitle) · \(model.dailyBend.lengthText)", done: bend.stretchedToday)
             }
-            ConsistencyDots(log: model.trainingLog, today: model.today, calendar: model.calendar)
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("dailyBend")
 
             ScrollView(.horizontal) {
                 HStack(alignment: .top, spacing: 22) {
@@ -288,13 +305,39 @@ struct TrainingView: View {
         }
     }
 
+    // MARK: Your body
+
+    private var yourBody: some View {
+        let injuries = model.activeInjuries
+        return VStack(alignment: .leading, spacing: 4) {
+            TrainingTitle("YOUR BODY")
+            NavigationLink(value: Route.injuries) {
+                TrainingRow(symbol: "cross.case", title: "Injuries",
+                            detail: injuries.isEmpty ? "Something hurts? Tap where" : injuries.map { "\($0.title) \($0.pain)/10" }.joined(separator: " · "), done: false)
+            }
+            .accessibilityIdentifier("injuryLog")
+            RowDivider()
+            NavigationLink(value: Route.setup) {
+                TrainingRow(symbol: "slider.horizontal.3", title: "Made for you", detail: "Gym time, focus, mobile joints and your steps", done: false)
+            }
+            .accessibilityIdentifier("trainingSetup")
+            if model.settings.shoeGuideEnabled {
+                RowDivider()
+                NavigationLink(value: Route.shoes) {
+                    TrainingRow(symbol: "shoe", title: "Shoes", detail: "What to look for with your feet", done: false)
+                }
+            }
+        }
+        .buttonStyle(.plain)
+    }
+
     // MARK: Library
 
     private var library: some View {
         VStack(alignment: .leading, spacing: 4) {
             TrainingTitle("LIBRARY")
             NavigationLink(value: Route.exercises) {
-                TrainingRow(symbol: "dumbbell", title: "Athletic exercises", detail: "\(TrainingLibrary.movements.count) moves for power, strength and injury-proofing", done: false)
+                TrainingRow(symbol: "dumbbell", title: "Athletic exercises", detail: "\(TrainingLibrary.movements.count) moves for power, strength, core and tendons", done: false)
             }
             .buttonStyle(.plain)
             .accessibilityIdentifier("exerciseLibrary")
@@ -307,7 +350,7 @@ struct TrainingView: View {
     }
 
     enum Route: Hashable {
-        case workout(String), routine(String), exercises, stretches
+        case workout(String), routine(String), exercises, stretches, daily, injuries, setup, shoes
     }
 
     private struct EditingDay: Identifiable {
@@ -384,28 +427,6 @@ struct TrainingRow: View {
         }
         .padding(.vertical, 14)
         .contentShape(Rectangle())
-    }
-}
-
-/// One dot per day for the last two weeks: filled when you stretched.
-private struct ConsistencyDots: View {
-    let log: TrainingLog
-    let today: DayKey
-    let calendar: Calendar
-
-    var body: some View {
-        let stretched = Set(log.entries.filter(\.isStretch).map { DayKey($0.date, calendar: calendar) })
-        HStack(spacing: 0) {
-            ForEach((0..<14).reversed(), id: \.self) { offset in
-                let day = today.adding(days: -offset, calendar: calendar)
-                Circle()
-                    .fill(stretched.contains(day) ? Theme.accent.opacity(0.9) : Theme.hairline)
-                    .frame(width: 7, height: 7)
-                    .frame(maxWidth: .infinity)
-            }
-        }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Stretched on \(stretched.count) days")
     }
 }
 

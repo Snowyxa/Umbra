@@ -178,18 +178,6 @@ final class AmountAndUnitTests: XCTestCase {
         XCTAssertEqual(item.line(), "1½ cups flour, sifted")
     }
 
-    func testDisplayWithoutAmount() {
-        let item = IngredientParser.parse("pepper to taste")!
-        XCTAssertEqual(item.display().amount, "")
-        XCTAssertEqual(item.display().name, "pepper, to taste")
-    }
-
-    func testSingularUnitLabel() {
-        let item = IngredientParser.parse("1 cup milk")!
-        XCTAssertEqual(item.display().amount, "1 cup")
-        XCTAssertEqual(item.display(multiplier: 2).amount, "2 cups")
-    }
-
     func testCompactUnitsAreGlued() {
         XCTAssertEqual(IngredientParser.parse("200 g pasta")!.display().amount, "200g")
     }

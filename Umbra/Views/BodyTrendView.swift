@@ -63,6 +63,7 @@ struct BodyTrendView: View {
     @State private var measure: Measure = .weight
     @State private var days = 90
     @State private var logging = false
+    @State private var showMore = false
 
     enum Measure: String, CaseIterable {
         case weight = "Weight", muscle = "Muscle", fat = "Fat"
@@ -99,11 +100,16 @@ struct BodyTrendView: View {
                 }
                 .frame(maxWidth: .infinity)
 
-                Picker("Measure", selection: $measure) {
-                    ForEach(Measure.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+                WeighMoment(moment: model.weighInMoment)
+
+                // Weight is the point. Fat and muscle only show up once your scale gave you some.
+                if model.weighIns.contains(where: { !$0.composition.isEmpty }) {
+                    Picker("Measure", selection: $measure) {
+                        ForEach(Measure.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+                    }
+                    .pickerStyle(.segmented)
+                    .accessibilityIdentifier("bodyMeasure")
                 }
-                .pickerStyle(.segmented)
-                .accessibilityIdentifier("bodyMeasure")
 
                 chart(series, from: since)
 
@@ -125,15 +131,22 @@ struct BodyTrendView: View {
                 .buttonStyle(.plain)
                 .accessibilityIdentifier("logWeight")
 
-                energy
-                weekTable(weeks)
-
                 if !model.weighIns.isEmpty { log }
 
-                Text("Weigh in at the same moment, best in the morning before eating. A gym scale's fat and muscle numbers jump with how much you drank, so look at weeks, not days.")
-                    .font(.footnote)
-                    .foregroundStyle(Theme.mist)
-                    .fixedSize(horizontal: false, vertical: true)
+                DisclosureGroup(isExpanded: $showMore) {
+                    VStack(alignment: .leading, spacing: 30) {
+                        energy
+                        weekTable(weeks)
+                        Text("A gym scale's fat and muscle numbers jump with how much you drank, so look at weeks, not days.")
+                            .font(.footnote)
+                            .foregroundStyle(Theme.mist)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    .padding(.top, 20)
+                } label: {
+                    Text("FOOD, TRAINING AND WEIGHT").umbraLabelStyle()
+                }
+                .tint(Theme.mist)
             }
         }
         .sheet(isPresented: $logging) {
@@ -159,7 +172,8 @@ struct BodyTrendView: View {
             let low = (values.min() ?? 0) - 0.5, high = (values.max() ?? 1) + 0.5
             Chart(series) { point in
                 PointMark(x: .value("Day", point.date), y: .value("Weigh-in", point.weightKg))
-                    .foregroundStyle(Theme.mist.opacity(0.55))
+                    // Morning numbers are bright, the ones after food and water dim.
+                    .foregroundStyle(Theme.mist.opacity(WeighInTiming.isGood(point.date, wokeAt: nil, calendar: model.calendar) ? 0.8 : 0.3))
                     .symbolSize(22)
                 LineMark(x: .value("Day", point.date), y: .value("Trend", point.smoothKg))
                     .foregroundStyle(Theme.accent)
@@ -293,6 +307,27 @@ struct BodyTrendView: View {
     }
 }
 
+/// When to step on the scale, with a small sun that lights up when it's a good moment.
+private struct WeighMoment: View {
+    let moment: WeighInTiming.Moment
+
+    var body: some View {
+        HStack(spacing: 14) {
+            Image(systemName: moment == .now ? "sun.max.fill" : moment == .done ? "checkmark" : "sunrise")
+                .font(.system(size: 18, weight: .medium))
+                .foregroundStyle(moment == .now ? Theme.amber : moment == .done ? Theme.connected : Theme.mist)
+                .symbolEffect(.bounce, value: moment)
+                .frame(width: 28)
+            Text(WeighInTiming.text(moment))
+                .font(.umbraWide(14, .medium))
+                .foregroundStyle(Theme.paper)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("weighMoment")
+    }
+}
+
 /// Weight, and what the scale says about fat, muscle and bone if it does.
 private struct LogWeightSheet: View {
     @Environment(AppModel.self) private var model
@@ -301,8 +336,11 @@ private struct LogWeightSheet: View {
     @State private var fat = ""
     @State private var muscle = ""
     @State private var bone = ""
+    @State private var showMore = false
 
     var body: some View {
+        // Last time's numbers show as a hint, in grey. Only what you type is saved.
+        let last = model.profile.bodyComposition
         let composition = BodyComposition(fatPercent: number(fat), musclePercent: number(muscle), bonePercent: number(bone))
         ScrollView {
             VStack(spacing: 20) {
@@ -319,11 +357,22 @@ private struct LogWeightSheet: View {
                 .pickerStyle(.wheel)
                 .frame(height: 130)
 
-                HStack(spacing: 12) {
-                    field("Fat %", $fat)
-                    field("Muscle %", $muscle)
-                    field("Bone %", $bone)
+                if model.weighInMoment == .tomorrow {
+                    Text("Food and water can add 1 to 2 kg by now. It counts, but a morning number says more.")
+                        .font(.footnote).foregroundStyle(Theme.mist).multilineTextAlignment(.center)
                 }
+
+                DisclosureGroup(isExpanded: $showMore) {
+                    HStack(spacing: 12) {
+                        field("Fat %", $fat, last?.fatPercent)
+                        field("Muscle %", $muscle, last?.musclePercent)
+                        field("Bone %", $bone, last?.bonePercent)
+                    }
+                    .padding(.top, 12)
+                } label: {
+                    Text("More from your scale").font(.umbraWide(14, .medium)).foregroundStyle(Theme.mist)
+                }
+                .tint(Theme.mist)
                 if !composition.isValid {
                     Text("Check the percentages: these can't be right.").font(.footnote).foregroundStyle(Theme.amber)
                 }
@@ -345,10 +394,6 @@ private struct LogWeightSheet: View {
         }
         .onAppear {
             weight = (model.profile.weightKg * 10).rounded() / 10
-            let last = model.profile.bodyComposition
-            fat = text(last?.fatPercent)
-            muscle = text(last?.musclePercent)
-            bone = text(last?.bonePercent)
         }
     }
 
@@ -361,10 +406,10 @@ private struct LogWeightSheet: View {
         Binding(get: { inTenths % 10 }, set: { weight = Double(inTenths / 10 * 10 + $0) / 10 })
     }
 
-    private func field(_ title: String, _ value: Binding<String>) -> some View {
+    private func field(_ title: String, _ value: Binding<String>, _ last: Double?) -> some View {
         VStack(spacing: 6) {
             Text(title).font(.umbraWide(12, .medium)).foregroundStyle(Theme.mist)
-            TextField("", text: value, prompt: Text("–").foregroundStyle(Theme.mist))
+            TextField("", text: value, prompt: Text(last.map { String(format: "%.1f", $0) } ?? "–").foregroundStyle(Theme.mist))
                 .keyboardType(.decimalPad)
                 .multilineTextAlignment(.center)
                 .font(.umbraNumber(20))
@@ -377,5 +422,4 @@ private struct LogWeightSheet: View {
 
     /// Belgian keyboards type a comma.
     private func number(_ text: String) -> Double? { Double(text.replacingOccurrences(of: ",", with: ".")) }
-    private func text(_ value: Double?) -> String { value.map { String(format: "%.1f", $0) } ?? "" }
 }

@@ -137,6 +137,10 @@ public struct AppSettings: Codable, Equatable, Sendable {
     public var kitchenEnabled = true
     /// The EN | NL button on recipes, for Dutch shop names of ingredients. Off hides the button.
     public var dutchNamesEnabled = true
+    /// The guided physio-style check for a sore spot. Off until you switch it on.
+    public var bodyChecksEnabled = false
+    /// The shoe advice in Training.
+    public var shoeGuideEnabled = false
     /// The Companion remembers things you tell it (goals, schedule, injuries). Off: nothing new is saved or used.
     public var memoryEnabled = true
     /// The Coach may look things up on Wikipedia (only the search words are sent).
@@ -167,6 +171,8 @@ public struct AppSettings: Codable, Equatable, Sendable {
         broadcastHeartRate = try container.decodeIfPresent(Bool.self, forKey: .broadcastHeartRate) ?? defaults.broadcastHeartRate
         kitchenEnabled = try container.decodeIfPresent(Bool.self, forKey: .kitchenEnabled) ?? defaults.kitchenEnabled
         dutchNamesEnabled = try container.decodeIfPresent(Bool.self, forKey: .dutchNamesEnabled) ?? defaults.dutchNamesEnabled
+        bodyChecksEnabled = try container.decodeIfPresent(Bool.self, forKey: .bodyChecksEnabled) ?? defaults.bodyChecksEnabled
+        shoeGuideEnabled = try container.decodeIfPresent(Bool.self, forKey: .shoeGuideEnabled) ?? defaults.shoeGuideEnabled
         memoryEnabled = try container.decodeIfPresent(Bool.self, forKey: .memoryEnabled) ?? defaults.memoryEnabled
         webLookupEnabled = try container.decodeIfPresent(Bool.self, forKey: .webLookupEnabled) ?? defaults.webLookupEnabled
         vortexStyle = try container.decodeIfPresent(VortexStyle.self, forKey: .vortexStyle) ?? defaults.vortexStyle

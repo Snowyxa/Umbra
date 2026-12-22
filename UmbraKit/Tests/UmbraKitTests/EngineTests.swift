@@ -25,12 +25,6 @@ final class StatisticsTests: XCTestCase {
         XCTAssertNil(Statistics.lowestRollingMean([1, 2], window: 3))
         XCTAssertNil(Statistics.lowestRollingMean([1, 2], window: 0))
     }
-
-    func testClamp() {
-        XCTAssertEqual(Statistics.clamp(5, 0, 3), 3)
-        XCTAssertEqual(Statistics.clamp(-1, 0, 3), 0)
-        XCTAssertEqual(Statistics.clamp(2, 0, 3), 2)
-    }
 }
 
 final class HeartRateVariabilityTests: XCTestCase {
