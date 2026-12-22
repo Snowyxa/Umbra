@@ -85,7 +85,7 @@ final class LocalCompanion {
 
     // MARK: Tools
 
-    private static let kinds = "sleep, nap, tennis, padel, weightlifting, running, walking, cycling, swimming, hiking, football, basketball, yoga, stretching, activity"
+    private static let kinds = "sleep, nap, tennis, padel, weightlifting, running, walking, biking, cycling, swimming, hiking, football, basketball, yoga, stretching, activity"
 
     private static var tools: [ToolSpec] {
         [

@@ -4,6 +4,9 @@ import Foundation
 public enum HeartRateVariability {
     /// Malik filter: drops gaps outside 300–2000 ms and any gap that jumps more
     /// than 20% from the last good one (those are usually missed or extra beats).
+    /// Three gaps in a row that agree with each other are not glitches but a new heart rate
+    /// (falling asleep, waking up), so the filter follows them. Without that, one jump made it
+    /// throw away almost the whole night after it, which halved the night's HRV.
     public static func clean(
         _ intervalsMs: [Double],
         minimumMs: Double = 300,
@@ -11,13 +14,46 @@ public enum HeartRateVariability {
         maximumChange: Double = 0.20
     ) -> [Double] {
         var accepted: [Double] = []
+        var rejected: [Double] = []
         for interval in intervalsMs where interval >= minimumMs && interval <= maximumMs {
             if let last = accepted.last, abs(interval - last) / last > maximumChange {
+                if let previous = rejected.last, abs(interval - previous) / previous > maximumChange { rejected = [] }
+                rejected.append(interval)
+                if rejected.count == 3 {
+                    accepted += rejected
+                    rejected = []
+                }
                 continue
             }
+            rejected = []
             accepted.append(interval)
         }
         return accepted
+    }
+
+    /// RMSSD over neighbouring gaps only: a pair with an impossible gap or a jump over 20% is left
+    /// out, and never bridged. nil with fewer than `minimumPairs` good pairs.
+    public static func pairedRMSSD(_ gaps: [Int], minimumPairs: Int = 20) -> Double? {
+        var sum = 0.0
+        var count = 0
+        for (a, b) in zip(gaps, gaps.dropFirst()) {
+            guard (300...2000).contains(a), (300...2000).contains(b), Double(abs(b - a)) <= 0.2 * Double(a) else { continue }
+            sum += Double((b - a) * (b - a))
+            count += 1
+        }
+        return count >= max(1, minimumPairs) ? (sum / Double(count)).squareRoot() : nil
+    }
+
+    /// The night's HRV: the middle value of all 5-minute RMSSDs (5 minutes is the standard length
+    /// for short recordings, Task Force 1996). One restless stretch can't move a median much.
+    /// Needs half an hour of usable beats.
+    public static func night(_ readings: [HeartReading]) -> Double? {
+        var windows: [Int: [Int]] = [:]
+        for reading in readings.sorted(by: { $0.time < $1.time }) where !reading.rrMs.isEmpty {
+            windows[Int((reading.time.timeIntervalSinceReferenceDate / 300).rounded(.down)), default: []] += reading.rrMs
+        }
+        let values = windows.values.compactMap { pairedRMSSD($0) }
+        return values.count >= 6 ? Statistics.percentile(values, 0.5) : nil
     }
 
     /// RMSSD: root mean square of successive differences, in milliseconds.
@@ -247,6 +283,13 @@ public enum VO2Max {
         guard restingHeartRate > 0, maxHeartRate > restingHeartRate else { return nil }
         return 15.3 * maxHeartRate / restingHeartRate
     }
+
+    /// The formula was made with resting heart rate measured awake. A sleeping heart beats slower,
+    /// and putting that in gave numbers far too high (73 instead of the high 50s).
+    /// Sleeping to calm-awake: about 15% higher. Only used until there are enough awake minutes.
+    public static let awakeOverAsleep = 1.15
+    /// Awake minutes needed for a fair calm-awake heart rate.
+    public static let minimumAwakeMinutes = 240
 }
 
 /// HRV compared the way sports scientists do it (Plews et al.; the Australian Institute of Sport's
@@ -271,6 +314,24 @@ public enum HRVReadiness {
         let week = [tonight] + earlier.prefix(rollingNights - 1).compactMap(ln)
         let average = week.reduce(0, +) / Double(week.count)
         return lastNightWeight * tonight + (1 - lastNightWeight) * average
+    }
+
+    /// Normal day-to-day wobble to assume while there are only a few nights of your own.
+    public static let typicalLnSpread = 0.15
+    public static let typicalRestingSpread = 2.5
+    public static let typicalSleepSpread = 10.0
+    /// How many nights the typical wobble counts for.
+    static let typicalNights = 4.0
+
+    /// A baseline that also works with one or two nights. The spread mixes yours with a typical one
+    /// (yours takes over as nights add up), and is widened while the average itself is still
+    /// uncertain, so an early score stays careful instead of jumping to 0% or 100%.
+    public static func earlyBaseline(_ values: [Double], typicalSpread: Double) -> Baseline? {
+        guard let mean = Statistics.mean(values) else { return nil }
+        let n = Double(values.count)
+        let own = Statistics.standardDeviation(values) ?? 0
+        let variance = ((n - 1) * own * own + typicalNights * typicalSpread * typicalSpread) / (n - 1 + typicalNights)
+        return Baseline(mean: mean, standardDeviation: (variance * (1 + 1 / n)).squareRoot())
     }
 
     /// Your normal: ln RMSSD of up to 30 earlier nights (newest first).

@@ -7,6 +7,8 @@ import Foundation
 /// "Activity" when it isn't sure. This does the same with a small nearest-neighbour vote:
 ///
 /// - Every activity you logged or relabelled (tennis, gym, …) is an example.
+/// - How the wrist moves counts too: a racket, handlebars and a barbell each have their own level, so
+///   once two sessions both have motion, that weighs more than the clock.
 /// - A new detection gets a vote from each example that looks like it: same kind of hour,
 ///   same weekday, similar length, similar heart rate (as a share of your heart rate reserve).
 /// - Your week plan adds one vote: tennis planned today counts like one matching example.
@@ -24,6 +26,8 @@ public enum ActivityLabeler {
         /// Average and max heart rate as a share of reserve (0 = resting, 1 = max).
         public var averageShare: Double
         public var maxShare: Double
+        /// Average wrist movement in g, when the band sent it.
+        public var motion: Double?
     }
 
     public struct Settings: Equatable, Sendable {
@@ -59,18 +63,35 @@ public enum ActivityLabeler {
             hour: Double(parts.hour ?? 0) + Double(parts.minute ?? 0) / 60,
             minutes: max(1, activity.end.timeIntervalSince(activity.start) / 60),
             averageShare: share(activity.averageHeartRate),
-            maxShare: share(activity.maxHeartRate)
+            maxShare: share(activity.maxHeartRate),
+            motion: activity.averageMotion
         )
+    }
+
+    /// Average wrist movement between two times, in g. nil when less than half of it was recorded.
+    public static func motion(from start: Date, to end: Date, body: [BodySample]) -> Double? {
+        let inside = body.filter { $0.time >= start && $0.time < end }
+        guard Double(inside.count) >= end.timeIntervalSince(start) / 2 else { return nil }
+        return Statistics.mean(inside.map(\.motion)).map { ($0 * 1000).rounded() / 1000 }
     }
 
     /// How alike two sessions are, 0–1.
     public static func similarity(_ a: Features, _ b: Features) -> Double {
-        let hourGap = min(abs(a.hour - b.hour), 24 - abs(a.hour - b.hour)) / 2.5
+        // Movement says what you did; the clock only says when. With movement known, tennis on another
+        // day or hour is still tennis.
+        var motionGap = 0.0
+        var knowsMotion = false
+        if let first = a.motion, let second = b.motion, first > 0, second > 0 {
+            motionGap = log(first / second) / 0.3
+            knowsMotion = true
+        }
+        let hourGap = min(abs(a.hour - b.hour), 24 - abs(a.hour - b.hour)) / (knowsMotion ? 10 : 2.5)
         let lengthGap = log(a.minutes / b.minutes) / 0.45
         let averageGap = (a.averageShare - b.averageShare) / 0.12
         let maxGap = (a.maxShare - b.maxShare) / 0.15
         let distance = hourGap * hourGap + lengthGap * lengthGap + averageGap * averageGap + maxGap * maxGap
-        let sameDay = a.weekday == b.weekday ? 1.0 : 0.6
+            + motionGap * motionGap
+        let sameDay = a.weekday == b.weekday ? 1.0 : (knowsMotion ? 0.85 : 0.6)
         return exp(-distance / 2) * sameDay
     }
 

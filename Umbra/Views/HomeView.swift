@@ -78,6 +78,18 @@ struct HomeView: View {
                 }
                 .padding(.top, 8)
 
+                if let note = dashboard.recoveryNote {
+                    Button { detail = .recovery } label: {
+                        Text(note)
+                            .font(.umbraWide(12, .medium))
+                            .foregroundStyle(Theme.mist)
+                            .multilineTextAlignment(.center)
+                            .frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("recoveryNote")
+                }
+
                 if model.navigator.isShowingToday {
                     MonitorTiles(state: model.healthState,
                                  onStress: { detail = .stress },

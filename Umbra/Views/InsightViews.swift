@@ -440,6 +440,14 @@ private struct RecoveryDetailContent: View {
             BigRing(fraction: (summary?.recovery ?? 0) / 100, value: Format.percent(summary?.recovery),
                     label: "RECOVERY", color: Theme.recovery(zone))
 
+            if let note = DashboardState.make(from: summary, locale: .current).recoveryNote {
+                Text(note + (summary?.recovery == nil ? "." : ". Umbra mixes your first nights with typical values, so take it as a hint."))
+                    .font(.umbraWide(13, .medium))
+                    .foregroundStyle(Theme.mist)
+                    .multilineTextAlignment(.center)
+                    .frame(maxWidth: .infinity)
+            }
+
             if let zone {
                 VStack(spacing: 4) {
                     Text(zoneTitle(zone))

@@ -38,6 +38,14 @@ public enum ActivityDetector {
         public var sleepCoreMarginBpm = 5.0
         public var sleepCoreMinutes = 20.0
         public var napCoreMinutes = 10.0
+        /// Light sleep and REM around a sure sleep: up to this far above resting (at least), or 25% of it,
+        /// and only with a still wrist.
+        public var lightSleepMarginBpm = 14.0
+        public var lightSleepGapMinutes = 15.0
+        /// How far a sleep can grow on each side.
+        public var maximumGrowthMinutes = 180.0
+        /// Your own usual hours, once known.
+        public var habits: SleepHabits?
 
         public init(restingHeartRate: Double, maxHeartRate: Double, weightKg: Double = 75, age: Int = 23, sex: Sex = .male) {
             self.restingHeartRate = restingHeartRate
@@ -48,6 +56,7 @@ public enum ActivityDetector {
         }
 
         public var restCeiling: Double { restingHeartRate + max(restMarginBpm, restingHeartRate * 0.12) }
+        public var lightSleepCeiling: Double { restingHeartRate + max(lightSleepMarginBpm, restingHeartRate * 0.25) }
         public var effortFloor: Double { restingHeartRate + effortShare * (maxHeartRate - restingHeartRate) }
         public var sleepCoreCeiling: Double { restingHeartRate + max(sleepCoreMarginBpm, restingHeartRate * 0.08) }
     }
@@ -60,8 +69,9 @@ public enum ActivityDetector {
         let calm = smoothed(sorted, radiusMinutes: 7)
         // A moving wrist is awake, whatever the heart says (nil = no motion data, trust the heart).
         let restMinutes = calm.filter { $0.bpm <= settings.restCeiling && $0.still != false }
-        let rest = blocks(restMinutes, maxGapMinutes: settings.restGapMinutes)
+        let found = blocks(restMinutes, maxGapMinutes: settings.restGapMinutes)
             .compactMap { restActivity($0, all: sorted, calm: calm, settings: settings, calendar: calendar) }
+        let rest = grown(found, all: sorted, calm: calm, settings: settings, calendar: calendar)
 
         let effortMinutes = smoothed(sorted, radiusMinutes: 2).filter { $0.bpm >= settings.effortFloor }
         let effort = blocks(effortMinutes, maxGapMinutes: settings.effortGapMinutes)
@@ -102,6 +112,58 @@ public enum ActivityDetector {
         return result
     }
 
+    /// The strict rule above only finds the calm heart of a night. Light sleep and REM run 10–15 bpm higher,
+    /// so a night that starts light was cut hours short. Here a sure sleep grows over the minutes next to it
+    /// where the wrist lies still and the heart is near sleeping level.
+    static func grown(_ rests: [ActivitySummary], all: [MinuteHeartRate], calm: [MinuteHeartRate], settings: Settings,
+                      calendar: Calendar) -> [ActivitySummary] {
+        guard rests.contains(where: { $0.kind == .sleep }) else { return rests }
+        // Needs the motion sensor: on heart rate alone, lying awake looks the same.
+        let light = blocks(calm.filter { $0.still == true && $0.bpm <= settings.lightSleepCeiling },
+                           maxGapMinutes: settings.lightSleepGapMinutes)
+        var result: [ActivitySummary] = []
+        for rest in rests {
+            var start = rest.start, end = rest.end
+            if rest.kind == .sleep {
+                let limit = settings.maximumGrowthMinutes * 60
+                for block in light {
+                    let (from, to, _) = span(block)
+                    guard from <= rest.end, to >= rest.start else { continue }
+                    var earliest = max(from, rest.start.addingTimeInterval(-limit))
+                    // An evening on the sofa isn't part of the night: not long before your usual bedtime.
+                    if let usual = settings.habits?.earliestBedtime(for: rest.start, calendar: calendar) { earliest = max(earliest, usual) }
+                    let latest = min(to, rest.end.addingTimeInterval(limit))
+                    if earliest < start, share(of: block, from: earliest, to: start) >= 0.5 { start = earliest }
+                    if latest > end, share(of: block, from: end, to: latest) >= 0.5 { end = latest }
+                }
+            }
+            // Two pieces that grew into each other are one sleep.
+            if let last = result.last, start < last.end, last.kind == .sleep || rest.kind == .sleep {
+                result[result.count - 1] = summary(.sleep, start: min(last.start, start), end: max(last.end, end), all: all)
+            } else {
+                result.append(start == rest.start && end == rest.end ? rest : summary(rest.kind, start: start, end: end, all: all))
+            }
+        }
+        return result
+    }
+
+    /// Share of the minutes between two times that are in the block.
+    private static func share(of block: [MinuteHeartRate], from start: Date, to end: Date) -> Double {
+        let length = end.timeIntervalSince(start) / 60
+        return length > 0 ? Double(block.filter { $0.time >= start && $0.time < end }.count) / length : 0
+    }
+
+    private static func summary(_ kind: ActivitySummary.Kind, start: Date, end: Date, all: [MinuteHeartRate]) -> ActivitySummary {
+        let inside = all.filter { $0.time >= start && $0.time < end }.map(\.bpm)
+        return ActivitySummary(
+            id: "auto-\(kind.rawValue)-\(Int(start.timeIntervalSinceReferenceDate / 60))",
+            kind: kind, start: start, end: end, strain: 0,
+            averageHeartRate: Int((Statistics.mean(inside) ?? 0).rounded()),
+            maxHeartRate: Int(inside.max() ?? 0),
+            calories: 0, wasAutoDetected: true
+        )
+    }
+
     private static func span(_ block: [MinuteHeartRate]) -> (Date, Date, Double) {
         let start = block.first!.time
         let end = block.last!.time.addingTimeInterval(60)
@@ -134,7 +196,7 @@ public enum ActivityDetector {
         let (start, end, length) = span(block)
         guard length >= settings.minimumNapMinutes, Double(block.count) / length >= 0.6 else { return nil }
         let hour = calendar.component(.hour, from: start)
-        let isNight = hour >= 20 || hour < 6
+        let isNight = hour >= 20 || hour < 6 || settings.habits?.isUsualSleepTime(start, calendar: calendar) == true
         let kind: ActivitySummary.Kind
         if length >= settings.longSleepMinutes || (isNight && length >= settings.minimumSleepMinutes) {
             kind = .sleep
@@ -146,14 +208,7 @@ public enum ActivityDetector {
         // Real drop: lying awake stays a few beats above sleeping level, sleep gets down to it.
         let core = longestRun(calm.filter { $0.time >= start && $0.time < end }, atOrBelow: settings.sleepCoreCeiling)
         guard core >= (kind == .sleep ? settings.sleepCoreMinutes : settings.napCoreMinutes) else { return nil }
-        let inside = all.filter { $0.time >= start && $0.time < end }.map(\.bpm)
-        return ActivitySummary(
-            id: "auto-\(kind.rawValue)-\(Int(start.timeIntervalSinceReferenceDate / 60))",
-            kind: kind, start: start, end: end, strain: 0,
-            averageHeartRate: Int((Statistics.mean(inside) ?? 0).rounded()),
-            maxHeartRate: Int(inside.max() ?? 0),
-            calories: 0, wasAutoDetected: true
-        )
+        return summary(kind, start: start, end: end, all: all)
     }
 
     private static func workout(_ block: [MinuteHeartRate], all: [MinuteHeartRate], settings: Settings) -> ActivitySummary? {

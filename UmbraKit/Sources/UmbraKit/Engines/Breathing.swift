@@ -69,7 +69,6 @@ public enum Breathing {
         let detrended = resampled.enumerated().map { $0.element - meanY - slope * (Double($0.offset) - meanX) }
 
         // Power at each candidate frequency (a small Fourier transform).
-        var best = (frequency: 0.0, power: 0.0)
         var powers: [Double] = []
         var frequency = 0.1
         while frequency <= 0.5 + 1e-9 {
@@ -79,10 +78,15 @@ public enum Breathing {
                 re += value * cos(w * Double(n))
                 im -= value * sin(w * Double(n))
             }
-            let power = re * re + im * im
-            powers.append(power)
-            if power > best.power { best = (frequency, power) }
+            powers.append(re * re + im * im)
             frequency += 0.005
+        }
+        // Only a real hump counts. The slow blood-pressure wave (~6 a minute) spills in at the low end as a
+        // slope without a top of its own, and used to pull the rate down.
+        var best = (frequency: 0.0, power: 0.0)
+        for index in powers.indices.dropFirst().dropLast()
+        where powers[index] > best.power && powers[index] >= powers[index - 1] && powers[index] >= powers[index + 1] {
+            best = (0.1 + 0.005 * Double(index), powers[index])
         }
         // The peak must clearly stand out (random noise rarely beats 5× the average), or there's no clear breathing wave.
         guard let average = Statistics.mean(powers), best.power > 6 * average else { return nil }

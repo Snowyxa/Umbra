@@ -237,6 +237,7 @@ final class AppModel {
         location.refresh()
         refreshToday()
         steps.refresh(calendar: calendar)
+        learnMotion()
     }
 
     @ObservationIgnored private var hasStarted = false
@@ -455,20 +456,29 @@ final class AppModel {
             guard recordedDays.contains(earlier) else { return nil }
             return summary(for: earlier).flatMap { $0.isDemo ? nil : $0 }
         }
-        let resting = history.compactMap(\.restingHeartRate).first
+        // The middle of your last week: one odd night doesn't shift what counts as sleep.
+        let resting = Statistics.percentile(Array(history.compactMap(\.restingHeartRate).prefix(7)), 0.5)
             ?? Statistics.percentile(minutes.map(\.bpm), 0.05)
             ?? 60
-        let detectorSettings = ActivityDetector.Settings(
+        var detectorSettings = ActivityDetector.Settings(
             restingHeartRate: resting,
             maxHeartRate: profile.maxHeartRate(on: now, calendar: calendar),
             weightKg: profile.weightKg,
             age: profile.age(on: now, calendar: calendar),
             sex: profile.sex
         )
+        detectorSettings.habits = SleepHabits.learn(history, calendar: calendar)
+        // With the band's motion, so lying awake on your phone isn't logged as sleep.
+        let found = ActivityDetector.detect(MinuteHeartRate.withMotion(minutes, body: bodySamples), settings: detectorSettings, calendar: calendar)
+            .map { activity -> ActivitySummary in
+                guard !activity.kind.isRest else { return activity }
+                var copy = activity
+                copy.averageMotion = ActivityLabeler.motion(from: activity.start, to: activity.end, body: bodySamples)
+                return copy
+            }
         // Name detected workouts (tennis, gym…) from the ones you labelled before and your week plan.
         let detected = ActivityLabeler.label(
-            // With the band's motion, so lying awake on your phone isn't logged as sleep.
-            ActivityDetector.detect(MinuteHeartRate.withMotion(minutes, body: bodySamples), settings: detectorSettings, calendar: calendar),
+            found,
             examples: activityLog.manual, plan: weekPlan,
             settings: .init(restingHeartRate: resting, maxHeartRate: detectorSettings.maxHeartRate),
             calendar: calendar
@@ -517,8 +527,34 @@ final class AppModel {
             id: id, kind: kind, start: start, end: end, strain: strain,
             averageHeartRate: Int((Statistics.mean(inside) ?? 0).rounded()),
             maxHeartRate: Int((inside.max() ?? 0).rounded()),
-            calories: calories, wasAutoDetected: false
+            calories: calories, wasAutoDetected: false,
+            // Remembered with the session, so the next one that feels the same gets the same name.
+            averageMotion: kind.isRest ? nil : ActivityLabeler.motion(from: start, to: end, body: body.samples(from: start, to: end))
         )
+    }
+
+    /// Sessions you logged before Umbra looked at movement: adds it where the band recorded it.
+    private func learnMotion() {
+        let missing = activityLog.manual.filter { ActivityLabeler.isSport($0.kind) && $0.averageMotion == nil }.suffix(20)
+        guard !missing.isEmpty else { return }
+        let store = body
+        Task { [weak self] in
+            let found = await Task.detached(priority: .utility) { () -> [String: Double] in
+                var result: [String: Double] = [:]
+                for activity in missing {
+                    result[activity.id] = ActivityLabeler.motion(from: activity.start, to: activity.end,
+                                                                 body: store.samples(from: activity.start, to: activity.end))
+                }
+                return result
+            }.value
+            guard let self, !found.isEmpty else { return }
+            var log = self.activityLog
+            for index in log.manual.indices {
+                if let motion = found[log.manual[index].id] { log.manual[index].averageMotion = motion }
+            }
+            self.activityLog = log
+            self.invalidateAll()
+        }
     }
 
     @discardableResult
@@ -849,6 +885,7 @@ final class AppModel {
     func appWentToBackground() {
         scheduleAISleep(after: .zero)
         raw.flush()
+        saveDayFiles()
     }
 
     /// Re-reads every raw day file and adds what it finds to the heart readings. Safe to run any time:

@@ -112,7 +112,7 @@ public enum Insights {
         let sport = usual.map { " like \($0.title.lowercased())" } ?? ""
         guard let recovery = today.recovery, let target = strainTarget(recovery: recovery) else {
             return debt >= 2 ? "You're \(duration(debt)) short on sleep this week. An earlier night helps most." :
-                "Recovery shows after a few more nights with the band."
+                "Recovery compares nights, so it starts after your second night with the band."
         }
         let range = "\(Int(target.lowerBound))–\(Int(target.upperBound))"
         if memory.mentionsInjury, recovery < 67 {
@@ -168,7 +168,7 @@ public enum Insights {
 
     /// The sport you log most often lately.
     public static func favouriteSport(_ history: [DaySummary]) -> ActivitySummary.Kind? {
-        let kinds = history.prefix(28).flatMap(\.activities).map(\.kind).filter { !$0.isRest && $0 != .activity }
+        let kinds = history.prefix(28).flatMap(\.activities).map(\.kind).filter { !$0.isRest && $0 != .activity && $0 != .biking }
         let counts = Dictionary(grouping: kinds, by: { $0 }).mapValues(\.count)
         return counts.max { $0.value < $1.value }.map(\.key)
     }

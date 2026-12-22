@@ -14,7 +14,7 @@ final class DayPacketTests: XCTestCase {
         profile.name = "Somebody"
         let packet = DayPacket.make(day: day, calendar: calendar, readings: readings, body: body, summary: nil,
                                     profile: profile, appVersion: "0.1", firmware: "50.41.1.0")
-        XCTAssertEqual(packet.minutes, [.init(m: 1, bpm: 55, rmssd: nil, motion: 0.5, temp: 33)], "Yesterday's reading stays out")
+        XCTAssertEqual(packet.minutes, [.init(m: 1, bpm: 55, rmssd: nil, motion: 0.5, temp: 33, still: false)], "Yesterday's reading stays out")
         XCTAssertEqual(packet.day, "2026-12-21")
         let text = String(decoding: try packet.encoded(), as: UTF8.self)
         XCTAssertFalse(text.contains("Somebody"))

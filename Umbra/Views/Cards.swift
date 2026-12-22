@@ -161,6 +161,7 @@ enum ActivityLook {
         case .weightlifting: return "dumbbell.fill"
         case .running: return "figure.run"
         case .walking: return "figure.walk"
+        case .biking: return "bicycle"
         case .cycling: return "figure.outdoor.cycle"
         case .swimming: return "figure.pool.swim"
         case .hiking: return "figure.hiking"

@@ -10,15 +10,18 @@ import UmbraKit
 ///    in the iPhone's Keychain. The Keychain is not wiped when an app is deleted, so a fresh
 ///    install finds it and puts everything back on its own. Works as long as you sideload with
 ///    the same Apple ID.
-/// 2. **Backup folder** — a full copy (also recipe photos and recent heart-rate days) written
-///    to a folder you pick in Files, such as iCloud Drive. Restore it from Settings any time,
-///    even on another phone or Apple ID.
+/// 2. **Full backup** — also recipe photos and recent heart-rate days, written by itself to
+///    Files → On My iPhone → Umbra → Backups. Restore it from Settings any time, even on another
+///    phone or Apple ID. iOS deletes that folder together with the app, so "Export backup"
+///    is there to put a copy somewhere else.
 enum BackupService {
     /// Small enough for the Keychain.
     static let lifeboatLimit = 1_000_000
     /// Full backup: big enough for every recipe photo and a few weeks of heart rate.
     static let folderLimit = 60_000_000
-    static let keepFiles = 7
+    static let keepFiles = 3
+    /// A full backup is bigger, so it's written a few times a day, not every time you leave.
+    static let fullInterval: TimeInterval = 6 * 3600
     static let interval: TimeInterval = 10 * 60
 
     private static let keychainService = "app.umbra.lifeboat"
@@ -43,9 +46,23 @@ enum BackupService {
     static var folderError: String? { UserDefaults.standard.string(forKey: Keys.lastFolderError) }
     static var lifeboatDate: Date? { (try? readLifeboat())?.createdAt }
 
-    static var folderName: String? {
-        guard let url = resolveFolder() else { return nil }
-        return url.lastPathComponent
+    /// The folder Umbra makes itself. Visible in the Files app.
+    static var folder: URL {
+        FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0].appendingPathComponent("Backups", isDirectory: true)
+    }
+
+    /// Opens the Files app on the backups.
+    @MainActor
+    static func showInFiles(failed: @escaping @MainActor @Sendable () -> Void) {
+        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        var address = URLComponents()
+        address.scheme = "shareddocuments"
+        address.host = ""
+        address.path = folder.path
+        guard let url = address.url else { return failed() }
+        UIApplication.shared.open(url, options: [:]) { opened in
+            if !opened { Task { @MainActor in failed() } }
+        }
     }
 
     // MARK: - Fresh install
@@ -74,19 +91,19 @@ enum BackupService {
     @MainActor
     static func backUpIfDue() {
         guard isEnabled, BackupPolicy.isDue(last: lastBackup, now: Date(), every: interval) else { return }
-        backUpNow()
+        backUpNow(full: folderError != nil || BackupPolicy.isDue(last: lastFolderBackup, now: Date(), every: fullInterval))
     }
 
-    /// Writes the lifeboat and, if a folder is set, the full backup. Runs in the background.
+    /// Writes the lifeboat and the full backup. Runs in the background.
     @MainActor
-    static func backUpNow(completion: (@MainActor @Sendable () -> Void)? = nil) {
+    static func backUpNow(full: Bool = true, completion: (@MainActor @Sendable () -> Void)? = nil) {
         guard isEnabled else { return }
         let task = UIApplication.shared.beginBackgroundTask(withName: "Umbra backup")
         queue.async {
             let archive = gather()
             writeLifeboat(archive.fitted(within: lifeboatLimit))
             UserDefaults.standard.set(Date(), forKey: Keys.lastBackup)
-            writeToFolder(archive.fitted(within: folderLimit))
+            if full { writeFull(archive.fitted(within: folderLimit)) }
             Task { @MainActor in
                 completion?()
                 UIApplication.shared.endBackgroundTask(task)
@@ -94,23 +111,22 @@ enum BackupService {
         }
     }
 
-    // MARK: - Backup folder
+    // MARK: - Full backup
 
-    /// Saves the folder you picked (from the Files picker) for full backups.
-    static func setFolder(_ url: URL) throws {
-        let scoped = url.startAccessingSecurityScopedResource()
-        defer { if scoped { url.stopAccessingSecurityScopedResource() } }
-        let bookmark = try url.bookmarkData(options: [], includingResourceValuesForKeys: nil, relativeTo: nil)
-        UserDefaults.standard.set(bookmark, forKey: Keys.folderBookmark)
-        UserDefaults.standard.removeObject(forKey: Keys.lastFolderError)
+    private static func writeFull(_ archive: BackupArchive) {
+        do {
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            try write(archive, into: folder)
+            UserDefaults.standard.set(archive.createdAt, forKey: Keys.lastFolderBackup)
+            UserDefaults.standard.removeObject(forKey: Keys.lastFolderError)
+        } catch {
+            UserDefaults.standard.set("Last full backup failed. Is your iPhone full?", forKey: Keys.lastFolderError)
+            AppLog.error("Full backup failed: \(error.localizedDescription)", "backup")
+        }
+        writeToChosenFolder(archive)
     }
 
-    static func clearFolder() {
-        UserDefaults.standard.removeObject(forKey: Keys.folderBookmark)
-        UserDefaults.standard.removeObject(forKey: Keys.lastFolderBackup)
-        UserDefaults.standard.removeObject(forKey: Keys.lastFolderError)
-    }
-
+    /// Older versions let you pick a folder, such as one in iCloud Drive. If you did, it keeps getting a copy.
     private static func resolveFolder() -> URL? {
         guard let bookmark = UserDefaults.standard.data(forKey: Keys.folderBookmark) else { return nil }
         var stale = false
@@ -123,32 +139,30 @@ enum BackupService {
         return url
     }
 
-    private static func writeToFolder(_ archive: BackupArchive) {
-        guard UserDefaults.standard.data(forKey: Keys.folderBookmark) != nil else { return }
-        guard let folder = resolveFolder() else {
-            UserDefaults.standard.set("Can't reach the folder. Choose it again.", forKey: Keys.lastFolderError)
-            return
-        }
-        let scoped = folder.startAccessingSecurityScopedResource()
-        defer { if scoped { folder.stopAccessingSecurityScopedResource() } }
+    private static func writeToChosenFolder(_ archive: BackupArchive) {
+        guard let chosen = resolveFolder() else { return }
+        let scoped = chosen.startAccessingSecurityScopedResource()
+        defer { if scoped { chosen.stopAccessingSecurityScopedResource() } }
         do {
-            let data = try pack(archive)
-            let target = folder.appendingPathComponent(BackupPolicy.fileName(for: archive.createdAt))
-            var writeError: Error?
-            var coordinationError: NSError?
-            NSFileCoordinator().coordinate(writingItemAt: target, options: .forReplacing, error: &coordinationError) { url in
-                do { try data.write(to: url, options: .atomic) } catch { writeError = error }
-            }
-            if let error = writeError ?? coordinationError { throw error }
-            let names = (try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? []
-            for old in BackupPolicy.outdated(names, keep: keepFiles) {
-                try? FileManager.default.removeItem(at: folder.appendingPathComponent(old))
-            }
-            UserDefaults.standard.set(archive.createdAt, forKey: Keys.lastFolderBackup)
-            UserDefaults.standard.removeObject(forKey: Keys.lastFolderError)
+            try write(archive, into: chosen)
         } catch {
-            UserDefaults.standard.set("Last backup failed. Check the folder.", forKey: Keys.lastFolderError)
-            AppLog.error("Folder write failed: \(error.localizedDescription)", "backup")
+            AppLog.error("Copy to the chosen folder failed: \(error.localizedDescription)", "backup")
+        }
+    }
+
+    /// Writes today's file and clears out the oldest ones.
+    private static func write(_ archive: BackupArchive, into folder: URL) throws {
+        let data = try pack(archive)
+        let target = folder.appendingPathComponent(BackupPolicy.fileName(for: archive.createdAt))
+        var writeError: Error?
+        var coordinationError: NSError?
+        NSFileCoordinator().coordinate(writingItemAt: target, options: .forReplacing, error: &coordinationError) { url in
+            do { try data.write(to: url, options: .atomic) } catch { writeError = error }
+        }
+        if let error = writeError ?? coordinationError { throw error }
+        let names = (try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? []
+        for old in BackupPolicy.outdated(names, keep: keepFiles) {
+            try? FileManager.default.removeItem(at: folder.appendingPathComponent(old))
         }
     }
 

@@ -30,6 +30,19 @@ public struct DashboardState: Equatable, Sendable {
     public var sleepLine: String
     public var isDemo: Bool
     public var hasData: Bool
+    /// Why recovery is empty, or that it's still an early estimate. nil once it knows you.
+    public var recoveryNote: String?
+
+    static func recoveryNote(_ summary: DaySummary) -> String? {
+        guard !summary.isDemo else { return nil }
+        if summary.recovery != nil {
+            guard let nights = summary.recoveryNights, nights < DayBuilder.recoveryCalibrationDays else { return nil }
+            return "Early recovery estimate: \(nights) of \(DayBuilder.recoveryCalibrationDays) nights learned"
+        }
+        if summary.sleepHours == nil { return "Recovery needs a night's sleep with the band" }
+        if summary.hrv == nil || summary.restingHeartRate == nil { return "No recovery: too few heartbeats recorded last night" }
+        return "First night saved. Recovery starts after your next one"
+    }
 
     public static func make(from summary: DaySummary?, locale: Locale) -> DashboardState {
         guard let summary else {
@@ -70,7 +83,7 @@ public struct DashboardState: Equatable, Sendable {
             sleepLine = "No sleep recorded"
         }
 
-        return DashboardState(rings: rings, stats: stats, sleepLine: sleepLine, isDemo: summary.isDemo, hasData: true)
+        return DashboardState(rings: rings, stats: stats, sleepLine: sleepLine, isDemo: summary.isDemo, hasData: true, recoveryNote: recoveryNote(summary))
     }
 
     private static var emptyStats: [Stat] {

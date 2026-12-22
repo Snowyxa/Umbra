@@ -762,7 +762,25 @@ private struct DayExportRow: View {
             .accessibilityIdentifier(back == 0 ? "shareToday" : "shareYesterday")
             RowDivider()
         }
-        Text(failed ? "Couldn't make the file. Try again." : "Everything the band measured, per minute, with what Umbra made of it. Send yesterday's file to Claude to check and tune the numbers. Your name isn't in it.")
+        Button {
+            do {
+                file = ExportedDay(url: try model.exportStats())
+                failed = false
+            } catch {
+                failed = true
+            }
+        } label: {
+            ProfileRow(title: "Share app stats, 30 days") {
+                Image(systemName: "tablecells")
+                    .font(.system(size: 15, weight: .medium))
+                    .foregroundStyle(Theme.accent)
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("shareStats")
+        RowDivider()
+        Text(failed ? "Couldn't make the file. Try again." : "A day file has what the band measured per minute, plus what Umbra worked out. App stats is a table with the numbers you see on your dashboard, one line per day. Both are also saved by themselves in Files, in the folder Umbra → Day files. Your name isn't in them.")
             .font(.footnote)
             .foregroundStyle(failed ? Theme.amber : Theme.mist)
             .fixedSize(horizontal: false, vertical: true)

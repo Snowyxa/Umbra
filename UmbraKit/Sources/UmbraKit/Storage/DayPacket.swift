@@ -13,9 +13,24 @@ public struct DayPacket: Codable, Equatable, Sendable {
         public var motion: Double?
         /// Skin temperature, °C.
         public var temp: Double?
+        /// Lying still according to the arm angle (what sleep detection uses).
+        public var still: Bool?
+        /// Breaths a minute, worked out every 10 minutes.
+        public var breaths: Double?
+
+        public init(m: Int, bpm: Double? = nil, rmssd: Double? = nil, motion: Double? = nil, temp: Double? = nil,
+                    still: Bool? = nil, breaths: Double? = nil) {
+            self.m = m
+            self.bpm = bpm
+            self.rmssd = rmssd
+            self.motion = motion
+            self.temp = temp
+            self.still = still
+            self.breaths = breaths
+        }
     }
 
-    public var format = 1
+    public var format = 2
     public var day: String
     public var timeZone: String
     public var appVersion: String
@@ -33,6 +48,7 @@ public struct DayPacket: Codable, Equatable, Sendable {
         let heart = Dictionary(grouping: readings.filter { $0.bpm > 0 }) { minute($0.time) }
         let moves = Dictionary(grouping: body) { minute($0.time) }
         let keys = Set(heart.keys).union(moves.keys).filter { (0..<(25 * 60)).contains($0) }.sorted()
+        let still = MotionSleep.stillMinutes(body)
         // Your name isn't needed to check numbers.
         var anonymous = profile
         anonymous.name = ""
@@ -43,7 +59,9 @@ public struct DayPacket: Codable, Equatable, Sendable {
                           bpm: Statistics.mean(beats.map { Double($0.bpm) }).map { rounded($0, 1) },
                           rmssd: rmssd(beats.flatMap(\.rrMs)).map { rounded($0, 1) },
                           motion: Statistics.mean(samples.map(\.motion)).map { rounded($0, 3) },
-                          temp: Statistics.mean(samples.compactMap(\.skinTemperature)).map { rounded($0, 2) })
+                          temp: Statistics.mean(samples.compactMap(\.skinTemperature)).map { rounded($0, 2) },
+                          still: still[Int(start.timeIntervalSince1970) + key * 60],
+                          breaths: key % 10 == 0 ? breaths(heart, from: key) : nil)
         }
         let withHeart = minutes.filter { $0.bpm != nil }.count
         return DayPacket(day: day.description, timeZone: calendar.timeZone.identifier, appVersion: appVersion, firmware: firmware,
@@ -60,13 +78,13 @@ public struct DayPacket: Codable, Equatable, Sendable {
 
     /// RMSSD of one minute of beat gaps. Skips impossible gaps and jumps over 20 % (missed or extra beats).
     static func rmssd(_ gaps: [Int]) -> Double? {
-        var squares: [Double] = []
-        for (a, b) in zip(gaps, gaps.dropFirst()) {
-            guard (300...2000).contains(a), (300...2000).contains(b), Double(abs(b - a)) <= 0.2 * Double(a) else { continue }
-            squares.append(Double((b - a) * (b - a)))
-        }
-        guard squares.count >= 20, let mean = Statistics.mean(squares) else { return nil }
-        return mean.squareRoot()
+        HeartRateVariability.pairedRMSSD(gaps)
+    }
+
+    /// Breathing rate of the two minutes from `minute`.
+    private static func breaths(_ heart: [Int: [HeartReading]], from minute: Int) -> Double? {
+        let beats = ((heart[minute] ?? []) + (heart[minute + 1] ?? [])).sorted { $0.time < $1.time }
+        return Breathing.windowRate(HeartRateVariability.clean(beats.flatMap(\.rrMs).map(Double.init))).map { rounded($0, 1) }
     }
 
     private static func rounded(_ value: Double, _ digits: Int) -> Double {

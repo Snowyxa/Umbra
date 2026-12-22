@@ -3,14 +3,11 @@ import UniformTypeIdentifiers
 import UmbraKit
 
 /// Settings → Data and help → Backup. Shows when your data was last saved somewhere safe,
-/// lets you pick a backup folder in Files, export a copy and restore one.
+/// opens the automatic backups in Files, exports a copy and restores one.
 struct BackupRows: View {
-    private enum Picking { case folder, restoreFile }
-
-    @State private var picking: Picking?
+    @State private var isPicking = false
     @State private var lastBackup = BackupService.lastBackup
     @State private var lastFolderBackup = BackupService.lastFolderBackup
-    @State private var folderName = BackupService.folderName
     @State private var folderError = BackupService.folderError
     @State private var isWorking = false
     @State private var exported: LogFile?
@@ -31,12 +28,14 @@ struct BackupRows: View {
         .accessibilityIdentifier("backupLifeboat")
         RowDivider()
 
-        Button { picking = .folder } label: {
-            ProfileRow(title: "Backup folder") {
+        Button {
+            BackupService.showInFiles { message = "Open the Files app, then On My iPhone → Umbra → Backups." }
+        } label: {
+            ProfileRow(title: "View backups in Files") {
                 HStack(spacing: 6) {
-                    Text(folderName ?? "Choose")
+                    Text(lastFolderBackup.map(Self.when) ?? "None yet")
                         .font(.umbraWide(15, .medium))
-                        .foregroundStyle(folderName == nil ? Theme.accent : Theme.mist)
+                        .foregroundStyle(Theme.mist)
                         .lineLimit(1)
                     Image(systemName: "chevron.right")
                         .font(.system(size: 12, weight: .semibold))
@@ -75,7 +74,7 @@ struct BackupRows: View {
         .accessibilityIdentifier("backupExport")
         RowDivider()
 
-        Button { picking = .restoreFile } label: {
+        Button { isPicking = true } label: {
             ProfileRow(title: "Restore from file") { EmptyView() }
                 .contentShape(Rectangle())
         }
@@ -88,13 +87,11 @@ struct BackupRows: View {
             .padding(.bottom, 6)
             .onAppear { refresh() }
             .fileImporter(
-                isPresented: Binding(get: { picking != nil }, set: { if !$0 { picking = nil } }),
-                allowedContentTypes: picking == .folder ? [.folder] : [.item]
+                isPresented: $isPicking,
+                allowedContentTypes: [.item]
             ) { result in
-                let mode = picking
-                picking = nil
                 guard case .success(let url) = result else { return }
-                if mode == .folder { chooseFolder(url) } else { openBackup(url) }
+                openBackup(url)
             }
             .sheet(item: $exported) { file in
                 ShareSheet(items: [file.url]).presentationDetents([.medium, .large])
@@ -120,19 +117,12 @@ struct BackupRows: View {
 
     private var footnote: String {
         if let folderError { return folderError }
-        var text = "Umbra backs up every time you leave the app. A copy stays on this iPhone even if you delete Umbra, and comes back by itself when you reinstall with the same Apple ID."
-        if let lastFolderBackup {
-            text += " Full copy in your folder: \(Self.when(lastFolderBackup))."
-        } else {
-            text += " Pick a folder in iCloud Drive for a full copy with recipe photos and heart rate that survives anything."
-        }
-        return text
+        return "All automatic. Your profile, settings, training and recipes survive deleting Umbra and come back when you reinstall with the same Apple ID. The full backups, with heart rate and recipe photos, are in Files, but iOS deletes that folder together with the app. Use Export backup to save one in iCloud Drive before you delete Umbra or change phones."
     }
 
     private func refresh() {
         lastBackup = BackupService.lastBackup
         lastFolderBackup = BackupService.lastFolderBackup
-        folderName = BackupService.folderName
         folderError = BackupService.folderError
     }
 
@@ -141,16 +131,6 @@ struct BackupRows: View {
         BackupService.backUpNow {
             isWorking = false
             refresh()
-        }
-    }
-
-    private func chooseFolder(_ url: URL) {
-        do {
-            try BackupService.setFolder(url)
-            refresh()
-            backUp()
-        } catch {
-            message = "Couldn't use that folder. Try another one, like a folder in iCloud Drive."
         }
     }
 

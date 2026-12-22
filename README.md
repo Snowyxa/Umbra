@@ -51,7 +51,9 @@ skin temperature aren't decoded for the 5.0 yet. Their bytes are already being s
   **Re-read band data** fills in your old days.
 - **Day file:** Profile → Data and help → Share yesterday. One small file with the day per minute, to
   check and tune the numbers.
-- **Backups:** Keychain lifeboat (survives reinstall) and optional full backups to a Files folder.
+- **App stats:** Share app stats, 30 days. The dashboard numbers as a table (CSV). Yesterday's day file and this
+  table are also saved by themselves in Files → Umbra → Day files.
+- **Backups:** Keychain lifeboat (survives reinstall) and automatic full backups in Files → Umbra → Backups.
 
 ## Alarm
 

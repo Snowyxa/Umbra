@@ -29,7 +29,7 @@ struct UmbraApp: App {
         let files = FileManager.default
         let folder = files.temporaryDirectory
         for name in (try? files.contentsOfDirectory(atPath: folder.path)) ?? []
-        where name.hasPrefix("umbra-day-") || name.hasPrefix("Umbra log ") || name.hasPrefix("Umbra Backup ") {
+        where name.hasPrefix("umbra-day-") || name.hasPrefix("umbra-stats-") || name.hasPrefix("Umbra log ") || name.hasPrefix("Umbra Backup ") {
             try? files.removeItem(at: folder.appendingPathComponent(name))
         }
     }

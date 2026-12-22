@@ -95,15 +95,19 @@ public enum SleepAnalysis {
 
         // Asleep: within a few beats of the night's calm level. Awake: clearly above it.
         let awakeAbove = low + max(10, low * 0.15)
+        // Lying perfectly still with a livelier heart is what REM (dreaming) looks like, so with the
+        // motion sensor saying "still" the line is higher.
+        let stillAwakeAbove = low + max(18, low * 0.35)
         let smooth = rollingMedian(night.map(\.bpm), radius: 1)
+        let calm = night.indices.map { smooth[$0] < (night[$0].still == true ? stillAwakeAbove : awakeAbove) }
 
         // Settling in: until the first 10 calm minutes in a row.
         var latency = 0
         var calmRun = 0
         // Motion, when the band sent it, has the last word: a moving wrist is awake (van Hees 2015).
         let moving = night.map { $0.still == false }
-        for (index, bpm) in smooth.enumerated() {
-            calmRun = bpm < awakeAbove && !moving[index] ? calmRun + 1 : 0
+        for index in night.indices {
+            calmRun = calm[index] && !moving[index] ? calmRun + 1 : 0
             if calmRun >= 10 {
                 latency = max(0, Int(night[index - 9].time.timeIntervalSince(start) / 60))
                 break
@@ -116,8 +120,8 @@ public enum SleepAnalysis {
         var disturbances = 0
         var run = 0
         let asleepFrom = start.addingTimeInterval(Double(latency) * 60)
-        for (index, bpm) in smooth.enumerated() where night[index].time >= asleepFrom {
-            if bpm >= awakeAbove || moving[index] {
+        for index in night.indices where night[index].time >= asleepFrom {
+            if !calm[index] || moving[index] {
                 run += 1
             } else {
                 if run >= 2 { awake += run; disturbances += 1 }
@@ -130,7 +134,7 @@ public enum SleepAnalysis {
         let asleep = max(0, inBed - latency - awake)
 
         // Stages, from the recorded minutes that look asleep.
-        let asleepMask = night.indices.map { night[$0].time >= asleepFrom && smooth[$0] < awakeAbove && !moving[$0] }
+        let asleepMask = night.indices.map { night[$0].time >= asleepFrom && calm[$0] && !moving[$0] }
         var light: Int?, deep: Int?, rem: Int?
         var hypnogram: [SleepSegment]?
         if let stages = SleepStages.classify(heartRates: night.map(\.bpm), asleep: asleepMask) {

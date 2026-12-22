@@ -122,6 +122,7 @@ public enum Energy {
         case .weightlifting: return 5.0
         case .running: return 9.0
         case .walking: return 3.5
+        case .biking: return 4.0
         case .cycling: return 7.0
         case .swimming: return 7.0
         case .hiking: return 6.0

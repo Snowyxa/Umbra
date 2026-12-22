@@ -261,7 +261,7 @@ private struct LogActivityTool: Tool {
 
     @Generable
     struct Arguments {
-        @Guide(description: "What it was. One of: sleep, nap, tennis, padel, weightlifting, running, walking, cycling, swimming, hiking, football, basketball, yoga, stretching, activity")
+        @Guide(description: "What it was. One of: sleep, nap, tennis, padel, weightlifting, running, walking, biking, cycling, swimming, hiking, football, basketball, yoga, stretching, activity")
         var kind: String
         @Guide(description: "Start time, 24-hour HH:mm")
         var start: String
@@ -283,7 +283,7 @@ private struct EditActivityTool: Tool {
 
     @Generable
     struct Arguments {
-        @Guide(description: "Which activity: one of sleep, nap, tennis, padel, weightlifting, running, walking, cycling, swimming, hiking, football, basketball, yoga, stretching, activity, or any for the most recent")
+        @Guide(description: "Which activity: one of sleep, nap, tennis, padel, weightlifting, running, walking, biking, cycling, swimming, hiking, football, basketball, yoga, stretching, activity, or any for the most recent")
         var kind: String
         @Guide(description: "New start time, 24-hour HH:mm")
         var start: String
@@ -306,7 +306,7 @@ private struct DeleteActivityTool: Tool {
 
     @Generable
     struct Arguments {
-        @Guide(description: "Which activity: one of sleep, nap, tennis, padel, weightlifting, running, walking, cycling, swimming, hiking, football, basketball, yoga, stretching, activity, or any for the most recent")
+        @Guide(description: "Which activity: one of sleep, nap, tennis, padel, weightlifting, running, walking, biking, cycling, swimming, hiking, football, basketball, yoga, stretching, activity, or any for the most recent")
         var kind: String
     }
 

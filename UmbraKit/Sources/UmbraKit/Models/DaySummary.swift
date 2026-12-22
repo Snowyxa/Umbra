@@ -34,6 +34,8 @@ public struct DaySummary: Equatable, Sendable, Codable {
     /// Shown instead, but never used for recovery (that compares nights with nights).
     public var awakeRestingHeartRate: Double?
     public var awakeHRV: Double?
+    /// Earlier nights recovery was compared with. A few = an early estimate.
+    public var recoveryNights: Int?
 
     public init(
         day: DayKey,
@@ -56,8 +58,10 @@ public struct DaySummary: Equatable, Sendable, Codable {
         zoneMinutes: [Int]? = nil,
         isDemo: Bool = false,
         awakeRestingHeartRate: Double? = nil,
-        awakeHRV: Double? = nil
+        awakeHRV: Double? = nil,
+        recoveryNights: Int? = nil
     ) {
+        self.recoveryNights = recoveryNights
         self.awakeRestingHeartRate = awakeRestingHeartRate
         self.awakeHRV = awakeHRV
         self.day = day
@@ -108,7 +112,7 @@ public struct StressPoint: Equatable, Sendable, Codable, Identifiable {
 public struct ActivitySummary: Equatable, Sendable, Codable, Identifiable {
     public enum Kind: String, Sendable, Codable, CaseIterable {
         case sleep, nap
-        case tennis, padel, volleyball, weightlifting, running, walking, cycling, swimming, hiking, football, basketball, yoga, stretching
+        case tennis, padel, volleyball, weightlifting, running, walking, biking, cycling, swimming, hiking, football, basketball, yoga, stretching
         case activity
 
         public var title: String {
@@ -121,6 +125,7 @@ public struct ActivitySummary: Equatable, Sendable, Codable, Identifiable {
             case .weightlifting: return "Weightlifting"
             case .running: return "Running"
             case .walking: return "Walking"
+            case .biking: return "Biking"
             case .cycling: return "Cycling"
             case .swimming: return "Swimming"
             case .hiking: return "Hiking"
@@ -150,7 +155,9 @@ public struct ActivitySummary: Equatable, Sendable, Codable, Identifiable {
                 (.weightlifting, ["weightlifting", "weights", "gym", "lifting", "lifted", "fitness", "strength", "legs", "leg", "chest", "arms", "shoulders", "squat", "squats", "deadlift", "deadlifts", "bench", "push", "pull"]),
                 (.running, ["running", "run", "ran", "jog", "jogging", "gelopen"]),
                 (.walking, ["walking", "walk", "walked", "wandeling"]),
-                (.cycling, ["cycling", "cycled", "bike", "biked", "biking", "fietsen"]),
+                // Getting somewhere by bike, against cycling as a sport.
+                (.cycling, ["cycling", "cycled", "cyclist", "wielrennen", "koersen", "spinning"]),
+                (.biking, ["bike", "biked", "biking", "bicycle", "fiets", "fietsen", "gefietst"]),
                 (.swimming, ["swimming", "swim", "swam", "zwemmen"]),
                 (.hiking, ["hiking", "hike", "hiked"]),
                 (.football, ["football", "soccer", "voetbal"]),
@@ -176,8 +183,12 @@ public struct ActivitySummary: Equatable, Sendable, Codable, Identifiable {
     public var maxHeartRate: Int
     public var calories: Double
     public var wasAutoDetected: Bool
+    /// How much the wrist moved on average, in g. Every sport has its own: this tells tennis from a bike ride
+    /// at the same heart rate. nil when the band sent no motion.
+    public var averageMotion: Double?
 
-    public init(id: String, kind: Kind, start: Date, end: Date, strain: Double, averageHeartRate: Int, maxHeartRate: Int, calories: Double, wasAutoDetected: Bool) {
+    public init(id: String, kind: Kind, start: Date, end: Date, strain: Double, averageHeartRate: Int, maxHeartRate: Int, calories: Double, wasAutoDetected: Bool, averageMotion: Double? = nil) {
+        self.averageMotion = averageMotion
         self.id = id
         self.kind = kind
         self.start = start
