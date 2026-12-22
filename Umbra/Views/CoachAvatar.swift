@@ -215,7 +215,7 @@ struct FloatingShadow: View {
     var seed: UInt64 = 1
     var started: Date = Date()
 
-    /// Big enough to see the horn, the eyes and the cloak.
+    /// Big enough to see the eyes, the fang and the cloak.
     static let avatarSize: CGFloat = 48
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var flight: ShadowFlight?

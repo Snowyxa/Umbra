@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Umbra's ghost, in pixels: a hooded shadow with the logo's blade as its horn, glowing eyes, a smirk and one fang.
+/// Umbra's ghost, in pixels: a hooded shadow with glowing eyes, a smirk and one fang.
 /// `peek` fills a round bubble, as if it lives in there. `whole` floats on its own with a ragged hem.
 ///
 /// The drawings come from a small script, 24 × 24 pixels. Letters are colours (see `color`), dots are empty.
@@ -22,16 +22,17 @@ struct UmbraGhost: View {
         Canvas { context, size in
             var rows = Self.frames[pose == .peek ? 0 : 1 + Int(abs(sway)) % 3].map(Array.init)
             func paint(_ pixels: [Pixel], shift: Int = 0) {
-                for pixel in pixels { rows[pixel.y][pixel.x + shift] = pixel.color }
+                for pixel in pixels { rows[pixel.y - (pose == .peek ? 0 : 2)][pixel.x + shift] = pixel.color }
             }
+            // The floating drawing sits two rows higher.
             paint(Self.cheeks)
             paint(eyes > 0.5 ? Self.openEyes : Self.closedEyes, shift: eyes > 0.5 ? (look > 0.4 ? 1 : look < -0.4 ? -1 : 0) : 0)
             paint(mouthOpen ? Self.talking : Self.smirk)
 
             let side = min(size.width, size.height)
-            let cell = side * (pose == .peek ? 0.98 : 1) / 24
+            let cell = side * (pose == .peek ? 1.08 : 1) / 24
             let left = (size.width - cell * 24) / 2
-            let top = pose == .peek ? side * 0.085 : 0
+            let top = pose == .peek ? -side * 0.025 : 0
             // Neighbours with the same colour are drawn as one bar: far fewer shapes per frame.
             for (y, row) in rows.enumerated() {
                 var x = 0
@@ -61,7 +62,7 @@ struct UmbraGhost: View {
         case "E": return Color(hex: 0xECFAFF)
         case "P": return Color(hex: 0xD87BA8)
         case "W": return Color(hex: 0xFFFFFF)
-        case "R", "B": return Theme.accent
+        case "B": return Theme.accent
         default: return nil
         }
     }
@@ -75,12 +76,12 @@ struct UmbraGhost: View {
     /// The bubble drawing, then three frames of the swaying hem.
     private static let frames: [[String]] = [
         [
-            "..................OR....",
-            "................OHR.....",
-            "...............OHR......",
-            "..............OLHR......",
-            "........OOOOOODLHR......",
-            "......OOLHMMMDDLLO......",
+            "........................",
+            "........................",
+            "........................",
+            "........................",
+            "........OOOOOOO.........",
+            "......OOLHHMMDDOO.......",
             ".....OLHHMMMMMDDDO......",
             "....OLHMMMMMMMMDDDO.....",
             "....OHKKKKKKKKKKKKDO....",
@@ -101,12 +102,10 @@ struct UmbraGhost: View {
             "DDDDDDDDDDDDDDDDDDDDDDDD"
         ],
         [
-            "..................OR....",
-            "................OHR.....",
-            "...............OHR......",
-            "..............OLHR......",
-            "........OOOOOODLHR......",
-            "......OOLHMMMDDLLO......",
+            "........................",
+            "........................",
+            "........OOOOOOO.........",
+            "......OOLHHMMDDOO.......",
             ".....OLHHMMMMMDDDO......",
             "....OLHMMMMMMMMDDDO.....",
             "....OHKKKKKKKKKKKKDO....",
@@ -124,15 +123,15 @@ struct UmbraGhost: View {
             ".ODDDDDOOODDDDO.ODDDDDO.",
             "..ODDDO...ODDDO..ODDDO..",
             "...OOO.....ODO....OOO...",
-            "............O..........."
+            "............O...........",
+            "........................",
+            "........................"
         ],
         [
-            "..................OR....",
-            "................OHR.....",
-            "...............OHR......",
-            "..............OLHR......",
-            "........OOOOOODLHR......",
-            "......OOLHMMMDDLLO......",
+            "........................",
+            "........................",
+            "........OOOOOOO.........",
+            "......OOLHHMMDDOO.......",
             ".....OLHHMMMMMDDDO......",
             "....OLHMMMMMMMMDDDO.....",
             "....OHKKKKKKKKKKKKDO....",
@@ -150,15 +149,15 @@ struct UmbraGhost: View {
             ".OODDDDDODDDDDO.ODDDDOO.",
             "...ODDDO.ODDDO..ODDDO...",
             "....OOO...ODO....OOO....",
-            "...........O............"
+            "...........O............",
+            "........................",
+            "........................"
         ],
         [
-            "..................OR....",
-            "................OHR.....",
-            "...............OHR......",
-            "..............OLHR......",
-            "........OOOOOODLHR......",
-            "......OOLHMMMDDLLO......",
+            "........................",
+            "........................",
+            "........OOOOOOO.........",
+            "......OOLHHMMDDOO.......",
             ".....OLHHMMMMMDDDO......",
             "....OLHMMMMMMMMDDDO.....",
             "....OHKKKKKKKKKKKKDO....",
@@ -176,7 +175,9 @@ struct UmbraGhost: View {
             ".ODDDDDODDDDDOO.ODDDDDO.",
             "..ODDDO.ODDDO....ODDDO..",
             "...OOO...ODO......OOO...",
-            "..........O............."
+            "..........O.............",
+            "........................",
+            "........................"
         ]
     ]
 }
