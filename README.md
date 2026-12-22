@@ -22,7 +22,7 @@ Don't run the WHOOP app at the same time: whichever app downloads the band's mem
 
 ## Update
 
-Push to `main`. About 15 minutes later SideStore shows **Update** next to Umbra
+Push to `main`. When all tests are green SideStore shows **Update** next to Umbra
 (**My Apps**, pull down to refresh).
 
 ## What it measures
@@ -85,11 +85,31 @@ fails stays on the Kitchen page with the reason and a Retry button.
 - `UmbraShare/`: the Share extension (one more app slot).
 - `design/`: logo, band drawing and the Python check of every formula.
 
-## Tests on GitHub
+## CI/CD: from push to phone
 
-- **Every push:** logic tests + a new Umbra.ipa (about 15 minutes).
-- **Every night (04:17 Belgian time):** the screen tests too (about 35 minutes).
-- **Run them now:** GitHub → Actions → CI → Run workflow, or put `[ui]` in a commit message.
+Every push to `main` runs all of this at once. **Only when everything is green** the new version goes to
+SideStore, so a version that fails a test never reaches your phone.
+
+| Check | What it proves |
+|---|---|
+| Logic tests (Linux + Apple) | Every formula, message and decision, also with thousands of random broken Bluetooth packets |
+| Screen tests (iPhone simulator, 2 machines) | The screens open, connect and save. 13 walks through the app |
+| Build Umbra.ipa | The real app, AI engine included |
+
+- **Results:** GitHub → Actions → the run. Failures are listed first, with the reason and the slowest steps.
+- **Go back a version:** SideStore keeps the last 5 in its list (or GitHub → Releases).
+- **Adding a test:** numbers and texts belong in `UmbraKit`/`RecipeKit` tests (milliseconds). A screen test
+  only when it's about opening, tapping or saving.
+- The screen tests use `project-uitests.yml`: the same app without the AI engine, which took half an hour to compile.
+
+## Security
+
+- Links from outside are only opened over https on the public internet, never on your home network,
+  with a size limit and a check on every redirect. Pictures must really be pictures.
+- The AI engine and its helpers are locked to exact versions (`Package.resolved`), build tools to a checksum or commit.
+- Build jobs can only read this repo; just the release and screenshot steps may write.
+- Files made for sharing are removed at the next start.
+- The repo is public: never commit band exports, day files, logs or backups (`.gitignore` blocks them).
 
 **Something wrong?** Profile → Troubleshooting → Export error log, and send the file.
 

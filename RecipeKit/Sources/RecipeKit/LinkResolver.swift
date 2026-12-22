@@ -43,9 +43,10 @@ public enum LinkResolver {
         let parts = url.path.split(separator: "/").map(String.init)
 
         if host.hasSuffix("instagram.com") || host == "instagr.am" {
-            if let index = parts.firstIndex(where: { ["p", "reel", "reels", "tv"].contains($0) }), index + 1 < parts.count {
-                let code = parts[index + 1]
-                return SharedLink(platform: .instagram, url: URL(string: "https://www.instagram.com/\(parts[index] == "reels" ? "reel" : parts[index])/\(code)/")!, id: code)
+            if let index = parts.firstIndex(where: { ["p", "reel", "reels", "tv"].contains($0) }), index + 1 < parts.count,
+               isPostCode(parts[index + 1]),
+               let post = URL(string: "https://www.instagram.com/\(parts[index] == "reels" ? "reel" : parts[index])/\(parts[index + 1])/") {
+                return SharedLink(platform: .instagram, url: post, id: parts[index + 1])
             }
             return SharedLink(platform: .instagram, url: stripped(url))
         }
@@ -70,8 +71,15 @@ public enum LinkResolver {
     }
 
     static func youtube(_ id: String?) -> SharedLink? {
-        guard let id, !id.isEmpty, let url = URL(string: "https://www.youtube.com/watch?v=\(id)") else { return nil }
+        guard let id, isPostCode(id), let url = URL(string: "https://www.youtube.com/watch?v=\(id)") else { return nil }
         return SharedLink(platform: .youtube, url: url, id: id)
+    }
+
+    /// Post and video codes only hold letters, digits, "-" and "_". Anything else isn't put into an address.
+    static func isPostCode(_ code: String) -> Bool {
+        !code.isEmpty && code.count <= 64 && code.utf8.allSatisfy {
+            (0x30...0x39).contains($0) || (0x41...0x5A).contains($0) || (0x61...0x7A).contains($0) || $0 == 0x2D || $0 == 0x5F
+        }
     }
 
     /// Drops the query (share tracking) but keeps the path.

@@ -1,5 +1,6 @@
 import Foundation
 import UmbraKit
+#if canImport(MLXLLM)
 import MLX
 import MLXLMCommon
 
@@ -212,3 +213,14 @@ final class LocalCompanion {
         }
     }
 }
+#else
+/// UI tests build without the AI engine; the Coach's built-in parser answers there.
+@MainActor
+final class LocalCompanion {
+    init(model: LocalModel, actions: CompanionAI.Actions) {}
+    func reset() {}
+    func respond(to text: String, instructions: String, partial: @MainActor (String) -> Void) async throws -> String {
+        throw CancellationError()
+    }
+}
+#endif

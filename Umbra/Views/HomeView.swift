@@ -154,9 +154,6 @@ struct HomeView: View {
         // Letting go starts the sync; the page's own spinner goes away at once and the black box
         // takes over (it stays in the page, so the page doesn't jump back up while it syncs).
         .refreshable { startSync() }
-        .safeAreaInset(edge: .top, spacing: 0) {
-            if AppModel.showsPulledBanner { Color.clear.frame(height: 90) }
-        }
         .background(Theme.ink.ignoresSafeArea())
         .sheet(item: $sheet) { sheet in
             switch sheet {

@@ -1,12 +1,16 @@
 import Foundation
 import os
 import Observation
+// The UI tests build without the AI engine (project-uitests.yml): it takes most of the build time and
+// no UI test uses it. The app you install always has it; see "check the AI engine is in" in CI.
+#if canImport(MLXLLM)
 import HuggingFace
 import MLX
 import MLXHuggingFace
 import MLXLLM
 import MLXLMCommon
 import Tokenizers
+#endif
 
 /// Umbra's own AI: an open-weight model (Qwen 3, Apache-2.0) that runs on the iPhone with MLX.
 /// Qwen 3 replaced Qwen 3.5 (Dec 18 2026): Qwen 3.5's newer design crashed while answering
@@ -50,9 +54,12 @@ final class LocalModel {
     static var displayName: String { Variant(rawValue: UserDefaults.standard.string(forKey: variantKey) ?? "")?.displayName ?? Variant.standard.displayName }
     static var downloadSize: String { Variant(rawValue: UserDefaults.standard.string(forKey: variantKey) ?? "")?.downloadSize ?? Variant.standard.downloadSize }
 
+    #if canImport(MLXLLM)
     private var configuration: ModelConfiguration {
         ModelConfiguration(id: variant.repo, extraEOSTokens: ["<|im_end|>"])
     }
+    @ObservationIgnored private(set) var container: ModelContainer?
+    #endif
 
     /// Picks which model to download next. Removes the other one first if it's on the phone.
     func choose(_ newVariant: Variant) {
@@ -63,7 +70,6 @@ final class LocalModel {
     }
 
     private(set) var state: State = .notInstalled
-    @ObservationIgnored private(set) var container: ModelContainer?
     @ObservationIgnored private var task: Task<Void, Never>?
 
     /// Installed means: we finished a download AND this model's weights are still on disk.
@@ -104,7 +110,7 @@ final class LocalModel {
     func refresh() {
         guard task == nil else { return }
         if !isInstalled, state != .notInstalled {
-            container = nil
+            dropContainer()
             state = .notInstalled
         }
         if !weightsOnDisk { UserDefaults.standard.set(false, forKey: Self.installedKey) }
@@ -149,6 +155,9 @@ final class LocalModel {
         if case .failed = state { return true }
         return false
     }
+
+    #if canImport(MLXLLM)
+    private func dropContainer() { container = nil }
 
     private func load() async {
         // Don't start something iOS would close the app for.
@@ -195,6 +204,13 @@ final class LocalModel {
         }
     }
 
+    private func clearMemory() { Memory.clearCache() }
+    #else
+    private func dropContainer() {}
+    private func clearMemory() {}
+    private func load() async { state = .failed("This test build has no AI engine.") }
+    #endif
+
     /// Frees the memory (the model stays downloaded).
     func unload() {
         // A download keeps going; only loading into memory is stopped.
@@ -202,8 +218,8 @@ final class LocalModel {
             task?.cancel()
             task = nil
         }
-        container = nil
-        Memory.clearCache()
+        dropContainer()
+        clearMemory()
         if state == .ready || (state == .loading && isInstalled) { state = .notInstalled }
     }
 
@@ -222,7 +238,7 @@ final class LocalModel {
     func remove() {
         task?.cancel()
         task = nil
-        container = nil
+        dropContainer()
         try? FileManager.default.removeItem(at: Self.folder)
         UserDefaults.standard.set(false, forKey: Self.installedKey)
         state = .notInstalled

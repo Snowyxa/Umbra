@@ -9,10 +9,29 @@ struct UmbraApp: App {
 
     init() {
         AppLog.start()
+        #if targetEnvironment(simulator)
+        // Every UI test starts as a brand-new app: nothing left over from the test (or the try) before it.
+        // Only in the simulator, so this can never touch real data on a phone.
+        if AppModel.isUITesting, let domain = Bundle.main.bundleIdentifier {
+            UserDefaults.standard.removePersistentDomain(forName: domain)
+        }
+        #endif
+        if AppModel.skipsAnimations { UIView.setAnimationsEnabled(false) }
+        Self.removeOldExports()
         // Before anything loads: a fresh install puts your data back from the Keychain.
         BackupService.restoreIfFreshInstall()
         _restoredFrom = State(initialValue: BackupService.takeRestoredDate())
         _model = State(initialValue: AppModel())
+    }
+
+    /// Files made for the share sheet hold health data: they don't stay behind after sharing.
+    private static func removeOldExports() {
+        let files = FileManager.default
+        let folder = files.temporaryDirectory
+        for name in (try? files.contentsOfDirectory(atPath: folder.path)) ?? []
+        where name.hasPrefix("umbra-day-") || name.hasPrefix("Umbra log ") || name.hasPrefix("Umbra Backup ") {
+            try? files.removeItem(at: folder.appendingPathComponent(name))
+        }
     }
 
     var body: some Scene {
@@ -28,6 +47,8 @@ struct UmbraApp: App {
                 }
             }
                 .environment(model)
+                // UI tests look at the result, not at the way there: no waiting for animations.
+                .transaction { if AppModel.skipsAnimations { $0.animation = nil; $0.disablesAnimations = true } }
                 .preferredColorScheme(.dark)
                 .tint(Theme.accent)
                 .task { model.start() }
@@ -38,7 +59,8 @@ struct UmbraApp: App {
                 }
                 // The Share sheet's way in when the shared folder isn't there: umbra://save?link=…
                 .onOpenURL { url in
-                    guard url.scheme == "umbra", url.host == "save",
+                    // Any app or web page can open this address, so it only works when it's really needed.
+                    guard !SharedContainer.isShared, url.scheme == "umbra", url.host == "save",
                           let link = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first(where: { $0.name == "link" })?.value
                     else { return }
                     model.kitchen.receive(link)

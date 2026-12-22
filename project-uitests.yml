@@ -1,0 +1,17 @@
+# The project for the UI tests: the same app, without the AI engine (MLX and friends).
+# Compiling that engine took half an hour per run, and no UI test uses it.
+#   xcodegen generate --spec project-uitests.yml
+# The app you install is always built from project.yml, with everything in it.
+include:
+  - project.yml
+packages:REPLACE:
+  UmbraKit:
+    path: UmbraKit
+  RecipeKit:
+    path: RecipeKit
+targets:
+  Umbra:
+    dependencies:REPLACE:
+      - package: UmbraKit
+      - package: RecipeKit
+      - target: UmbraShare

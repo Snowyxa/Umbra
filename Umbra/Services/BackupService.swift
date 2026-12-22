@@ -166,6 +166,8 @@ enum BackupService {
     static func readFile(_ url: URL) throws -> BackupArchive {
         let scoped = url.startAccessingSecurityScopedResource()
         defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+        let size = try url.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? 0
+        guard size <= folderLimit * 2 else { throw BackupArchive.ArchiveError.notABackup }
         return try unpack(Data(contentsOf: url))
     }
 
@@ -230,7 +232,9 @@ enum BackupService {
         }
         for (path, data) in archive.files where BackupPolicy.isSafePath(path) {
             let parts = path.split(separator: "/", maxSplits: 1).map(String.init)
-            guard parts.count == 2, let root = roots.first(where: { $0.prefix == parts[0] }) else { continue }
+            guard parts.count == 2, let root = roots.first(where: { $0.prefix == parts[0] }),
+                  // Only what a backup of Umbra can hold, so a made-up file can't put anything else on the phone.
+                  root.include(parts[1]) else { continue }
             let target = root.folder.appendingPathComponent(parts[1])
             try? FileManager.default.createDirectory(at: target.deletingLastPathComponent(), withIntermediateDirectories: true)
             try? data.write(to: target, options: .atomic)

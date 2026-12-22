@@ -117,14 +117,37 @@ struct RecipeImporter: Sendable {
     private static let browserAgent =
         "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1"
 
-    private func data(at url: URL) async throws -> Data {
+    /// No cookies or cache kept on the phone, so sites can't recognise you between recipes.
+    private static let session = URLSession(configuration: .ephemeral)
+
+    /// Checks every hop: an allowed page can't send Umbra on to an address that isn't.
+    private final class RedirectGuard: NSObject, URLSessionTaskDelegate {
+        func urlSession(_ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
+                        newRequest request: URLRequest, completionHandler: @escaping (URLRequest?) -> Void) {
+            guard let next = request.url, let safe = LinkPolicy.safe(next) else {
+                completionHandler(nil)
+                return
+            }
+            var checked = request
+            checked.url = safe
+            completionHandler(checked)
+        }
+    }
+
+    private func data(at url: URL, limit: Int = LinkPolicy.maximumPageBytes) async throws -> Data {
+        guard let url = LinkPolicy.safe(url) else { throw ImportError.unreadable }
         var request = URLRequest(url: url, timeoutInterval: 20)
         request.setValue(Self.browserAgent, forHTTPHeaderField: "User-Agent")
         request.setValue("en-US,en;q=0.9", forHTTPHeaderField: "Accept-Language")
         do {
-            let (data, response) = try await URLSession.shared.data(for: request)
-            guard (response as? HTTPURLResponse)?.statusCode ?? 200 < 400 else { throw ImportError.unreadable }
-            return data
+            // To a file first: a huge answer fills no memory, and is dropped when it's over the limit.
+            let (file, response) = try await Self.session.download(for: request, delegate: RedirectGuard())
+            defer { try? FileManager.default.removeItem(at: file) }
+            // A refused redirect ends here with its 3xx code.
+            guard let status = (response as? HTTPURLResponse)?.statusCode, (200..<300).contains(status) else { throw ImportError.unreadable }
+            let size = try file.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? 0
+            guard size <= limit else { throw ImportError.unreadable }
+            return try Data(contentsOf: file)
         } catch let error as ImportError {
             throw error
         } catch {
@@ -138,7 +161,8 @@ struct RecipeImporter: Sendable {
     }
 
     private func download(_ url: URL?) async -> Data? {
-        guard let url, let data = try? await data(at: url), data.count > 500 else { return nil }
+        guard let url, let data = try? await data(at: url, limit: LinkPolicy.maximumImageBytes),
+              data.count > 500, LinkPolicy.isImage(data) else { return nil }
         return data
     }
 }

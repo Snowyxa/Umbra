@@ -307,9 +307,13 @@ private struct LogWeightSheet: View {
         ScrollView {
             VStack(spacing: 20) {
                 Text("Today's weight").font(.umbraWide(17, .semibold)).foregroundStyle(Theme.paper).padding(.top, 28)
-                Picker("Weight", selection: $weight) {
-                    ForEach(400...1500, id: \.self) { tenth in
-                        Text(String(format: "%.1f kg", Double(tenth) / 10)).tag(Double(tenth) / 10)
+                // Two short wheels: one with every 0.1 kg had 1,101 rows and opened slowly.
+                HStack(spacing: 0) {
+                    Picker("Kilograms", selection: kilos) {
+                        ForEach(40...150, id: \.self) { Text("\($0)").tag($0) }
+                    }
+                    Picker("Tenths", selection: tenths) {
+                        ForEach(0...9, id: \.self) { Text(".\($0) kg").tag($0) }
                     }
                 }
                 .pickerStyle(.wheel)
@@ -346,6 +350,15 @@ private struct LogWeightSheet: View {
             muscle = text(last?.musclePercent)
             bone = text(last?.bonePercent)
         }
+    }
+
+    /// The weight in tenths of a kilogram, so 75.3 never turns into 75.29999.
+    private var inTenths: Int { Int((weight * 10).rounded()) }
+    private var kilos: Binding<Int> {
+        Binding(get: { min(150, max(40, inTenths / 10)) }, set: { weight = Double($0 * 10 + inTenths % 10) / 10 })
+    }
+    private var tenths: Binding<Int> {
+        Binding(get: { inTenths % 10 }, set: { weight = Double(inTenths / 10 * 10 + $0) / 10 })
     }
 
     private func field(_ title: String, _ value: Binding<String>) -> some View {

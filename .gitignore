@@ -13,3 +13,13 @@ Payload/
 # macOS
 .DS_Store
 xcuserdata/
+
+# Personal health data and keys: never in this (public) repo
+umbra-day-*.json
+Umbra log *.txt
+umbra-packets*.log
+*.umbra
+Raw band data/
+*.p12
+*.mobileprovision
+.env

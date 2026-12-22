@@ -168,7 +168,7 @@ struct RecipeView: View {
             .overlay(alignment: .bottomLeading) {
                 if !recipe.creatorHandle.isEmpty {
                     Button {
-                        if let url = recipe.sourceURL.flatMap(URL.init(string:)) { openURL(url) }
+                        if let url = recipe.sourceURL.flatMap(URL.init(string:)).flatMap(LinkPolicy.safe) { openURL(url) }
                     } label: {
                         HStack(spacing: 8) {
                             CreatorAvatar(url: model.kitchen.imageURL(recipe.creatorAvatarFile), name: recipe.creatorHandle, size: 30)

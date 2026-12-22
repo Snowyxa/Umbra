@@ -1,0 +1,30 @@
+name: Set up Xcode project
+description: Newest Xcode, a pinned XcodeGen, and the generated project.
+inputs:
+  spec:
+    description: Which project file to generate from
+    default: project.yml
+runs:
+  using: composite
+  steps:
+    - name: Use the newest Xcode
+      shell: bash
+      run: |
+        XCODE=$(ls -d /Applications/Xcode_*.app | grep -vi beta | sort -V | tail -1)
+        sudo xcode-select -s "$XCODE"
+        xcodebuild -version
+    - name: Generate the Xcode project
+      shell: bash
+      env:
+        SPEC: ${{ inputs.spec }}
+        # Pinned with its checksum: a changed or swapped download stops the build.
+        XCODEGEN_VERSION: "2.44.1"
+        XCODEGEN_SHA256: a2e905fb68446e9bb4008cdfe2e13e3f176d0cbcca828b71770f8e53fca91b73
+      run: |
+        curl -fsSL --retry 3 -o "$RUNNER_TEMP/xcodegen.zip" "https://github.com/yonaskolb/XcodeGen/releases/download/$XCODEGEN_VERSION/xcodegen.zip"
+        echo "$XCODEGEN_SHA256  $RUNNER_TEMP/xcodegen.zip" | shasum -a 256 -c -
+        unzip -q "$RUNNER_TEMP/xcodegen.zip" -d "$RUNNER_TEMP"
+        "$RUNNER_TEMP/xcodegen/bin/xcodegen" generate --spec "$SPEC"
+        # Exact versions of every outside package, down to the commit (Package.resolved in this repo).
+        mkdir -p Umbra.xcodeproj/project.xcworkspace/xcshareddata/swiftpm
+        if [ "$SPEC" = project.yml ]; then cp Package.resolved Umbra.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/; fi

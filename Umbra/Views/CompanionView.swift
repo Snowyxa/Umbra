@@ -88,9 +88,18 @@ struct CompanionView: View {
                     if thinking { withAnimation(.snappy) { reader.scrollTo("thinking", anchor: .bottom) } }
                 }
                 .onChange(of: model.chat.count) { _, _ in
-                    if let last = model.chat.last {
+                    // One moment later, when the new bubble has its real height: otherwise a long
+                    // answer ends up half behind the buttons.
+                    Task { @MainActor in
+                        try? await Task.sleep(for: .milliseconds(60))
+                        guard let last = model.chat.last else { return }
                         withAnimation(.snappy) { reader.scrollTo(last.id, anchor: .bottom) }
                     }
+                }
+                // An answer that's still being written grows: keep its end in view.
+                .onChange(of: model.chat.last?.text) { _, _ in
+                    guard model.isStreaming, let last = model.chat.last else { return }
+                    reader.scrollTo(last.id, anchor: .bottom)
                 }
             }
 

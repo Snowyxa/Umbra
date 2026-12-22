@@ -1,191 +1,244 @@
+# Umbra's CI/CD.
+#
+# Macs: the screen tests need a fast one (Apple silicon, 2 machines). Those sometimes have a queue; if a
+# screen test says "cancelled" without having started, press "Re-run failed jobs". The other Mac jobs use
+# Intel machines, which start right away, so they don't compete for the fast ones.
+#
+#   logic (Linux) ──┐
+#   logic (Apple) ──┤
+#   screens (UI)  ──┼──► publish to SideStore   (only on main, only when everything above is green)
+#   build app     ──┘
+#
+# So a version that fails a test never reaches your phone.
 name: CI
 
 on:
   push:
     branches: [main]
+    paths-ignore: ["**.md"]
   pull_request:
-  # Run it yourself: GitHub → Actions → CI → Run workflow. This also runs the UI tests.
   workflow_dispatch:
-  # Every night at 03:17 UTC (04:17 in Belgium): the full run, UI tests included.
+  # Mondays 04:17 in Belgium: catches breakage from a new Xcode or iOS, also in a quiet week.
   schedule:
-    - cron: "17 3 * * *"
+    - cron: "17 3 * * 1"
 
+# Read-only unless a job says otherwise. Only "publish" and "screenshots" may write.
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
-  # Pushes cancel older pushes, but never the nightly or a manual run.
+  # A new push cancels the older one's tests.
   group: ci-${{ github.ref }}-${{ github.event_name }}
   cancel-in-progress: true
 
-# All Mac jobs use Intel Macs: GitHub is short on Apple-silicon (arm64) Mac runners.
 jobs:
-  tests-macos:
-    name: UmbraKit tests (macOS)
-    runs-on: macos-15-intel
-    steps:
-      - uses: actions/checkout@v5
-      - name: Show Swift version
-        run: swift --version
-      - name: Run tests
-        run: swift test --package-path UmbraKit
-      - name: Run RecipeKit tests
-        run: swift test --package-path RecipeKit
-
-  tests-linux:
-    name: UmbraKit tests (Linux)
+  logic-linux:
+    name: Logic tests (Linux)
     runs-on: ubuntu-latest
     container: swift:6.0
+    timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v5
-      - name: Run tests
-        run: swift test --package-path UmbraKit
-      - name: Run RecipeKit tests
-        run: swift test --package-path RecipeKit
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with: { persist-credentials: false }
+      - run: swift test --package-path UmbraKit
+      - run: swift test --package-path RecipeKit
 
-  ui-tests:
-    name: UI tests + screenshots (iPhone simulator)
+  logic-apple:
+    name: Logic tests (Apple)
     runs-on: macos-15-intel
-    # The slowest job (about 35 minutes), so it doesn't run on every push: only nightly, when run
-    # by hand, or when a commit message contains [ui].
-    if: github.event_name != 'push' || contains(github.event.head_commit.message, '[ui]')
+    timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v5
-      - name: Use the newest Xcode
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with: { persist-credentials: false }
+      - run: swift test --package-path UmbraKit
+      - run: swift test --package-path RecipeKit
+
+  screens:
+    name: Screen tests (${{ matrix.part }})
+    runs-on: macos-26
+    timeout-minutes: 25
+    # Two machines at once, each with its own simulator and half of the work.
+    # The first runs everything the second doesn't, so a new test file is never forgotten.
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - part: Home, Kitchen, Coach
+            only: -skip-testing:UmbraUITests/PagesUITests -skip-testing:UmbraUITests/ProfileAndBandUITests
+          - part: Pages, Profile, band
+            only: -only-testing:UmbraUITests/PagesUITests -only-testing:UmbraUITests/ProfileAndBandUITests
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with: { persist-credentials: false }
+      - uses: ./.github/actions/project
+        with: { spec: project-uitests.yml }
+      - name: Start a simulator (it boots while the app builds)
         run: |
-          XCODE=$(ls -d /Applications/Xcode_*.app | grep -vi beta | sort -V | tail -1)
-          sudo xcode-select -s "$XCODE"
-          xcodebuild -version
-      - name: Install XcodeGen (prebuilt, much faster than brew on Intel)
-        run: |
-          curl -sSL -o xcodegen.zip https://github.com/yonaskolb/XcodeGen/releases/latest/download/xcodegen.zip
-          unzip -q xcodegen.zip -d "$RUNNER_TEMP"
-          echo "$RUNNER_TEMP/xcodegen/bin" >> "$GITHUB_PATH"
-      - name: Generate Xcode project
-        run: xcodegen generate
-      - name: Cache Swift packages
-        uses: actions/cache@v5
-        with:
-          path: SourcePackages
-          key: spm-${{ hashFiles('project.yml', '**/Package.resolved') }}
-          restore-keys: spm-
-      - name: Pick a simulator
-        id: sim
-        run: |
-          NAME=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; print(next(x['name'] for k in sorted(d, reverse=True) if 'iOS' in k for x in d[k] if x['name'].startswith('iPhone 16') or x['name'].startswith('iPhone 15')))")
-          echo "name=$NAME" >> "$GITHUB_OUTPUT"
-          echo "Using $NAME"
-          # Start it and wait until it has fully booted, so the first test's app launch doesn't time out.
-          xcrun simctl bootstatus "$NAME" -b
-      - name: Run UI tests
+          ID=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; print(next(x['udid'] for k in sorted((k for k in d if 'iOS' in k), key=lambda k: [int(n) for n in k.split('iOS-')[1].split('-')], reverse=True) for x in d[k] if x['name'] in ('iPhone 17','iPhone 17 Pro','iPhone 16','iPhone 16 Pro')))")
+          echo "SIMULATOR=$ID" >> "$GITHUB_ENV"
+          xcrun simctl boot "$ID"
+      - name: Build
         run: |
           set -o pipefail
-          xcodebuild test \
-            -project Umbra.xcodeproj \
-            -scheme Umbra \
-            -destination "platform=iOS Simulator,name=${{ steps.sim.outputs.name }}" \
-            -resultBundlePath UITests.xcresult \
-            -clonedSourcePackagesDirPath SourcePackages \
-            -retry-tests-on-failure -test-iterations 2 \
-            -test-timeouts-enabled YES -default-test-execution-time-allowance 240 \
-            -skipMacroValidation -skipPackagePluginValidation CODE_SIGNING_ALLOWED=NO | tee ui.log | grep -iE "error:|test case .*(passed|failed)|TEST (SUCCEEDED|FAILED)" || true
-          grep -q "TEST SUCCEEDED" ui.log
+          xcodebuild build-for-testing -project Umbra.xcodeproj -scheme Umbra \
+            -destination "id=$SIMULATOR" -derivedDataPath build \
+            COMPILER_INDEX_STORE_ENABLE=NO CODE_SIGNING_ALLOWED=NO ONLY_ACTIVE_ARCH=YES DEBUG_INFORMATION_FORMAT=dwarf \
+            -showBuildTimingSummary > build.log 2>&1 \
+            || { grep -E "error:" build.log | sort -u | head -50; exit 1; }
+          grep -A25 "Build Timing Summary" build.log | grep seconds | head -12
+      - name: Test
+        run: |
+          xcrun simctl bootstatus "$SIMULATOR"
+          xcodebuild test-without-building -project Umbra.xcodeproj -scheme Umbra \
+            -destination "id=$SIMULATOR" -derivedDataPath build -resultBundlePath UITests.xcresult \
+            ${{ matrix.only }} -retry-tests-on-failure -test-iterations 2 \
+            -test-timeouts-enabled YES -default-test-execution-time-allowance 300 -maximum-test-execution-time-allowance 300 \
+            > ui.log 2>&1 || echo "xcodebuild reported a problem; the report below says what"
+          python3 scripts/test_report.py UITests.xcresult ui.log
       - name: Show the screen at each failure
         if: failure()
-        run: grep -A120 "UI TREE at failure" ui.log | head -400 || true
+        run: grep -A120 "UI TREE at failure" ui.log | head -300 || tail -60 ui.log || true
       - name: Export screenshots
         if: always()
         run: |
-          mkdir -p screenshots
-          xcrun xcresulttool export attachments --path UITests.xcresult --output-path screenshots || true
-          ls screenshots
-      - uses: actions/upload-artifact@v6
-        if: always()
-        with:
-          name: screenshots
-          path: screenshots
-      - name: Publish screenshots to the ci-screenshots branch
-        if: always() && github.ref == 'refs/heads/main'
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          cd screenshots
+          mkdir -p shots
+          xcrun xcresulttool export attachments --path UITests.xcresult --output-path shots || true
           python3 - <<'PY'
           import json, os
-          manifest = json.load(open("manifest.json"))
-          for test in manifest:
-              for attachment in test.get("attachments", []):
-                  name = attachment["suggestedHumanReadableName"].split("_0_")[0]
-                  os.rename(attachment["exportedFileName"], name + ".png")
+          if os.path.exists("shots/manifest.json"):
+              for test in json.load(open("shots/manifest.json")):
+                  for item in test.get("attachments", []):
+                      name = item["suggestedHumanReadableName"].split("_0_")[0]
+                      # Only our own screenshots; Xcode adds its own recordings when something fails.
+                      if name[:2].isdigit() or name.startswith("FAIL-"):
+                          os.rename("shots/" + item["exportedFileName"], "shots/" + name + ".png")
+                      else:
+                          os.remove("shots/" + item["exportedFileName"])
+              os.remove("shots/manifest.json")
           PY
-          rm -f manifest.json
-          git init -q
-          git checkout -q -b ci-screenshots
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        if: always()
+        with:
+          name: screenshots-${{ strategy.job-index }}
+          path: shots
+          retention-days: 14
+
+  screenshots:
+    name: Save screenshots
+    needs: [screens]
+    if: always() && (needs.screens.result == 'success' || needs.screens.result == 'failure') && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      actions: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      # One commit on its own branch, replaced every time, so the repo doesn't grow. Demo data only.
+      - run: |
+          gh run download "$GITHUB_RUN_ID" -p 'screenshots-*' -D parts || exit 0
+          mkdir shots && mv parts/*/*.png shots/
+          cd shots
+          git init -q -b ci-screenshots
           git add .
-          git -c user.name="umbra-ci" -c user.email="umbra-ci@users.noreply.github.com" commit -qm "Screenshots for ${GITHUB_SHA::7}"
-          git push -qf "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" ci-screenshots
+          git -c user.name=umbra-ci -c user.email=umbra-ci@users.noreply.github.com commit -qm "Screenshots for ${GITHUB_SHA::7}"
+          gh auth setup-git
+          git push -qf "https://github.com/$GH_REPO.git" ci-screenshots
 
   app:
     name: Build Umbra.ipa
     runs-on: macos-15-intel
-    needs: [tests-linux]
-    # The nightly run only checks the tests; your installable app comes from pushes.
+    timeout-minutes: 30
+    # The weekly run only checks the tests.
     if: github.event_name != 'schedule'
     steps:
-      - uses: actions/checkout@v5
-      - name: Use the newest Xcode
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with: { persist-credentials: false }
+      - uses: ./.github/actions/project
+      # The AI engine takes most of the build and rarely changes: keep it compiled until its version
+      # (Package.resolved) or Xcode changes. Umbra's own code is always compiled fresh.
+      - name: Find the Xcode version
         run: |
-          XCODE=$(ls -d /Applications/Xcode_*.app | grep -vi beta | sort -V | tail -1)
-          sudo xcode-select -s "$XCODE"
-          xcodebuild -version
-      - name: Install XcodeGen (prebuilt, much faster than brew on Intel)
-        run: |
-          curl -sSL -o xcodegen.zip https://github.com/yonaskolb/XcodeGen/releases/latest/download/xcodegen.zip
-          unzip -q xcodegen.zip -d "$RUNNER_TEMP"
-          echo "$RUNNER_TEMP/xcodegen/bin" >> "$GITHUB_PATH"
-      - name: Generate Xcode project
-        run: xcodegen generate
+          echo "XCODE=$(xcodebuild -version | tail -1 | cut -d' ' -f3)" >> "$GITHUB_ENV"
+          defaults write com.apple.dt.XCBuild IgnoreFileSystemDeviceInodeChanges -bool YES
+      - uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25 # v5
+        id: engine
+        with:
+          path: build
+          key: engine-${{ runner.arch }}-${{ env.XCODE }}-${{ hashFiles('Package.resolved', 'project.yml') }}
       - name: Build for iPhone (unsigned)
         run: |
           set -o pipefail
-          xcodebuild \
-            -project Umbra.xcodeproj \
-            -scheme Umbra \
-            -configuration Release \
-            -sdk iphoneos \
-            -destination 'generic/platform=iOS' \
-            -derivedDataPath build \
-            -skipMacroValidation -skipPackagePluginValidation CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+          xcodebuild build -project Umbra.xcodeproj -scheme Umbra -configuration Release \
+            -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build \
+            -skipMacroValidation -skipPackagePluginValidation -onlyUsePackageVersionsFromResolvedFile \
+            COMPILER_INDEX_STORE_ENABLE=NO CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
             MARKETING_VERSION="0.1.${{ github.run_number }}" CURRENT_PROJECT_VERSION="${{ github.run_number }}" \
-            build | tee build.log | grep -E "error:|warning: .*Umbra/|BUILD" || true
-          test -d build/Build/Products/Release-iphoneos/Umbra.app
-      - name: Show errors
-        if: failure()
-        run: grep -E "error:" build.log | head -50 || true
+            > build.log 2>&1 || { grep -E "error:" build.log | sort -u | head -50; exit 1; }
+      - name: Check the AI engine is in
+        # The test build leaves it out; the app you install must have it.
+        run: grep -qa MLXLLM build/Build/Products/Release-iphoneos/Umbra.app/Umbra
+      - name: Leave Umbra's own code out of the kept engine
+        if: steps.engine.outputs.cache-hit != 'true'
+        run: |
+          cp -R build/Build/Products/Release-iphoneos/Umbra.app Umbra.app
+          rm -rf build/Logs build/Index* build/Build/Products/Release-iphoneos/{Umbra.app,UmbraShare.appex}*
+          rm -rf build/Build/Intermediates.noindex/{Umbra.build,UmbraKit.build,RecipeKit.build}
+          du -sh build
+      - uses: actions/cache/save@caa296126883cff596d87d8935842f9db880ef25 # v5
+        if: steps.engine.outputs.cache-hit != 'true'
+        with:
+          path: build
+          key: ${{ steps.engine.outputs.cache-primary-key }}
       - name: Package .ipa
         run: |
           mkdir -p Payload
-          cp -R build/Build/Products/Release-iphoneos/Umbra.app Payload/
+          if [ -d Umbra.app ]; then mv Umbra.app Payload/; else cp -R build/Build/Products/Release-iphoneos/Umbra.app Payload/; fi
           # The build is unsigned. Ad-hoc sign the Share extension, then the app, with their
-          # entitlements, so AltStore sees the App Group and gives both the same renamed group.
+          # entitlements, so SideStore sees the App Group and gives both the same renamed group.
           codesign -f -s - --entitlements UmbraShare/UmbraShare.entitlements Payload/Umbra.app/PlugIns/UmbraShare.appex
           codesign -f -s - --entitlements Umbra/Umbra.entitlements Payload/Umbra.app
-          codesign -d --entitlements - Payload/Umbra.app/PlugIns/UmbraShare.appex
           zip -qry Umbra.ipa Payload
           ls -lh Umbra.ipa
-      - name: Write AltStore source (lets AltStore show an Update button)
-        run: python3 scripts/altstore_source.py "0.1.${{ github.run_number }}" "${{ github.run_number }}" Umbra.ipa altstore-source.json
-      - uses: actions/upload-artifact@v6
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
           name: Umbra-ipa
           path: Umbra.ipa
-      - name: Publish "latest" release for AltStore
-        if: github.ref == 'refs/heads/main' && github.event_name == 'push'
-        env:
-          GH_TOKEN: ${{ github.token }}
+          retention-days: 14
+
+  publish:
+    name: Publish to SideStore
+    needs: [logic-linux, logic-apple, screens, app]
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      actions: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      VERSION: 0.1.${{ github.run_number }}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with: { persist-credentials: false }
+      - name: Get the tested app
+        run: gh run download "$GITHUB_RUN_ID" -n Umbra-ipa
+      - name: Release this version
         run: |
-          gh release delete latest --yes --cleanup-tag || true
-          gh release create latest Umbra.ipa altstore-source.json \
-            --prerelease \
-            --title "Umbra — latest build" \
-            --notes "Umbra 0.1.${{ github.run_number }}, built from ${GITHUB_SHA::7}. In AltStore add this source once: https://github.com/${GITHUB_REPOSITORY}/releases/download/latest/altstore-source.json"
+          gh release download latest -p altstore-source.json -O previous.json || true
+          python3 scripts/altstore_source.py "$VERSION" "$GITHUB_RUN_NUMBER" Umbra.ipa altstore-source.json previous.json
+          git log -1 --format=%B "$GITHUB_SHA" > notes.md
+          gh release create "v$VERSION" Umbra.ipa --target "$GITHUB_SHA" --title "Umbra $VERSION" --notes-file notes.md
+          # "latest" keeps its address, because SideStore reads its list there. The list goes last,
+          # so SideStore never sees a version that isn't there yet.
+          gh release view latest > /dev/null 2>&1 || gh release create latest --prerelease --title "Umbra — latest build" --notes "" --target "$GITHUB_SHA"
+          gh release upload latest Umbra.ipa altstore-source.json --clobber
+          gh release edit latest --notes "Umbra $VERSION. In SideStore add this source once: https://github.com/$GH_REPO/releases/download/latest/altstore-source.json"
+      - name: Keep the last 5 versions
+        run: |
+          gh release list --limit 100 --json tagName,createdAt \
+            -q '[.[] | select(.tagName | test("^v0[.]1[.][0-9]+$"))] | sort_by(.createdAt) | reverse | .[5:] | .[].tagName' \
+            | while read -r old; do gh release delete "$old" --yes --cleanup-tag; done

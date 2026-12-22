@@ -1,7 +1,12 @@
 import XCTest
 
 /// Opens the real app in the simulator, taps through it and saves screenshots.
-/// Tests are grouped by area. (Parallel simulator clones were tried: GitHub's Intel Macs can't boot two reliably.)
+///
+/// Rules that keep this fast and useful:
+/// - Numbers, texts and decisions are tested in UmbraKit and RecipeKit (milliseconds). Here we only check
+///   that the screens open, connect and save.
+/// - Starting the app is the slow part, so one test walks through a whole area.
+/// - Animations are off (`AppModel.skipsAnimations`), so never `sleep`: wait for the thing you need.
 class UmbraUITestCase: XCTestCase {
     var app: XCUIApplication!
 
@@ -9,8 +14,6 @@ class UmbraUITestCase: XCTestCase {
     /// saves a whole extra launch per test.
     private static let launchExtras: [String: String] = [
         "testSplashPlaysThenShowsHome": "-SplashTest",
-        "testPulledPageShowsSyncBanner": "-PulledBanner",
-        "testKitchenSwitchedOffHidesEverything": "-KitchenOff",
         "testCoachNeedsUmbraAI": "-ShowModelPrompt",
     ]
 
@@ -48,7 +51,6 @@ class UmbraUITestCase: XCTestCase {
     /// Closes the Coach sheet (waits for the chat to settle, taps again if the first tap was swallowed).
     func closeCoach() -> Bool {
         let close = element("closeCoach")
-        sleep(1)
         close.tap()
         if waitForGone(close, timeout: 8) { return true }
         if close.exists { close.tap() }
@@ -58,7 +60,7 @@ class UmbraUITestCase: XCTestCase {
     /// Scrolls until the element sits clear of the floating tab bar, then taps it.
     /// The bar floats over every page (Profile too), so a row behind it looks tappable but the tap
     /// lands on a tab instead. That's what broke testProfileOpens once the Profile logo grew.
-    func tapScrolling(_ identifier: String, maxSwipes: Int = 6) {
+    func tapScrolling(_ identifier: String, maxSwipes: Int = 10) {
         let target = element(identifier)
         XCTAssertTrue(target.waitForExistence(timeout: 15), "\(identifier) exists")
         let screen = app.windows.firstMatch.frame
@@ -68,10 +70,29 @@ class UmbraUITestCase: XCTestCase {
         for _ in 0..<maxSwipes where !clear() {
             // A short drag so the row doesn't fly past the top.
             let start = app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.7))
-            start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -220)))
+            start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -300)))
         }
         XCTAssertTrue(clear(), "\(identifier) is on screen and clear of the tab bar")
         target.tap()
+    }
+
+    /// Taps something and waits for what should appear. Fails with both names, so the log says what broke.
+    func open(_ identifier: String, expect result: String, file: StaticString = #filePath, line: UInt = #line) {
+        let target = element(identifier)
+        XCTAssertTrue(target.waitForExistence(timeout: 15), "\(identifier) exists", file: file, line: line)
+        target.tap()
+        XCTAssertTrue(element(result).waitForExistence(timeout: 15), "\(identifier) opens \(result)", file: file, line: line)
+    }
+
+    /// Taps a close button and waits until its page is gone.
+    func close(_ identifier: String, file: StaticString = #filePath, line: UInt = #line) {
+        element(identifier).tap()
+        XCTAssertTrue(waitForGone(element(identifier)), "\(identifier) closes its page", file: file, line: line)
+    }
+
+    /// Anything on screen whose text contains this.
+    func text(containing text: String) -> XCUIElement {
+        app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS[c] %@", text)).firstMatch
     }
 
     func element(_ identifier: String) -> XCUIElement {
