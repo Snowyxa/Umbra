@@ -275,7 +275,7 @@ struct StretchPlayerView: View {
     private var doneView: some View {
         VStack(spacing: 18) {
             Spacer()
-            HappyCreature()
+            HappyAvatar()
             Text("Nice work")
                 .font(.umbraWide(26))
                 .foregroundStyle(Theme.paper)
@@ -340,16 +340,16 @@ struct StretchPlayerView: View {
     }
 }
 
-/// The creature jumps for joy a few times, then sits still.
-struct HappyCreature: View {
+/// Your picture jumps for joy a few times, then sits still.
+struct HappyAvatar: View {
     private struct Move { var y = 0.0, stretch = 1.0, turn = 0.0 }
 
     var body: some View {
         if AppModel.isUITesting {
-            UmbraCreature().frame(width: 110, height: 110)
+            AvatarPicture().frame(width: 110, height: 110)
         } else {
             KeyframeAnimator(initialValue: Move(), repeating: false) { move in
-                UmbraCreature(mouthOpen: move.y < -8, sway: move.y / 4)
+                AvatarPicture()
                     .frame(width: 110, height: 110)
                     .scaleEffect(x: 2 - move.stretch, y: move.stretch, anchor: .bottom)
                     .rotationEffect(.degrees(move.turn))

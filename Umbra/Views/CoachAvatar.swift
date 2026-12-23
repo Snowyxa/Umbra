@@ -4,11 +4,10 @@ import PhotosUI
 import UmbraKit
 
 /// The Coach's little character. Shows the picture you chose (a still image or an animated GIF),
-/// or Umbra's own creature when you haven't chosen one. Moves with what the Coach is doing.
+/// or a simple spark when you haven't chosen one. Moves with what the Coach is doing.
 struct CoachAvatar: View {
     enum Mood { case idle, thinking, talking }
 
-    @Environment(AppModel.self) private var model
     let mood: Mood
     var size: CGFloat = 44
     /// Off: a still picture (the floating bubble while the Coach is idle, to save battery).
@@ -31,17 +30,8 @@ struct CoachAvatar: View {
         .accessibilityHidden(true)
     }
 
-    @ViewBuilder
     private func picture(at t: TimeInterval) -> some View {
-        if let custom = model.avatar.animation {
-            Image(uiImage: custom.frame(at: t))
-                .interpolation(.none)
-                .resizable()
-                .scaledToFit()
-        } else {
-            UmbraCreature(eyes: blinks(t) ? 0 : 1,
-                       mouthOpen: mood == .talking && sin(t * 14) > 0, sway: animated && !AppModel.isUITesting ? t * 8 : 0)
-        }
+        AvatarPicture(time: animated && !AppModel.isUITesting ? t : 0)
     }
 
     // Motion: slow breathing when idle, a bob while thinking, a quick bounce while talking.
@@ -59,10 +49,6 @@ struct CoachAvatar: View {
         case .thinking: return 1
         case .talking: return 1 + abs(CGFloat(sin(t * 9))) * 0.04
         }
-    }
-
-    private func blinks(_ t: TimeInterval) -> Bool {
-        t.truncatingRemainder(dividingBy: 3.7) < 0.14
     }
 }
 
@@ -145,20 +131,13 @@ struct AvatarSettingRow: View {
     @State private var failed = false
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            row
-            CreaturePicker()
-        }
-    }
-
-    private var row: some View {
         HStack(spacing: 14) {
             CoachAvatar(mood: .idle, size: 40)
             VStack(alignment: .leading, spacing: 2) {
                 Text("Coach avatar")
                     .font(.umbraWide(15, .medium))
                     .foregroundStyle(Theme.paper)
-                Text(failed ? "That file isn't a picture." : (model.avatar.isCustom ? "Your picture" : "Pick one, or use your own picture or GIF"))
+                Text(failed ? "That file isn't a picture." : (model.avatar.isCustom ? "Your picture" : "Choose a picture or GIF. It flies in the bubble"))
                     .font(.footnote)
                     .foregroundStyle(Theme.mist)
             }

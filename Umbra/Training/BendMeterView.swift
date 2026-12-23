@@ -1,7 +1,7 @@
 import SwiftUI
 import UmbraKit
 
-/// The Bend-O-Meter: a board that bends into Umbra's U as your body gets looser, with the creature sitting on it.
+/// The Bend-O-Meter: a board that bends into Umbra's U as your body gets looser, with your picture sitting on it.
 struct BendMeterView: View {
     let reading: BendMeter.Reading
     let streak: Int
@@ -18,7 +18,7 @@ struct BendMeterView: View {
                 BendBoard(bend: shown)
                     .fill(LinearGradient(colors: [Theme.accent, Theme.indigo], startPoint: .leading, endPoint: .trailing))
                     .shadow(color: Theme.accent.opacity(0.35), radius: 10)
-                UmbraCreature(eyes: reading.stretchedToday ? 1 : 0)
+                AvatarPicture()
                     .frame(width: 58, height: 58)
                     .padding(.bottom, 16)
             }

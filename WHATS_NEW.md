@@ -16,7 +16,7 @@ NEW
 • Shopping: a third tab on every recipe, one list, and your shops' own search pages.
 • Recipes with a name that says nothing get a real one. Search also looks in Dutch names and the post itself.
 • Shoe advice (off by default).
-• A baby ice dragon in the Coach bubble: it flaps its wings, flies side to side and does flips. Your own picture or GIF flies too (Profile → Coach avatar). The blue ring is gone.
+• Your own picture or GIF flies side to side and flips in the Coach bubble, and shows up in Training and Shopping (Profile → Coach avatar → Choose). The ghost and the blue ring are gone.
 
 BETTER
 • Less battery: hidden animations stop, and in the background Umbra writes and redraws far less.
