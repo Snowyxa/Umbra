@@ -1,0 +1,65 @@
+# How Umbra works
+
+## What it measures
+
+| | How | Source |
+|---|---|---|
+| Heart rate, beat gaps | Live stream + the band's memory | WHOOP BLE protocol (WhoopBLE, MIT) |
+| HRV | RMSSD in sleep, Malik filter, ln + 7-night blend | Task Force 1996; Plews et al. |
+| Resting HR | Lowest 5-minute average in sleep | |
+| Breathing rate | From beat gaps (respiratory sinus arrhythmia) | Lomb–Scargle |
+| Recovery | HRV, resting HR, sleep vs your 30-night normal | |
+| Strain 0–21 | Banister TRIMP, log scale | Banister 1991 |
+| Sleep + stages | Heart rate, its steadiness, and a still wrist | |
+| Calories | Cunningham / ten Haaf rest, Keytel / Swain active | |
+| VO₂ max | 15.3 × max HR ÷ calm awake HR | Uth 2004 |
+| Umbra Age | Sleep, regularity, VO₂ max, zones, steps, strength → years | Yin 2017, Windred 2024, Kodama 2009, Arem 2015, Banach 2023, Momma 2022 |
+
+**Not decoded yet:** blood oxygen. The bytes are already being saved (see below).
+
+## When a new day starts
+
+A day runs from one night to the next, like WHOOP's.
+
+- **After midnight** yesterday stays on screen, and what you do still counts for it.
+- **Once you've slept and been up for 15 minutes**, Umbra moves to the new day, with your sleep and recovery in it.
+  After a short sleep (under 3 hours) it waits 90 minutes, in case you fall asleep again.
+- **No night found?** It moves on at noon, or 2 hours after your usual wake time if that's later. At 18:00 at the latest.
+- Strain, heart-rate zones and activities are counted from night to night. Steps, resting calories and the stress
+  chart follow the clock.
+
+## Your data
+
+- Health data is on the phone. Umbra has no server.
+- **Raw band data:** every byte the band sends is kept, one file per day, in the Files app
+  (On My iPhone → Umbra → Raw band data). After an update that decodes more, Profile → Data and help →
+  **Re-read band data** fills in your old days.
+- **Export:** Profile → Data and help → Share last 24 hours or last 7 days. One file with every minute and
+  what Umbra made of it, to check and tune the numbers.
+- **App stats:** Share app stats, 30 days. The dashboard numbers as a table (CSV). Yesterday's day file and this
+  table are also saved by themselves in Files → Umbra → Day files.
+- **Backups:** Keychain lifeboat (survives reinstall) and automatic full backups in Files → Umbra → Backups.
+
+## Alarm
+
+The band vibrates at your alarm time (set in the Sleep Planner, programmed again on every connection).
+The phone rings 2 minutes later as a backup. Pick the strength and feel it in Band settings →
+Advanced → **Alarm vibration**.
+
+## Syncing
+
+- Leave Umbra in the background: the band streams all the time, and its memory is checked on every
+  connection and every 30 minutes.
+- **Green** = everything is in. **Orange** = more than 5 minutes still has to come in. **Red** = no band.
+- "Last sync" is the moment up to which your data is really on the phone.
+- Swiping Umbra away stops syncing (iOS doesn't restart it). Umbra tells you once when that happens.
+
+## Notifications
+
+Umbra closed, band battery (20% and 10%), recovery ready, unusual night, and bedtime (off by default).
+Switch them in Profile → Notifications.
+
+## Kitchen from the Share sheet
+
+Share → Umbra only drops the link and closes. Umbra reads the recipe when you open it. A link that
+fails stays on the Kitchen page with the reason and a Retry button.

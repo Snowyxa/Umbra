@@ -49,8 +49,8 @@ extension AppModel {
         let from = now.addingTimeInterval(span == .last24Hours ? -86400 : -7 * 86400)
         let calendar = calendar
         // Yesterday for 24 hours; the day a week ago is a partial one, so it's left to the cut below.
-        let days = ((0...(span == .last24Hours ? 1 : 7)).reversed()).map { today.adding(days: -$0, calendar: calendar) }
-        let makers = days.filter { summary(for: $0) != nil }.map { (day: $0, make: dayPacketMaker($0)) }
+        let days = ((0...(span == .last24Hours ? 1 : 7)).reversed()).map { DayKey(now, calendar: calendar).adding(days: -$0, calendar: calendar) }
+        let makers = days.filter { builtSummary(for: $0) != nil }.map { (day: $0, make: dayPacketMaker($0)) }
         let url = FileManager.default.temporaryDirectory
             .appendingPathComponent(span == .last24Hours ? "umbra-day-24h-\(today).json" : "umbra-day-week-\(today).json")
         try await Task.detached(priority: .userInitiated) {
@@ -63,7 +63,7 @@ extension AppModel {
     /// Everything the file needs, gathered here; the returned closure does the slow part and may run anywhere.
     private func dayPacketMaker(_ day: DayKey) -> @Sendable () throws -> DayPacket {
         let calendar = calendar, readings = readings, body = body, profile = profile
-        let summary = self.summary(for: day), firmware = band.deviceInfo["firmware"]
+        let summary = builtSummary(for: day), firmware = band.deviceInfo["firmware"]
         let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "?"
         return {
             let start = day.startDate(in: calendar)

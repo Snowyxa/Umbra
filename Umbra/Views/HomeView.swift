@@ -137,7 +137,7 @@ struct HomeView: View {
                         bands: StressBands.make(day: model.selectedDay, summary: summary, calendar: model.calendar),
                         day: model.selectedDay,
                         calendar: model.calendar,
-                        nowMinute: model.navigator.isShowingToday ? minuteNow : nil,
+                        nowMinute: model.navigator.isShowingToday ? model.minuteOfToday : nil,
                         uses24Hour: AppModel.uses24HourClock
                     )
                 }
@@ -236,18 +236,11 @@ struct HomeView: View {
         }
     }
 
-    private var minuteNow: Int {
-        let parts = model.calendar.dateComponents([.hour, .minute], from: Date())
-        return (parts.hour ?? 0) * 60 + (parts.minute ?? 0)
-    }
-
     /// For today, only show stress up to now.
     private func visibleStress(_ summary: DaySummary?) -> [StressPoint] {
         guard let summary else { return [] }
-        guard model.navigator.isShowingToday else { return summary.stress }
-        let parts = model.calendar.dateComponents([.hour, .minute], from: Date())
-        let minuteNow = (parts.hour ?? 0) * 60 + (parts.minute ?? 0)
-        return summary.stress.filter { $0.minuteOfDay <= minuteNow }
+        guard model.navigator.isShowingToday, let now = model.minuteOfToday else { return summary.stress }
+        return summary.stress.filter { $0.minuteOfDay <= now }
     }
 }
 

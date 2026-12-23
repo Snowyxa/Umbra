@@ -3,6 +3,14 @@
 The newest part is shown in SideStore with the update. Write it for the person using the app:
 short, what changed for them, no code words.
 
+## Your day starts when you wake up
+
+FIXED
+• The rings no longer go empty at midnight. Yesterday stays until you've slept and are up, then your new sleep and recovery come in.
+
+BETTER
+• Up late? Strain and activities after midnight count for the evening before, like WHOOP does it.
+
 ## Umbra gets to know you
 
 BETA: numbers can still change while Umbra learns.
