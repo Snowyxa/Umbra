@@ -1,8 +1,8 @@
 # Umbra's CI/CD.
 #
-# Macs: the screen tests need a fast one (Apple silicon). Those sometimes have a queue; if a
-# screen test says "cancelled" without having started, retry.yml asks again by itself. The other Mac jobs use
-# Intel machines, which start right away, so they don't compete for the fast ones.
+# Macs: everything runs on GitHub's Intel Macs. The Apple silicon ones are faster, but on busy days they
+# never came: jobs waited 15 minutes and were cancelled. If no Intel Mac is free either ("cancelled"
+# without having started), retry.yml asks again by itself.
 #
 #   logic (Linux) ──┐
 #   screens (UI)  ──┼──► publish to SideStore   (only on main, only when everything above is green)
@@ -66,8 +66,8 @@ jobs:
 
   screens:
     name: Screen tests
-    runs-on: macos-26
-    timeout-minutes: 35
+    runs-on: macos-26-intel
+    timeout-minutes: 60
     # One machine on purpose. Building the app takes longer than half of the tests, and a second machine
     # had to build it again and often waited 15 minutes in GitHub's queue.
     steps:
@@ -101,7 +101,7 @@ jobs:
           xcodebuild test-without-building -project Umbra.xcodeproj -scheme Umbra \
             -destination "id=$SIMULATOR" -derivedDataPath build -resultBundlePath UITests.xcresult \
             -skip-testing:UmbraUITests/TutorialTour -retry-tests-on-failure -test-iterations 2 \
-            -test-timeouts-enabled YES -default-test-execution-time-allowance 300 -maximum-test-execution-time-allowance 300 \
+            -test-timeouts-enabled YES -default-test-execution-time-allowance 600 -maximum-test-execution-time-allowance 600 \
             > ui.log 2>&1 || echo "xcodebuild reported a problem; the report below says what"
           python3 scripts/test_report.py UITests.xcresult ui.log
       - name: Show the screen at each failure
