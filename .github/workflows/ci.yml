@@ -22,7 +22,7 @@ on:
   schedule:
     - cron: "17 3 * * 1"
 
-# Read-only unless a job says otherwise. Only "publish" and "screenshots" may write.
+# Read-only unless a job says otherwise. Only "publish" may write.
 permissions:
   contents: read
 
@@ -125,30 +125,6 @@ jobs:
           name: screenshots-${{ strategy.job-index }}
           path: shots
           retention-days: 14
-
-  screenshots:
-    name: Save screenshots
-    needs: [screens]
-    if: always() && (needs.screens.result == 'success' || needs.screens.result == 'failure') && github.event_name != 'pull_request'
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    permissions:
-      contents: write
-      actions: read
-    env:
-      GH_TOKEN: ${{ github.token }}
-      GH_REPO: ${{ github.repository }}
-    steps:
-      # One commit on its own branch, replaced every time, so the repo doesn't grow. Demo data only.
-      - run: |
-          gh run download "$GITHUB_RUN_ID" -p 'screenshots-*' -D parts || exit 0
-          mkdir shots && mv parts/*/*.png shots/
-          cd shots
-          git init -q -b ci-screenshots
-          git add .
-          git -c user.name=umbra-ci -c user.email=umbra-ci@users.noreply.github.com commit -qm "Screenshots for ${GITHUB_SHA::7}"
-          gh auth setup-git
-          git push -qf "https://github.com/$GH_REPO.git" ci-screenshots
 
   app:
     name: Build Umbra.ipa

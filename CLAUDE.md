@@ -7,6 +7,8 @@
    - New, removed or renamed big feature: change the "What's in it" table.
    - Small change or fix: leave the text alone.
    - Always set `<!-- covers: ... -->` to the title of the newest `WHATS_NEW.md` part.
+   - Home, Health, Training or Kitchen looks clearly different: replace its picture in `docs/images`
+     (600 px wide, demo data, from the `screenshots-*` files of a CI run).
 3. Formulas, syncing or storage changed: `docs/HOW_IT_WORKS.md`. Tests, CI or releases: `docs/DEVELOPMENT.md`.
 
 `scripts/check_readme.sh` checks step 2 in CI. Without it nothing is published.
