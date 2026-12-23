@@ -20,7 +20,7 @@ public enum AppTheme: String, Codable, CaseIterable, Identifiable, Sendable {
         case .sakura: return "Dark plum with cherry blossom."
         case .matcha: return "Deep forest with fresh green tea."
         case .eclipse: return "Pure black with a rim of pale gold."
-        case .pearl: return "Light but soft: grey-white with deep sea blue."
+        case .pearl: return "Light and mellow: warm beige with deep sea blue."
         }
     }
 
@@ -66,14 +66,14 @@ public enum AppTheme: String, Codable, CaseIterable, Identifiable, Sendable {
                 moon: 0xA9BFD6, indigo: 0x9A9FD4,
                 stageAwake: 0xEDE8DE, stageLight: 0xAEBBD2, stageREM: 0x6F7AB4, stageDeep: 0xDCC089)
         case .pearl:
-            // The one light theme: soft grey-white, never bright. Every colour is darker here, so it reads.
+            // The one light theme: mellow beige, never bright. Every colour is darker here, so it reads.
             return ThemePalette(
                 isLight: true,
-                ink: 0xE7E5E0, card: 0xF0EEEA, cardRaised: 0xD9D6D0, hairline: 0xCBC8C1, panel: 0xD2D5D9,
-                paper: 0x22262B, mist: 0x4D535B, accent: 0x265466, dots: 0x22262B,
+                ink: 0xE8DDCB, card: 0xF1E9DB, cardRaised: 0xDBCFBA, hairline: 0xCCBFA8, panel: 0xD9CBB4,
+                paper: 0x2C261E, mist: 0x5A4F40, accent: 0x265466, dots: 0x2C261E,
                 jade: 0x2B6B54, connected: 0x166638, amber: 0x7D5307, orange: 0x94430C, crimson: 0xA32A3D,
                 moon: 0x35658F, indigo: 0x5A4F9C,
-                stageAwake: 0x777C84, stageLight: 0x5B8DB3, stageREM: 0x7B66B5, stageDeep: 0x22405E)
+                stageAwake: 0x857966, stageLight: 0x5B8DB3, stageREM: 0x7B66B5, stageDeep: 0x22405E)
         }
     }
 }
