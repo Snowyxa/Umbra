@@ -116,7 +116,7 @@ struct ShoppingView: View {
 
                     if kitchen.shopping.isEmpty {
                         VStack(spacing: 10) {
-                            UmbraGhost().frame(width: 84, height: 84)
+                            UmbraCreature().frame(width: 84, height: 84)
                             Text("Nothing to buy").font(.umbraWide(17)).foregroundStyle(Theme.paper)
                             Text("Open a recipe and tap Shopping.").font(.umbraWide(14, .medium)).foregroundStyle(Theme.mist)
                         }
@@ -251,7 +251,7 @@ private struct ShopSearchView: View {
                     ProgressView().tint(Theme.accent).padding(18).background(.ultraThinMaterial, in: Circle())
                 case .failed:
                     VStack(spacing: 14) {
-                        UmbraGhost(eyes: 0).frame(width: 80, height: 80)
+                        UmbraCreature(eyes: 0).frame(width: 80, height: 80)
                         Text("Can't reach \(chosen.title)").font(.umbraWide(17)).foregroundStyle(Theme.paper)
                         Text("Looking in a shop needs internet. Your list works without it.")
                             .font(.umbraWide(14, .medium)).foregroundStyle(Theme.mist).multilineTextAlignment(.center)

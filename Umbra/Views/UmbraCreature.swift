@@ -1,23 +1,20 @@
 import SwiftUI
 
-/// Umbra's ghost in pixel art, in the look you chose (see `GhostStyle`).
-struct UmbraGhost: View {
+/// Umbra's creature in pixel art, in the look you chose (see `CreatureStyle`).
+struct UmbraCreature: View {
     /// Shows this one instead of your choice (for the picker).
-    var style: GhostStyle?
+    var style: CreatureStyle?
     /// 1 = eyes open, 0 = closed.
     var eyes: Double = 1
-    /// Below 0 looks left, above 0 looks right. Pixels move one step at a time.
-    var look: Double = 0
     var mouthOpen = false
     /// Goes through the flying frames as it grows.
     var sway: Double = 0
-    /// 0 to 1 during a flip. The flyer has its own drawings for it, the others turn in steps of 30°.
+    /// 0 to 1 during a flip.
     var flip: Double?
-    @AppStorage(GhostStyle.key) private var chosen = GhostStyle.flyer
+    @AppStorage(CreatureStyle.key) private var chosen = CreatureStyle.dragon
 
     var body: some View {
-        let ghost = style ?? chosen
-        let rows = ghost.rows(ghost.frame(eyesOpen: eyes > 0.5, talking: mouthOpen, look: look, sway: sway, flip: flip))
+        let rows = (style ?? chosen).rows(CreatureStyle.frame(eyesOpen: eyes > 0.5, talking: mouthOpen, beat: sway, flip: flip))
         Canvas { context, size in
             let grid = CGFloat(max(1, rows.count))
             let cell = min(size.width, size.height) / grid
@@ -29,7 +26,7 @@ struct UmbraGhost: View {
                 while x < row.count {
                     var end = x + 1
                     while end < row.count, row[end] == row[x] { end += 1 }
-                    if let color = GhostStyle.color(row[x]) {
+                    if let color = CreatureStyle.color(row[x]) {
                         // A hair of overlap, so no thin lines show between the pixels.
                         let bar = CGRect(x: left + CGFloat(x) * cell, y: top + CGFloat(y) * cell,
                                          width: CGFloat(end - x) * cell + 0.3, height: cell + 0.3)
@@ -39,19 +36,18 @@ struct UmbraGhost: View {
                 }
             }
         }
-        .rotationEffect(.degrees(ghost == .flyer ? 0 : -30 * ((flip ?? 0) * 12).rounded(.down)))
         .accessibilityHidden(true)
     }
 }
 
-/// Tap a ghost to make it yours.
-struct GhostPicker: View {
+/// Tap a creature to make it yours.
+struct CreaturePicker: View {
     @Environment(AppModel.self) private var model
-    @AppStorage(GhostStyle.key) private var chosen = GhostStyle.flyer
+    @AppStorage(CreatureStyle.key) private var chosen = CreatureStyle.dragon
 
     var body: some View {
-        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: 3), spacing: 14) {
-            ForEach(GhostStyle.allCases) { style in
+        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: 2), spacing: 14) {
+            ForEach(CreatureStyle.allCases) { style in
                 let on = style == chosen && !model.avatar.isCustom
                 Button {
                     UIImpactFeedbackGenerator(style: .light).impactOccurred()
@@ -61,8 +57,8 @@ struct GhostPicker: View {
                     }
                 } label: {
                     VStack(spacing: 6) {
-                        UmbraGhost(style: style)
-                            .frame(width: 54, height: 54)
+                        UmbraCreature(style: style)
+                            .frame(width: 84, height: 84)
                             .scaleEffect(on ? 1.12 : 1)
                             .opacity(on ? 1 : 0.6)
                         Text(style.title)
@@ -75,7 +71,7 @@ struct GhostPicker: View {
                 .buttonStyle(.plain)
                 .accessibilityLabel(style.title)
                 .accessibilityAddTraits(on ? .isSelected : [])
-                .accessibilityIdentifier("ghost-\(style.rawValue)")
+                .accessibilityIdentifier("creature-\(style.rawValue)")
             }
         }
         .padding(.vertical, 8)
@@ -83,7 +79,7 @@ struct GhostPicker: View {
 }
 
 /// Where the bubble's creature is and what it does: hover, fly to one side, turn, fly back, flip, blink. Repeats every 12 seconds.
-struct GhostMoves: Equatable {
+struct CreatureMoves: Equatable {
     static let cycle = 12.0
     static let flipTime = 0.9
 
@@ -94,9 +90,9 @@ struct GhostMoves: Equatable {
     var flip: Double?
     var eyesOpen = true
 
-    static func at(_ time: Double) -> GhostMoves {
+    static func at(_ time: Double) -> CreatureMoves {
         let t = time.truncatingRemainder(dividingBy: cycle)
-        var move = GhostMoves()
+        var move = CreatureMoves()
         move.y = 0.035 * sin(t * 2.6)
         switch t {
         case 2..<3.2: move.x = ease(0, -1, (t - 2) / 1.2); move.facesLeft = true
@@ -127,7 +123,7 @@ struct GhostMoves: Equatable {
 }
 
 /// Redraws 24 times a second while the creature moves, 8 while it hovers, and never when it has to be still.
-private struct GhostSchedule: TimelineSchedule {
+private struct CreatureSchedule: TimelineSchedule {
     let start: Date
     let isStill: Bool
     /// A flip you caused, for smooth frames there too.
@@ -136,8 +132,8 @@ private struct GhostSchedule: TimelineSchedule {
     func entries(from date: Date, mode: TimelineScheduleMode) -> AnySequence<Date> {
         if isStill || mode == .lowFrequency { return AnySequence([date]) }
         return AnySequence(sequence(first: date) { last in
-            let flipping = (0..<GhostMoves.flipTime).contains(last.timeIntervalSince(flipAt))
-            return last.addingTimeInterval(flipping ? 1.0 / 24 : GhostMoves.pause(at: max(0, last.timeIntervalSince(start))))
+            let flipping = (0..<CreatureMoves.flipTime).contains(last.timeIntervalSince(flipAt))
+            return last.addingTimeInterval(flipping ? 1.0 / 24 : CreatureMoves.pause(at: max(0, last.timeIntervalSince(start))))
         })
     }
 }
@@ -157,9 +153,9 @@ struct FlyingAvatar: View {
     private var isStill: Bool { reduceMotion || AppModel.isUITesting || phase != .active || model.coachOpen }
 
     var body: some View {
-        TimelineView(GhostSchedule(start: start, isStill: isStill, flipAt: flipAt)) { timeline in
+        TimelineView(CreatureSchedule(start: start, isStill: isStill, flipAt: flipAt)) { timeline in
             let time = max(0, timeline.date.timeIntervalSince(start))
-            let move = isStill ? GhostMoves() : self.move(at: timeline.date, time)
+            let move = isStill ? CreatureMoves() : self.move(at: timeline.date, time)
             picture(move, time: time, date: timeline.date)
                 .frame(width: size, height: size)
                 .offset(x: move.x * size, y: move.y * size)
@@ -168,15 +164,15 @@ struct FlyingAvatar: View {
         .accessibilityHidden(true)
     }
 
-    private func move(at date: Date, _ time: Double) -> GhostMoves {
-        var move = GhostMoves.at(time)
+    private func move(at date: Date, _ time: Double) -> CreatureMoves {
+        var move = CreatureMoves.at(time)
         let since = date.timeIntervalSince(flipAt)
-        if move.flip == nil, since >= 0, since < GhostMoves.flipTime { move.startFlip(since / GhostMoves.flipTime) }
+        if move.flip == nil, since >= 0, since < CreatureMoves.flipTime { move.startFlip(since / CreatureMoves.flipTime) }
         return move
     }
 
     @ViewBuilder
-    private func picture(_ move: GhostMoves, time: Double, date: Date) -> some View {
+    private func picture(_ move: CreatureMoves, time: Double, date: Date) -> some View {
         if let custom = model.avatar.animation {
             Image(uiImage: custom.frame(at: isStill ? 0 : date.timeIntervalSinceReferenceDate))
                 .interpolation(.none)
@@ -184,7 +180,7 @@ struct FlyingAvatar: View {
                 .scaledToFit()
                 .rotationEffect(.degrees(-360 * (move.flip ?? 0)))
         } else {
-            UmbraGhost(eyes: move.eyesOpen ? 1 : 0, sway: isStill ? 0 : time * 8, flip: move.flip)
+            UmbraCreature(eyes: move.eyesOpen ? 1 : 0, sway: isStill ? 0 : time * 8, flip: move.flip)
                 .scaleEffect(x: move.facesLeft ? -1 : 1)
         }
     }

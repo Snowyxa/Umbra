@@ -4,7 +4,7 @@ import PhotosUI
 import UmbraKit
 
 /// The Coach's little character. Shows the picture you chose (a still image or an animated GIF),
-/// or Umbra's own ghost when you haven't chosen one. Moves with what the Coach is doing.
+/// or Umbra's own creature when you haven't chosen one. Moves with what the Coach is doing.
 struct CoachAvatar: View {
     enum Mood { case idle, thinking, talking }
 
@@ -15,7 +15,7 @@ struct CoachAvatar: View {
     var animated = true
 
     var body: some View {
-        // A small ghost doesn't need 120 fps: 20 fps when idle, 30 when busy. Saves battery.
+        // A small creature doesn't need 120 fps: 20 fps when idle, 30 when busy. Saves battery.
         // Paused in UI tests, so the test runner sees a still screen.
         TimelineView(.animation(minimumInterval: mood == .idle ? 1.0 / 20 : 1.0 / 30,
                                 paused: !animated || AppModel.isUITesting)) { timeline in
@@ -39,7 +39,7 @@ struct CoachAvatar: View {
                 .resizable()
                 .scaledToFit()
         } else {
-            UmbraGhost(eyes: blinks(t) ? 0 : 1, look: mood == .thinking ? sin(t * 1.3) : 0,
+            UmbraCreature(eyes: blinks(t) ? 0 : 1,
                        mouthOpen: mood == .talking && sin(t * 14) > 0, sway: animated && !AppModel.isUITesting ? t * 8 : 0)
         }
     }
@@ -147,7 +147,7 @@ struct AvatarSettingRow: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             row
-            GhostPicker()
+            CreaturePicker()
         }
     }
 
@@ -158,7 +158,7 @@ struct AvatarSettingRow: View {
                 Text("Coach avatar")
                     .font(.umbraWide(15, .medium))
                     .foregroundStyle(Theme.paper)
-                Text(failed ? "That file isn't a picture." : (model.avatar.isCustom ? "Your picture" : "Pick a ghost, or your own picture"))
+                Text(failed ? "That file isn't a picture." : (model.avatar.isCustom ? "Your picture" : "Pick one, or use your own picture or GIF"))
                     .font(.footnote)
                     .foregroundStyle(Theme.mist)
             }

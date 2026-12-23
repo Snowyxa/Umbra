@@ -1,6 +1,6 @@
 # Umbra's flying shadow, 40 x 40 pixels, facing right. Every frame is drawn from shapes, so the flip is real pixel art too.
 import math
-from PIL import Image,ImageDraw
+from PIL import Image
 N=40
 C={'O':'#04070D','D':'#161D3A','M':'#28366A','L':'#4663B0','K':'#070B16','E':'#ECFAFF','B':'#7FE0FF','P':'#D87BA8','W':'#FFFFFF','r':'#E8485E','q':'#A32C44','y':'#E9C46A'}
 def frame(phase=0,turn=0,face='open',lean=0):
@@ -48,12 +48,12 @@ def frame(phase=0,turn=0,face='open',lean=0):
         for x in range(N):
             if s[y][x]=='.' and any(0<=y+b<N and 0<=x+d<N and s[y+b][x+d]!='.' for b,d in((0,1),(1,0),(0,-1),(-1,0))): g[y][x]='O'
     return g
-def img(g,flip=False):
-    im=Image.new('RGBA',(N,N))
-    for y in range(N):
-        for x in range(N):
+def img(g):
+    n=len(g); im=Image.new('RGBA',(n,n))
+    for y in range(n):
+        for x in range(n):
             if g[y][x]!='.': im.putpixel((x,y),tuple(int(C[g[y][x]][i:i+2],16) for i in(1,3,5))+(255,))
-    return im.transpose(0) if flip else im
+    return im
 def preview():
     sheet=Image.new('RGBA',(40*7*4,40*3*4+8),'#0F171D')
     fr=[frame(i/7) for i in range(7)]+[frame(i/7,-i*360/12,'closed' ) for i in range(12)][:12]+[frame(0,0,'closed'),frame(0,0,'talk')]
