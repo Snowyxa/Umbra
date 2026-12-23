@@ -35,8 +35,32 @@ extension AppModel {
     /// True when a planned session is done: finished here, or an activity of that kind is on today.
     func isDone(_ session: PlannedSession) -> Bool {
         if doneToday.contains(where: { $0.title == session.title }) { return true }
-        guard let kind = session.kind.activityKind, session.kind != .gym, session.kind != .mobility else { return false }
+        guard let kind = session.kind.activityKind, session.kind != .mobility else { return false }
+        // Two gym sessions on one day: only the one you finished here is done.
+        if session.kind == .gym, weekPlan.sessions(on: todayWeekday).filter({ $0.kind == .gym }).count > 1 { return false }
         return summary(for: today)?.activities.contains { $0.kind == kind } ?? false
+    }
+
+    // MARK: Logging
+
+    /// Monday up to today, with what you did.
+    var trainedWeek: TrainedWeek {
+        var days: [Int: [ActivitySummary]] = [:]
+        for weekday in 1...todayWeekday {
+            days[weekday] = summary(for: today.adding(days: weekday - todayWeekday, calendar: calendar))?.activities ?? []
+        }
+        return TrainedWeek(days)
+    }
+
+    var workoutShortcuts: [ActivitySummary.Kind] { WorkoutShortcuts.kinds(logged: activityLog.manual, plan: weekPlan) }
+
+    func suggestedMinutes(for kind: ActivitySummary.Kind) -> Int {
+        WorkoutShortcuts.minutes(for: kind, logged: activityLog.manual, today: weekPlan.sessions(on: todayWeekday))
+    }
+
+    func logWorkout(_ kind: ActivitySummary.Kind, minutes: Int, end: Date) {
+        _ = addActivity(kind: kind, start: end.addingTimeInterval(-Double(minutes) * 60), end: end)
+        AppLog.info("Logged \(kind.rawValue) (\(minutes) min)", "training")
     }
 
     /// Resting burn per day and how it was worked out.
@@ -131,7 +155,7 @@ extension AppModel {
                 + "; " + state.stats.map { "\($0.title) \($0.value)" }.joined(separator: ", ")
         case .training:
             let day = trainingToday
-            return "today's training: \(day.sessions.map(\.title).joined(separator: " + ").nilIfEmpty ?? "rest"). \(day.headline)."
+            return "today's training: \(day.sessions.map(\.title).joined(separator: " + ").nilIfEmpty ?? "nothing planned"). \(day.headline)."
         case .kitchen:
             return "their recipe box."
         }
@@ -147,7 +171,7 @@ extension AppModel {
         }
         if stretchStreak > 0 { lines.append("\(stretchStreak)-day stretch streak!") } else { lines.append("Stretched today?") }
         let day = trainingToday
-        if let first = day.sessions.first, first.kind != .rest { lines.append("\(first.title) today.") } else { lines.append("Rest day. Recover well.") }
+        if let first = day.sessions.first, first.kind != .rest { lines.append("\(first.title) today.") } else if !weekPlan.isEmpty { lines.append("Rest day. Recover well.") }
         lines.append(contentsOf: ["Drink some water.", "Sleep is training too.", "Strong, not just big.", "Tap me in the chat."])
         // A little game flavour, mixed in between the useful lines.
         let lore = [

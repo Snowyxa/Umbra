@@ -135,6 +135,8 @@ public struct AppSettings: Codable, Equatable, Sendable {
     public var broadcastHeartRate = false
     /// The Kitchen tab (recipes and "I ate this"). Off hides it; saved recipes stay.
     public var kitchenEnabled = true
+    /// The shopping list in Kitchen. An extra: off until you switch it on. Off hides it; the list stays.
+    public var shoppingEnabled = false
     /// The EN | NL button on recipes, for Dutch shop names of ingredients. Off hides the button.
     public var dutchNamesEnabled = true
     /// The guided physio-style check for a sore spot. Off until you switch it on.
@@ -175,6 +177,7 @@ public struct AppSettings: Codable, Equatable, Sendable {
         bandName = try container.decodeIfPresent(String.self, forKey: .bandName) ?? defaults.bandName
         broadcastHeartRate = try container.decodeIfPresent(Bool.self, forKey: .broadcastHeartRate) ?? defaults.broadcastHeartRate
         kitchenEnabled = try container.decodeIfPresent(Bool.self, forKey: .kitchenEnabled) ?? defaults.kitchenEnabled
+        shoppingEnabled = try container.decodeIfPresent(Bool.self, forKey: .shoppingEnabled) ?? defaults.shoppingEnabled
         dutchNamesEnabled = try container.decodeIfPresent(Bool.self, forKey: .dutchNamesEnabled) ?? defaults.dutchNamesEnabled
         bodyChecksEnabled = try container.decodeIfPresent(Bool.self, forKey: .bodyChecksEnabled) ?? defaults.bodyChecksEnabled
         shoeGuideEnabled = try container.decodeIfPresent(Bool.self, forKey: .shoeGuideEnabled) ?? defaults.shoeGuideEnabled

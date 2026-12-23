@@ -143,10 +143,9 @@ struct BodyMap: View {
     }
 }
 
-/// The injury log: the body map, what's going on now, and what's over.
-struct InjuryLogView: View {
+/// Training → Injuries: the body map, what's going on now, and what's over.
+struct InjuriesSection: View {
     @Environment(AppModel.self) private var model
-    @Environment(\.dismiss) private var dismiss
     @State private var logging: NewInjury?
 
     struct NewInjury: Identifiable {
@@ -158,60 +157,57 @@ struct InjuryLogView: View {
     var body: some View {
         let active = model.activeInjuries
         let healed = model.care.injuries.filter { !$0.isActive }.sorted { ($0.healedAt ?? .distantPast) > ($1.healedAt ?? .distantPast) }
-        VStack(spacing: 0) {
-            BackBar(title: "INJURIES") { dismiss() }
-            ScrollView {
-                VStack(alignment: .leading, spacing: 30) {
-                    VStack(spacing: 6) {
-                        Text("Tap where it hurts").font(.umbraWide(20)).foregroundStyle(Theme.paper)
-                        HStack {
-                            Text("RIGHT").umbraLabelStyle()
-                            Spacer()
-                            Text("LEFT").umbraLabelStyle()
-                        }
-                        .frame(width: 230)
-                        BodyMap(injuries: active) { area, side in logging = NewInjury(area: area, side: side) }
+        ScrollView {
+            VStack(alignment: .leading, spacing: 30) {
+                VStack(spacing: 6) {
+                    Text("Tap where it hurts").font(.umbraWide(20)).foregroundStyle(Theme.paper)
+                    HStack {
+                        Text("RIGHT").umbraLabelStyle()
+                        Spacer()
+                        Text("LEFT").umbraLabelStyle()
                     }
-                    .frame(maxWidth: .infinity)
-
-                    if !active.isEmpty {
-                        VStack(alignment: .leading, spacing: 26) {
-                            TrainingTitle("NOW")
-                            ForEach(active) { injury in
-                                InjuryPanel(injury: injury)
-                                if injury.id != active.last?.id { RowDivider() }
-                            }
-                        }
-                    }
-                    if !healed.isEmpty {
-                        VStack(alignment: .leading, spacing: 0) {
-                            TrainingTitle("HEALED")
-                            ForEach(healed) { injury in
-                                HStack {
-                                    Text(injury.title).font(.umbraWide(15, .medium)).foregroundStyle(Theme.paper)
-                                    Spacer()
-                                    Text("\(injury.days(until: injury.healedAt ?? Date())) days").font(.umbraWide(13, .medium)).foregroundStyle(Theme.mist)
-                                }
-                                .padding(.vertical, 13)
-                                .contentShape(Rectangle())
-                                .contextMenu {
-                                    Button(role: .destructive) { withAnimation(.snappy) { model.deleteInjury(injury.id) } } label: { Label("Delete", systemImage: "trash") }
-                                }
-                                RowDivider()
-                            }
-                        }
-                    }
-                    Text("Umbra can't examine you. See a doctor or physio for swelling, numbness, a joint that locks or gives way, pain after a fall, or pain that isn't better after two weeks.")
-                        .font(.footnote)
-                        .foregroundStyle(Theme.mist)
-                        .fixedSize(horizontal: false, vertical: true)
+                    .frame(width: 230)
+                    BodyMap(injuries: active) { area, side in logging = NewInjury(area: area, side: side) }
                 }
-                .padding(.horizontal, 20)
-                .padding(.bottom, 120)
+                .frame(maxWidth: .infinity)
+
+                if !active.isEmpty {
+                    VStack(alignment: .leading, spacing: 26) {
+                        TrainingTitle("NOW")
+                        ForEach(active) { injury in
+                            InjuryPanel(injury: injury)
+                            if injury.id != active.last?.id { RowDivider() }
+                        }
+                    }
+                }
+                if !healed.isEmpty {
+                    VStack(alignment: .leading, spacing: 0) {
+                        TrainingTitle("HEALED")
+                        ForEach(healed) { injury in
+                            HStack {
+                                Text(injury.title).font(.umbraWide(15, .medium)).foregroundStyle(Theme.paper)
+                                Spacer()
+                                Text("\(injury.days(until: injury.healedAt ?? Date())) days").font(.umbraWide(13, .medium)).foregroundStyle(Theme.mist)
+                            }
+                            .padding(.vertical, 13)
+                            .contentShape(Rectangle())
+                            .contextMenu {
+                                Button(role: .destructive) { withAnimation(.snappy) { model.deleteInjury(injury.id) } } label: { Label("Delete", systemImage: "trash") }
+                            }
+                            RowDivider()
+                        }
+                    }
+                }
+                Text("Umbra can't examine you. See a doctor or physio for swelling, numbness, a joint that locks or gives way, pain after a fall, or pain that isn't better after two weeks.")
+                    .font(.footnote)
+                    .foregroundStyle(Theme.mist)
+                    .fixedSize(horizontal: false, vertical: true)
             }
-            .scrollIndicators(.hidden)
+            .padding(.horizontal, 20)
+            .padding(.top, 28)
+            .padding(.bottom, 120)
         }
-        .background(Theme.ink.ignoresSafeArea())
+        .scrollIndicators(.hidden)
         .sheet(item: $logging) { new in
             LogInjurySheet(area: new.area, side: new.side)
                 .presentationDetents([.medium])

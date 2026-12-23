@@ -422,6 +422,18 @@ struct ProfileView: View {
                                         .padding(.bottom, 6)
                                 }
                                 if model.settings.kitchenEnabled {
+                                    ProfileSection(title: "SHOPPING") {
+                                        ProfileRow(title: "Shopping list") {
+                                            Toggle("", isOn: $model.settings.shoppingEnabled)
+                                                .labelsHidden()
+                                                .tint(Theme.accent)
+                                                .accessibilityIdentifier("shoppingToggle")
+                                        }
+                                        Text("Put ingredients on one list and look them up in your shops. Off hides it; your list stays.")
+                                            .font(.footnote)
+                                            .foregroundStyle(Theme.mist)
+                                            .padding(.bottom, 6)
+                                    }
                                     ProfileSection(title: "INGREDIENTS") {
                                         ProfileRow(title: "Dutch names button") {
                                             Toggle("", isOn: $model.settings.dutchNamesEnabled)

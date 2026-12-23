@@ -50,6 +50,17 @@ final class PagesUITests: UmbraUITestCase {
         open("tab-training", expect: "trainingHeadline")
         screenshot("16-training-top")
 
+        // Log the gym: one tap for the sport, one to save. It shows up in the week.
+        tapScrolling("log-weightlifting")
+        XCTAssertTrue(appears(element("saveWorkout")))
+        screenshot("16b-log-workout")
+        element("saveWorkout").tap()
+        XCTAssertTrue(waitForGone(element("saveWorkout")), "Saved")
+        XCTAssertTrue(appears(element("logged-weightlifting")), "The workout is in this week's list")
+
+        open("section-stretching", expect: "bendMeter")
+        screenshot("16c-stretching")
+
         // A stretch routine plays step by step.
         let routine = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'routine-'")).firstMatch
         XCTAssertTrue(appears(routine))
@@ -64,8 +75,8 @@ final class PagesUITests: UmbraUITestCase {
 
     /// Log a sore knee, find a likely cause, and see it back in the log.
     func testInjuryLogAndBodyCheck() {
-        open("tab-training", expect: "bendMeter")
-        tapScrolling("injuryLog")
+        open("tab-training", expect: "section-injuries")
+        element("section-injuries").tap()
         open("spot-kneeleft", expect: "saveInjury")
         XCTAssertFalse(element("saveInjury").isEnabled, "First say how much it hurts")
         element("pain-5").tap()
@@ -85,8 +96,8 @@ final class PagesUITests: UmbraUITestCase {
         for _ in 0..<4 where !element("saveCheck").isHittable { app.swipeUp() }
         element("saveCheck").tap()
         XCTAssertTrue(waitForGone(element("saveCheck")))
-        element("back").tap()
 
+        element("section-workouts").tap()
         tapScrolling("trainingSetup")
         XCTAssertTrue(appears(element("chip-Lower abs")))
         screenshot("21c-made-for-you")

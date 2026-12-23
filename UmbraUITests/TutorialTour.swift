@@ -57,6 +57,7 @@ final class TutorialTour: UmbraUITestCase {
         tap("tab-training")
         shot("training")
         see("trainingHeadline")
+        tap("section-stretching")
         let routine = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'routine-'")).firstMatch
         XCTAssertTrue(routine.waitForExistence(timeout: 15), "A stretch routine")
         routine.tap()

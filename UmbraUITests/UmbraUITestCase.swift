@@ -76,8 +76,8 @@ class UmbraUITestCase: XCTestCase {
         XCTAssertTrue(appears(target), "\(identifier) exists")
         let window = app.windows.firstMatch
         let screen = window.frame
-        // The tab bar and its shadow take the bottom ~130 pt; the header the top ~110 pt.
-        let top: CGFloat = 110, bottom = screen.maxY - 130
+        // The tab bar and its shadow take the bottom ~130 pt; the header (with Training's switch) the top ~170 pt.
+        let top: CGFloat = 170, bottom = screen.maxY - 130
         var frame = target.frame
         func isClear() -> Bool { frame.minY > top && frame.maxY < bottom }
         for _ in 0..<maxDrags where !isClear() {

@@ -10,8 +10,9 @@ struct CoachAvatar: View {
 
     let mood: Mood
     var size: CGFloat = 44
-    /// Off: a still picture (the floating bubble while the Coach is idle, to save battery).
     var animated = true
+    /// On the Profile page the cat roams and dives into her shadow. Everywhere else she just sits.
+    var roams = false
 
     var body: some View {
         // A small creature doesn't need 120 fps: 20 fps when idle, 30 when busy. Saves battery.
@@ -31,7 +32,7 @@ struct CoachAvatar: View {
     }
 
     private func picture(at t: TimeInterval) -> some View {
-        AvatarPicture(time: animated && !AppModel.isUITesting ? t : 0)
+        AvatarPicture(time: animated && !AppModel.isUITesting ? t : 0, roams: roams)
     }
 
     // Motion: slow breathing when idle, a bob while thinking, a quick bounce while talking.
@@ -115,10 +116,11 @@ struct AvatarAnimation {
 final class AvatarStore {
     /// Your own picture, when you chose one.
     private(set) var animation: AvatarAnimation?
-    /// What to show: yours, or the shadow cat (drawn by design/shadow-cat/make.py).
-    var picture: AvatarAnimation? { animation ?? Self.cat }
+    /// What to show: yours, or Umbra's cat (both sheets are drawn by design/shadow-cat/make.py).
+    func picture(roams: Bool) -> AvatarAnimation? { animation ?? (roams ? Self.roamingCat : Self.sittingCat) }
 
-    private static let cat = AvatarAnimation(sheet: UIImage(named: "ShadowCat.png"), cell: 36, perSecond: 12)
+    private static let roamingCat = AvatarAnimation(sheet: UIImage(named: "ShadowCat.png"), cell: 36, perSecond: 12)
+    private static let sittingCat = AvatarAnimation(sheet: UIImage(named: "SittingCat.png"), cell: 36, perSecond: 12)
 
     private static var file: URL {
         FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
@@ -226,7 +228,7 @@ struct FloatingShadow: View {
                 ZStack {
                     switch layer {
                     case .shadow:
-                        CoachAvatar(mood: line == nil ? .idle : .talking, size: Self.avatarSize, animated: !AppModel.isUITesting)
+                        CoachAvatar(mood: line == nil ? .idle : .talking, size: Self.avatarSize, animated: !AppModel.isUITesting, roams: true)
                             .scaleEffect(x: pose.facingLeft ? -pose.scale : pose.scale, y: pose.scale)
                             .rotationEffect(.degrees(pose.angle))
                             .animation(.easeInOut(duration: 0.25), value: pose.facingLeft)

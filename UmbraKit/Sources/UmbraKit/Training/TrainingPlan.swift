@@ -179,7 +179,23 @@ public struct TrainingDay: Equatable, Sendable {
         var intensity: Intensity
         var headline: String
         var advice: String
-        if training.isEmpty {
+        if plan.isEmpty {
+            // No week plan: you just log what you do, so this only says how hard today can be.
+            if let recovery, recovery < 34 {
+                intensity = .easy
+                headline = "Take it easy"
+                advice = "Recovery is low (\(Int(recovery))%). Rest, stretch, or keep it light."
+            } else if let recovery, recovery >= 67 {
+                intensity = .push
+                headline = "Ready to push"
+                advice = "Recovery is high (\(Int(recovery))%). A good day to go hard."
+            } else {
+                intensity = .normal
+                headline = "Steady day"
+                advice = recovery.map { "Recovery is \(Int($0))%. Train normally, not to the limit." }
+                    ?? "No recovery score yet, so go by feel."
+            }
+        } else if training.isEmpty {
             intensity = .rest
             headline = "Rest day"
             advice = "Rest makes you stronger: muscles rebuild today. A short mobility routine and a walk help you recover."
@@ -206,7 +222,7 @@ public struct TrainingDay: Equatable, Sendable {
         }
         if let yesterdayStrain, yesterdayStrain >= 16, intensity == .push {
             intensity = .normal
-            headline = "Train as planned"
+            headline = plan.isEmpty ? "Steady day" : "Train as planned"
             advice += " Yesterday was hard (strain \(Int(yesterdayStrain))), so warm up well."
         }
 
@@ -221,7 +237,7 @@ public struct TrainingDay: Equatable, Sendable {
         } else if let gym = sessions.first(where: { $0.kind == .gym })?.workout {
             warmUp = StretchLibrary.routine(gym.warmUpID)
             coolDown = StretchLibrary.routine(gym.coolDownID)
-        } else if training.isEmpty {
+        } else if training.isEmpty, !plan.isEmpty {
             warmUp = nil
             coolDown = StretchLibrary.routine("rest-day")
         } else {

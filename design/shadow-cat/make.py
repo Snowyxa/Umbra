@@ -1,4 +1,5 @@
-# Draws Umbra's shadow cat, an original character, and writes one sheet with every drawing (12 a second, 12 per row). Run: python make.py
+# Draws Umbra's shadow cat, an original character, and writes two sheets (12 drawings a second, 12 per row):
+# ShadowCat roams and dives (Profile), SittingCat stays put (the Coach button and chat). Run: python make.py
 import math,os
 from PIL import Image,ImageDraw
 N=36; FPS=12; LOOP=12.0; GROUND=33
@@ -162,8 +163,17 @@ def frame(t):
     up=ease(min(k,1-k)*6); eyes(im,x,t,up,shut=.46<k<.52); 
     f=Image.new('RGBA',(N,N)); pool(f,x,8,t); im.alpha_composite(f.crop((0,GROUND,N,N)),(0,GROUND))
     return im
+def sitting(t):
+    """The Coach button's cat: she stays put. Only her tail sways, she blinks, looks around and smiles."""
+    w=2*math.pi/LOOP*4/2.1  # tail sways a whole number of times per loop
+    blink=any(0<=t-x<.17 for x in(1.4,1.75,5.2,11.2))
+    happy=8<=t<9.4          # Umbra jumps here when you switch tabs
+    look=1 if 2.6<=t<3.8 else -1 if 6.2<=t<7.2 else 0
+    return cat(t*w,lids=1 if blink or happy else 0,look=look,mouth=happy)
 if __name__=='__main__':
     here=os.path.dirname(os.path.abspath(__file__)); COLS=12
-    n=int(LOOP*FPS); sheet=Image.new('RGBA',(N*COLS,N*((n+COLS-1)//COLS)))
-    for i in range(n): sheet.paste(frame(i/FPS),(i%COLS*N,i//COLS*N))
-    sheet.save(here+'/../../Umbra/Resources/ShadowCat.png')
+    n=int(LOOP*FPS)
+    for draw,name in((frame,'ShadowCat'),(sitting,'SittingCat')):
+        sheet=Image.new('RGBA',(N*COLS,N*((n+COLS-1)//COLS)))
+        for i in range(n): sheet.paste(draw(i/FPS),(i%COLS*N,i//COLS*N))
+        sheet.save(here+f'/../../Umbra/Resources/{name}.png')

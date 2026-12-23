@@ -186,6 +186,7 @@ final class AppModel {
         var settings = Self.load(AppSettings.self, key: Keys.settings) ?? AppSettings()
         if Self.isUITesting {
             settings.kitchenEnabled = true
+            settings.shoppingEnabled = true
             settings.bodyChecksEnabled = true
             settings.shoeGuideEnabled = true
         } else {

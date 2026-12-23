@@ -126,25 +126,27 @@ struct KitchenView: View {
                 .tracking(1.6)
                 .foregroundStyle(Theme.paper)
             HStack {
-                Button { shopping = true } label: {
-                    Image(systemName: "cart")
-                        .font(.system(size: 18, weight: .medium))
-                        .foregroundStyle(Theme.accent)
-                        .frame(width: 44, height: 44)
-                        .overlay(alignment: .topTrailing) {
-                            if model.kitchen.toBuy > 0 {
-                                Text("\(model.kitchen.toBuy)")
-                                    .font(.umbraWide(10))
-                                    .foregroundStyle(Theme.ink)
-                                    .padding(.horizontal, 5)
-                                    .frame(minWidth: 17, minHeight: 17)
-                                    .background(Theme.paper, in: Capsule())
-                                    .contentTransition(.numericText())
+                if model.settings.shoppingEnabled {
+                    Button { shopping = true } label: {
+                        Image(systemName: "cart")
+                            .font(.system(size: 18, weight: .medium))
+                            .foregroundStyle(Theme.accent)
+                            .frame(width: 44, height: 44)
+                            .overlay(alignment: .topTrailing) {
+                                if model.kitchen.toBuy > 0 {
+                                    Text("\(model.kitchen.toBuy)")
+                                        .font(.umbraWide(10))
+                                        .foregroundStyle(Theme.ink)
+                                        .padding(.horizontal, 5)
+                                        .frame(minWidth: 17, minHeight: 17)
+                                        .background(Theme.paper, in: Capsule())
+                                        .contentTransition(.numericText())
+                                }
                             }
-                        }
+                    }
+                    .accessibilityLabel("Shopping list, \(model.kitchen.toBuy) to buy")
+                    .accessibilityIdentifier("openShopping")
                 }
-                .accessibilityLabel("Shopping list, \(model.kitchen.toBuy) to buy")
-                .accessibilityIdentifier("openShopping")
                 Spacer()
                 Button { adding = true } label: {
                     Image(systemName: "plus")

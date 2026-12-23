@@ -3,6 +3,20 @@
 The newest part is shown in SideStore with the update. Write it for the person using the app:
 short, what changed for them, no code words.
 
+## A calmer Training tab and a cat that sits
+
+BETA: tell me if logging a workout is quick enough now.
+
+NEW
+• Training is three clear pages: Workouts, Stretching and Injuries.
+• Log a workout in two taps. The sports you do most are right there, and Other has all the rest.
+• This week shows what you really did: one bar per day, and your workouts below it. Tap one to change it.
+• Shopping list switch: Profile → Settings → Kitchen. It's off now. Your list is kept, so switch it on to get it back.
+
+BETTER
+• The week with the plus signs is gone. Your usual week is now a simple list at the bottom of Workouts, and you don't have to use it.
+• The Coach's cat has no circle anymore. She sits next to the tab bar and stays there, so you can always tap her. She still sneaks around on your Profile page.
+
 ## Themes, injuries and a smarter day change
 
 BETA: tell me what feels off, and which theme you like most.

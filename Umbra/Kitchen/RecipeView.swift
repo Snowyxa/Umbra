@@ -53,7 +53,7 @@ struct RecipeView: View {
                             .foregroundStyle(Theme.mist)
                     }
 
-                    TabPicker(selection: $tab)
+                    TabPicker(tabs: Tab.allCases.filter { $0 != .shopping || model.settings.shoppingEnabled }, selection: $tab)
 
                     switch tab {
                     case .ingredients:
@@ -496,12 +496,13 @@ private struct DirectionsPanel: View {
 // MARK: - Small parts
 
 private struct TabPicker: View {
+    let tabs: [RecipeView.Tab]
     @Binding var selection: RecipeView.Tab
     @Namespace private var underline
 
     var body: some View {
         HStack(spacing: 20) {
-            ForEach(RecipeView.Tab.allCases, id: \.self) { tab in
+            ForEach(tabs, id: \.self) { tab in
                 Button {
                     withAnimation(.snappy(duration: 0.25)) { selection = tab }
                 } label: {
