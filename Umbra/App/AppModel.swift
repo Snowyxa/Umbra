@@ -187,6 +187,7 @@ final class AppModel {
         if Self.isUITesting {
             settings.kitchenEnabled = true
             settings.shoppingEnabled = true
+            settings.injuriesEnabled = true
             settings.bodyChecksEnabled = true
             settings.shoeGuideEnabled = true
         } else {

@@ -1,23 +1,41 @@
 import SwiftUI
 import UmbraKit
 
-/// Training → Stretching: the Bend-O-Meter, today's routine, all routines, and every stretch.
+/// Training → Stretching: one big button for today's routine, then the other routines and every stretch.
 struct StretchingSection: View {
     @Environment(AppModel.self) private var model
 
     var body: some View {
         let bend = model.bend
         ScrollView {
-            VStack(alignment: .leading, spacing: 16) {
-                BendMeterView(reading: bend, streak: model.stretchStreak)
-                    .padding(.vertical, 8)
+            VStack(alignment: .leading, spacing: 20) {
                 NavigationLink(value: TrainingView.Route.daily) {
-                    TrainingRow(symbol: "figure.flexibility", title: bend.stretchedToday ? "Stretched today" : "Daily bend",
-                                detail: "\(model.dailyBend.subtitle) · \(model.dailyBend.lengthText)", done: bend.stretchedToday)
+                    VStack(spacing: 34) {
+                        StretchMoon(reading: bend, length: model.dailyBend.lengthText)
+                        VStack(spacing: 6) {
+                            Text(headline(bend))
+                                .font(.umbraWide(18, .semibold))
+                                .foregroundStyle(Theme.paper)
+                            Text(streak)
+                                .font(.umbraWide(14, .medium))
+                                .foregroundStyle(Theme.mist)
+                        }
+                        .multilineTextAlignment(.center)
+                    }
+                    .frame(maxWidth: .infinity)
+                    .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
+                .accessibilityElement(children: .ignore)
+                .accessibilityAddTraits(.isButton)
+                .accessibilityLabel("\(bend.stretchedToday ? "Stretched today" : "Start today's stretch"), \(model.dailyBend.lengthText). \(headline(bend)). Stretched \(bend.score) percent this week.")
                 .accessibilityIdentifier("dailyBend")
+                .padding(.top, 12)
+                .padding(.bottom, 32)
 
+                Text("Or pick one")
+                    .font(.umbraWide(17, .semibold))
+                    .foregroundStyle(Theme.paper)
                 ScrollView(.horizontal) {
                     HStack(alignment: .top, spacing: 22) {
                         ForEach(StretchLibrary.browsable) { routine in
@@ -55,5 +73,14 @@ struct StretchingSection: View {
             .padding(.bottom, 120)
         }
         .scrollIndicators(.hidden)
+    }
+
+    private func headline(_ bend: BendMeter.Reading) -> String {
+        bend.stretchedToday ? "Nice, that's today done" : "Your \(bend.stiffest.rawValue.lowercased()) need\(bend.stiffest == .back ? "s" : "") it most"
+    }
+
+    private var streak: String {
+        let days = model.stretchStreak
+        return days > 0 ? "\(days) \(days == 1 ? "day" : "days") in a row" : "Every stretch lets in more light"
     }
 }

@@ -3,6 +3,20 @@
 The newest part is shown in SideStore with the update. Write it for the person using the app:
 short, what changed for them, no code words.
 
+## An easier logbook and a moon for stretching
+
+BETA: tell me if you like the moon, or want another idea for Stretching.
+
+NEW
+• Workouts is a logbook now: one button, one page (what, how long, when), Save. It opens on what you do most, with your usual length.
+• Logbook: your earlier weeks in one list. Tap a workout to change it.
+• Stretching starts with one big moon. Tap it to begin. The more you stretch in a week, the more light comes out of the shadow.
+
+BETTER
+• Injuries is off now, so Training is just Workouts and Stretching. Switch it on in Profile → Settings → Training. While it's off, your training isn't changed for an injury. Your log is kept.
+• Guided gym workouts, your usual week and the exercises moved to one place: Gym and plan.
+• The bending board with the cat on it is gone.
+
 ## A calmer Training tab and a cat that sits
 
 BETA: tell me if logging a workout is quick enough now.

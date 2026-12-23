@@ -43,16 +43,20 @@ extension AppModel {
 
     // MARK: Logging
 
-    /// Monday up to today, with what you did.
-    var trainedWeek: TrainedWeek {
+    /// Monday to Sunday (this week: up to today), with what you did.
+    func trainedWeek(weeksAgo: Int = 0) -> TrainedWeek {
+        let monday = self.monday(weeksAgo: weeksAgo)
         var days: [Int: [ActivitySummary]] = [:]
-        for weekday in 1...todayWeekday {
-            days[weekday] = summary(for: today.adding(days: weekday - todayWeekday, calendar: calendar))?.activities ?? []
+        for weekday in 1...(weeksAgo == 0 ? todayWeekday : 7) {
+            days[weekday] = summary(for: monday.adding(days: weekday - 1, calendar: calendar))?.activities ?? []
         }
         return TrainedWeek(days)
     }
 
-    var workoutShortcuts: [ActivitySummary.Kind] { WorkoutShortcuts.kinds(logged: activityLog.manual, plan: weekPlan) }
+    func monday(weeksAgo: Int) -> DayKey { today.adding(days: 1 - todayWeekday - 7 * weeksAgo, calendar: calendar) }
+
+    /// Every sport, the ones you do most first.
+    var workoutKinds: [ActivitySummary.Kind] { WorkoutShortcuts.all(logged: activityLog.manual, plan: weekPlan) }
 
     func suggestedMinutes(for kind: ActivitySummary.Kind) -> Int {
         WorkoutShortcuts.minutes(for: kind, logged: activityLog.manual, today: weekPlan.sessions(on: todayWeekday))

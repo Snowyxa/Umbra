@@ -52,6 +52,14 @@ public struct TrainingCare: Codable, Equatable, Sendable {
         shoes = (try? box.decode(ShoeGuide.Answers.self, forKey: .shoes)) ?? .init()
     }
 
+    /// What training listens to. With the Injuries page off, the log is kept but nothing is changed because of it.
+    public func following(injuries isOn: Bool) -> TrainingCare {
+        guard !isOn else { return self }
+        var copy = self
+        copy.injuries = []
+        return copy
+    }
+
     public var activeInjuries: [Injury] { injuries.filter(\.isActive).sorted { $0.pain > $1.pain } }
 }
 

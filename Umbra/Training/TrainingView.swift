@@ -1,12 +1,14 @@
 import SwiftUI
 import UmbraKit
 
-/// The Training tab: three pages behind one switch. Workouts, Stretching, Injuries.
+/// The Training tab: Workouts and Stretching behind one switch, and Injuries if you switched that on.
 struct TrainingView: View {
     enum Section: String, CaseIterable { case workouts = "Workouts", stretching = "Stretching", injuries = "Injuries" }
 
     @State private var section: Section = .workouts
     @Environment(AppModel.self) private var model
+
+    private var sections: [Section] { Section.allCases.filter { $0 != .injuries || model.settings.injuriesEnabled } }
 
     var body: some View {
         NavigationStack {
@@ -17,7 +19,7 @@ struct TrainingView: View {
                     .foregroundStyle(Theme.paper)
                     .padding(.top, 14)
                     .padding(.bottom, 20)
-                SectionSwitch(selection: $section)
+                SectionSwitch(sections: sections, selection: $section)
                 switch section {
                 case .workouts: WorkoutsSection()
                 case .stretching: StretchingSection()
@@ -26,6 +28,9 @@ struct TrainingView: View {
             }
             .background(Theme.ink.ignoresSafeArea())
             .toolbar(.hidden, for: .navigationBar)
+            .onChange(of: model.settings.injuriesEnabled) { _, on in
+                if !on, section == .injuries { section = .workouts }
+            }
             .navigationDestination(for: Route.self) { route in
                 Group {
                     switch route {
@@ -39,6 +44,10 @@ struct TrainingView: View {
                         StretchLibraryView()
                     case .daily:
                         RoutineDetailView(routine: model.dailyBend)
+                    case .logbook:
+                        LogbookView()
+                    case .gym:
+                        GymAndPlanView()
                     case .week:
                         WeekPlanView()
                     case .setup:
@@ -53,18 +62,19 @@ struct TrainingView: View {
     }
 
     enum Route: Hashable {
-        case workout(String), routine(String), exercises, stretches, daily, week, setup, shoes
+        case workout(String), routine(String), exercises, stretches, daily, logbook, gym, week, setup, shoes
     }
 }
 
-/// Three words over a thin line; the blue part slides to the one you're on.
+/// The page names over a thin line; the blue part slides to the one you're on.
 private struct SectionSwitch: View {
+    let sections: [TrainingView.Section]
     @Binding var selection: TrainingView.Section
     @Namespace private var underline
 
     var body: some View {
         HStack(spacing: 0) {
-            ForEach(TrainingView.Section.allCases, id: \.self) { section in
+            ForEach(sections, id: \.self) { section in
                 let on = selection == section
                 Button {
                     withAnimation(.snappy(duration: 0.25)) { selection = section }

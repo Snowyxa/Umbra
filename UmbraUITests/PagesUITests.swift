@@ -50,21 +50,22 @@ final class PagesUITests: UmbraUITestCase {
         open("tab-training", expect: "trainingHeadline")
         screenshot("16-training-top")
 
-        // Log the gym: one tap for the sport, one to save. It shows up in the week.
-        tapScrolling("log-weightlifting")
+        // Log the gym on one page. It shows up in the week.
+        tapScrolling("logWorkout")
         XCTAssertTrue(appears(element("saveWorkout")))
+        element("chip-Gym").tap()
         screenshot("16b-log-workout")
         element("saveWorkout").tap()
         XCTAssertTrue(waitForGone(element("saveWorkout")), "Saved")
         XCTAssertTrue(appears(element("logged-weightlifting")), "The workout is in this week's list")
 
-        open("section-stretching", expect: "bendMeter")
+        open("section-stretching", expect: "dailyBend")
         screenshot("16c-stretching")
 
         // A stretch routine plays step by step.
         let routine = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'routine-'")).firstMatch
         XCTAssertTrue(appears(routine))
-        routine.tap()
+        tapScrolling(routine.identifier)
         open("startRoutine", expect: "playerPhase")
         XCTAssertEqual(element("playerPhase").label, "GET READY")
         element("nextStretch").tap()
@@ -98,6 +99,7 @@ final class PagesUITests: UmbraUITestCase {
         XCTAssertTrue(waitForGone(element("saveCheck")))
 
         element("section-workouts").tap()
+        tapScrolling("gymAndPlan")
         tapScrolling("trainingSetup")
         XCTAssertTrue(appears(element("chip-Lower abs")))
         screenshot("21c-made-for-you")

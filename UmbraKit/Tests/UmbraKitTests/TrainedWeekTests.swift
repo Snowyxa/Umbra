@@ -29,6 +29,38 @@ final class TrainedWeekTests: XCTestCase {
         XCTAssertEqual(WorkoutShortcuts.kinds(logged: volleyball, plan: .starter), [.volleyball, .tennis, .weightlifting])
     }
 
+    func testEverySportOnceAndYoursFirst() {
+        let all = WorkoutShortcuts.all(logged: [activity(.padel, 60), activity(.stretching, 10)], plan: .empty)
+        XCTAssertEqual(Array(all.prefix(4)), [.padel, .weightlifting, .running, .cycling])
+        XCTAssertEqual(all.last, .activity)
+        XCTAssertEqual(all.count, Set(all).count)
+        XCTAssertEqual(Set(all), Set(ActivitySummary.Kind.allCases).subtracting([.sleep, .nap, .stretching]))
+    }
+
+    func testWeekTitles() {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "Europe/Brussels")!
+        let monday = DayKey(year: 2026, month: 11, day: 30)
+        func title(_ ago: Int) -> String {
+            TrainedWeek.title(weeksAgo: ago, monday: monday, calendar: calendar, locale: Locale(identifier: "en_GB"))
+        }
+        XCTAssertEqual(title(0), "This week")
+        XCTAssertEqual(title(1), "Last week")
+        XCTAssertEqual(title(3), "30 Nov – 6 Dec")
+    }
+
+    func testInjuriesAreOffUntilSwitchedOnAndTheLogIsKept() throws {
+        XCTAssertFalse(AppSettings().injuriesEnabled)
+        let old = try JSONDecoder().decode(AppSettings.self, from: Data(#"{"bodyChecksEnabled":true}"#.utf8))
+        XCTAssertFalse(old.injuriesEnabled, "Also after an update")
+        var care = TrainingCare()
+        care.profile.sessionMinutes = 45
+        care.injuries = [Injury(area: .knee, pain: 5, at: Date(timeIntervalSince1970: 1_700_000_000))]
+        XCTAssertTrue(care.following(injuries: false).activeInjuries.isEmpty)
+        XCTAssertEqual(care.following(injuries: false).profile, care.profile)
+        XCTAssertEqual(care.following(injuries: true), care)
+    }
+
     func testSuggestedLength() {
         let logged = [activity(.tennis, 95, at: 1), activity(.tennis, 80, at: 50)]
         XCTAssertEqual(WorkoutShortcuts.minutes(for: .tennis, logged: logged, today: []), 80, "As long as last time")

@@ -3,7 +3,9 @@ import UmbraKit
 
 /// Injuries, your training setup, the Bend-O-Meter and the scale. The rules live in UmbraKit; this only connects them.
 extension AppModel {
-    var activeInjuries: [Injury] { care.activeInjuries }
+    /// Your training setup, without the injuries when that page is switched off.
+    var activeCare: TrainingCare { care.following(injuries: settings.injuriesEnabled) }
+    var activeInjuries: [Injury] { activeCare.activeInjuries }
 
     /// Injuries Umbra wants a new number for today.
     var injuriesToCheck: [Injury] {
@@ -39,7 +41,7 @@ extension AppModel {
 
     // MARK: Gym
 
-    func session(for workout: Workout) -> [SessionMove] { SessionBuilder.build(workout, care: care) }
+    func session(for workout: Workout) -> [SessionMove] { SessionBuilder.build(workout, care: activeCare) }
 
     func felt(_ feeling: MoveFeeling, on movementID: String) -> TrainingProgress.Change {
         care.progress.record(feeling, for: movementID)
@@ -50,7 +52,7 @@ extension AppModel {
     var bend: BendMeter.Reading { BendMeter.reading(trainingLog, today: today, calendar: calendar) }
 
     var dailyBend: StretchRoutine {
-        BendMeter.daily(bend, care: care, day: calendar.ordinality(of: .day, in: .era, for: today.startDate(in: calendar)) ?? 0)
+        BendMeter.daily(bend, care: activeCare, day: calendar.ordinality(of: .day, in: .era, for: today.startDate(in: calendar)) ?? 0)
     }
 
     // MARK: The scale
@@ -63,6 +65,7 @@ extension AppModel {
 
     /// Injuries and what they mean today, for the AI.
     var careReport: String {
+        guard settings.injuriesEnabled else { return "Injury log: switched off by the user." }
         guard !activeInjuries.isEmpty else { return "Injuries: none logged." }
         let now = Date()
         return "Injuries (Umbra already changes the gym moves around them):\n" + activeInjuries.map { injury in
@@ -75,6 +78,9 @@ extension AppModel {
     }
 
     func logInjuryTool(area text: String, side: String, pain: Int?) -> String {
+        guard settings.injuriesEnabled else {
+            return "NOT DONE. The injury log is off, so nothing is saved and training isn't changed. Say that, and that they can turn it on in Profile → Settings → Training. Then give careful general advice."
+        }
         guard let area = InjuryArea.find(in: text) else { return "NOT DONE. Ask where it hurts: \(InjuryArea.allCases.map(\.title).joined(separator: ", "))." }
         guard let pain, (0...10).contains(pain) else { return "NOT DONE. Ask how much it hurts from 0 to 10." }
         aiStatus = "Saving to your injury log…"
@@ -85,7 +91,7 @@ extension AppModel {
     }
 
     func bodyCheckTool(area text: String) -> String {
-        guard settings.bodyChecksEnabled else { return "Body checks are off. The user can turn them on in Profile → Settings → Training." }
+        guard settings.injuriesEnabled, settings.bodyChecksEnabled else { return "Body checks are off. The user can turn on Injuries, and then Find the cause, in Profile → Settings → Training." }
         guard let area = InjuryArea.find(in: text), let check = BodyCheck.check(area) else {
             return "There's no check for that. There is one for: \(BodyCheck.all.map(\.area.title).joined(separator: ", "))."
         }

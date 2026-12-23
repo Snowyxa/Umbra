@@ -1,36 +1,31 @@
 import SwiftUI
 import UmbraKit
 
-/// Training → Workouts. Top to bottom: how hard today can be → log what you did → your week so far →
-/// guided gym workouts → the few things you set up once.
+/// Training → Workouts: a logbook. How hard today can be → one button to log → your week.
+/// Guided gym, your usual week and the setup are one tap away in GymAndPlanView.
 struct WorkoutsSection: View {
     @Environment(AppModel.self) private var model
     @State private var sport: PlannedSession?
-    @State private var logging: NewWorkout?
+    @State private var logging = false
     @State private var editing: ActivityEditorView.Target?
 
     var body: some View {
         let day = model.trainingToday
         ScrollView {
-            VStack(alignment: .leading, spacing: 44) {
-                VStack(alignment: .leading, spacing: 24) {
-                    today(day)
-                    // One at a time: the worst one first.
-                    if let injury = model.injuriesToCheck.first { InjuryCheckIn(injury: injury) }
-                }
-                log
-                WeekSection(week: model.trainedWeek) { editing = .existing($0) }
-                gym
-                setup
+            VStack(alignment: .leading, spacing: 40) {
+                today(day)
+                logButton
+                WeekBlock(weeksAgo: 0, showsBars: true) { editing = .existing($0) }
+                more
             }
             .padding(.horizontal, 20)
-            .padding(.top, 28)
+            .padding(.top, 32)
             .padding(.bottom, 120)
         }
         .scrollIndicators(.hidden)
-        .sheet(item: $logging) { new in
-            LogWorkoutSheet(kind: new.kind, minutes: model.suggestedMinutes(for: new.kind))
-                .presentationDetents([.medium])
+        .sheet(isPresented: $logging) {
+            LogWorkoutSheet(kinds: model.workoutKinds)
+                .presentationDetents([.fraction(0.72), .large])
                 .presentationDragIndicator(.visible)
                 .presentationBackground(Theme.card)
                 .presentationCornerRadius(24)
@@ -47,29 +42,10 @@ struct WorkoutsSection: View {
         }
     }
 
-    private struct NewWorkout: Identifiable {
-        let kind: ActivitySummary.Kind
-        var id: String { kind.rawValue }
-    }
-
     // MARK: Today
 
     private func today(_ day: TrainingDay) -> some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack {
-                Text(WeekPlan.name(day.weekday).uppercased())
-                    .font(.umbraWide(12))
-                    .tracking(1.6)
-                    .foregroundStyle(Theme.mist)
-                Spacer()
-                Text(day.intensity.rawValue.uppercased())
-                    .font(.umbraWide(10))
-                    .tracking(1.4)
-                    .foregroundStyle(day.intensity == .easy ? Theme.amber : Theme.paper.opacity(0.8))
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 5)
-                    .background(Theme.card, in: Capsule())
-            }
+        VStack(alignment: .leading, spacing: 10) {
             Text(day.headline)
                 .font(.umbraWide(28))
                 .foregroundStyle(Theme.paper)
@@ -80,10 +56,6 @@ struct WorkoutsSection: View {
                 .lineSpacing(3)
                 .lineLimit(3)
                 .fixedSize(horizontal: false, vertical: true)
-
-            if let trend = model.hrvTrend {
-                HRVTrendLine(trend: trend)
-            }
             ForEach(day.sessions) { session in
                 if let line = InjuryAdvice.sport(session.kind, injuries: model.activeInjuries) {
                     Label(line, systemImage: "cross.case")
@@ -92,32 +64,19 @@ struct WorkoutsSection: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
-
-            if !model.weekPlan.isEmpty { plannedRows(day) }
-        }
-    }
-
-    private func plannedRows(_ day: TrainingDay) -> some View {
-        VStack(spacing: 0) {
-            if let warmUp = day.warmUp {
-                NavigationLink(value: TrainingView.Route.routine(warmUp.id)) {
-                    TrainingRow(symbol: "flame", title: "Warm up: \(warmUp.title)", detail: warmUp.lengthText, done: false)
-                }
-                RowDivider()
+            // One at a time: the worst one first.
+            if let injury = model.injuriesToCheck.first {
+                InjuryCheckIn(injury: injury).padding(.top, 14)
             }
-            ForEach(day.sessions.filter { $0.kind != .rest }) { session in
-                sessionRow(session)
-                RowDivider()
-            }
-            if let coolDown = day.coolDown {
-                NavigationLink(value: TrainingView.Route.routine(coolDown.id)) {
-                    TrainingRow(symbol: "figure.cooldown", title: (day.sessions.allSatisfy { $0.kind == .rest } ? "" : "Stretch after: ") + coolDown.title,
-                                detail: coolDown.lengthText, done: model.doneToday.contains { $0.title == coolDown.title })
+            // Only if you filled in a usual week. Warm-up and stretching are inside each session.
+            if !model.weekPlan.isEmpty {
+                VStack(spacing: 0) {
+                    ForEach(day.sessions.filter { $0.kind != .rest }) { sessionRow($0) }
                 }
+                .buttonStyle(.plain)
+                .padding(.top, 6)
             }
         }
-        .buttonStyle(.plain)
-        .padding(.top, 6)
     }
 
     @ViewBuilder
@@ -143,266 +102,36 @@ struct WorkoutsSection: View {
         }
     }
 
-    // MARK: Log a workout
+    // MARK: Log
 
-    /// What you do most, one tap away. "Other" has every sport, and any start and end time.
-    private var log: some View {
-        VStack(alignment: .leading, spacing: 20) {
-            TrainingTitle("LOG A WORKOUT")
-            HStack(alignment: .top, spacing: 0) {
-                ForEach(model.workoutShortcuts, id: \.self) { kind in
-                    choice(ActivityLook.icon(kind), kind == .weightlifting ? "Gym" : kind.title, id: kind.rawValue) {
-                        logging = NewWorkout(kind: kind)
-                    }
-                }
-                choice("ellipsis", "Other", id: "other") { editing = .new(model.today) }
-            }
-        }
-    }
-
-    private func choice(_ symbol: String, _ title: String, id: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            VStack(spacing: 10) {
-                Image(systemName: symbol)
-                    .font(.system(size: 25, weight: .light))
-                    .foregroundStyle(Theme.accent)
-                    .frame(height: 32)
-                Text(title)
-                    .font(.umbraWide(13, .semibold))
-                    .foregroundStyle(Theme.paper)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.75)
-            }
-            .frame(maxWidth: .infinity)
-            .padding(.vertical, 6)
-            .contentShape(Rectangle())
+    private var logButton: some View {
+        Button { logging = true } label: {
+            Text("Log a workout")
+                .font(.umbraWide(16, .semibold))
+                .foregroundStyle(Theme.ink)
+                .frame(maxWidth: .infinity)
+                .frame(height: 56)
+                .background(Theme.accent, in: Capsule())
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("Log \(title)")
-        .accessibilityIdentifier("log-\(id)")
+        .accessibilityIdentifier("logWorkout")
     }
 
-    // MARK: Gym
+    // MARK: The rest, one tap away
 
-    private var gym: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            TrainingTitle("GUIDED GYM WORKOUTS")
-            ScrollView(.horizontal) {
-                HStack(alignment: .top, spacing: 22) {
-                    ForEach(TrainingLibrary.workouts) { workout in
-                        NavigationLink(value: TrainingView.Route.workout(workout.id)) {
-                            VStack(alignment: .leading, spacing: 10) {
-                                Image(systemName: workout.symbol)
-                                    .font(.system(size: 24, weight: .light))
-                                    .foregroundStyle(Theme.paper.opacity(0.85))
-                                    .frame(height: 30)
-                                Text(workout.title)
-                                    .font(.umbraWide(13, .semibold))
-                                    .foregroundStyle(Theme.paper)
-                                    .lineLimit(2)
-                                    .multilineTextAlignment(.leading)
-                            }
-                            .frame(width: 112, alignment: .leading)
-                            .contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityIdentifier("workout-\(workout.id)")
-                    }
-                }
+    private var more: some View {
+        VStack(spacing: 0) {
+            NavigationLink(value: TrainingView.Route.logbook) {
+                TrainingRow(symbol: "book.closed", title: "Logbook", detail: "Earlier weeks", done: false)
             }
-            .scrollIndicators(.hidden)
-        }
-    }
-
-    // MARK: Set up once
-
-    private var setup: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            TrainingTitle("YOUR SETUP")
-            NavigationLink(value: TrainingView.Route.week) {
-                TrainingRow(symbol: "calendar", title: "Usual week",
-                            detail: model.weekPlan.isEmpty ? "Optional: Umbra then plans each day around it" : tomorrow, done: false)
-            }
-            .accessibilityIdentifier("usualWeek")
+            .accessibilityIdentifier("logbook")
             RowDivider()
-            NavigationLink(value: TrainingView.Route.setup) {
-                TrainingRow(symbol: "slider.horizontal.3", title: "Made for you", detail: "Gym time, focus, mobile joints and your steps", done: false)
+            NavigationLink(value: TrainingView.Route.gym) {
+                TrainingRow(symbol: "dumbbell", title: "Gym and plan", detail: "Guided workouts, your usual week, exercises", done: false)
             }
-            .accessibilityIdentifier("trainingSetup")
-            RowDivider()
-            NavigationLink(value: TrainingView.Route.exercises) {
-                TrainingRow(symbol: "dumbbell", title: "All exercises", detail: "\(TrainingLibrary.movements.count) moves with how and why", done: false)
-            }
-            .accessibilityIdentifier("exerciseLibrary")
-            if model.settings.shoeGuideEnabled {
-                RowDivider()
-                NavigationLink(value: TrainingView.Route.shoes) {
-                    TrainingRow(symbol: "shoe", title: "Shoes", detail: "What to look for with your feet", done: false)
-                }
-            }
+            .accessibilityIdentifier("gymAndPlan")
         }
         .buttonStyle(.plain)
-    }
-
-    private var tomorrow: String {
-        let sessions = model.weekPlan.sessions(on: model.todayWeekday % 7 + 1)
-        return "Tomorrow: " + (sessions.isEmpty ? "nothing planned" : sessions.map(\.title).joined(separator: " + "))
-    }
-}
-
-// MARK: - This week
-
-/// Seven bars, one per day: the longer you trained, the higher. Below it, what you did.
-private struct WeekSection: View {
-    let week: TrainedWeek
-    let open: (ActivitySummary) -> Void
-    @Environment(AppModel.self) private var model
-
-    private static let barHeight: CGFloat = 72
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 20) {
-            HStack(alignment: .firstTextBaseline) {
-                TrainingTitle("THIS WEEK")
-                Spacer()
-                Text(week.text)
-                    .font(.umbraWide(13, .medium))
-                    .foregroundStyle(Theme.mist)
-                    .accessibilityIdentifier("weekTotal")
-            }
-            HStack(alignment: .bottom, spacing: 0) {
-                ForEach(1...7, id: \.self) { weekday in
-                    let minutes = week.minutes(on: weekday)
-                    let isToday = weekday == model.todayWeekday
-                    VStack(spacing: 10) {
-                        Capsule()
-                            .fill(minutes > 0 ? Theme.accent : Theme.hairline)
-                            .frame(width: 8, height: height(minutes))
-                        Text(String(WeekPlan.name(weekday).prefix(1)))
-                            .font(.umbraWide(12, isToday ? .bold : .medium))
-                            .foregroundStyle(isToday ? Theme.paper : Theme.mist)
-                    }
-                    .frame(maxWidth: .infinity)
-                    .accessibilityElement(children: .ignore)
-                    .accessibilityLabel("\(WeekPlan.name(weekday)): \(minutes > 0 ? TrainedWeek.length(minutes) : "nothing logged")")
-                }
-            }
-            .frame(height: Self.barHeight + 28, alignment: .bottom)
-            .animation(.snappy, value: week)
-
-            VStack(spacing: 0) {
-                ForEach(week.workouts) { workout in
-                    Button { open(workout) } label: {
-                        TrainingRow(symbol: ActivityLook.icon(workout.kind), title: workout.kind.title, detail: detail(workout), done: false)
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityIdentifier("logged-\(workout.kind.rawValue)")
-                    if workout.id != week.workouts.last?.id { RowDivider() }
-                }
-            }
-        }
-    }
-
-    /// A dot for a day without training. Two hours fills the bar, unless you trained longer than that.
-    private func height(_ minutes: Int) -> CGFloat {
-        guard minutes > 0 else { return 8 }
-        let longest = max(120, (1...7).map { week.minutes(on: $0) }.max() ?? 0)
-        return max(14, Self.barHeight * CGFloat(minutes) / CGFloat(longest))
-    }
-
-    private func detail(_ workout: ActivitySummary) -> String {
-        let day = WeekPlan.name(WeekPlan.weekday(of: workout.start, calendar: model.calendar))
-        var parts = [day, TrainedWeek.length(workout.durationMinutes)]
-        if workout.averageHeartRate > 0 { parts.append("strain \(Format.oneDecimal(workout.strain))") }
-        return parts.joined(separator: " · ")
-    }
-}
-
-// MARK: - Logging one
-
-/// How long, and when it ended. Umbra fills in heart rate and strain from the band.
-private struct LogWorkoutSheet: View {
-    let kind: ActivitySummary.Kind
-    @State var minutes: Int
-    @State private var end = Date()
-    @Environment(AppModel.self) private var model
-    @Environment(\.dismiss) private var dismiss
-    /// The usual lengths, plus the one Umbra suggests.
-    private let lengths: [Int]
-
-    init(kind: ActivitySummary.Kind, minutes: Int) {
-        self.kind = kind
-        _minutes = State(initialValue: minutes)
-        lengths = Set([30, 45, 60, 75, 90, 120, minutes]).sorted()
-    }
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 26) {
-            HStack(spacing: 12) {
-                Image(systemName: ActivityLook.icon(kind))
-                    .font(.system(size: 24))
-                    .foregroundStyle(Theme.accent)
-                Text(kind.title)
-                    .font(.umbraWide(22))
-                    .foregroundStyle(Theme.paper)
-            }
-            VStack(alignment: .leading, spacing: 14) {
-                TrainingTitle("HOW LONG")
-                Chips(items: lengths, isOn: { $0 == minutes }, title: { TrainedWeek.length($0) }) { minutes = $0 }
-            }
-            HStack {
-                Text("Finished at")
-                    .font(.umbraWide(15, .semibold))
-                    .foregroundStyle(Theme.paper)
-                Spacer()
-                DatePicker("Finished at", selection: $end, in: ...Date())
-                    .labelsHidden()
-                    .colorScheme(Theme.colorScheme)
-            }
-            Spacer(minLength: 0)
-            Button {
-                model.logWorkout(kind, minutes: minutes, end: end)
-                UINotificationFeedbackGenerator().notificationOccurred(.success)
-                dismiss()
-            } label: {
-                Text("Save")
-                    .font(.umbraWide(16, .semibold))
-                    .foregroundStyle(Theme.ink)
-                    .frame(maxWidth: .infinity)
-                    .frame(height: 52)
-                    .background(Theme.accent, in: Capsule())
-            }
-            .accessibilityIdentifier("saveWorkout")
-        }
-        .padding(24)
-        .padding(.top, 8)
-    }
-}
-
-// MARK: - Pieces
-
-/// One quiet line: how this week's HRV compares with your normal.
-private struct HRVTrendLine: View {
-    let trend: HRVReadiness.Trend
-
-    var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 10) {
-            Image(systemName: trend == .above ? "arrow.up.right" : trend == .below ? "arrow.down.right" : "arrow.right")
-                .font(.system(size: 13, weight: .semibold))
-                .foregroundStyle(trend == .below ? Theme.amber : Theme.accent)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(trend.title)
-                    .font(.umbraWide(14, .semibold))
-                    .foregroundStyle(Theme.paper)
-                Text(trend.advice)
-                    .font(.footnote)
-                    .foregroundStyle(Theme.mist)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-        }
-        .padding(.top, 2)
-        .accessibilityElement(children: .combine)
-        .accessibilityIdentifier("hrvTrend")
     }
 }
 

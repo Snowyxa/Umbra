@@ -139,6 +139,9 @@ public struct AppSettings: Codable, Equatable, Sendable {
     public var shoppingEnabled = false
     /// The EN | NL button on recipes, for Dutch shop names of ingredients. Off hides the button.
     public var dutchNamesEnabled = true
+    /// The Injuries page in Training, and everything that trains around a logged injury. An extra: off until you
+    /// switch it on. Off pauses it; the injury log stays.
+    public var injuriesEnabled = false
     /// The guided physio-style check for a sore spot. Off until you switch it on.
     public var bodyChecksEnabled = false
     /// The shoe advice in Training.
@@ -179,6 +182,7 @@ public struct AppSettings: Codable, Equatable, Sendable {
         kitchenEnabled = try container.decodeIfPresent(Bool.self, forKey: .kitchenEnabled) ?? defaults.kitchenEnabled
         shoppingEnabled = try container.decodeIfPresent(Bool.self, forKey: .shoppingEnabled) ?? defaults.shoppingEnabled
         dutchNamesEnabled = try container.decodeIfPresent(Bool.self, forKey: .dutchNamesEnabled) ?? defaults.dutchNamesEnabled
+        injuriesEnabled = try container.decodeIfPresent(Bool.self, forKey: .injuriesEnabled) ?? defaults.injuriesEnabled
         bodyChecksEnabled = try container.decodeIfPresent(Bool.self, forKey: .bodyChecksEnabled) ?? defaults.bodyChecksEnabled
         shoeGuideEnabled = try container.decodeIfPresent(Bool.self, forKey: .shoeGuideEnabled) ?? defaults.shoeGuideEnabled
         memoryEnabled = try container.decodeIfPresent(Bool.self, forKey: .memoryEnabled) ?? defaults.memoryEnabled

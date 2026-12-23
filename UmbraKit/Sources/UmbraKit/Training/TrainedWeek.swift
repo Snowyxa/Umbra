@@ -33,6 +33,19 @@ public struct TrainedWeek: Equatable, Sendable {
         return "\(count) \(count == 1 ? "workout" : "workouts") · \(Self.length(totalMinutes))"
     }
 
+    /// "This week", "Last week", then "30 Nov – 6 Dec".
+    public static func title(weeksAgo: Int, monday: DayKey, calendar: Calendar, locale: Locale = .current) -> String {
+        if weeksAgo <= 0 { return "This week" }
+        if weeksAgo == 1 { return "Last week" }
+        let format = DateFormatter()
+        format.calendar = calendar
+        format.timeZone = calendar.timeZone
+        format.locale = locale
+        format.dateFormat = "d MMM"
+        let sunday = monday.adding(days: 6, calendar: calendar)
+        return "\(format.string(from: monday.startDate(in: calendar))) – \(format.string(from: sunday.startDate(in: calendar)))"
+    }
+
     public static func length(_ minutes: Int) -> String {
         let hours = minutes / 60, rest = minutes % 60
         if hours == 0 { return "\(rest) min" }
@@ -40,7 +53,7 @@ public struct TrainedWeek: Equatable, Sendable {
     }
 }
 
-/// The one-tap choices under "Log a workout": what you do most comes first.
+/// The choices when you log a workout: what you do most comes first.
 public enum WorkoutShortcuts {
     static let usual: [ActivitySummary.Kind] = [.weightlifting, .running, .cycling]
 
@@ -61,6 +74,13 @@ public enum WorkoutShortcuts {
             }
             .map(\.element)
         return Array((own + usual.filter { times[$0] == nil }).prefix(count))
+    }
+
+    /// Every sport you can log, yours first, "Activity" (anything else) last.
+    public static func all(logged: [ActivitySummary], plan: WeekPlan) -> [ActivitySummary.Kind] {
+        let first = kinds(logged: logged, plan: plan, count: .max)
+        let skip: Set<ActivitySummary.Kind> = [.sleep, .nap, .stretching, .activity]
+        return first + ActivitySummary.Kind.allCases.filter { !skip.contains($0) && !first.contains($0) } + [.activity]
     }
 
     /// The length to suggest: planned for today, else as long as last time, else an hour.

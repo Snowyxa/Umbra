@@ -28,14 +28,14 @@
 3. You see **how ready you are today**, and what to do with it.
 
 <!-- Keep this list in step with WHATS_NEW.md. scripts/check_readme.sh checks the line below. -->
-<!-- covers: A calmer Training tab and a cat that sits -->
+<!-- covers: An easier logbook and a moon for stretching -->
 ## What's in it
 
 | | |
 |---|---|
 | **Home** | Sleep, recovery and strain in three rings. Your day runs from night to night, not from midnight. |
 | **Health** | Live heart rate, stress, HRV, breathing, VO₂ max, weight and Umbra Age. |
-| **Training** | Three pages. Workouts: log what you did and follow gym sessions that adapt to your recovery. Stretching: guided routines and the Bend-O-Meter. Injuries: what to skip and what's still fine. |
+| **Training** | Workouts: a simple logbook, plus gym sessions that adapt to your recovery. Stretching: guided routines, one tap to start. Injuries: what to skip and what's still fine (off until you switch it on). |
 | **Kitchen** | Save recipes from Instagram, TikTok and YouTube, with an optional shopping list. You can switch it off. |
 | **Coach** | An AI that knows your numbers and runs on the phone itself. |
 | **Alarm** | The band wakes you by vibrating. Your phone rings 2 minutes later as a backup. |

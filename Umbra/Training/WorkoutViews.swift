@@ -104,6 +104,7 @@ private struct FeelingRow: View {
     let feeling: MoveFeeling?
     let change: TrainingProgress.Change?
     let pick: (MoveFeeling) -> Void
+    @Environment(AppModel.self) private var model
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -139,7 +140,7 @@ private struct FeelingRow: View {
         case .easy: return next ?? "Noted. Easy again next time? Then you move up."
         case .good: return "Good. Same again next time."
         case .hard: return next ?? "Noted. Same step next time, take more rest."
-        case .pain: return "Stop this one for today. " + (next ?? "Log it under Injuries, so Umbra works around it.")
+        case .pain: return "Stop this one for today. " + (next ?? (model.settings.injuriesEnabled ? "Log it under Injuries, so Umbra works around it." : "Still sore in a few days? Have it looked at."))
         }
     }
 }

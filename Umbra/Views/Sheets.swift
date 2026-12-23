@@ -380,17 +380,30 @@ struct ProfileView: View {
                         RowDivider()
                         SettingsLink(title: "Training", detail: nil, id: "settingsTraining") {
                             SettingsPage(title: "TRAINING") {
-                                ProfileSection(title: "BODY CHECKS") {
-                                    ProfileRow(title: "Find the cause") {
-                                        Toggle("", isOn: $model.settings.bodyChecksEnabled)
+                                ProfileSection(title: "INJURIES") {
+                                    ProfileRow(title: "Injuries page") {
+                                        Toggle("", isOn: $model.settings.injuriesEnabled)
                                             .labelsHidden()
                                             .tint(Theme.accent)
-                                            .accessibilityIdentifier("bodyChecksToggle")
+                                            .accessibilityIdentifier("injuriesToggle")
                                     }
-                                    Text("Small tests that help you find out which muscle, tendon or joint is behind a sore spot. A direction, not a diagnosis.")
+                                    Text("Log where it hurts, and Umbra trains around it. Off hides the page and stops changing your training; your log stays.")
                                         .font(.footnote)
                                         .foregroundStyle(Theme.mist)
                                         .padding(.bottom, 6)
+                                    if model.settings.injuriesEnabled {
+                                        RowDivider()
+                                        ProfileRow(title: "Find the cause") {
+                                            Toggle("", isOn: $model.settings.bodyChecksEnabled)
+                                                .labelsHidden()
+                                                .tint(Theme.accent)
+                                                .accessibilityIdentifier("bodyChecksToggle")
+                                        }
+                                        Text("Small tests that help you find out which muscle, tendon or joint is behind a sore spot. A direction, not a diagnosis.")
+                                            .font(.footnote)
+                                            .foregroundStyle(Theme.mist)
+                                            .padding(.bottom, 6)
+                                    }
                                 }
                                 ProfileSection(title: "SHOES") {
                                     ProfileRow(title: "Shoe advice") {
@@ -399,7 +412,7 @@ struct ProfileView: View {
                                             .tint(Theme.accent)
                                             .accessibilityIdentifier("shoeGuideToggle")
                                     }
-                                    Text("What to look for in a shoe, for your feet and your sport. Shows at the bottom of Training.")
+                                    Text("What to look for in a shoe, for your feet and your sport. Shows in Training, under Gym and plan.")
                                         .font(.footnote)
                                         .foregroundStyle(Theme.mist)
                                         .padding(.bottom, 6)

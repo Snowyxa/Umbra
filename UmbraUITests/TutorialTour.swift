@@ -60,7 +60,7 @@ final class TutorialTour: UmbraUITestCase {
         tap("section-stretching")
         let routine = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'routine-'")).firstMatch
         XCTAssertTrue(routine.waitForExistence(timeout: 15), "A stretch routine")
-        routine.tap()
+        tapScrolling(routine.identifier)
         see("startRoutine")
         element("startRoutine").tap()
         see("playerPhase")
