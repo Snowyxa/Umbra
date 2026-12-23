@@ -4,7 +4,7 @@ import PhotosUI
 import UmbraKit
 
 /// The Coach's little character. Shows the picture you chose (a still image or an animated GIF),
-/// or a simple spark when you haven't chosen one. Moves with what the Coach is doing.
+/// or Umbra's shadow cat when you haven't chosen one. Moves with what the Coach is doing.
 struct CoachAvatar: View {
     enum Mood { case idle, thinking, talking }
 
@@ -95,7 +95,13 @@ struct AvatarAnimation {
 @Observable
 @MainActor
 final class AvatarStore {
+    /// Your own picture, when you chose one.
     private(set) var animation: AvatarAnimation?
+    /// What to show: yours, or the shadow cat (drawn by design/shadow-cat/make.py).
+    var picture: AvatarAnimation? { animation ?? Self.cat }
+
+    private static let cat = Bundle.main.url(forResource: "ShadowCat", withExtension: "gif")
+        .flatMap { try? Data(contentsOf: $0) }.flatMap(AvatarAnimation.init(data:))
 
     private static var file: URL {
         FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
@@ -137,7 +143,7 @@ struct AvatarSettingRow: View {
                 Text("Coach avatar")
                     .font(.umbraWide(15, .medium))
                     .foregroundStyle(Theme.paper)
-                Text(failed ? "That file isn't a picture." : (model.avatar.isCustom ? "Your picture" : "Choose a picture or GIF. It flies in the bubble"))
+                Text(failed ? "That file isn't a picture." : (model.avatar.isCustom ? "Your picture" : "Shadow cat. Or choose your own picture or GIF"))
                     .font(.footnote)
                     .foregroundStyle(Theme.mist)
             }

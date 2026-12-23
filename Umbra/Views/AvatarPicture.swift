@@ -1,25 +1,17 @@
 import SwiftUI
 
-/// The picture you chose for the Coach (a still image or a GIF). Until you choose one: a quiet spark, no drawn character.
+/// The Coach's look: the picture you chose (a still image or a GIF), or Umbra's own shadow cat.
 struct AvatarPicture: View {
-    /// Which moment of a GIF to show.
+    /// Which moment of the animation to show. 0 = the cat sits and looks at you.
     var time: TimeInterval = 0
     @Environment(AppModel.self) private var model
 
     var body: some View {
-        if let custom = model.avatar.animation {
-            Image(uiImage: custom.frame(at: time))
+        if let picture = model.avatar.picture {
+            Image(uiImage: picture.frame(at: time))
                 .interpolation(.none)
                 .resizable()
                 .scaledToFit()
-                .accessibilityHidden(true)
-        } else {
-            Image(systemName: "sparkles")
-                .resizable()
-                .scaledToFit()
-                .fontWeight(.light)
-                .foregroundStyle(Theme.accent)
-                .scaleEffect(0.42)
                 .accessibilityHidden(true)
         }
     }
@@ -72,9 +64,12 @@ private struct AvatarSchedule: TimelineSchedule {
     let isStill: Bool
     /// A flip you caused, for smooth frames there too.
     let flipAt: Date
+    /// The cat has 12 drawings a second, so more would be wasted battery.
+    let isCat: Bool
 
     func entries(from date: Date, mode: TimelineScheduleMode) -> AnySequence<Date> {
         if isStill || mode == .lowFrequency { return AnySequence([date]) }
+        if isCat { return AnySequence(sequence(first: date) { $0.addingTimeInterval(1.0 / 12) }) }
         return AnySequence(sequence(first: date) { last in
             let flipping = (0..<AvatarMoves.flipTime).contains(last.timeIntervalSince(flipAt))
             return last.addingTimeInterval(flipping ? 1.0 / 24 : AvatarMoves.pause(at: max(0, last.timeIntervalSince(start))))
@@ -82,11 +77,11 @@ private struct AvatarSchedule: TimelineSchedule {
     }
 }
 
-/// Your picture, living in the Coach bubble. It flies side to side, does a flip now
-/// and then, and flips when you change tabs. It stops when Umbra isn't on screen or motion is reduced.
+/// Lives in the Coach bubble. The shadow cat sinks into its own shadow, sneaks along and pops up again, also when
+/// you change tabs. Your own picture flies side to side and flips instead. It stops when Umbra isn't on screen or motion is reduced.
 struct FlyingAvatar: View {
     let size: CGFloat
-    /// Changing this makes it flip.
+    /// Changing this makes it dive or flip.
     var cue: String = ""
     @Environment(AppModel.self) private var model
     @Environment(\.scenePhase) private var phase
@@ -94,18 +89,22 @@ struct FlyingAvatar: View {
     @State private var start = Date()
     @State private var flipAt = Date.distantPast
 
+    private var isCat: Bool { !model.avatar.isCustom }
     private var isStill: Bool { reduceMotion || AppModel.isUITesting || phase != .active || model.coachOpen }
 
     var body: some View {
-        TimelineView(AvatarSchedule(start: start, isStill: isStill, flipAt: flipAt)) { timeline in
+        TimelineView(AvatarSchedule(start: start, isStill: isStill, flipAt: flipAt, isCat: isCat)) { timeline in
             let time = max(0, timeline.date.timeIntervalSince(start))
-            let move = isStill ? AvatarMoves() : self.move(at: timeline.date, time)
+            let move = isStill || isCat ? AvatarMoves() : self.move(at: timeline.date, time)
             AvatarPicture(time: isStill ? 0 : time)
                 .rotationEffect(.degrees(-360 * (move.flip ?? 0)))
                 .frame(width: size, height: size)
                 .offset(x: move.x * size, y: move.y * size)
         }
-        .onChange(of: cue) { flipAt = Date() }
+        .onChange(of: cue) {
+            // The cat's loop dives 3 seconds in.
+            if isCat { start = Date().addingTimeInterval(-3) } else { flipAt = Date() }
+        }
         .accessibilityHidden(true)
     }
 
