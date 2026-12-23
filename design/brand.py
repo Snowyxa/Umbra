@@ -23,8 +23,8 @@ PALETTES = {
     "Sakura":    ("#160D14", "#0B0509", "#8E5F76", "#FFEAF1", "#FF9EBB"),
     "Matcha":    ("#0B1410", "#040906", "#5F8468", "#F3FAE6", "#B9E08C"),
     "Eclipse":   ("#000000", "#0A0806", "#7D6F55", "#FBF3E0", "#E6D0A0"),
-    # On a light page the blade is cobalt and its tips stay dark enough to see.
-    "Porcelain": ("#5F7FCB", "#0E2566", "#2C55B8", "#7FA0E6", "#1F4FC4"),
+    # On a light page the blade is deep sea blue and its tips stay dark enough to see.
+    "Pearl":     ("#56798A", "#0D2430", "#2F5A6C", "#7798A6", "#265466"),
 }
 
 def _hx(c): c = c.lstrip("#"); return tuple(int(c[i:i + 2], 16) for i in (0, 2, 4))
@@ -147,7 +147,7 @@ def _iconset(name, image):
 
 ICONS = [("ice", "AppIcon", "Ice"), ("navy", "AppIcon-Navy", "Navy"), ("silver", "AppIcon-Silver", "Silver"), ("original", "AppIcon-Original", "Original")]
 
-THEMES = ["Sakura", "Matcha", "Eclipse", "Porcelain"]
+THEMES = ["Sakura", "Matcha", "Eclipse", "Pearl"]
 
 if __name__ == "__main__":
     group = mark_group()

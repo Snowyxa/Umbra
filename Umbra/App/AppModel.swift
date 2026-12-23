@@ -120,7 +120,7 @@ final class AppModel {
             storedSettings = newValue
             save(newValue, key: Keys.settings)
             if !Self.isUITesting { SharedContainer.kitchenEnabled = newValue.kitchenEnabled }
-            applyTheme(newValue.theme)
+            applyLook(newValue.look)
             if demoChanged { invalidateAll() }
             notices.enabled = newValue.notices
             scheduleBedtimeNotice()
@@ -128,15 +128,14 @@ final class AppModel {
     }
 
     /// Colours the app, and tells the Share sheet (a separate little app) which colours to use.
-    private func applyTheme(_ theme: AppTheme) {
-        guard theme != ThemeStore.shared.colors.theme else { return }
-        ThemeStore.shared.select(theme)
-        if !Self.isUITesting { SharedContainer.shareColors = Self.shareColors(theme) }
+    private func applyLook(_ look: ThemeLook) {
+        guard look != ThemeStore.shared.colors.look else { return }
+        ThemeStore.shared.select(look)
+        if !Self.isUITesting { SharedContainer.shareColors = Self.shareColors(look.palette) }
     }
 
-    private static func shareColors(_ theme: AppTheme) -> ShareColors {
-        let p = theme.palette
-        return ShareColors(isLight: p.isLight, ink: p.ink, line: p.hairline, paper: p.paper, mist: p.mist, accent: p.accent)
+    private static func shareColors(_ p: ThemePalette) -> ShareColors {
+        ShareColors(isLight: p.isLight, ink: p.ink, line: p.hairline, paper: p.paper, mist: p.mist, accent: p.accent)
     }
 
     /// Your own activity edits on top of what was detected.
@@ -191,11 +190,11 @@ final class AppModel {
             settings.shoeGuideEnabled = true
         } else {
             SharedContainer.kitchenEnabled = settings.kitchenEnabled
-            SharedContainer.shareColors = Self.shareColors(settings.theme)
+            SharedContainer.shareColors = Self.shareColors(settings.look.palette)
         }
         storedSettings = settings
         // Before the first screen is drawn, so it opens in your colours.
-        ThemeStore.shared.load(settings.theme)
+        ThemeStore.shared.load(settings.look)
         storedTrackedDays = Self.load(Set<DayKey>.self, key: Keys.trackedDays) ?? []
         storedActivityLog = Self.isUITesting ? ActivityLog() : (Self.load(ActivityLog.self, key: Keys.activityLog) ?? ActivityLog())
         storedMemory = Self.isUITesting ? UserMemory() : (Self.load(UserMemory.self, key: Keys.memory) ?? UserMemory())

@@ -8,7 +8,7 @@ public enum AppTheme: String, Codable, CaseIterable, Identifiable, Sendable {
     case sakura
     case matcha
     case eclipse
-    case porcelain
+    case pearl
 
     public var id: String { rawValue }
 
@@ -20,7 +20,7 @@ public enum AppTheme: String, Codable, CaseIterable, Identifiable, Sendable {
         case .sakura: return "Dark plum with cherry blossom."
         case .matcha: return "Deep forest with fresh green tea."
         case .eclipse: return "Pure black with a rim of pale gold."
-        case .porcelain: return "Light: warm white with cobalt blue."
+        case .pearl: return "Light but soft: grey-white with deep sea blue."
         }
     }
 
@@ -65,15 +65,15 @@ public enum AppTheme: String, Codable, CaseIterable, Identifiable, Sendable {
                 jade: 0x7FB894, connected: 0x5BD68C, amber: 0xE3A93C, orange: 0xE28545, crimson: 0xCF5059,
                 moon: 0xA9BFD6, indigo: 0x9A9FD4,
                 stageAwake: 0xEDE8DE, stageLight: 0xAEBBD2, stageREM: 0x6F7AB4, stageDeep: 0xDCC089)
-        case .porcelain:
-            // The one light theme. Every colour is darker here, so it reads on white.
+        case .pearl:
+            // The one light theme: soft grey-white, never bright. Every colour is darker here, so it reads.
             return ThemePalette(
                 isLight: true,
-                ink: 0xF7F5F0, card: 0xFFFFFF, cardRaised: 0xEAE8E2, hairline: 0xDAD8D1, panel: 0xE2E7F2,
-                paper: 0x16213A, mist: 0x596377, accent: 0x1F4FC4, dots: 0x16213A,
-                jade: 0x2A7D61, connected: 0x147A43, amber: 0x966408, orange: 0xB4530F, crimson: 0xC02F45,
-                moon: 0x3A79B8, indigo: 0x5B58C8,
-                stageAwake: 0x8A93A5, stageLight: 0x6FA0E0, stageREM: 0x7A5FD0, stageDeep: 0x1B3A8A)
+                ink: 0xE7E5E0, card: 0xF0EEEA, cardRaised: 0xD9D6D0, hairline: 0xCBC8C1, panel: 0xD2D5D9,
+                paper: 0x22262B, mist: 0x4D535B, accent: 0x265466, dots: 0x22262B,
+                jade: 0x2B6B54, connected: 0x166638, amber: 0x7D5307, orange: 0x94430C, crimson: 0xA32A3D,
+                moon: 0x35658F, indigo: 0x5A4F9C,
+                stageAwake: 0x777C84, stageLight: 0x5B8DB3, stageREM: 0x7B66B5, stageDeep: 0x22405E)
         }
     }
 }
@@ -101,7 +101,7 @@ public struct ThemePalette: Equatable, Sendable {
         return (max(la, lb) + 0.05) / (min(la, lb) + 0.05)
     }
 
-    private static func luminance(_ hex: UInt32) -> Double {
+    static func luminance(_ hex: UInt32) -> Double {
         func channel(_ shift: UInt32) -> Double {
             let value = Double((hex >> shift) & 0xFF) / 255
             return value <= 0.04045 ? value / 12.92 : pow((value + 0.055) / 1.055, 2.4)

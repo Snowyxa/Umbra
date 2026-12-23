@@ -25,12 +25,21 @@ final class ProfileAndBandUITests: UmbraUITestCase {
 
         // Another theme, light on purpose: that one is the furthest from the original.
         tapScrolling("settingsAppearance")
-        XCTAssertTrue(element("theme-porcelain").waitForExistence(timeout: 15))
+        XCTAssertTrue(element("theme-pearl").waitForExistence(timeout: 15))
         element("theme-sakura").tap()
         screenshot("21-theme-sakura")
-        element("theme-porcelain").tap()
-        XCTAssertTrue(element("theme-porcelain").isSelected)
-        screenshot("22-theme-porcelain")
+        element("theme-pearl").tap()
+        XCTAssertTrue(element("theme-pearl").isSelected)
+        screenshot("22-theme-pearl")
+
+        // Your own theme: starts as a copy, goes on when you save it.
+        open("theme-new", expect: "saveTheme")
+        screenshot("26-theme-maker")
+        close("saveTheme")
+        XCTAssertFalse(element("theme-pearl").isSelected, "The new theme is on now")
+        open("editTheme", expect: "saveTheme")
+        close("closeThemeMaker")
+        element("theme-pearl").tap()
         close("closeSettingsPage")
 
         // Switching Kitchen off takes its tab away.
@@ -46,11 +55,11 @@ final class ProfileAndBandUITests: UmbraUITestCase {
         open("tab-health", expect: "heartRateCard")
         XCTAssertFalse(element("mealsCard").exists, "No meals in Health when it's off")
         // The other pages in the light theme, to look at.
-        screenshot("23-porcelain-health")
+        screenshot("23-pearl-health")
         element("tab-training").tap()
-        screenshot("24-porcelain-training")
+        screenshot("24-pearl-training")
         open("tab-home", expect: "dayTitleButton")
-        screenshot("25-porcelain-home")
+        screenshot("25-pearl-home")
     }
 
     func testBandPage() {

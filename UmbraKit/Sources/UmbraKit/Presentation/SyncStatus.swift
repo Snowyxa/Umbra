@@ -147,6 +147,9 @@ public struct AppSettings: Codable, Equatable, Sendable {
     public var webLookupEnabled = true
     /// The colours of the whole app.
     public var theme: AppTheme = .umbra
+    /// Themes you made, and which one is on (nil = `theme`). Read them through `look`.
+    public var customThemes: [CustomTheme] = []
+    public var customThemeID: String?
     /// The shape the dots flow in on the Health page.
     public var vortexStyle: VortexStyle = .galaxy
     /// How far the Health animation slopes towards you, in degrees (0 = seen from straight above).
@@ -179,6 +182,8 @@ public struct AppSettings: Codable, Equatable, Sendable {
         webLookupEnabled = try container.decodeIfPresent(Bool.self, forKey: .webLookupEnabled) ?? defaults.webLookupEnabled
         // An unknown theme (from a newer version) becomes the default instead of losing every setting.
         theme = (try? container.decodeIfPresent(AppTheme.self, forKey: .theme)) ?? defaults.theme
+        customThemes = (try? container.decodeIfPresent([CustomTheme].self, forKey: .customThemes)) ?? defaults.customThemes
+        customThemeID = try? container.decodeIfPresent(String.self, forKey: .customThemeID)
         vortexStyle = try container.decodeIfPresent(VortexStyle.self, forKey: .vortexStyle) ?? defaults.vortexStyle
         vortexTilt = min(max(try container.decodeIfPresent(Double.self, forKey: .vortexTilt) ?? defaults.vortexTilt,
                              Self.vortexTiltRange.lowerBound), Self.vortexTiltRange.upperBound)

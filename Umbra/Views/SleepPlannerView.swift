@@ -40,7 +40,7 @@ struct SleepPlannerView: View {
 
             ScrollView {
                 VStack(spacing: 0) {
-                    Image(Theme.logoMark())
+                    Image(uiImage: Theme.logoMark())
                         .resizable()
                         .scaledToFit()
                         .frame(width: 48, height: 48)

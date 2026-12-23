@@ -2,17 +2,17 @@ import SwiftUI
 import UIKit
 import UmbraKit
 
-/// The colours of the theme you picked (the values live in `AppTheme` in UmbraKit).
+/// The colours of the theme you picked (the values live in `AppTheme` and `CustomTheme` in UmbraKit).
 final class ThemeColors {
-    let theme: AppTheme
+    let look: ThemeLook
     let isLight: Bool
     let ink, card, cardRaised, hairline, panel, paper, mist, accent, dots: Color
     let jade, connected, amber, orange, crimson, moon, indigo: Color
     let stageAwake, stageLight, stageREM, stageDeep: Color
 
-    init(_ theme: AppTheme) {
-        let p = theme.palette
-        self.theme = theme
+    init(_ look: ThemeLook) {
+        let p = look.palette
+        self.look = look
         isLight = p.isLight
         ink = Color(hex: p.ink)
         card = Color(hex: p.card)
@@ -35,6 +35,19 @@ final class ThemeColors {
         stageREM = Color(hex: p.stageREM)
         stageDeep = Color(hex: p.stageDeep)
     }
+
+    /// The logo for a theme you made: the silver blade, tinted with your accent.
+    private(set) lazy var tintedLogo: UIImage = {
+        guard let silver = UIImage(named: "LogoMark-silver") else { return UIImage() }
+        let box = CGRect(origin: .zero, size: silver.size)
+        return UIGraphicsImageRenderer(size: silver.size).image { context in
+            silver.draw(in: box)
+            UIColor(accent).setFill()
+            context.fill(box, blendMode: .multiply)
+            // Multiply also paints the empty part; keep only the blade.
+            silver.draw(in: box, blendMode: .destinationIn, alpha: 1)
+        }
+    }()
 }
 
 /// Holds the current theme. Because it's observable, every view that reads a `Theme` colour while it
@@ -42,17 +55,17 @@ final class ThemeColors {
 @Observable
 final class ThemeStore {
     static let shared = ThemeStore()
-    private(set) var colors = ThemeColors(.umbra)
+    private(set) var colors = ThemeColors(ThemeLook(.umbra))
 
     /// At startup, before iOS has any window to colour (`applyToWindows` follows once there is one).
-    func load(_ theme: AppTheme) {
-        if theme != colors.theme { colors = ThemeColors(theme) }
+    func load(_ look: ThemeLook) {
+        if look != colors.look { colors = ThemeColors(look) }
     }
 
     /// You picked another one.
     @MainActor
-    func select(_ theme: AppTheme) {
-        load(theme)
+    func select(_ look: ThemeLook) {
+        load(look)
         applyToWindows()
     }
 
@@ -111,7 +124,11 @@ enum Theme {
     static var stageDeep: Color { now.stageDeep }
 
     /// The see-through logo in the theme's colours. The original look follows the app icon you picked.
-    static func logoMark(appIconID: String? = nil) -> String { now.theme.logoAsset(appIconID: appIconID) }
+    static func logoMark(appIconID: String? = nil) -> UIImage {
+        let colors = now
+        guard let theme = colors.look.builtIn else { return colors.tintedLogo }
+        return UIImage(named: theme.logoAsset(appIconID: appIconID)) ?? UIImage()
+    }
 
     static func recovery(_ zone: RecoveryZone?) -> Color {
         switch zone {
@@ -150,6 +167,16 @@ extension Color {
             green: Double((hex >> 8) & 0xFF) / 255,
             blue: Double(hex & 0xFF) / 255
         )
+    }
+}
+
+extension Color {
+    /// 0xRRGGBB, for saving a colour you picked. Colours outside the normal range are pulled back in.
+    var hex: UInt32 {
+        var red: CGFloat = 0, green: CGFloat = 0, blue: CGFloat = 0, alpha: CGFloat = 0
+        UIColor(self).getRed(&red, green: &green, blue: &blue, alpha: &alpha)
+        func byte(_ value: CGFloat) -> UInt32 { UInt32((min(1, max(0, value)) * 255).rounded()) }
+        return byte(red) << 16 | byte(green) << 8 | byte(blue)
     }
 }
 
