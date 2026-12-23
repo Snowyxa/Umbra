@@ -11,6 +11,7 @@
   An iPhone app for the WHOOP 5.0 band. No subscription, no account.
 </p>
 
+<!-- tutorial:start (at the release the video takes the place of these pictures, see tutorial/) -->
 <p align="center">
   <img src="https://raw.githubusercontent.com/Snowyxa/Umbra/ci-screenshots/01-home-top.png" alt="Home" width="24%">
   <img src="https://raw.githubusercontent.com/Snowyxa/Umbra/ci-screenshots/09-health.png" alt="Health" width="24%">
@@ -18,6 +19,7 @@
   <img src="https://raw.githubusercontent.com/Snowyxa/Umbra/ci-screenshots/12-kitchen.png" alt="Kitchen" width="24%">
 </p>
 <p align="center"><sub>Demo data. These pictures come from the latest test run, so they can be slightly ahead of the released version.</sub></p>
+<!-- tutorial:end -->
 
 ## How it works
 

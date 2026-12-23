@@ -41,3 +41,7 @@ SideStore, so a version that fails a test never reaches your phone.
 ## Something wrong?
 
 Profile → Troubleshooting → Export error log, and send the file.
+
+## The README video
+
+Ready for the 1.0 release and only runs when you press the button: see [tutorial/](../tutorial/README.md).
