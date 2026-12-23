@@ -1,5 +1,5 @@
 # Draws Umbra's ghosts, 32 x 32 pixels. `python make.py` writes a preview and Umbra/Views/GhostSprites.swift.
-import cairosvg,os,re
+import cairosvg,os,re,fly
 N=32
 C={'O':'#04070D','D':'#161D3A','M':'#263463','L':'#3F5AA0','H':'#7FA5E6','K':'#070B16','E':'#ECFAFF','B':'#7FE0FF','P':'#D87BA8','W':'#FFFFFF','r':'#E0475B','q':'#A32C44','I':'#0F1530','y':'#E9C46A'}
 def inside(p,x,y):
@@ -90,6 +90,10 @@ if __name__=='__main__':
             for st,h in [('open',0),('open',1),('open',2),('closed',0),('talk',0),('left',0),('right',0)]:
                 STATE,HEM=st,h; fr.append('/'.join(''.join(r) for r in f()))
             used|=set(''.join(fr)); out.append(f'        case .{key}: return """\n'+'\n'.join('            '+x for x in fr)+'\n            """')
+        # The flyer: 8 flying, 12 turning over, then eyes closed and talking.
+        fr=[fly.frame(i/8) for i in range(8)]+[fly.frame(i/6,-i*30,'closed') for i in range(12)]+[fly.frame(0,0,'closed'),fly.frame(0,0,'talk')]
+        fr=['/'.join(''.join(r) for r in g) for g in fr]; used|=set(''.join(fr)); C.update(fly.C); names.insert(0,'flyer')
+        out.insert(0,'        case .flyer: return """\n'+'\n'.join('            '+x for x in fr)+'\n            """')
         t=re.sub(r'    case [a-z][\w, ]+\n\n    var id','    case '+', '.join(names)+'\n\n    var id',t,count=1)
         t=re.sub(r'(private static let palette.*? = \[\n).*?\n    \]',lambda m:m[1]+'\n'.join(f'        "{k}": 0x{C[k][1:]},' for k in sorted(used-set('./')))+'\n    ]',t,flags=re.S)
         i=t.index('        switch self {\n'); t=t[:i]+'        switch self {\n'+'\n'.join(out)+'\n        }\n    }\n}\n'

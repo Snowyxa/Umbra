@@ -40,7 +40,7 @@ struct CoachAvatar: View {
                 .scaledToFit()
         } else {
             UmbraGhost(eyes: blinks(t) ? 0 : 1, look: mood == .thinking ? sin(t * 1.3) : 0,
-                       mouthOpen: mood == .talking && sin(t * 14) > 0, sway: animated && !AppModel.isUITesting ? t * 2.2 : 0)
+                       mouthOpen: mood == .talking && sin(t * 14) > 0, sway: animated && !AppModel.isUITesting ? t * 8 : 0)
         }
     }
 

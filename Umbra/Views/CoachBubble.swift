@@ -9,10 +9,10 @@ struct CoachBubble: View {
     var body: some View {
         Button(action: open) {
             Group {
-                if model.isThinking || model.avatar.isCustom {
-                    CoachAvatar(mood: model.isThinking ? .thinking : .idle, size: 44, animated: model.isThinking)
+                if model.isThinking {
+                    CoachAvatar(mood: .thinking, size: 52)
                 } else {
-                    GhostInBubble(size: 58, hop: model.visibleTab.rawValue)
+                    FlyingAvatar(size: 58, cue: model.visibleTab.rawValue)
                 }
             }
                 .frame(width: 62, height: 62)

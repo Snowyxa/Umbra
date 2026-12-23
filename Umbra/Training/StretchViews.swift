@@ -349,7 +349,7 @@ struct HappyGhost: View {
             UmbraGhost().frame(width: 110, height: 110)
         } else {
             KeyframeAnimator(initialValue: Move(), repeating: false) { move in
-                UmbraGhost(mouthOpen: move.y < -8, sway: move.y / 6)
+                UmbraGhost(mouthOpen: move.y < -8, sway: move.y / 4)
                     .frame(width: 110, height: 110)
                     .scaleEffect(x: 2 - move.stretch, y: move.stretch, anchor: .bottom)
                     .rotationEffect(.degrees(move.turn))

@@ -16,7 +16,7 @@ NEW
 • Shopping: a third tab on every recipe, one list, and your shops' own search pages.
 • Recipes with a name that says nothing get a real one. Search also looks in Dutch names and the post itself.
 • Shoe advice (off by default).
-• Four new pixel ghosts to choose from: Cloak, Twin points, Spiky and Scarf. The blue ring around the bubble is gone.
+• A new pixel creature in the Coach bubble that flies side to side and does flips. Four other ghosts to choose from, and your own picture or GIF flies too. The blue ring is gone.
 
 BETTER
 • Less battery: hidden animations stop, and in the background Umbra writes and redraws far less.
