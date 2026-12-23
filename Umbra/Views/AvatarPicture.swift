@@ -58,7 +58,7 @@ struct AvatarMoves: Equatable {
     /// Moving needs smooth steps; hovering doesn't. That keeps it cheap.
     static func pause(at time: Double) -> Double {
         let t = time.truncatingRemainder(dividingBy: cycle)
-        return (2..<6.6).contains(t) || (7.9..<9).contains(t) ? 1.0 / 24 : 1.0 / 8
+        return (2..<6.6).contains(t) || (7.9..<9).contains(t) ? 1.0 / 24 : 1.0 / 15
     }
 
     private static func ease(_ from: Double, _ to: Double, _ share: Double) -> Double {
@@ -66,7 +66,7 @@ struct AvatarMoves: Equatable {
     }
 }
 
-/// Redraws 24 times a second while the picture moves, 8 while it hovers, and never when it has to be still.
+/// Redraws 24 times a second while the picture moves, 15 while it hovers (GIFs need that), and never when it has to be still.
 private struct AvatarSchedule: TimelineSchedule {
     let start: Date
     let isStill: Bool
