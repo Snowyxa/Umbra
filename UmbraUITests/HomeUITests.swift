@@ -2,9 +2,10 @@ import XCTest
 
 /// Home: days, calendar, dashboard and the sleep planner.
 final class HomeUITests: UmbraUITestCase {
-    func testHomeDaysCalendarAndDashboard() {
+    func testHomeDaysPlannerAndDashboard() throws {
+        let onScreen = try identifiersOnScreen()
         for id in ["profileButton", "ring-SLEEP", "ring-RECOVERY", "ring-STRAIN", "stressMonitorTile", "healthMonitorTile", "demoPill"] {
-            XCTAssertTrue(element(id).exists, id)
+            XCTAssertTrue(onScreen.contains(id), id)
         }
         XCTAssertEqual(element("bandButton").label, "Band not connected", "No band in the simulator: red dot")
         XCTAssertLessThan(element("syncBanner").frame.maxY, element("dayTitleButton").frame.minY, "The sync box waits above the header")
@@ -20,24 +21,26 @@ final class HomeUITests: UmbraUITestCase {
         // The calendar brings you back.
         title.tap()
         let today = app.buttons["Go to today"]
-        XCTAssertTrue(today.waitForExistence(timeout: 15))
+        XCTAssertTrue(appears(today))
         screenshot("05-calendar")
         today.tap()
         XCTAssertTrue(waitForGone(today))
         XCTAssertTrue(title.label.hasPrefix("TODAY"))
 
+        checkSleepPlanner()
+
         // A dashboard line opens its week.
-        tapScrolling("dashboard-restingHeartRate", maxSwipes: 14)
-        XCTAssertTrue(element("metricBars").waitForExistence(timeout: 15))
+        tapScrolling("dashboard-restingHeartRate")
+        XCTAssertTrue(appears(element("metricBars")))
         XCTAssertTrue(text(containing: "30-DAY AVERAGE").exists)
         screenshot("18-metric-week")
         close("closeMetric")
         screenshot("03-home-dashboard")
     }
 
-    func testSleepPlanner() {
+    private func checkSleepPlanner() {
         let alarm = element("alarmButton")
-        XCTAssertTrue(alarm.waitForExistence(timeout: 15))
+        XCTAssertTrue(appears(alarm))
         let before = alarm.label
         open("alarmButton", expect: "closePlanner")
         XCTAssertTrue(element("plannedBedtime").exists)

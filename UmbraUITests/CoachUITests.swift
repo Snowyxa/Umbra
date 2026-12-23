@@ -1,8 +1,14 @@
 import XCTest
 
-/// The Coach bubble and chat.
+/// Start-up, the Coach bubble and the chat.
 final class CoachUITests: UmbraUITestCase {
-    func testCoachNeedsUmbraAI() {
+    /// A first start: the splash plays and makes way for Home, and the Coach offers its model before any chat.
+    func testSplashThenCoachOffersUmbraAI() {
+        XCTAssertTrue(appears(element("splash")), "Splash should show on launch")
+        screenshot("00-splash")
+        XCTAssertTrue(waitForGone(element("splash")))
+        XCTAssertTrue(appears(element("dayTitleButton")))
+
         open("coachBubble", expect: "downloadModel")
         XCTAssertFalse(element("companionInput").exists, "No chat until the model is there")
         screenshot("13-umbra-ai-offer")
@@ -16,28 +22,28 @@ final class CoachUITests: UmbraUITestCase {
         XCTAssertTrue(element("companionMic").exists, "Microphone button when the field is empty")
 
         element("chip-I slept from 23:30 to 7:15").tap()
-        XCTAssertTrue(text(containing: "Added sleep").waitForExistence(timeout: 15))
+        XCTAssertTrue(appears(text(containing: "Added sleep")))
         element("chip-Set my alarm to 7:30").tap()
-        XCTAssertTrue(text(containing: "alarm is set for").waitForExistence(timeout: 15))
+        XCTAssertTrue(appears(text(containing: "alarm is set for")))
 
         let input = element("companionInput")
         input.tap()
         input.typeText("Remember that I play tennis on weekends")
         element("companionSend").tap()
-        XCTAssertTrue(text(containing: "Got it").waitForExistence(timeout: 15))
+        XCTAssertTrue(appears(text(containing: "Got it")))
         screenshot("10-companion")
 
         XCTAssertTrue(closeCoach())
         XCTAssertTrue(element("trainingHeadline").exists, "Back on the same tab")
         element("tab-home").tap()
         let alarm = element("alarmButton")
-        XCTAssertTrue(alarm.waitForExistence(timeout: 15))
+        XCTAssertTrue(appears(alarm))
         XCTAssertTrue(alarm.label.contains("7:30"), alarm.label)
 
         open("profileButton", expect: "closeProfile")
         tapScrolling("settingsCoach")
-        XCTAssertTrue(element("memoryRow").waitForExistence(timeout: 15))
+        XCTAssertTrue(appears(element("memoryRow")))
         tapScrolling("memoryRow")
-        XCTAssertTrue(text(containing: "I play tennis on weekends").waitForExistence(timeout: 15), "The fact shows in What Umbra knows")
+        XCTAssertTrue(appears(text(containing: "I play tennis on weekends")), "The fact shows in What Umbra knows")
     }
 }

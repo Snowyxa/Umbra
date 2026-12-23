@@ -7,7 +7,7 @@ struct AlarmVibrationCard: View {
 
     var body: some View {
         let connected = model.band.status.connection == .connected
-        TimelineView(.periodic(from: .now, by: 0.25)) { context in
+        TimelineView(.periodic(from: .now, by: AppModel.isUITesting ? 3600 : 0.25)) { context in
             let phase = AlarmTest.phase(fireAt: model.alarmTestEnds, now: context.date)
             VStack(alignment: .leading, spacing: 20) {
                 VStack(alignment: .leading, spacing: 6) {

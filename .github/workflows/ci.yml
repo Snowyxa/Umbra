@@ -1,6 +1,6 @@
 # Umbra's CI/CD.
 #
-# Macs: the screen tests need a fast one (Apple silicon, 2 machines). Those sometimes have a queue; if a
+# Macs: the screen tests need a fast one (Apple silicon). Those sometimes have a queue; if a
 # screen test says "cancelled" without having started, press "Re-run failed jobs". The other Mac jobs use
 # Intel machines, which start right away, so they don't compete for the fast ones.
 #
@@ -15,7 +15,8 @@ name: CI
 on:
   push:
     branches: [main]
-    paths-ignore: ["**.md"]
+    # Nothing in here ends up in the app, so there is nothing to test or publish.
+    paths-ignore: ["**.md", "docs/**", "design/**", "tutorial/**", "LICENSE", ".github/workflows/tutorial.yml"]
   pull_request:
   workflow_dispatch:
   # Mondays 04:17 in Belgium: catches breakage from a new Xcode or iOS, also in a quiet week.
@@ -42,8 +43,15 @@ jobs:
         with: { persist-credentials: false }
       - name: README matches the newest changes
         run: sh scripts/check_readme.sh
-      - run: swift test --package-path UmbraKit
-      - run: swift test --package-path RecipeKit
+      - name: Test UmbraKit and RecipeKit at the same time
+        run: |
+          swift test --package-path RecipeKit > recipekit.log 2>&1 &
+          RECIPES=$!
+          FAILED=0
+          swift test --package-path UmbraKit || FAILED=1
+          wait "$RECIPES" || FAILED=1
+          cat recipekit.log
+          exit "$FAILED"
 
   logic-apple:
     name: Logic tests (Apple)
@@ -57,24 +65,22 @@ jobs:
       - run: swift test --package-path RecipeKit
 
   screens:
-    name: Screen tests (${{ matrix.part }})
+    name: Screen tests
     runs-on: macos-26
-    timeout-minutes: 25
-    # Two machines at once, each with its own simulator and half of the work.
-    # The first runs everything the second doesn't, so a new test file is never forgotten.
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - part: Home, Kitchen, Coach
-            only: -skip-testing:UmbraUITests/PagesUITests -skip-testing:UmbraUITests/ProfileAndBandUITests
-          - part: Pages, Profile, band
-            only: -only-testing:UmbraUITests/PagesUITests -only-testing:UmbraUITests/ProfileAndBandUITests
+    timeout-minutes: 35
+    # One machine on purpose. Building the app takes longer than half of the tests, and a second machine
+    # had to build it again and often waited 15 minutes in GitHub's queue.
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { persist-credentials: false }
       - uses: ./.github/actions/project
         with: { spec: project-uitests.yml }
+      - name: Don't film the tests
+        # Xcode records a video of every test, which slows a small Mac down. Our own screenshots stay.
+        run: |
+          SCHEME=Umbra.xcodeproj/xcshareddata/xcschemes/Umbra.xcscheme
+          grep -q systemAttachmentLifetime "$SCHEME" || sed -i '' 's/<TestAction/<TestAction systemAttachmentLifetime = "keepNever"/' "$SCHEME"
+          xmllint --noout "$SCHEME"
       - name: Start a simulator (it boots while the app builds)
         run: |
           ID=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; print(next(x['udid'] for k in sorted((k for k in d if 'iOS' in k), key=lambda k: [int(n) for n in k.split('iOS-')[1].split('-')], reverse=True) for x in d[k] if x['name'] in ('iPhone 17','iPhone 17 Pro','iPhone 16','iPhone 16 Pro')))")
@@ -94,7 +100,7 @@ jobs:
           xcrun simctl bootstatus "$SIMULATOR"
           xcodebuild test-without-building -project Umbra.xcodeproj -scheme Umbra \
             -destination "id=$SIMULATOR" -derivedDataPath build -resultBundlePath UITests.xcresult \
-            ${{ matrix.only }} -retry-tests-on-failure -test-iterations 2 \
+            -skip-testing:UmbraUITests/TutorialTour -retry-tests-on-failure -test-iterations 2 \
             -test-timeouts-enabled YES -default-test-execution-time-allowance 300 -maximum-test-execution-time-allowance 300 \
             > ui.log 2>&1 || echo "xcodebuild reported a problem; the report below says what"
           python3 scripts/test_report.py UITests.xcresult ui.log
@@ -122,7 +128,7 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
-          name: screenshots-${{ strategy.job-index }}
+          name: screenshots-all
           path: shots
           retention-days: 14
 

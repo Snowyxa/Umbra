@@ -101,7 +101,7 @@ private struct LiveHeartPanel: View {
 
     var body: some View {
         // Re-draw every second, so "updated 3 s ago" and the line keep moving even between readings.
-        TimelineView(.periodic(from: .now, by: 1)) { context in
+        TimelineView(.periodic(from: .now, by: AppModel.isUITesting ? 3600 : 1)) { context in
             let band = model.band
             let now = context.date
             let last = band.recentLive.last

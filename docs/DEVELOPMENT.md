@@ -17,7 +17,7 @@ SideStore, so a version that fails a test never reaches your phone.
 | Check | What it proves |
 |---|---|
 | Logic tests (Linux; every Monday also on a Mac) | Every formula, message and decision, also with thousands of random broken Bluetooth packets |
-| Screen tests (iPhone simulator, 2 machines) | The screens open, connect and save. 14 walks through the app |
+| Screen tests (iPhone simulator) | The screens open, connect and save. 12 walks through the app |
 | Build Umbra.ipa | The real app, AI engine included |
 
 - **Results:** GitHub → Actions → the run. Failures are listed first, with the reason and the slowest steps.
@@ -27,6 +27,9 @@ SideStore, so a version that fails a test never reaches your phone.
 - **Go back a version:** SideStore keeps the last 5 in its list (or GitHub → Releases).
 - **Adding a test:** numbers and texts belong in `UmbraKit`/`RecipeKit` tests (milliseconds). A screen test
   only when it's about opening, tapping or saving.
+- **Keeping it fast:** in a screen test every look at the screen costs about a second, so use the helpers in
+  `UmbraUITestCase` (`appears`, `open`, `tapScrolling`, `identifiersOnScreen`).
+- Changes to only text, `docs/`, `design/` or `tutorial/` don't start CI: nothing in the app changed.
 - The screen tests use `project-uitests.yml`: the same app without the AI engine, which took half an hour to compile.
 
 ## Security

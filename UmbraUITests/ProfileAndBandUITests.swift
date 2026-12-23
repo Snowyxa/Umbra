@@ -10,7 +10,7 @@ final class ProfileAndBandUITests: UmbraUITestCase {
         // the 570-step body-fat wheel is what made this test run out of time.
         tapScrolling("row-Height")
         let wheel = app.pickerWheels.firstMatch
-        XCTAssertTrue(wheel.waitForExistence(timeout: 15))
+        XCTAssertTrue(appears(wheel))
         let start = Int((wheel.value as? String ?? "").prefix(while: \.isNumber)) ?? 180
         wheel.adjust(toPickerWheelValue: "\(start + 1) cm")
         app.buttons["Done"].tap()
@@ -19,33 +19,26 @@ final class ProfileAndBandUITests: UmbraUITestCase {
         XCTAssertTrue(element("restingBurn").exists)
 
         tapScrolling("settingsNotifications")
-        XCTAssertTrue(element("notice-umbraClosed").waitForExistence(timeout: 15))
+        XCTAssertTrue(appears(element("notice-umbraClosed")))
         screenshot("20-notifications")
         close("closeSettingsPage")
 
-        // Another theme, light on purpose: that one is the furthest from the original.
+        // Your own theme: starts as a copy, goes on when you save it. (Colours are tested in UmbraKit.)
         tapScrolling("settingsAppearance")
-        XCTAssertTrue(element("theme-pearl").waitForExistence(timeout: 15))
-        element("theme-sakura").tap()
-        screenshot("21-theme-sakura")
-        element("theme-pearl").tap()
-        XCTAssertTrue(element("theme-pearl").isSelected)
-        screenshot("22-theme-pearl")
-
-        // Your own theme: starts as a copy, goes on when you save it.
         open("theme-new", expect: "saveTheme")
         screenshot("26-theme-maker")
         close("saveTheme")
-        XCTAssertFalse(element("theme-pearl").isSelected, "The new theme is on now")
-        open("editTheme", expect: "saveTheme")
-        close("closeThemeMaker")
+        XCTAssertTrue(appears(element("editTheme")), "The new theme is on now")
+        // Then a light one: that is the furthest from the original.
         element("theme-pearl").tap()
+        XCTAssertTrue(element("theme-pearl").isSelected)
+        screenshot("22-theme-pearl")
         close("closeSettingsPage")
 
         // Switching Kitchen off takes its tab away.
         tapScrolling("settingsKitchen")
         let toggle = element("kitchenToggle")
-        XCTAssertTrue(toggle.waitForExistence(timeout: 15))
+        XCTAssertTrue(appears(toggle))
         XCTAssertTrue(element("tab-kitchen").exists)
         // The switch knob itself (a plain tap on the row's middle can miss it).
         toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.8, dy: 0.5)).tap()
@@ -54,12 +47,7 @@ final class ProfileAndBandUITests: UmbraUITestCase {
         close("closeProfile")
         open("tab-health", expect: "heartRateCard")
         XCTAssertFalse(element("mealsCard").exists, "No meals in Health when it's off")
-        // The other pages in the light theme, to look at.
         screenshot("23-pearl-health")
-        element("tab-training").tap()
-        screenshot("24-pearl-training")
-        open("tab-home", expect: "dayTitleButton")
-        screenshot("25-pearl-home")
     }
 
     func testBandPage() {
@@ -77,7 +65,7 @@ final class ProfileAndBandUITests: UmbraUITestCase {
         // Rename the band.
         element("bandName").tap()
         let field = app.alerts.textFields.firstMatch
-        XCTAssertTrue(field.waitForExistence(timeout: 15))
+        XCTAssertTrue(appears(field))
         field.tap()
         field.typeText(" One")
         app.alerts.buttons["Save"].tap()
@@ -95,7 +83,7 @@ final class ProfileAndBandUITests: UmbraUITestCase {
 
     func testAddEditAndDeleteAnActivity() {
         let add = element("addActivityButton")
-        XCTAssertTrue(add.waitForExistence(timeout: 15))
+        XCTAssertTrue(appears(add))
         // Demo days can already have tennis today, so count the tennis rows first.
         let rows = app.descendants(matching: .any).matching(identifier: "activity-tennis")
         let before = rows.count
@@ -106,14 +94,14 @@ final class ProfileAndBandUITests: UmbraUITestCase {
 
         // The new row is the one that isn't a demo ("AUTO") entry.
         let row = rows.matching(NSPredicate(format: "NOT (label CONTAINS 'AUTO')")).firstMatch
-        XCTAssertTrue(row.waitForExistence(timeout: 15), "The new activity shows under My Day")
+        XCTAssertTrue(appears(row), "The new activity shows under My Day")
         screenshot("11c-my-day")
 
         row.tap()
-        XCTAssertTrue(element("deleteActivity").waitForExistence(timeout: 15))
+        XCTAssertTrue(appears(element("deleteActivity")))
         element("deleteActivity").tap()
         let confirm = app.buttons["Delete"].firstMatch
-        XCTAssertTrue(confirm.waitForExistence(timeout: 15))
+        XCTAssertTrue(appears(confirm))
         confirm.tap()
         XCTAssertTrue(waitForGone(element("deleteActivity")), "Editor closes")
         let deleted = XCTNSPredicateExpectation(predicate: NSPredicate(format: "count == %d", before), object: rows)
