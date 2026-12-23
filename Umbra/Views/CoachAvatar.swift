@@ -21,10 +21,6 @@ struct CoachAvatar: View {
                                 paused: !animated || AppModel.isUITesting)) { timeline in
             let t = timeline.date.timeIntervalSinceReferenceDate
             ZStack {
-                Circle()
-                    .fill(Theme.accent.opacity(glow(t)))
-                    .blur(radius: size * 0.18)
-                    .frame(width: size * 0.9, height: size * 0.9)
                 picture(at: t)
                     .frame(width: size, height: size)
                     .scaleEffect(scale(t), anchor: .bottom)
@@ -62,14 +58,6 @@ struct CoachAvatar: View {
         case .idle: return 1 + CGFloat(sin(t * 1.6)) * 0.025
         case .thinking: return 1
         case .talking: return 1 + abs(CGFloat(sin(t * 9))) * 0.04
-        }
-    }
-
-    private func glow(_ t: TimeInterval) -> Double {
-        switch mood {
-        case .idle: return 0.12
-        case .thinking: return 0.22 + 0.18 * sin(t * 2.4)
-        case .talking: return 0.3
         }
     }
 
@@ -157,13 +145,20 @@ struct AvatarSettingRow: View {
     @State private var failed = false
 
     var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            row
+            GhostPicker()
+        }
+    }
+
+    private var row: some View {
         HStack(spacing: 14) {
             CoachAvatar(mood: .idle, size: 40)
             VStack(alignment: .leading, spacing: 2) {
                 Text("Coach avatar")
                     .font(.umbraWide(15, .medium))
                     .foregroundStyle(Theme.paper)
-                Text(failed ? "That file isn't a picture." : (model.avatar.isCustom ? "Your picture" : "Umbra's shadow"))
+                Text(failed ? "That file isn't a picture." : (model.avatar.isCustom ? "Your picture" : "Pick a ghost, or your own picture"))
                     .font(.footnote)
                     .foregroundStyle(Theme.mist)
             }
@@ -215,7 +210,7 @@ struct FloatingShadow: View {
     var seed: UInt64 = 1
     var started: Date = Date()
 
-    /// Big enough to see the eyes, the fang and the cloak.
+    /// Big enough to see the face and the cloak.
     static let avatarSize: CGFloat = 48
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var flight: ShadowFlight?
