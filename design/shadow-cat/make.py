@@ -1,4 +1,4 @@
-# Draws Umbra's shadow cat, an original character, and writes the looping GIF the app shows. Run: python make.py
+# Draws Umbra's shadow cat, an original character, and writes one sheet with every drawing (12 a second, 12 per row). Run: python make.py
 import math,os
 from PIL import Image,ImageDraw
 N=36; FPS=12; LOOP=12.0; GROUND=33
@@ -165,12 +165,7 @@ def frame(t):
     f=Image.new('RGBA',(N,N)); pool(f,x,8,t); im.alpha_composite(f.crop((0,GROUND,N,N)),(0,GROUND))
     return im
 if __name__=='__main__':
-    here=os.path.dirname(os.path.abspath(__file__))
-    fs=[frame(i/FPS) for i in range(int(LOOP*FPS))]
-    cols=[v for c in C.values() for v in c]; pal=Image.new('P',(1,1)); pal.putpalette([0,0,0]+cols+[0]*(765-len(cols)))
-    idx={c:i+1 for i,c in enumerate(C.values())}
-    out=[]
-    for f in fs:
-        g=Image.new('P',(N,N),0); g.putpalette(pal.getpalette()); g.putdata([idx[q[:3]] if q[3] else 0 for q in f.get_flattened_data()]); out.append(g)
-    out[0].save(here+'/../../Umbra/Resources/ShadowCat.gif' if os.path.isdir(here+'/../../Umbra/Resources') else here+'/ShadowCat.gif',
-        save_all=True,append_images=out[1:],duration=[80 if i%3 else 90 for i in range(len(out))],loop=0,transparency=0,disposal=2,optimize=False)
+    here=os.path.dirname(os.path.abspath(__file__)); COLS=12
+    n=int(LOOP*FPS); sheet=Image.new('RGBA',(N*COLS,N*((n+COLS-1)//COLS)))
+    for i in range(n): sheet.paste(frame(i/FPS),(i%COLS*N,i//COLS*N))
+    sheet.save(here+'/../../Umbra/Resources/ShadowCat.png')

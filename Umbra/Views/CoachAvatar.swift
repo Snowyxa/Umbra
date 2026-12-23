@@ -80,6 +80,24 @@ struct AvatarAnimation {
         total = delays.reduce(0, +)
     }
 
+    /// Every drawing on one sheet of square cells: unpacked once, so showing a frame costs almost nothing.
+    init?(sheet: UIImage?, cell: Int, perSecond: Double) {
+        guard let packed = sheet?.cgImage,
+              let canvas = CGContext(data: nil, width: packed.width, height: packed.height, bitsPerComponent: 8, bytesPerRow: 0,
+                                     space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
+        else { return nil }
+        canvas.draw(packed, in: CGRect(x: 0, y: 0, width: packed.width, height: packed.height))
+        guard let whole = canvas.makeImage() else { return nil }
+        let columns = whole.width / cell
+        frames = (0..<(columns * (whole.height / cell))).compactMap { index in
+            whole.cropping(to: CGRect(x: index % columns * cell, y: index / columns * cell, width: cell, height: cell))
+                .map { UIImage(cgImage: $0) }
+        }
+        guard !frames.isEmpty else { return nil }
+        delays = Array(repeating: 1 / perSecond, count: frames.count)
+        total = Double(frames.count) / perSecond
+    }
+
     func frame(at time: TimeInterval) -> UIImage {
         guard frames.count > 1, total > 0 else { return frames[0] }
         var position = time.truncatingRemainder(dividingBy: total)
@@ -100,8 +118,7 @@ final class AvatarStore {
     /// What to show: yours, or the shadow cat (drawn by design/shadow-cat/make.py).
     var picture: AvatarAnimation? { animation ?? Self.cat }
 
-    private static let cat = Bundle.main.url(forResource: "ShadowCat", withExtension: "gif")
-        .flatMap { try? Data(contentsOf: $0) }.flatMap(AvatarAnimation.init(data:))
+    private static let cat = AvatarAnimation(sheet: UIImage(named: "ShadowCat.png"), cell: 36, perSecond: 12)
 
     private static var file: URL {
         FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]

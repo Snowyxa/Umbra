@@ -98,6 +98,8 @@ struct FlyingAvatar: View {
             let move = isStill || isCat ? AvatarMoves() : self.move(at: timeline.date, time)
             AvatarPicture(time: isStill ? 0 : time)
                 .rotationEffect(.degrees(-360 * (move.flip ?? 0)))
+                // A little smaller for the cat, so its shadow stays inside the round bubble.
+                .frame(width: isCat ? size * 0.82 : size, height: isCat ? size * 0.82 : size)
                 .frame(width: size, height: size)
                 .offset(x: move.x * size, y: move.y * size)
         }
