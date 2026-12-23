@@ -74,9 +74,29 @@ enum SharedContainer {
 
     static var defaults: UserDefaults { UserDefaults(suiteName: groupID) ?? .standard }
 
+    /// The colours of the theme you picked, for the Share sheet. The app writes them, the extension reads them.
+    static var shareColors: ShareColors {
+        get {
+            guard let data = defaults.data(forKey: "shareColors"),
+                  let colors = try? JSONDecoder().decode(ShareColors.self, from: data) else { return ShareColors() }
+            return colors
+        }
+        set { defaults.set(try? JSONEncoder().encode(newValue), forKey: "shareColors") }
+    }
+
     /// The Kitchen switch from Settings. The extension can't hide itself, so it reads this.
     static var kitchenEnabled: Bool {
         get { defaults.object(forKey: "kitchenEnabled") as? Bool ?? true }
         set { defaults.set(newValue, forKey: "kitchenEnabled") }
     }
+}
+
+/// The few colours the Share sheet needs, as 0xRRGGBB. Starts as Umbra's own look.
+struct ShareColors: Codable, Equatable {
+    var isLight = false
+    var ink: UInt32 = 0x0B1218
+    var line: UInt32 = 0x1C2830
+    var paper: UInt32 = 0xEAF4F8
+    var mist: UInt32 = 0x8A9BA4
+    var accent: UInt32 = 0x7FE0FF
 }

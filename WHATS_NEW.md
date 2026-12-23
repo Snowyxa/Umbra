@@ -3,6 +3,14 @@
 The newest part is shown in SideStore with the update. Write it for the person using the app:
 short, what changed for them, no code words.
 
+## Themes
+
+BETA: tell me which one you like most.
+
+NEW
+• Four new looks next to the original: Sakura (plum and blossom), Matcha (forest and green tea), Eclipse (pure black and pale gold) and Porcelain (light, with cobalt blue).
+• Profile → Appearance → Theme. The whole app changes at once: charts, sleep stages, the Health animation, the logo and the Share sheet.
+
 ## Built around your body
 
 BETA: tell me what feels off.

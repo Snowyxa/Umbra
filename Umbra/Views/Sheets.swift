@@ -170,11 +170,11 @@ struct ProfileView: View {
                 VStack(spacing: 40) {
                     VStack(spacing: 14) {
                         // The mark in the colours of the app icon you picked.
-                        Image("LogoMark-\(appIconID)")
+                        Image(Theme.logoMark(appIconID: appIconID))
                             .resizable()
                             .scaledToFit()
                             .frame(width: 118, height: 118)
-                            .logoShine(asset: "LogoMark-\(appIconID)", size: 118)
+                            .logoShine(asset: Theme.logoMark(appIconID: appIconID), size: 118)
                             .scaleEffect(appeared ? 1 : 0.85)
                         // The name in Comfortaa, the same as on the startup screen.
                         UmbraName()
@@ -327,8 +327,12 @@ struct ProfileView: View {
                             NotificationSettings()
                         }
                         RowDivider()
-                        SettingsLink(title: "Appearance", detail: model.settings.vortexStyle.title, id: "settingsAppearance") {
+                        SettingsLink(title: "Appearance", detail: model.settings.theme.title, id: "settingsAppearance") {
                             SettingsPage(title: "APPEARANCE") {
+                                ProfileSection(title: "THEME") {
+                                    ThemePicker()
+                                }
+
                                 ProfileSection(title: "HEALTH ANIMATION") {
                                     ProfileRow(title: "Shape") {
                                         Menu {

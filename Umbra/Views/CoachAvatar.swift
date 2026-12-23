@@ -304,7 +304,7 @@ private struct SpeechBubble: View {
                 .padding(.vertical, 9)
                 .background(Theme.cardRaised, in: RoundedRectangle(cornerRadius: 15, style: .continuous))
                 .overlay(RoundedRectangle(cornerRadius: 15, style: .continuous).stroke(Theme.hairline, lineWidth: 0.5))
-                .shadow(color: .black.opacity(0.5), radius: 8, y: 3)
+                .shadow(color: Theme.shadow, radius: 8, y: 3)
             if pointsDown { tail }
         }
     }

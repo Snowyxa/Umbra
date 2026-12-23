@@ -23,6 +23,16 @@ final class ProfileAndBandUITests: UmbraUITestCase {
         screenshot("20-notifications")
         close("closeSettingsPage")
 
+        // Another theme, light on purpose: that one is the furthest from the original.
+        tapScrolling("settingsAppearance")
+        XCTAssertTrue(element("theme-porcelain").waitForExistence(timeout: 15))
+        element("theme-sakura").tap()
+        screenshot("21-theme-sakura")
+        element("theme-porcelain").tap()
+        XCTAssertTrue(element("theme-porcelain").isSelected)
+        screenshot("22-theme-porcelain")
+        close("closeSettingsPage")
+
         // Switching Kitchen off takes its tab away.
         tapScrolling("settingsKitchen")
         let toggle = element("kitchenToggle")
@@ -35,6 +45,12 @@ final class ProfileAndBandUITests: UmbraUITestCase {
         close("closeProfile")
         open("tab-health", expect: "heartRateCard")
         XCTAssertFalse(element("mealsCard").exists, "No meals in Health when it's off")
+        // The other pages in the light theme, to look at.
+        screenshot("23-porcelain-health")
+        element("tab-training").tap()
+        screenshot("24-porcelain-training")
+        open("tab-home", expect: "dayTitleButton")
+        screenshot("25-porcelain-home")
     }
 
     func testBandPage() {

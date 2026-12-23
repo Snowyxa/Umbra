@@ -66,7 +66,7 @@ struct SyncBanner: View {
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 14)
-        .background(Color.black, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .background(Theme.panel, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
         .animation(.easeInOut(duration: 0.25), value: phase)
         .accessibilityElement(children: .combine)
     }

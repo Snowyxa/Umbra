@@ -145,6 +145,8 @@ public struct AppSettings: Codable, Equatable, Sendable {
     public var memoryEnabled = true
     /// The Coach may look things up on Wikipedia (only the search words are sent).
     public var webLookupEnabled = true
+    /// The colours of the whole app.
+    public var theme: AppTheme = .umbra
     /// The shape the dots flow in on the Health page.
     public var vortexStyle: VortexStyle = .galaxy
     /// How far the Health animation slopes towards you, in degrees (0 = seen from straight above).
@@ -175,6 +177,8 @@ public struct AppSettings: Codable, Equatable, Sendable {
         shoeGuideEnabled = try container.decodeIfPresent(Bool.self, forKey: .shoeGuideEnabled) ?? defaults.shoeGuideEnabled
         memoryEnabled = try container.decodeIfPresent(Bool.self, forKey: .memoryEnabled) ?? defaults.memoryEnabled
         webLookupEnabled = try container.decodeIfPresent(Bool.self, forKey: .webLookupEnabled) ?? defaults.webLookupEnabled
+        // An unknown theme (from a newer version) becomes the default instead of losing every setting.
+        theme = (try? container.decodeIfPresent(AppTheme.self, forKey: .theme)) ?? defaults.theme
         vortexStyle = try container.decodeIfPresent(VortexStyle.self, forKey: .vortexStyle) ?? defaults.vortexStyle
         vortexTilt = min(max(try container.decodeIfPresent(Double.self, forKey: .vortexTilt) ?? defaults.vortexTilt,
                              Self.vortexTiltRange.lowerBound), Self.vortexTiltRange.upperBound)

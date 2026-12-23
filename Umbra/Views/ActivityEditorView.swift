@@ -229,7 +229,7 @@ private struct TimeRow: View {
             Spacer()
             DatePicker(title, selection: $date, in: ...Date().addingTimeInterval(600))
                 .labelsHidden()
-                .colorScheme(.dark)
+                .colorScheme(Theme.colorScheme)
         }
         .padding(.vertical, 10)
     }

@@ -1,27 +1,117 @@
 import SwiftUI
+import UIKit
 import UmbraKit
 
-/// Umbra's look, taken from the app icon (the blade, Ice): blue-black ink, ice white and
-/// small ice-blue accents. Recovery keeps the familiar green / yellow / red meaning, in softer tones.
-enum Theme {
-    static let ink = Color(hex: 0x0B1218)
-    static let card = Color(hex: 0x0F171D)
-    static let cardRaised = Color(hex: 0x17222A)
-    static let hairline = Color(hex: 0x1C2830)
-    static let paper = Color(hex: 0xEAF4F8)
-    static let mist = Color(hex: 0x8A9BA4)
-    /// Ice blue, the edge of light on the blade: the one accent colour, used sparingly.
-    static let accent = Color(hex: 0x7FE0FF)
+/// The colours of the theme you picked (the values live in `AppTheme` in UmbraKit).
+final class ThemeColors {
+    let theme: AppTheme
+    let isLight: Bool
+    let ink, card, cardRaised, hairline, panel, paper, mist, accent, dots: Color
+    let jade, connected, amber, orange, crimson, moon, indigo: Color
+    let stageAwake, stageLight, stageREM, stageDeep: Color
 
-    static let jade = Color(hex: 0x5FB49C)
+    init(_ theme: AppTheme) {
+        let p = theme.palette
+        self.theme = theme
+        isLight = p.isLight
+        ink = Color(hex: p.ink)
+        card = Color(hex: p.card)
+        cardRaised = Color(hex: p.cardRaised)
+        hairline = Color(hex: p.hairline)
+        panel = Color(hex: p.panel)
+        paper = Color(hex: p.paper)
+        mist = Color(hex: p.mist)
+        accent = Color(hex: p.accent)
+        dots = Color(hex: p.dots)
+        jade = Color(hex: p.jade)
+        connected = Color(hex: p.connected)
+        amber = Color(hex: p.amber)
+        orange = Color(hex: p.orange)
+        crimson = Color(hex: p.crimson)
+        moon = Color(hex: p.moon)
+        indigo = Color(hex: p.indigo)
+        stageAwake = Color(hex: p.stageAwake)
+        stageLight = Color(hex: p.stageLight)
+        stageREM = Color(hex: p.stageREM)
+        stageDeep = Color(hex: p.stageDeep)
+    }
+}
+
+/// Holds the current theme. Because it's observable, every view that reads a `Theme` colour while it
+/// draws itself updates by itself when you pick another one: no restart, and you keep your place.
+@Observable
+final class ThemeStore {
+    static let shared = ThemeStore()
+    private(set) var colors = ThemeColors(.umbra)
+
+    /// At startup, before iOS has any window to colour (`applyToWindows` follows once there is one).
+    func load(_ theme: AppTheme) {
+        if theme != colors.theme { colors = ThemeColors(theme) }
+    }
+
+    /// You picked another one.
+    @MainActor
+    func select(_ theme: AppTheme) {
+        load(theme)
+        applyToWindows()
+    }
+
+    /// The parts iOS draws itself (menus, alerts, wheels, the keyboard, the status bar) follow the window.
+    @MainActor
+    func applyToWindows() {
+        for case let scene as UIWindowScene in UIApplication.shared.connectedScenes {
+            for window in scene.windows {
+                window.overrideUserInterfaceStyle = colors.isLight ? .light : .dark
+                window.tintColor = UIColor(colors.accent)
+            }
+        }
+    }
+}
+
+/// Umbra's look. Always use these names, never a fixed colour, so a view matches every theme.
+/// Recovery keeps the familiar green / yellow / red meaning in all of them.
+enum Theme {
+    private static var now: ThemeColors { ThemeStore.shared.colors }
+
+    static var isLight: Bool { now.isLight }
+    static var colorScheme: ColorScheme { now.isLight ? .light : .dark }
+
+    /// The page.
+    static var ink: Color { now.ink }
+    static var card: Color { now.card }
+    static var cardRaised: Color { now.cardRaised }
+    static var hairline: Color { now.hairline }
+    /// Bars that stand out from the page, like the sync box.
+    static var panel: Color { now.panel }
+    /// Text, and quieter text.
+    static var paper: Color { now.paper }
+    static var mist: Color { now.mist }
+    /// The one accent colour, used sparingly.
+    static var accent: Color { now.accent }
+    /// Text on a coloured gradient: always the light one of the two.
+    static var onColor: Color { now.isLight ? now.ink : now.paper }
+    /// The dots that draw the band.
+    static var dots: Color { now.dots }
+    /// Soft shadow under floating things. Lighter on a light page, where a dark one looks dirty.
+    static var shadow: Color { Color.black.opacity(now.isLight ? 0.16 : 0.5) }
+
+    static var jade: Color { now.jade }
     /// Bright green for "band connected" dots, like WHOOP's.
-    static let connected = Color(hex: 0x3DDC84)
-    static let amber = Color(hex: 0xE2B04A)
-    static let orange = Color(hex: 0xE8893A)
-    static let crimson = Color(hex: 0xD64B5A)
-    /// Sleep: a soft light blue, like WHOOP's sleep colour, so it stands out from the dark page.
-    static let moon = Color(hex: 0x8CB8E0)
-    static let indigo = Color(hex: 0x6F8FE8)
+    static var connected: Color { now.connected }
+    static var amber: Color { now.amber }
+    static var orange: Color { now.orange }
+    static var crimson: Color { now.crimson }
+    /// Sleep: a soft blue, like WHOOP's sleep colour, so it stands out from the page.
+    static var moon: Color { now.moon }
+    static var indigo: Color { now.indigo }
+
+    static var stageAwake: Color { now.stageAwake }
+    static var stageLight: Color { now.stageLight }
+    static var stageREM: Color { now.stageREM }
+    static var stageDeep: Color { now.stageDeep }
+
+    /// The see-through logo in the theme's colours. The original look follows the app icon you picked.
+    static func logoMark(appIconID: String? = nil) -> String { now.theme.logoAsset(appIconID: appIconID) }
 
     static func recovery(_ zone: RecoveryZone?) -> Color {
         switch zone {

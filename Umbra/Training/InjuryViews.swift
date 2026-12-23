@@ -117,14 +117,16 @@ struct BodyMap: View {
     }
 
     private func figure(_ size: CGSize) -> some View {
-        Canvas { context, _ in
+        // Read here, not inside the drawing, so a new theme redraws it.
+        let skin = Theme.cardRaised
+        return Canvas { context, _ in
             func point(_ x: Double, _ y: Double) -> CGPoint { CGPoint(x: size.width * x, y: size.height * y) }
             func limb(_ points: [(Double, Double)], _ width: CGFloat) {
                 var path = Path()
                 path.addLines(points.map { point($0.0, $0.1) })
-                context.stroke(path, with: .color(Theme.cardRaised), style: StrokeStyle(lineWidth: width, lineCap: .round, lineJoin: .round))
+                context.stroke(path, with: .color(skin), style: StrokeStyle(lineWidth: width, lineCap: .round, lineJoin: .round))
             }
-            context.fill(Path(ellipseIn: CGRect(x: size.width * 0.5 - 23, y: size.height * 0.02, width: 46, height: 52)), with: .color(Theme.cardRaised))
+            context.fill(Path(ellipseIn: CGRect(x: size.width * 0.5 - 23, y: size.height * 0.02, width: 46, height: 52)), with: .color(skin))
             limb([(0.5, 0.13), (0.5, 0.2)], 20)
             limb([(0.38, 0.225), (0.62, 0.225)], 32)
             limb([(0.45, 0.25), (0.46, 0.46), (0.54, 0.46), (0.55, 0.25)], 38)

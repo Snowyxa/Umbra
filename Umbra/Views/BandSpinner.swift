@@ -1,7 +1,7 @@
 import SwiftUI
 import simd
 
-/// The band as white dots, turning slowly.
+/// The band as small dots (white, or the theme's text colour), turning slowly.
 /// The dots are fixed points on a 3D model of the band (design/band, BandCloud.bin),
 /// so they move together as it turns. Which dots are hidden behind the band was
 /// worked out ahead of time for every 3 degrees.
@@ -11,18 +11,30 @@ struct BandSpinner: View {
     var secondsPerTurn: Double = 36
 
     var body: some View {
+        let color = Theme.dots
         if let cloud = BandCloud.shared {
             if reduceMotion || AppModel.isUITesting {
-                Canvas { context, size in cloud.draw(in: &context, size: size, degrees: 0) }
+                Canvas { context, size in cloud.draw(in: &context, size: size, degrees: 0, color: color) }
             } else {
                 TimelineView(.animation) { timeline in
                     Canvas { context, size in
                         let t = timeline.date.timeIntervalSinceReferenceDate
                         let degrees = (t / secondsPerTurn).truncatingRemainder(dividingBy: 1) * 360
-                        cloud.draw(in: &context, size: size, degrees: degrees)
+                        cloud.draw(in: &context, size: size, degrees: degrees, color: color)
                     }
                 }
             }
+        } else {
+            BandArtImage()
+        }
+    }
+}
+
+/// The still picture of the band: white dots, so they turn dark on a light page.
+struct BandArtImage: View {
+    var body: some View {
+        if Theme.isLight {
+            Image("BandArt").resizable().scaledToFit().colorInvert()
         } else {
             Image("BandArt").resizable().scaledToFit()
         }
@@ -91,7 +103,7 @@ final class BandCloud: @unchecked Sendable {
         visibility = [UInt8](data.subdata(in: offset..<offset + frames * rowBytes))
     }
 
-    func draw(in context: inout GraphicsContext, size: CGSize, degrees: Double) {
+    func draw(in context: inout GraphicsContext, size: CGSize, degrees: Double, color: Color) {
         let side = Float(min(size.width, size.height))
         let ox: Float = Float(size.width) / 2
         let oy: Float = Float(size.height) / 2
@@ -159,7 +171,7 @@ final class BandCloud: @unchecked Sendable {
         }
         for level in 0..<levels {
             let alpha = (Double(level) + 0.5) / Double(levels)
-            context.fill(paths[level], with: .color(.white.opacity(0.15 + 0.85 * alpha)))
+            context.fill(paths[level], with: .color(color.opacity(0.15 + 0.85 * alpha)))
         }
     }
 }

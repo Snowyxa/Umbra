@@ -146,7 +146,7 @@ struct ULetterProgress: View {
     var to: CGFloat
     var showsTrack = true
     /// Which colouring of the mark to draw (the Profile and splash follow the chosen app icon).
-    var asset = "LogoMark"
+    var asset = Theme.logoMark()
 
     var body: some View {
         GeometryReader { geometry in
@@ -186,6 +186,8 @@ struct SplashView: View {
 
     @AppStorage(AppIconPicker.storageKey) private var appIconID = AppIconPicker.currentID
     @State private var showName = false
+    /// iOS always opens on the dark launch screen (it can't know your theme), so a lighter page fades in.
+    @State private var pageShown = AppModel.skipsAnimations
 
     static let delay = 0.15
     static let drawTime = 0.8
@@ -193,10 +195,11 @@ struct SplashView: View {
 
     var body: some View {
         ZStack {
-            Theme.ink.ignoresSafeArea()
+            Color("LaunchBackground").ignoresSafeArea()
+            Theme.ink.ignoresSafeArea().opacity(pageShown ? 1 : 0)
 
             VStack(spacing: 18) {
-                SplashBlade(asset: "LogoMark-\(appIconID)", side: Self.logoSize, animated: !AppModel.isUITesting)
+                SplashBlade(asset: Theme.logoMark(appIconID: appIconID), side: Self.logoSize, animated: !AppModel.isUITesting)
                     .frame(width: Self.logoSize, height: Self.logoSize)
 
                 UmbraName()
@@ -207,6 +210,7 @@ struct SplashView: View {
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Umbra")
         .accessibilityIdentifier("splash")
+        .onAppear { withAnimation(.easeOut(duration: 0.3)) { pageShown = true } }
         .task {
             try? await Task.sleep(for: .milliseconds(150 + 700))
             withAnimation(.easeOut(duration: 0.5)) { showName = true }

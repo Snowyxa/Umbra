@@ -203,12 +203,13 @@ private struct HeartVortex: View {
     /// Draws dots far to near. `glow` 0…1 sets brightness and size.
     private static func paint(_ items: inout [Projected], in context: inout GraphicsContext, center: CGPoint, live: Bool) {
         items.sort { $0.depth < $1.depth }
+        let paper = Theme.paper, accent = Theme.accent
         for item in items {
             let clear = clearing(item.point, center)
             let nearness = min(1, max(0, (item.depth + 1) / 2))   // 0 far … 1 near
             let alpha = (0.12 + 0.88 * item.glow) * (0.35 + 0.65 * nearness) * (live ? 1 : 0.6) * clear
             let d = item.size * (0.6 + 0.6 * item.glow) * item.scale
-            let color = item.shade > 0.75 ? Theme.paper : Theme.accent
+            let color = item.shade > 0.75 ? paper : accent
             context.fill(Path(ellipseIn: CGRect(x: item.point.x - d / 2, y: item.point.y - d / 2, width: d, height: d)),
                          with: .color(color.opacity(min(1, alpha))))
         }
