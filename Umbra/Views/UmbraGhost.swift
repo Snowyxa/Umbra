@@ -11,7 +11,7 @@ struct UmbraGhost: View {
     var mouthOpen = false
     /// Goes through the hem's frames as it grows.
     var sway: Double = 0
-    @AppStorage(GhostStyle.key) private var chosen = GhostStyle.shadow
+    @AppStorage(GhostStyle.key) private var chosen = GhostStyle.cloak
 
     private var frame: GhostStyle.Frame {
         if mouthOpen { return .talking }
@@ -24,9 +24,9 @@ struct UmbraGhost: View {
     var body: some View {
         let rows = (style ?? chosen).rows(frame)
         Canvas { context, size in
-            let cell = min(size.width, size.height) / 24
-            let left = (size.width - cell * 24) / 2
-            let top = (size.height - cell * 24) / 2
+            let cell = min(size.width, size.height) / 32
+            let left = (size.width - cell * 32) / 2
+            let top = (size.height - cell * 32) / 2
             // Neighbours with the same colour are drawn as one bar: far fewer shapes per frame.
             for (y, row) in rows.enumerated() {
                 var x = 0
@@ -50,7 +50,7 @@ struct UmbraGhost: View {
 /// Tap a ghost to make it yours.
 struct GhostPicker: View {
     @Environment(AppModel.self) private var model
-    @AppStorage(GhostStyle.key) private var chosen = GhostStyle.shadow
+    @AppStorage(GhostStyle.key) private var chosen = GhostStyle.cloak
 
     var body: some View {
         LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: 4), spacing: 14) {

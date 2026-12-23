@@ -16,7 +16,7 @@ NEW
 • Shopping: a third tab on every recipe, one list, and your shops' own search pages.
 • Recipes with a name that says nothing get a real one. Search also looks in Dutch names and the post itself.
 • Shoe advice (off by default).
-• Twelve pixel ghosts to choose from: Shadow, Ninja, Reaper, Ronin, Samurai and more. The blue ring around the bubble is gone.
+• Four new pixel ghosts to choose from: Cloak, Twin points, Spiky and Scarf. The blue ring around the bubble is gone.
 
 BETTER
 • Less battery: hidden animations stop, and in the background Umbra writes and redraws far less.
