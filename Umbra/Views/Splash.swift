@@ -178,19 +178,20 @@ struct ULetterProgress: View {
 /// small glowing spark riding the tip. When it's done, a soft light sweeps once across the blade and
 /// a faint glow breathes out behind it. Then the name appears (the same UMBRA as on Profile).
 ///
-/// The blade is animated with Core Animation, not a SwiftUI timeline: Core Animation runs in the
+/// The blade and the name are animated with Core Animation, not a SwiftUI timeline: Core Animation runs in the
 /// system's render server, so it stays smooth while the app loads your days behind the splash
 /// (a timeline needs the busy main thread for every frame, which made the logo stick).
 struct SplashView: View {
     let onFinished: () -> Void
 
     @AppStorage(AppIconPicker.storageKey) private var appIconID = AppIconPicker.currentID
-    @State private var showName = false
     /// iOS always opens on the dark launch screen (it can't know your theme), so a lighter page fades in.
     @State private var pageShown = AppModel.skipsAnimations
 
     static let delay = 0.15
     static let drawTime = 0.8
+    /// The name starts to appear just before the blade is finished.
+    static let nameDelay = 0.85
     private static let logoSize: CGFloat = 150
 
     var body: some View {
@@ -202,9 +203,8 @@ struct SplashView: View {
                 SplashBlade(image: Theme.logoMark(appIconID: appIconID), side: Self.logoSize, animated: !AppModel.isUITesting)
                     .frame(width: Self.logoSize, height: Self.logoSize)
 
-                UmbraName()
-                    .opacity(showName ? 1 : 0)
-                    .offset(y: showName ? 0 : 8)
+                SplashName(animated: !AppModel.isUITesting)
+                    .fixedSize()
             }
         }
         .accessibilityElement(children: .ignore)
@@ -212,11 +212,54 @@ struct SplashView: View {
         .accessibilityIdentifier("splash")
         .onAppear { withAnimation(.easeOut(duration: 0.3)) { pageShown = true } }
         .task {
-            try? await Task.sleep(for: .milliseconds(150 + 700))
-            withAnimation(.easeOut(duration: 0.5)) { showName = true }
-            try? await Task.sleep(for: .milliseconds(AppModel.splashHoldMilliseconds))
+            try? await Task.sleep(for: .milliseconds(Int(Self.nameDelay * 1000) + AppModel.splashHoldMilliseconds))
             onFinished()
         }
+    }
+}
+
+/// `UmbraName` for the splash. Core Animation, like the blade, so the two always keep the same time.
+struct SplashName: UIViewRepresentable {
+    var animated = true
+
+    func makeUIView(context: Context) -> UILabel {
+        let label = UILabel()
+        let font = UIFont(name: "Comfortaa-Medium", size: UmbraName.defaultSize) ?? .systemFont(ofSize: UmbraName.defaultSize, weight: .medium)
+        label.attributedText = NSAttributedString(string: "umbra", attributes: [
+            .font: UIFontMetrics(forTextStyle: .body).scaledFont(for: font),
+            .kern: 1,
+            .foregroundColor: UIColor(Theme.paper)
+        ])
+        guard animated else { return label }
+
+        let fade = CABasicAnimation(keyPath: "opacity")
+        fade.fromValue = 0
+        fade.toValue = 1
+        let rise = CABasicAnimation(keyPath: "transform.translation.y")
+        rise.fromValue = 8
+        rise.toValue = 0
+        for animation in [fade, rise] {
+            animation.duration = 0.5
+            animation.timingFunction = CAMediaTimingFunction(name: .easeOut)
+            label.layer.play(animation, at: SplashView.nameDelay)
+        }
+        return label
+    }
+
+    func updateUIView(_ label: UILabel, context: Context) {}
+}
+
+private extension CALayer {
+    /// Plays `animation` `offset` seconds after the layer is on screen, holding its first frame until then.
+    func play(_ animation: CAPropertyAnimation, at offset: Double) {
+        animation.beginTime = offset
+        animation.fillMode = .both
+        let group = CAAnimationGroup()
+        group.animations = [animation]
+        group.duration = offset + animation.duration
+        group.fillMode = .forwards
+        group.isRemovedOnCompletion = false
+        add(group, forKey: animation.keyPath)
     }
 }
 
@@ -331,46 +374,34 @@ final class SplashBladeView: UIView {
         stroke.toValue = 1
         stroke.duration = SplashView.drawTime
         stroke.timingFunction = CAMediaTimingFunction(controlPoints: 0.45, 0, 0.55, 1)
-        run(stroke, at: draw, on: drawMask)
+        drawMask.play(stroke, at: draw)
 
         let ride = CAKeyframeAnimation(keyPath: "position")
         ride.path = drawMask.path
         ride.calculationMode = .paced
         ride.duration = SplashView.drawTime
         ride.timingFunction = stroke.timingFunction
-        run(ride, at: draw, on: spark)
+        spark.play(ride, at: draw)
 
         let sparkFade = CAKeyframeAnimation(keyPath: "opacity")
         sparkFade.values = [0, 1, 1, 0]
         sparkFade.keyTimes = [0, 0.06, 0.9, 1]
         sparkFade.duration = SplashView.drawTime
-        run(sparkFade, at: draw, on: spark)
+        spark.play(sparkFade, at: draw)
 
         // The glow swells, then settles faint.
         let swell = CAKeyframeAnimation(keyPath: "opacity")
         swell.values = [0, 0.55, 0.25]
         swell.keyTimes = [0, 0.3, 1]
         swell.duration = 1.15
-        run(swell, at: drawEnd, on: glow)
+        glow.play(swell, at: drawEnd)
 
         let sweep = CABasicAnimation(keyPath: "position.x")
         sweep.fromValue = -0.4 * side
         sweep.toValue = 1.4 * side
         sweep.duration = 0.7
         sweep.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
-        run(sweep, at: drawEnd, on: shineBand)
-    }
-
-    /// Runs `animation` `offset` seconds after the layer is on screen, holding its first frame until then.
-    private func run(_ animation: CAAnimation, at offset: Double, on layer: CALayer) {
-        animation.beginTime = offset
-        animation.fillMode = .both
-        let group = CAAnimationGroup()
-        group.animations = [animation]
-        group.duration = offset + animation.duration
-        group.fillMode = .forwards
-        group.isRemovedOnCompletion = false
-        layer.add(group, forKey: (animation as? CAPropertyAnimation)?.keyPath)
+        shineBand.play(sweep, at: drawEnd)
     }
 }
 
@@ -400,7 +431,8 @@ struct UmbraLoader: View {
 /// The name under the logo, the same everywhere: lowercase "umbra" in Comfortaa, close-set
 /// letters, a little narrower than the blade so the logo stays the bigger of the two.
 struct UmbraName: View {
-    var size: CGFloat = 40
+    static let defaultSize: CGFloat = 40
+    var size: CGFloat = Self.defaultSize
 
     var body: some View {
         Text("umbra")

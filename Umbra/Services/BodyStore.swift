@@ -49,6 +49,11 @@ final class BodyStore: @unchecked Sendable {
         }
     }
 
+    /// How big a day's file is. Files only grow, so the same size means nothing was added.
+    func bytes(on day: DayKey) -> Int {
+        queue.sync { ((try? FileManager.default.attributesOfItem(atPath: file(for: day).path))?[.size] as? Int) ?? 0 }
+    }
+
     func eraseAll() {
         queue.sync {
             try? FileManager.default.removeItem(at: folder)

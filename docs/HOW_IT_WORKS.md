@@ -42,6 +42,13 @@ A day runs from one night to the next, like WHOOP's.
   table are also saved by themselves in Files → Umbra → Day files.
 - **Backups:** Keychain lifeboat (survives reinstall) and automatic full backups in Files → Umbra → Backups.
 
+## Opening Umbra
+
+- The logo is drawn first. The pages and your numbers load behind it.
+- Finished days (up to two months) are worked out once and saved. A day is worked out again when its data,
+  steps or activities change, and so are the days after it, because they are compared with it.
+- An update of the app or a change to your profile works out every day again.
+
 ## Alarm
 
 The band vibrates at your alarm time (set in the Sleep Planner, programmed again on every connection).

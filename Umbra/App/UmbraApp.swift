@@ -4,6 +4,8 @@ import SwiftUI
 struct UmbraApp: App {
     @State private var model: AppModel
     @State private var showSplash = AppModel.showsSplash
+    /// The pages wait until the logo is on screen: building them first kept the screen empty for seconds.
+    @State private var showPages = !AppModel.showsSplash
     @State private var restoredFrom: Date?
     @Environment(\.scenePhase) private var scenePhase
 
@@ -34,10 +36,23 @@ struct UmbraApp: App {
         }
     }
 
+    private func cameToFront() {
+        AppLog.markOpen(true)
+        model.appBecameActive()
+        model.refreshLocalModel()
+        model.kitchen.reload()
+        Task {
+            // First what you shared, then the AI's second look at new recipes.
+            await model.kitchen.importShared()
+            await model.kitchen.improveRecipes()
+        }
+        model.location.refresh()
+    }
+
     var body: some Scene {
         WindowGroup {
             ZStack {
-                RootView()
+                if showPages { RootView() }
                 if showSplash {
                     SplashView {
                         withAnimation(.easeInOut(duration: 0.5)) { showSplash = false }
@@ -53,7 +68,16 @@ struct UmbraApp: App {
                 .tint(Theme.accent)
                 .task {
                     ThemeStore.shared.applyToWindows()
+                    if !showPages {
+                        // One moment to hand the startup animation to iOS. From then on it plays by itself,
+                        // however busy Umbra is.
+                        try? await Task.sleep(for: .milliseconds(320))
+                    }
                     model.start()
+                    if !showPages {
+                        if UIApplication.shared.applicationState == .active { cameToFront() }
+                        showPages = true
+                    }
                 }
                 .alert("Welcome back", isPresented: Binding(get: { restoredFrom != nil && !showSplash }, set: { if !$0 { restoredFrom = nil } })) {
                     Button("OK") { restoredFrom = nil }
@@ -70,16 +94,8 @@ struct UmbraApp: App {
                 }
                 .onChange(of: scenePhase) { _, phase in
                     if phase == .active {
-                        AppLog.markOpen(true)
-                        model.appBecameActive()
-                        model.refreshLocalModel()
-                        model.kitchen.reload()
-                        Task {
-                            // First what you shared, then the AI's second look at new recipes.
-                            await model.kitchen.importShared()
-                            await model.kitchen.improveRecipes()
-                        }
-                        model.location.refresh()
+                        // At launch this waits for the logo (see `task` above).
+                        if showPages { cameToFront() }
                     } else if phase == .background {
                         AppLog.markOpen(false)
                         model.appWentToBackground()

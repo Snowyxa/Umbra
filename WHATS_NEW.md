@@ -3,6 +3,14 @@
 The newest part is shown in SideStore with the update. Write it for the person using the app:
 short, what changed for them, no code words.
 
+## A fast start and a real Coach button
+
+BETA: tell me if it opens fast again, and if you like the new Coach button.
+
+BETTER
+• Umbra opens faster. The logo comes first, and the name follows right behind it. Finished days are saved now, so it no longer gets slower with every day you wear the band. The first start after an update can take a little longer.
+• The Coach is a real button now, as high as the tab bar, with Umbra's logo and its name. The cat is still in the chat and on your Profile page.
+
 ## An easier logbook and a moon for stretching
 
 BETA: tell me if you like the moon, or want another idea for Stretching.

@@ -1,36 +1,33 @@
 import SwiftUI
 import UmbraKit
 
-/// The Coach, next to the tab bar on every tab. No circle around it: the cat sits on the same line as the bar.
-/// The whole square is the button, so a tap always lands. It knows which tab you're on.
+/// The Coach, next to the tab bar on every tab: a button made of the same glass, the same height and with a
+/// name under its icon like the tabs, so it reads as one row. It knows which tab you're on.
+/// The icon is Umbra's blade, or your own Coach picture. While the Coach thinks, the blade fills and empties.
 struct CoachBubble: View {
     let open: () -> Void
     @Environment(AppModel.self) private var model
+    @AppStorage(AppIconPicker.storageKey) private var appIconID = AppIconPicker.currentID
 
-    private static let side: CGFloat = 62
-    /// The cat's drawing is 36 pixels, so 72 points keeps every pixel the same size.
-    private static let catSize: CGFloat = 72
+    private static let width: CGFloat = 62
 
     var body: some View {
         Button(action: open) {
-            ZStack(alignment: .bottom) {
-                // A soft shadow under her feet, so she sits on something.
-                Ellipse()
-                    .fill(Theme.shadow)
-                    .frame(width: 48, height: 9)
-                    .blur(radius: 4)
-                    .offset(y: 3)
-                if model.avatar.isCustom {
-                    avatar(size: 58)
-                        .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
-                } else {
-                    // The drawing has two empty rows (4 points) under her feet.
-                    avatar(size: Self.catSize)
-                        .offset(y: 4)
-                }
+            VStack(spacing: 4) {
+                icon
+                    // Bigger than the tab icons, without making the row higher.
+                    .frame(width: 28, height: 28)
+                    .frame(height: 22)
+                Text("Coach")
+                    .font(.umbraWide(11, .semibold))
+                    .foregroundStyle(Theme.paper)
             }
-            .frame(width: Self.side, height: Self.side, alignment: .bottom)
-            .contentShape(Rectangle())
+            .padding(.vertical, 10)
+            .frame(width: Self.width)
+            .background(.ultraThinMaterial, in: Capsule())
+            .background(Theme.cardRaised.opacity(0.7), in: Capsule())
+            .overlay(Capsule().stroke(Theme.accent.opacity(0.45), lineWidth: 1))
+            .contentShape(Capsule())
         }
         .buttonStyle(CoachButtonStyle())
         .accessibilityLabel("Coach")
@@ -39,12 +36,16 @@ struct CoachBubble: View {
     }
 
     @ViewBuilder
-    private func avatar(size: CGFloat) -> some View {
+    private var icon: some View {
         if model.isThinking {
-            CoachAvatar(mood: .thinking, size: size)
+            UmbraLoader(size: 28)
+        } else if model.avatar.isCustom {
+            OwnAvatar().clipShape(Circle())
         } else {
-            SittingAvatar(cue: model.visibleTab.rawValue)
-                .frame(width: size, height: size)
+            Image(uiImage: Theme.logoMark(appIconID: appIconID))
+                .resizable()
+                .interpolation(.high)
+                .scaledToFit()
         }
     }
 }
@@ -53,7 +54,7 @@ struct CoachBubble: View {
 private struct CoachButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .scaleEffect(configuration.isPressed ? 0.92 : 1, anchor: .bottom)
+            .scaleEffect(configuration.isPressed ? 0.92 : 1)
             .animation(.snappy(duration: 0.15), value: configuration.isPressed)
     }
 }

@@ -212,6 +212,7 @@ final class AppModel {
             readings.eraseAll()
             raw.eraseAll()
             body.eraseAll()
+            savedDays.erase()
             log.clear()
             UserDefaults.standard.set(true, forKey: Keys.firmwareFreshStart)
             AppLog.info("Fresh start for firmware 50.41: recorded data cleared", "app")
@@ -237,8 +238,11 @@ final class AppModel {
         band.onDisconnect = { [weak self] in
             self?.notices.stopWatching()
         }
-        steps.onChange = { [weak self] day in
-            self?.invalidate([day])
+        steps.onChange = { [weak self] days in
+            guard let self else { return }
+            // Steps only count for their own day.
+            for day in days { self.summaryCache[day] = nil }
+            self.dataVersion += 1
         }
     }
 
@@ -269,6 +273,11 @@ final class AppModel {
         refreshToday()
         steps.refresh(calendar: calendar)
         learnMotion()
+        Task { @MainActor [weak self] in
+            // Once the first screens are up and the steps are in.
+            try? await Task.sleep(for: .seconds(5))
+            self?.saveFinishedDays()
+        }
     }
 
     @ObservationIgnored private var hasStarted = false
@@ -382,10 +391,56 @@ final class AppModel {
     /// The same, also for a night that's still going on (its day isn't on screen yet).
     func builtSummary(for day: DayKey) -> DaySummary? {
         _ = dataVersion
+        loadFinishedDays()
         if let cached = summaryCache[day] { return cached }
         let value = buildSummary(for: day)
         summaryCache[day] = value
         return value
+    }
+
+    // MARK: Finished days
+
+    /// Days that are over are worked out once and saved. Without this every launch worked out every day
+    /// since the first one, so Umbra started a little slower each day.
+    @ObservationIgnored private let savedDays = SavedDayStore()
+    /// What the numbers in the cache were made with. nil until the saved days are read.
+    @ObservationIgnored private var cacheContext: String?
+    /// The oldest finished day that got new data since launch.
+    @ObservationIgnored private var changedFrom: DayKey?
+    @ObservationIgnored private var isReadingRaw = false
+
+    /// Everything that changes all days at once.
+    private var dayContext: String {
+        let info = Bundle.main.infoDictionary
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = .sortedKeys
+        let person = (try? encoder.encode(storedProfile)).map { String(decoding: $0, as: UTF8.self) } ?? ""
+        return [info?["CFBundleShortVersionString"] as? String ?? "", info?["CFBundleVersion"] as? String ?? "",
+                calendar.timeZone.identifier, "\(storedSettings.baselineSleepHours)", person].joined(separator: "|")
+    }
+
+    /// Everything one day is made from: what the band recorded around it, your steps and your own activities.
+    private func dayStamp(_ day: DayKey) -> String {
+        let around = (-1...1).map { day.adding(days: $0, calendar: calendar) }
+        let files = around.map { "\(readings.bytes(on: $0))/\(body.bytes(on: $0))" }.joined(separator: " ")
+        return "\(files) \(steps.steps[day] ?? -1) \(SavedDays.stamp(of: storedActivityLog, around: day, calendar: calendar))"
+    }
+
+    private func loadFinishedDays() {
+        guard cacheContext == nil else { return }
+        let context = dayContext
+        cacheContext = context
+        guard !Self.isUITesting, let saved = savedDays.load() else { return }
+        for entry in saved.valid(context: context, recorded: recordedDays, now: Date(), calendar: calendar, stamp: { self.dayStamp($0) }) {
+            summaryCache[entry.day] = .some(entry.summary)
+        }
+    }
+
+    private func saveFinishedDays() {
+        // Not while new data is still being worked in: the numbers would be older than the files.
+        guard !Self.isUITesting, pendingDays.isEmpty, !isReadingRaw, cacheContext == dayContext, let context = cacheContext else { return }
+        savedDays.save(SavedDays(context: context, summaries: summaryCache, recorded: recordedDays, changedFrom: changedFrom,
+                                 now: Date(), calendar: calendar, stamp: { self.dayStamp($0) }))
     }
 
     var dashboard: DashboardState {
@@ -586,6 +641,7 @@ final class AppModel {
 
     private func invalidate(_ days: [DayKey], quietly: Bool = false) {
         for day in days {
+            if SavedDays.isSettled(day, now: Date(), calendar: calendar) { changedFrom = min(changedFrom ?? day, day) }
             summaryCache[day] = nil
             summaryCache[day.adding(days: 1, calendar: calendar)] = nil
             // The day before ends at this day's bedtime. One more live minute of today can't change that.
@@ -599,6 +655,8 @@ final class AppModel {
 
     private func invalidateAll() {
         summaryCache.removeAll()
+        cacheContext = dayContext
+        changedFrom = nil
         dataVersion += 1
     }
 
@@ -982,6 +1040,7 @@ final class AppModel {
         scheduleAISleep(after: .zero)
         raw.flush()
         saveDayFiles()
+        saveFinishedDays()
     }
 
     /// Re-reads every raw day file and adds what it finds to the heart readings. Safe to run any time:
@@ -990,6 +1049,8 @@ final class AppModel {
     @discardableResult
     func rebuildFromRaw() async -> Int {
         let raw = raw, readings = readings, bodyStore = body
+        isReadingRaw = true
+        defer { isReadingRaw = false }
         let (found, days) = await Task.detached(priority: .userInitiated) { () -> (Int, Set<DayKey>) in
             var found = 0
             var days = Set<DayKey>()

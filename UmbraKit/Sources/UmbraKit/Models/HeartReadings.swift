@@ -72,6 +72,8 @@ public enum HeartReadingMerge {
     /// Sorted by time, one reading per whole second. When two share a second,
     /// the one with more beat gaps wins (better for HRV); on a tie, the first one stays.
     public static func deduplicated(_ readings: [HeartReading]) -> [HeartReading] {
+        // Almost always the case, and much faster than sorting a whole day.
+        if zip(readings, readings.dropFirst()).allSatisfy({ second($0.time) < second($1.time) }) { return readings }
         let sorted = readings.enumerated().sorted {
             let a = second($0.element.time), b = second($1.element.time)
             return a != b ? a < b : $0.offset < $1.offset

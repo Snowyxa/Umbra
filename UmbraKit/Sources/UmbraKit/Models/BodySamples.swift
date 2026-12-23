@@ -91,6 +91,8 @@ public enum BodySampleCodec {
 
     /// Sorted by time, one sample per second (the later copy wins).
     public static func deduplicated(_ samples: [BodySample]) -> [BodySample] {
+        // Almost always the case, and much faster than sorting a whole day.
+        if zip(samples, samples.dropFirst()).allSatisfy({ Int($0.time.timeIntervalSince1970) < Int($1.time.timeIntervalSince1970) }) { return samples }
         var bySecond: [Int: BodySample] = [:]
         for sample in samples { bySecond[Int(sample.time.timeIntervalSince1970)] = sample }
         return bySecond.keys.sorted().compactMap { bySecond[$0] }
