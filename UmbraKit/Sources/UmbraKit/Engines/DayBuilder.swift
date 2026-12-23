@@ -2,6 +2,9 @@ import Foundation
 
 /// Builds a day's numbers from recorded heart rate and that day's activities.
 ///
+/// Strain, zones and activities follow the day's `DayWindow` (from night to night). Resting calories, steps and
+/// the stress chart follow the clock.
+///
 /// Sleep counts for the morning you wake up. Recovery needs a few earlier days to compare with,
 /// so the first night has none and the next few are marked as an early estimate. Numbers the band can't give on its own
 /// (blood oxygen, skin temperature) stay empty.
@@ -16,7 +19,7 @@ public enum DayBuilder {
         public var minutes: [MinuteHeartRate]
         /// Raw samples for the same span, for beat-to-beat gaps (HRV).
         public var samples: [HeartReading]
-        /// The day's final activity list (detected + your edits).
+        /// Detected activities + your edits. May include the days around it; only this day's are kept.
         public var activities: [ActivitySummary]
         public var profile: UserProfile
         public var baselineSleepHours: Double
@@ -27,6 +30,8 @@ public enum DayBuilder {
         public var steps: Int?
         /// The band's motion and skin temperature for the same span (from its stored history).
         public var body: [BodySample] = []
+        /// What counts for this day. nil = midnight to midnight.
+        public var window: DayWindow?
 
         public init(day: DayKey, minutes: [MinuteHeartRate], samples: [HeartReading], activities: [ActivitySummary],
                     profile: UserProfile, baselineSleepHours: Double, history: [DaySummary], now: Date, steps: Int? = nil) {
@@ -52,9 +57,10 @@ public enum DayBuilder {
     public static func build(_ input: Inputs, calendar: Calendar) -> DaySummary? {
         let dayStart = input.day.startDate(in: calendar)
         guard let dayEnd = calendar.date(byAdding: .day, value: 1, to: dayStart) else { return nil }
-        let activities = input.activities.filter { $0.day(calendar: calendar) == input.day }.sorted { $0.start < $1.start }
-        let dayMinutes = input.minutes.filter { $0.time >= dayStart && $0.time < dayEnd }
-        let isToday = input.now >= dayStart && input.now < dayEnd
+        let window = input.window ?? .clock(input.day, calendar: calendar)
+        let activities = input.activities.filter { window.contains($0, calendar: calendar) }.sorted { $0.start < $1.start }
+        let dayMinutes = input.minutes.filter { window.contains($0.time) }
+        let isToday = window.contains(input.now)
         guard !dayMinutes.isEmpty || !activities.isEmpty || (input.steps ?? 0) > 0 || isToday else { return nil }
 
         let age = input.profile.age(on: input.now, calendar: calendar)
@@ -91,7 +97,7 @@ public enum DayBuilder {
         let sleepHours: Double? = restMinutes > 0 ? Double(max(0, restMinutes - awakeInBed)) / 60 : nil
 
         // No night recorded: estimates from the calmest awake minutes.
-        let daySamples = input.samples.filter { $0.time >= dayStart && $0.time < dayEnd }
+        let daySamples = input.samples.filter { window.contains($0.time) }
         let awakeResting: Double? = restingHR == nil && dayMinutes.count >= 60
             ? Statistics.percentile(dayMinutes.map(\.bpm), 0.05).map { $0.rounded() } : nil
         let awakeHRV: Double? = hrv == nil ? HeartRateVariability.calmest(daySamples).map { $0.rounded() } : nil
@@ -155,7 +161,8 @@ public enum DayBuilder {
             calories: calories,
             vo2Max: vo2Max,
             skinTemperature: skinTemperature,
-            stress: stress(dayMinutes, activities: activities, calendar: calendar),
+            // Drawn on a clock from 00:00 to 24:00, so by the clock.
+            stress: stress(input.minutes.filter { $0.time >= dayStart && $0.time < dayEnd }, activities: input.activities, calendar: calendar),
             activities: activities,
             sleep: sleepDetail,
             zoneMinutes: dayMinutes.count >= minimumMinutes ? HeartZones.minutes(heartRates: dayMinutes.map(\.bpm), maxHeartRate: maxHR) : nil,

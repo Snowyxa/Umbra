@@ -301,8 +301,50 @@ final class AppModel {
     var selectedDay: DayKey { navigator.selected }
 
     func refreshToday() {
-        navigator.updateToday(DayKey(Date(), calendar: calendar))
+        turnDay(now: Date())
         if !Self.isUITesting { steps.refresh(calendar: calendar) }
+    }
+
+    /// Moves on to the new day once last night is in, not at midnight (see `DayTurn`).
+    private func turnDay(now: Date) {
+        let old = today
+        let new = currentDay(now: now)
+        dayIsKnown = true
+        navigator.updateToday(new)
+        guard new != old else { return }
+        // Where these days end depends on which one is still open.
+        for day in [old, new] {
+            for offset in -1...1 { summaryCache[day.adding(days: offset, calendar: calendar)] = nil }
+        }
+        dataVersion += 1
+    }
+
+    private func currentDay(now: Date) -> DayKey {
+        let clockDay = DayKey(now, calendar: calendar)
+        // Once the page has turned it stays turned.
+        guard !Self.isUITesting, !dayIsKnown || today < clockDay else { return clockDay }
+        let night = DayWindow.mainSleep(in: builtSummary(for: clockDay)?.activities ?? [], endingOn: clockDay, calendar: calendar)
+        let nights = (1...SleepHabits.nightsUsed).compactMap { builtSummary(for: clockDay.adding(days: -$0, calendar: calendar)) }
+        return DayTurn.today(
+            now: now,
+            night: night,
+            lastReading: night.flatMap { readings.readings(from: $0.start, to: now).last?.time },
+            previousHasData: recordedDays.contains(clockDay.adding(days: -1, calendar: calendar)),
+            habits: SleepHabits.learn(nights, calendar: calendar),
+            calendar: calendar
+        )
+    }
+
+    /// False until the first check after launch: before that `today` is just the date.
+    @ObservationIgnored private var dayIsKnown = false
+
+    /// Minutes since midnight, to stop today's charts at "now". nil after midnight while the evening before is
+    /// still on screen: that day's clock has run out, so its whole chart shows.
+    var minuteOfToday: Int? {
+        let now = Date()
+        guard DayKey(now, calendar: calendar) == today else { return nil }
+        let parts = calendar.dateComponents([.hour, .minute], from: now)
+        return (parts.hour ?? 0) * 60 + (parts.minute ?? 0)
     }
 
     func goBack() { navigator.goBack(calendar: calendar) }
@@ -317,6 +359,11 @@ final class AppModel {
     /// otherwise a demo day (if demo data is on). Cached until new data arrives.
     func summary(for day: DayKey) -> DaySummary? {
         guard day <= today else { return nil }
+        return builtSummary(for: day)
+    }
+
+    /// The same, also for a night that's still going on (its day isn't on screen yet).
+    func builtSummary(for day: DayKey) -> DaySummary? {
         _ = dataVersion
         if let cached = summaryCache[day] { return cached }
         let value = buildSummary(for: day)
@@ -342,7 +389,8 @@ final class AppModel {
         guard let today = summary(for: today) else { return nil }
         let history = history(before: today.day, days: 14)
         let hour = calendar.component(.hour, from: Date())
-        if hour >= 17, let wrap = Insights.evening(today: today, bedtime: settings.alarmIsOn ? sleepPlan.bedtime : nil, history: history) {
+        // After midnight, with the evening before still on screen, it's still that evening.
+        if hour >= 17 || minuteOfToday == nil, let wrap = Insights.evening(today: today, bedtime: settings.alarmIsOn ? sleepPlan.bedtime : nil, history: history) {
             return wrap
         }
         return Insights.morning(today: today, history: history, memory: memoryInUse, calendar: calendar)
@@ -430,6 +478,8 @@ final class AppModel {
             self.pendingDays.removeAll()
             self.pendingRebuild = nil
             self.invalidate(Array(days))
+            // Last night may just have come in.
+            if DayKey(Date(), calendar: self.calendar) != self.today { self.refreshToday() }
             self.checkMorningNotice()
         }
     }
@@ -466,9 +516,11 @@ final class AppModel {
         let windowStart = dayStart.addingTimeInterval(-12 * 3600)
         let dayEnd = calendar.date(byAdding: .day, value: 1, to: dayStart) ?? dayStart
         let now = Date()
-        let dayReadings = readings.readings(from: windowStart, to: min(dayEnd, now))
+        // Into the next day, to see when you went to bed: that's where this day ends.
+        let searchEnd = min(dayEnd.addingTimeInterval(DayWindow.hoursIntoNextDay * 3600), now)
+        let dayReadings = readings.readings(from: windowStart, to: searchEnd)
         let minutes = MinuteHeartRate.from(dayReadings)
-        let bodySamples = body.samples(from: windowStart, to: min(dayEnd, now))
+        let bodySamples = body.samples(from: windowStart, to: searchEnd)
 
         // Up to 30 earlier real days: recovery's "your normal" is your last 30 nights.
         let history: [DaySummary] = (1...HRVReadiness.baselineNights).compactMap { offset in
@@ -503,13 +555,15 @@ final class AppModel {
             settings: .init(restingHeartRate: resting, maxHeartRate: detectorSettings.maxHeartRate),
             calendar: calendar
         )
-        let activities = activityLog.merged(with: detected).filter { $0.day(calendar: calendar) == day }
+        let activities = activityLog.merged(with: detected)
         var inputs = DayBuilder.Inputs(
             day: day, minutes: minutes, samples: dayReadings, activities: activities,
             profile: profile, baselineSleepHours: settings.baselineSleepHours, history: history, now: now,
             steps: steps.steps[day]
         )
         inputs.body = bodySamples
+        inputs.window = DayWindow.make(day: day, activities: activities,
+                                       isOpen: day == today && day < DayKey(now, calendar: calendar), calendar: calendar)
         return DayBuilder.build(inputs, calendar: calendar)
     }
 
@@ -517,6 +571,8 @@ final class AppModel {
         for day in days {
             summaryCache[day] = nil
             summaryCache[day.adding(days: 1, calendar: calendar)] = nil
+            // The day before ends at this day's bedtime. One more live minute of today can't change that.
+            if day != today || days.count > 1 { summaryCache[day.adding(days: -1, calendar: calendar)] = nil }
         }
         if quietly { staleScreens = true } else { dataVersion += 1 }
     }
@@ -821,14 +877,13 @@ final class AppModel {
         let history = (1...28).compactMap { offset in
             summary(for: today.adding(days: -offset, calendar: calendar))
         }
-        let parts = calendar.dateComponents([.hour, .minute], from: Date())
         return HealthState.make(
             liveHeartRate: band.isLive ? band.latestHeartRate : nil,
             today: summary(for: today),
             history: history,
             // Demo days count as a fully calibrated month; real nights count from the band.
             nightsRecorded: recordedDays.isEmpty && Self.isUITesting ? 28 : recordedDays.count,
-            minuteNow: (parts.hour ?? 0) * 60 + (parts.minute ?? 0),
+            minuteNow: minuteOfToday ?? 1440,
             uses24Hour: Self.uses24HourClock
         )
     }

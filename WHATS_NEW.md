@@ -21,6 +21,15 @@ NEW
 BETTER
 • Less battery: hidden animations stop, and in the background Umbra writes and redraws far less.
 • Weight page: weight first, and when to step on the scale.
+• The rings no longer go empty at midnight: your new day starts once you've slept and are up.
+
+## Your day starts when you wake up
+
+FIXED
+• The rings no longer go empty at midnight. Yesterday stays until you've slept and are up, then your new sleep and recovery come in.
+
+BETTER
+• Up late? Strain and activities after midnight count for the evening before, like WHOOP does it.
 
 ## Umbra gets to know you
 

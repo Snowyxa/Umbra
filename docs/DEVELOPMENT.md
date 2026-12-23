@@ -1,0 +1,47 @@
+# Building and changing Umbra
+
+## What's where
+
+- `UmbraKit/`: all the logic (band messages, formulas, raw archive). Every file is tested.
+- `Umbra/`: the screens, Bluetooth and storage.
+- `RecipeKit/`: the Kitchen logic. Tested too.
+- `UmbraShare/`: the Share extension (one more app slot).
+- `design/`: logo, band drawing and the Python check of every formula.
+- `docs/`: this file and how the numbers are made.
+
+## CI/CD: from push to phone
+
+Every push to `main` runs all of this at once. **Only when everything is green** the new version goes to
+SideStore, so a version that fails a test never reaches your phone.
+
+| Check | What it proves |
+|---|---|
+| Logic tests (Linux; also on a Mac every Monday) | Every formula, message and decision, also with thousands of random broken Bluetooth packets |
+| Screen tests (iPhone simulator, 2 machines) | The screens open, connect and save. 13 walks through the app |
+| Build Umbra.ipa | The real app, AI engine included |
+
+- **Results:** GitHub → Actions → the run. Failures are listed first, with the reason and the slowest steps.
+- **Release notes:** the newest part of `WHATS_NEW.md` is what SideStore shows. Add a part on top with every change you can notice.
+- **README:** `scripts/check_readme.sh` stops the release when the README hasn't been checked against that newest part.
+- **Beta:** every version is a beta (0.1.N) until 1.0.
+- **Go back a version:** SideStore keeps the last 5 in its list (or GitHub → Releases).
+- **Adding a test:** numbers and texts belong in `UmbraKit`/`RecipeKit` tests (milliseconds). A screen test
+  only when it's about opening, tapping or saving.
+- The screen tests use `project-uitests.yml`: the same app without the AI engine, which took half an hour to compile.
+
+## Security
+
+- Links from outside are only opened over https on the public internet, never on your home network,
+  with a size limit and a check on every redirect. Pictures must really be pictures.
+- The AI engine and its helpers are locked to exact versions (`Package.resolved`), build tools to a checksum or commit.
+- Build jobs can only read this repo; just the release and screenshot steps may write.
+- Files made for sharing are removed at the next start.
+- The repo is public: never commit band exports, day files, logs or backups (`.gitignore` blocks them).
+
+## Something wrong?
+
+Profile → Troubleshooting → Export error log, and send the file.
+
+## The README video
+
+Ready for the 1.0 release and only runs when you press the button: see [tutorial/](../tutorial/README.md).

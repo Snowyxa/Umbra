@@ -728,9 +728,7 @@ private struct StressDetailContent: View {
     /// For today, only up to now.
     private var shownPoints: [StressPoint] {
         let points = summary?.stress ?? []
-        guard isToday else { return points }
-        let parts = model.calendar.dateComponents([.hour, .minute], from: Date())
-        let now = (parts.hour ?? 0) * 60 + (parts.minute ?? 0)
+        guard isToday, let now = model.minuteOfToday else { return points }
         return points.filter { $0.minuteOfDay <= now }
     }
 

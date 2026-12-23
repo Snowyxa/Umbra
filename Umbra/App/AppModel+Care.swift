@@ -50,7 +50,7 @@ extension AppModel {
     var bend: BendMeter.Reading { BendMeter.reading(trainingLog, today: today, calendar: calendar) }
 
     var dailyBend: StretchRoutine {
-        BendMeter.daily(bend, care: care, day: calendar.ordinality(of: .day, in: .era, for: Date()) ?? 0)
+        BendMeter.daily(bend, care: care, day: calendar.ordinality(of: .day, in: .era, for: today.startDate(in: calendar)) ?? 0)
     }
 
     // MARK: The scale
