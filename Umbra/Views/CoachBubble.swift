@@ -1,60 +1,50 @@
 import SwiftUI
 import UmbraKit
 
-/// The Coach, next to the tab bar on every tab: a button made of the same glass, the same height and with a
-/// name under its icon like the tabs, so it reads as one row. It knows which tab you're on.
-/// The icon is Umbra's blade, or your own Coach picture. While the Coach thinks, the blade fills and empties.
+/// The Coach, in a round button next to the tab bar on every tab. Tap to chat; it knows which tab you're on.
+/// The circle and its size are the ones from the first version (with the ghost), which the user liked best.
+/// The cat stays in her place: no diving, no moving sideways.
 struct CoachBubble: View {
     let open: () -> Void
     @Environment(AppModel.self) private var model
-    @AppStorage(AppIconPicker.storageKey) private var appIconID = AppIconPicker.currentID
 
-    private static let width: CGFloat = 62
+    private static let side: CGFloat = 62
+    /// The drawing is 36 pixels, so 48 points keeps every pixel the same size. The cat herself is then
+    /// 39 points high, like the ghost was.
+    private static let catSize: CGFloat = 48
 
     var body: some View {
         Button(action: open) {
-            VStack(spacing: 4) {
-                icon
-                    // Bigger than the tab icons, without making the row higher.
-                    .frame(width: 28, height: 28)
-                    .frame(height: 22)
-                Text("Coach")
-                    .font(.umbraWide(11, .semibold))
-                    .foregroundStyle(Theme.paper)
-            }
-            .padding(.vertical, 10)
-            .frame(width: Self.width)
-            .background(.ultraThinMaterial, in: Capsule())
-            .background(Theme.cardRaised.opacity(0.7), in: Capsule())
-            .overlay(Capsule().stroke(Theme.accent.opacity(0.45), lineWidth: 1))
-            .contentShape(Capsule())
+            avatar
+                .frame(width: Self.side, height: Self.side)
+                .background(.ultraThinMaterial, in: Circle())
+                .background(Theme.cardRaised.opacity(0.75), in: Circle())
+                .overlay(Circle().stroke(Theme.hairline, lineWidth: 0.5))
+                .contentShape(Circle())
         }
-        .buttonStyle(CoachButtonStyle())
+        .buttonStyle(.plain)
         .accessibilityLabel("Coach")
         .accessibilityHint("Chat with Umbra's coach")
         .accessibilityIdentifier("coachBubble")
     }
 
     @ViewBuilder
-    private var icon: some View {
-        if model.isThinking {
-            UmbraLoader(size: 28)
-        } else if model.avatar.isCustom {
-            OwnAvatar().clipShape(Circle())
+    private var avatar: some View {
+        if model.avatar.isCustom {
+            picture(size: 44).clipShape(Circle())
         } else {
-            Image(uiImage: Theme.logoMark(appIconID: appIconID))
-                .resizable()
-                .interpolation(.high)
-                .scaledToFit()
+            // The drawing has more empty rows above her than below: this puts her in the middle.
+            picture(size: Self.catSize).offset(y: -2)
         }
     }
-}
 
-/// Gives way a little under your finger, so you feel the tap landed.
-private struct CoachButtonStyle: ButtonStyle {
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .scaleEffect(configuration.isPressed ? 0.92 : 1)
-            .animation(.snappy(duration: 0.15), value: configuration.isPressed)
+    @ViewBuilder
+    private func picture(size: CGFloat) -> some View {
+        if model.isThinking {
+            CoachAvatar(mood: .thinking, size: size)
+        } else {
+            SittingAvatar(cue: model.visibleTab.rawValue)
+                .frame(width: size, height: size)
+        }
     }
 }
