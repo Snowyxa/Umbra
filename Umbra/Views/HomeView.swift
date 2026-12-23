@@ -97,12 +97,8 @@ struct HomeView: View {
                 }
 
                 HStack(spacing: 10) {
-                    if let bpm = model.band.status.liveHeartRate {
-                        // Tap the live number for the full Health Monitor.
-                        Button { showMonitor = true } label: { LiveHeartRatePill(bpm: bpm) }
-                            .buttonStyle(.plain)
-                            .accessibilityIdentifier("liveHeartRatePill")
-                    }
+                    // Tap the live number for the full Health Monitor.
+                    LiveHeartRateButton { showMonitor = true }
                     if dashboard.isDemo {
                         DemoPill()
                     }
@@ -244,14 +240,30 @@ struct HomeView: View {
     }
 }
 
+/// Reads the live number itself, so a new heartbeat redraws this pill and not the whole page.
+private struct LiveHeartRateButton: View {
+    let open: () -> Void
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        if let bpm = model.band.liveHeartRate {
+            Button(action: open) { LiveHeartRatePill(bpm: bpm, beating: model.visibleTab == .home) }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("liveHeartRatePill")
+        }
+    }
+}
+
 private struct LiveHeartRatePill: View {
     let bpm: Int
+    /// Only pulses while you can see it.
+    let beating: Bool
 
     var body: some View {
         HStack(spacing: 6) {
             Image(systemName: "heart.fill")
                 .foregroundStyle(Theme.accent)
-                .symbolEffect(.pulse)
+                .symbolEffect(.pulse, isActive: beating)
             Text("\(bpm)")
                 .font(.umbraNumber(15))
             Text("BPM")

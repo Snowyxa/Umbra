@@ -7,6 +7,10 @@ struct WorkoutView: View {
     let day: TrainingDay
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
+    /// Fixed when you open it, so a move doesn't change under your hands when you say it was easy.
+    @State private var moves: [SessionMove] = []
+    @State private var changes: [String: TrainingProgress.Change] = [:]
+    @State private var feelings: [String: MoveFeeling] = [:]
     @State private var doneSets: [String: Int] = [:]
     @State private var startedAt: Date?
     @State private var finished = false
@@ -20,7 +24,7 @@ struct WorkoutView: View {
                         Text(workout.title)
                             .font(.umbraWide(26))
                             .foregroundStyle(Theme.paper)
-                        Text("\(workout.subtitle) · about \(workout.minutes) min")
+                        Text("\(workout.subtitle) · about \(SessionBuilder.minutes(moves)) min")
                             .font(.umbraWide(14, .medium))
                             .foregroundStyle(Theme.mist)
                         if day.intensity == .push || day.intensity == .easy {
@@ -41,13 +45,21 @@ struct WorkoutView: View {
                             .buttonStyle(.plain)
                             RowDivider()
                         }
-                        ForEach(workout.movements) { movement in
-                            MovementRow(movement: movement, done: Binding(
+                        ForEach(moves) { move in
+                            let movement = move.movement
+                            MovementRow(movement: movement, note: move.note, done: Binding(
                                 get: { doneSets[movement.id] ?? 0 },
                                 set: { value in
                                     if startedAt == nil { startedAt = Date() }
                                     doneSets[movement.id] = value
                                 }))
+                            if (doneSets[movement.id] ?? 0) >= movement.sets {
+                                FeelingRow(feeling: feelings[movement.id], change: changes[movement.id]) { feeling in
+                                    feelings[movement.id] = feeling
+                                    changes[movement.id] = model.felt(feeling, on: movement.id)
+                                }
+                                .transition(.opacity.combined(with: .move(edge: .top)))
+                            }
                             RowDivider()
                         }
                         if let coolDown = StretchLibrary.routine(workout.coolDownID) {
@@ -65,10 +77,11 @@ struct WorkoutView: View {
             .scrollIndicators(.hidden)
         }
         .background(Theme.ink.ignoresSafeArea())
+        .onAppear { if moves.isEmpty { moves = model.session(for: workout) } }
     }
 
     private var finishButton: some View {
-        let total = workout.movements.reduce(0) { $0 + $1.sets }
+        let total = moves.reduce(0) { $0 + $1.movement.sets }
         let done = doneSets.values.reduce(0, +)
         return Button {
                 model.finishWorkout(workout, startedAt: startedAt ?? Date().addingTimeInterval(-Double(workout.minutes) * 60))
@@ -86,16 +99,64 @@ struct WorkoutView: View {
     }
 }
 
+/// "How was it?" once a move is done. The answer decides the next step.
+private struct FeelingRow: View {
+    let feeling: MoveFeeling?
+    let change: TrainingProgress.Change?
+    let pick: (MoveFeeling) -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            if let feeling {
+                Text(answer(feeling))
+                    .font(.umbraWide(13, .medium))
+                    .foregroundStyle(feeling == .pain ? Theme.amber : Theme.accent)
+                    .fixedSize(horizontal: false, vertical: true)
+            } else {
+                HStack(spacing: 8) {
+                    ForEach(MoveFeeling.allCases, id: \.self) { choice in
+                        Button { withAnimation(.snappy) { pick(choice) } } label: {
+                            Text(choice.title)
+                                .font(.umbraWide(13, .semibold))
+                                .foregroundStyle(Theme.paper)
+                                .frame(maxWidth: .infinity)
+                                .frame(height: 38)
+                                .background(Theme.cardRaised, in: Capsule())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityIdentifier("feeling-\(choice.rawValue)")
+                    }
+                }
+            }
+        }
+        .padding(.leading, 42)
+        .padding(.bottom, 14)
+    }
+
+    private func answer(_ feeling: MoveFeeling) -> String {
+        let next = change?.text
+        switch feeling {
+        case .easy: return next ?? "Noted. Easy again next time? Then you move up."
+        case .good: return "Good. Same again next time."
+        case .hard: return next ?? "Noted. Same step next time, take more rest."
+        case .pain: return "Stop this one for today. " + (next ?? "Log it under Injuries, so Umbra works around it.")
+        }
+    }
+}
+
 /// One exercise: name and dose; tap for how and why; tap the dots as you finish each set.
 struct MovementRow: View {
     let movement: Movement
+    /// Why it's here when it isn't the usual move ("Instead of box jump").
+    var note: String?
     @Binding var done: Int
     /// The set dots, only during a workout.
     var showsSets = true
     @State private var open = false
 
-    init(movement: Movement, done: Binding<Int> = .constant(0), showsSets: Bool = true) {
+    init(movement: Movement, note: String? = nil, done: Binding<Int> = .constant(0), showsSets: Bool = true) {
         self.movement = movement
+        self.note = note
         _done = done
         self.showsSets = showsSets
     }
@@ -115,6 +176,9 @@ struct MovementRow: View {
                         Text("\(movement.dose) · rest \(movement.restSeconds) s · \(movement.category.rawValue)")
                             .font(.umbraWide(13, .medium))
                             .foregroundStyle(Theme.mist)
+                        if let note {
+                            Text(note).font(.umbraWide(12, .semibold)).foregroundStyle(Theme.accent)
+                        }
                     }
                     Spacer()
                     Image(systemName: open ? "chevron.up" : "chevron.down")
@@ -182,7 +246,7 @@ struct MovementLibraryView: View {
             BackBar(title: "EXERCISES") { dismiss() }
             ScrollView {
                 VStack(alignment: .leading, spacing: 28) {
-                    Text("Power first while you're fresh, then strength, then injury-proofing. Built for tennis and volleyball: jumping, landing, rotation and overhead hitting.")
+                    Text("Power first while you're fresh, then strength, then tendons and joints. Built for tennis and volleyball: jumping, landing, rotation and overhead hitting.")
                         .font(.umbraWide(14, .medium))
                         .foregroundStyle(Theme.mist)
                         .fixedSize(horizontal: false, vertical: true)

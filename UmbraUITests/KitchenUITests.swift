@@ -29,6 +29,16 @@ final class KitchenUITests: UmbraUITestCase {
         screenshot("12b-recipe-dutch")
         open("tab-directions", expect: "step-1")
 
+        // The third tab puts it on the shopping list, with Dutch shop names.
+        open("tab-shopping", expect: "addToShopping")
+        for _ in 0..<4 where !element("addToShopping").isHittable { app.swipeUp() }
+        element("addToShopping").tap()
+        open("addToShopping", expect: "tick-rijst")
+        element("tick-rijst").tap()
+        XCTAssertTrue(element("clearBought").waitForExistence(timeout: 15), "Ticked things move to the basket")
+        screenshot("12c-shopping")
+        close("closeShopping")
+
         // I ate this → shows in Health.
         element("ateThis").tap()
         XCTAssertTrue(text(containing: "ADDED TO TODAY").waitForExistence(timeout: 15))

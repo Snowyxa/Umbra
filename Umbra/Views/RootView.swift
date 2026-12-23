@@ -59,6 +59,7 @@ struct RootView: View {
                 .presentationBackground(Theme.ink)
                 .presentationCornerRadius(28)
         }
+        .fullScreenCover(item: $model.openCheck) { BodyCheckView(check: $0) }
         .onChange(of: tab, initial: true) { _, now in
             model.visibleTab = now
         }

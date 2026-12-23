@@ -137,10 +137,19 @@ public struct AppSettings: Codable, Equatable, Sendable {
     public var kitchenEnabled = true
     /// The EN | NL button on recipes, for Dutch shop names of ingredients. Off hides the button.
     public var dutchNamesEnabled = true
+    /// The guided physio-style check for a sore spot. Off until you switch it on.
+    public var bodyChecksEnabled = false
+    /// The shoe advice in Training.
+    public var shoeGuideEnabled = false
     /// The Companion remembers things you tell it (goals, schedule, injuries). Off: nothing new is saved or used.
     public var memoryEnabled = true
     /// The Coach may look things up on Wikipedia (only the search words are sent).
     public var webLookupEnabled = true
+    /// The colours of the whole app.
+    public var theme: AppTheme = .umbra
+    /// Themes you made, and which one is on (nil = `theme`). Read them through `look`.
+    public var customThemes: [CustomTheme] = []
+    public var customThemeID: String?
     /// The shape the dots flow in on the Health page.
     public var vortexStyle: VortexStyle = .galaxy
     /// How far the Health animation slopes towards you, in degrees (0 = seen from straight above).
@@ -167,8 +176,14 @@ public struct AppSettings: Codable, Equatable, Sendable {
         broadcastHeartRate = try container.decodeIfPresent(Bool.self, forKey: .broadcastHeartRate) ?? defaults.broadcastHeartRate
         kitchenEnabled = try container.decodeIfPresent(Bool.self, forKey: .kitchenEnabled) ?? defaults.kitchenEnabled
         dutchNamesEnabled = try container.decodeIfPresent(Bool.self, forKey: .dutchNamesEnabled) ?? defaults.dutchNamesEnabled
+        bodyChecksEnabled = try container.decodeIfPresent(Bool.self, forKey: .bodyChecksEnabled) ?? defaults.bodyChecksEnabled
+        shoeGuideEnabled = try container.decodeIfPresent(Bool.self, forKey: .shoeGuideEnabled) ?? defaults.shoeGuideEnabled
         memoryEnabled = try container.decodeIfPresent(Bool.self, forKey: .memoryEnabled) ?? defaults.memoryEnabled
         webLookupEnabled = try container.decodeIfPresent(Bool.self, forKey: .webLookupEnabled) ?? defaults.webLookupEnabled
+        // An unknown theme (from a newer version) becomes the default instead of losing every setting.
+        theme = (try? container.decodeIfPresent(AppTheme.self, forKey: .theme)) ?? defaults.theme
+        customThemes = (try? container.decodeIfPresent([CustomTheme].self, forKey: .customThemes)) ?? defaults.customThemes
+        customThemeID = try? container.decodeIfPresent(String.self, forKey: .customThemeID)
         vortexStyle = try container.decodeIfPresent(VortexStyle.self, forKey: .vortexStyle) ?? defaults.vortexStyle
         vortexTilt = min(max(try container.decodeIfPresent(Double.self, forKey: .vortexTilt) ?? defaults.vortexTilt,
                              Self.vortexTiltRange.lowerBound), Self.vortexTiltRange.upperBound)

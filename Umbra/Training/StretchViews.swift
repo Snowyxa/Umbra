@@ -275,13 +275,11 @@ struct StretchPlayerView: View {
     private var doneView: some View {
         VStack(spacing: 18) {
             Spacer()
-            Image(systemName: "checkmark.circle")
-                .font(.system(size: 64, weight: .light))
-                .foregroundStyle(Theme.accent)
+            HappyAvatar()
             Text("Nice work")
                 .font(.umbraWide(26))
                 .foregroundStyle(Theme.paper)
-            Text("\(routine.title) done. Stretch streak: \(model.stretchStreak) day\(model.stretchStreak == 1 ? "" : "s").")
+            Text("\(routine.title) done. Bend-O-Meter: \(model.bend.score) of 100. Streak: \(model.stretchStreak) day\(model.stretchStreak == 1 ? "" : "s").")
                 .font(.umbraWide(15, .medium))
                 .foregroundStyle(Theme.mist)
                 .multilineTextAlignment(.center)
@@ -339,6 +337,50 @@ struct StretchPlayerView: View {
         model.finishRoutine(routine, startedAt: startedAt)
         UINotificationFeedbackGenerator().notificationOccurred(.success)
         withAnimation(.snappy) { finished = true }
+    }
+}
+
+/// Your picture jumps for joy a few times, then sits still.
+struct HappyAvatar: View {
+    private struct Move { var y = 0.0, stretch = 1.0, turn = 0.0 }
+
+    var body: some View {
+        if AppModel.isUITesting {
+            AvatarPicture().frame(width: 110, height: 110)
+        } else {
+            KeyframeAnimator(initialValue: Move(), repeating: false) { move in
+                AvatarPicture()
+                    .frame(width: 110, height: 110)
+                    .scaleEffect(x: 2 - move.stretch, y: move.stretch, anchor: .bottom)
+                    .rotationEffect(.degrees(move.turn))
+                    .offset(y: move.y)
+            } keyframes: { _ in
+                KeyframeTrack(\.y) {
+                    SpringKeyframe(-46, duration: 0.3, spring: .snappy)
+                    SpringKeyframe(0, duration: 0.32, spring: .bouncy)
+                    SpringKeyframe(-46, duration: 0.3, spring: .snappy)
+                    SpringKeyframe(0, duration: 0.32, spring: .bouncy)
+                    SpringKeyframe(-46, duration: 0.3, spring: .snappy)
+                    SpringKeyframe(0, duration: 0.32, spring: .bouncy)
+                }
+                KeyframeTrack(\.stretch) {
+                    CubicKeyframe(1.12, duration: 0.2)
+                    CubicKeyframe(0.88, duration: 0.32)
+                    CubicKeyframe(1, duration: 0.1)
+                    CubicKeyframe(1.12, duration: 0.2)
+                    CubicKeyframe(0.88, duration: 0.32)
+                    CubicKeyframe(1, duration: 0.1)
+                    CubicKeyframe(1.12, duration: 0.2)
+                    CubicKeyframe(0.88, duration: 0.32)
+                    CubicKeyframe(1, duration: 0.1)
+                }
+                KeyframeTrack(\.turn) {
+                    CubicKeyframe(-9, duration: 0.3)
+                    CubicKeyframe(9, duration: 0.62)
+                    CubicKeyframe(0, duration: 0.62)
+                }
+            }
+        }
     }
 }
 

@@ -113,7 +113,7 @@ private struct HeartVortex: View {
         let tilt = model.settings.vortexTilt * .pi / 180
         VStack(spacing: 14) {
             ZStack {
-                TimelineView(.animation(minimumInterval: 1.0 / 60, paused: reduceMotion || AppModel.isUITesting)) { timeline in
+                TimelineView(.animation(minimumInterval: 1.0 / 60, paused: reduceMotion || AppModel.isUITesting || model.visibleTab != .health || model.coachOpen)) { timeline in
                     Canvas { context, size in
                         let time = timeline.date.timeIntervalSinceReferenceDate
                         switch style {
@@ -203,12 +203,13 @@ private struct HeartVortex: View {
     /// Draws dots far to near. `glow` 0…1 sets brightness and size.
     private static func paint(_ items: inout [Projected], in context: inout GraphicsContext, center: CGPoint, live: Bool) {
         items.sort { $0.depth < $1.depth }
+        let paper = Theme.paper, accent = Theme.accent
         for item in items {
             let clear = clearing(item.point, center)
             let nearness = min(1, max(0, (item.depth + 1) / 2))   // 0 far … 1 near
             let alpha = (0.12 + 0.88 * item.glow) * (0.35 + 0.65 * nearness) * (live ? 1 : 0.6) * clear
             let d = item.size * (0.6 + 0.6 * item.glow) * item.scale
-            let color = item.shade > 0.75 ? Theme.paper : Theme.accent
+            let color = item.shade > 0.75 ? paper : accent
             context.fill(Path(ellipseIn: CGRect(x: item.point.x - d / 2, y: item.point.y - d / 2, width: d, height: d)),
                          with: .color(color.opacity(min(1, alpha))))
         }
@@ -328,10 +329,11 @@ private struct CalibrationCard: View {
 /// The ring: a dim track, the filled part in blue, a light that slowly circles and a breathing glow.
 private struct CalibrationRing: View {
     let progress: Double
+    @Environment(AppModel.self) private var model
 
     var body: some View {
         // Paused in UI tests: a never-ending animation makes every tap wait for the screen to settle.
-        TimelineView(.animation(minimumInterval: 1.0 / 30, paused: AppModel.isUITesting)) { timeline in
+        TimelineView(.animation(minimumInterval: 1.0 / 20, paused: AppModel.isUITesting || model.visibleTab != .health)) { timeline in
             let t = timeline.date.timeIntervalSinceReferenceDate
             let breathe = 0.5 + 0.5 * sin(t * 1.4)
             ZStack {
@@ -363,9 +365,10 @@ private struct CalibrationRing: View {
 private struct PixelNights: View {
     let recorded: Int
     let needed: Int
+    @Environment(AppModel.self) private var model
 
     var body: some View {
-        TimelineView(AppModel.isUITesting ? .periodic(from: .distantPast, by: 3600) : .periodic(from: .now, by: 0.5)) { timeline in
+        TimelineView(AppModel.isUITesting || model.visibleTab != .health ? .periodic(from: .distantPast, by: 3600) : .periodic(from: .now, by: 0.5)) { timeline in
             let blinkOn = Int(timeline.date.timeIntervalSinceReferenceDate * 2) % 2 == 0
             HStack(spacing: 4) {
                 ForEach(0..<max(needed, 1), id: \.self) { index in

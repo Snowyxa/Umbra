@@ -40,14 +40,14 @@ final class RawRecorder: @unchecked Sendable {
         }
     }
 
-    /// Keeps one packet. Cheap: buffered, written every few seconds on a background queue.
+    /// Keeps one packet. Cheap: buffered, written once a minute on a background queue. Every write wakes the phone's storage, and the band sends all day.
     func record(_ channel: RawArchive.Channel, _ bytes: [UInt8], at time: Date = Date()) {
         let encoded = RawArchive.encode(.init(time: time, channel: channel, bytes: bytes))
         queue.async {
             let stem = RawArchive.fileStem(for: time, calendar: self.calendar)
             if stem != self.openStem { self.rollOver(to: stem) }
             self.buffer += encoded
-            if self.buffer.count > 16_384 || time.timeIntervalSince(self.lastFlush) > 5 { self.flushLocked() }
+            if self.buffer.count > 65_536 || time.timeIntervalSince(self.lastFlush) > 60 { self.flushLocked() }
         }
     }
 

@@ -121,10 +121,25 @@ private struct ShareView: View {
     let state: ShareState
     let close: () -> Void
 
-    private let ink = Color(red: 0x0E / 255, green: 0x0F / 255, blue: 0x12 / 255)
-    private let card = Color(red: 0x16 / 255, green: 0x18 / 255, blue: 0x1D / 255)
-    private let mist = Color(red: 0x8A / 255, green: 0x8C / 255, blue: 0x96 / 255)
-    private let accent = Color(red: 0x2E / 255, green: 0xA8 / 255, blue: 0xFF / 255)
+    private let isLight: Bool
+    private let ink, card, paper, mist, accent: Color
+
+    init(state: ShareState, close: @escaping () -> Void) {
+        self.state = state
+        self.close = close
+        // The theme you picked in Umbra.
+        let colors = SharedContainer.shareColors
+        isLight = colors.isLight
+        ink = Self.color(colors.ink)
+        card = Self.color(colors.line)
+        paper = Self.color(colors.paper)
+        mist = Self.color(colors.mist)
+        accent = Self.color(colors.accent)
+    }
+
+    private static func color(_ hex: UInt32) -> Color {
+        Color(red: Double((hex >> 16) & 0xFF) / 255, green: Double((hex >> 8) & 0xFF) / 255, blue: Double(hex & 0xFF) / 255)
+    }
 
     var body: some View {
         VStack {
@@ -156,14 +171,14 @@ private struct ShareView: View {
                     Image(systemName: "exclamationmark.circle").font(.system(size: 34)).foregroundStyle(mist)
                     Text(message)
                         .font(.system(size: 16, weight: .medium))
-                        .foregroundStyle(.white)
+                        .foregroundStyle(paper)
                         .multilineTextAlignment(.center)
                     doneButton
                 case .kitchenOff:
                     Image(systemName: "fork.knife").font(.system(size: 32, weight: .light)).foregroundStyle(accent)
                     Text("Kitchen is turned off.")
                         .font(.system(size: 18, weight: .bold))
-                        .foregroundStyle(.white)
+                        .foregroundStyle(paper)
                     Text("Turn it on in Settings.")
                         .font(.system(size: 15, weight: .medium))
                         .foregroundStyle(mist)
@@ -182,7 +197,7 @@ private struct ShareView: View {
         }
         .background(Color.black.opacity(state.phase == .working ? 0 : 0.25).ignoresSafeArea())
         .opacity(state.phase == .working ? 0 : 1)
-        .preferredColorScheme(.dark)
+        .preferredColorScheme(isLight ? .light : .dark)
         .animation(.snappy, value: state.phase)
     }
 
@@ -199,7 +214,7 @@ private struct ShareView: View {
             Text("DONE")
                 .font(.system(size: 13, weight: .bold))
                 .tracking(1.4)
-                .foregroundStyle(.white)
+                .foregroundStyle(paper)
                 .frame(maxWidth: .infinity)
                 .frame(height: 46)
                 .overlay(Capsule().stroke(accent, lineWidth: 1))

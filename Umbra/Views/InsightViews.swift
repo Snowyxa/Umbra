@@ -283,12 +283,12 @@ private struct SleepDetailContent: View {
     }
 }
 
-/// Stage colours: awake bright, then light, REM and deep from light to deep blue.
+/// Stage colours, from the theme.
 enum SleepColors {
-    static let awake = Color(hex: 0xD9DDE2)
-    static let light = Color(hex: 0xB3A6F5)
-    static let rem = Color(hex: 0xA35BE8)
-    static let deep = Color(hex: 0xEE8FE0)
+    static var awake: Color { Theme.stageAwake }
+    static var light: Color { Theme.stageLight }
+    static var rem: Color { Theme.stageREM }
+    static var deep: Color { Theme.stageDeep }
 
     static func color(_ stage: SleepStages.Stage) -> Color {
         switch stage {
@@ -824,7 +824,7 @@ private struct StatPanel<Content: View>: View {
                 }
                 .padding(.horizontal, 14)
                 .padding(.vertical, 10)
-                .background(Color.black.opacity(0.35), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                .background(Theme.panel.opacity(Theme.isLight ? 1 : 0.35), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
                 .padding(.top, 10)
             }
         }

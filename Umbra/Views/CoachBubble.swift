@@ -8,11 +8,16 @@ struct CoachBubble: View {
 
     var body: some View {
         Button(action: open) {
-            CoachAvatar(mood: model.isThinking ? .thinking : .idle, size: 42, animated: model.isThinking)
+            Group {
+                if model.isThinking {
+                    CoachAvatar(mood: .thinking, size: 52)
+                } else {
+                    FlyingAvatar(size: 58, cue: model.visibleTab.rawValue)
+                }
+            }
                 .frame(width: 62, height: 62)
                 .background(.ultraThinMaterial, in: Circle())
                 .background(Theme.cardRaised.opacity(0.75), in: Circle())
-                .overlay(Circle().stroke(Theme.hairline, lineWidth: 0.5))
                 .contentShape(Circle())
         }
         .buttonStyle(.plain)

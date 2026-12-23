@@ -27,6 +27,8 @@ A day runs from one night to the next, like WHOOP's.
 - **No night found?** It moves on at noon, or 2 hours after your usual wake time if that's later. At 18:00 at the latest.
 - Strain, heart-rate zones and activities are counted from night to night. Steps, resting calories and the stress
   chart follow the clock.
+- The Training tab follows the day on screen. A session you finish before 06:00, while the evening before is still
+  showing, counts for that evening.
 
 ## Your data
 

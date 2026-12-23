@@ -65,6 +65,17 @@ public enum DayTurn {
     public static let latestWithoutNight = 12.0
     /// Never later than this, whatever the band says.
     public static let latestHour = 18.0
+    /// Training finished before this hour can still belong to the evening before.
+    public static let lateSessionHour = 6
+
+    /// The moment to log a finished session under. After midnight, with the evening before still on screen,
+    /// that's the last minute of that evening: otherwise it would look undone until morning.
+    public static func logDate(now: Date, today: DayKey, calendar: Calendar) -> Date {
+        let clockDay = DayKey(now, calendar: calendar)
+        guard today == clockDay.adding(days: -1, calendar: calendar),
+              calendar.component(.hour, from: now) < lateSessionHour else { return now }
+        return clockDay.startDate(in: calendar).addingTimeInterval(-60)
+    }
 
     /// The day to show as "today".
     /// - Parameters:

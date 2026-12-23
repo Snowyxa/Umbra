@@ -76,7 +76,7 @@ final class LogWriter: @unchecked Sendable {
                 self.flushLocked()
             } else if !self.scheduled {
                 self.scheduled = true
-                self.queue.asyncAfter(deadline: .now() + 5) { self.flushLocked() }
+                self.queue.asyncAfter(deadline: .now() + 60) { self.flushLocked() }
             }
         }
     }

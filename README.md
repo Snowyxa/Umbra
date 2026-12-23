@@ -28,17 +28,18 @@
 3. You see **how ready you are today**, and what to do with it.
 
 <!-- Keep this list in step with WHATS_NEW.md. scripts/check_readme.sh checks the line below. -->
-<!-- covers: Your day starts when you wake up -->
+<!-- covers: Themes, injuries and a smarter day change -->
 ## What's in it
 
 | | |
 |---|---|
 | **Home** | Sleep, recovery and strain in three rings. Your day runs from night to night, not from midnight. |
 | **Health** | Live heart rate, stress, HRV, breathing, VO₂ max, weight and Umbra Age. |
-| **Training** | A week plan that adapts to your recovery, gym workouts and guided stretching. |
-| **Kitchen** | Save recipes from Instagram, TikTok and YouTube. You can switch it off. |
+| **Training** | A week plan and gym workouts that adapt to your recovery and injuries, plus guided stretching with the Bend-O-Meter. |
+| **Kitchen** | Save recipes from Instagram, TikTok and YouTube, and make a shopping list. You can switch it off. |
 | **Coach** | An AI that knows your numbers and runs on the phone itself. |
 | **Alarm** | The band wakes you by vibrating. Your phone rings 2 minutes later as a backup. |
+| **Themes** | Five looks, or make your own. |
 
 Umbra also learns your habits: when you sleep, and which sport you're doing.
 

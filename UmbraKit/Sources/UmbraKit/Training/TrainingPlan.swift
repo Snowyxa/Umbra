@@ -144,9 +144,11 @@ public struct WeekPlan: Codable, Equatable, Sendable {
                     return PlannedSession(kind: .mobility, routineID: routine)
                 }
                 if words.contains("gym") || words.contains("lift") || words.contains("strength") || words.contains("leg")
-                    || words.contains("upper") || words.contains("lower") || words.contains("full") || words.contains("prehab") {
+                    || words.contains("upper") || words.contains("lower") || words.contains("full") || words.contains("prehab")
+                    || words.contains("calisthenic") {
                     let workout = words.contains("upper") || words.contains("shoulder") ? "upper-shoulders"
                         : words.contains("lower") || words.contains("leg") ? "lower-power"
+                        : words.contains("calisthenic") ? "calisthenics"
                         : words.contains("prehab") || words.contains("injury") ? "prehab" : "full-athletic"
                     return PlannedSession(kind: .gym, workoutID: workout)
                 }
@@ -240,14 +242,18 @@ public struct TrainingLog: Codable, Equatable, Sendable {
         public var title: String
         public var minutes: Int
         public var isStretch: Bool
+        /// Which stretches it had, for the Bend-O-Meter. Older entries don't have it.
+        public var stretchIDs: [String]?
 
-        public init(id: String = UUID().uuidString, date: Date, kind: SessionKind, title: String, minutes: Int, isStretch: Bool) {
+        public init(id: String = UUID().uuidString, date: Date, kind: SessionKind, title: String, minutes: Int, isStretch: Bool,
+                    stretchIDs: [String]? = nil) {
             self.id = id
             self.date = date
             self.kind = kind
             self.title = title
             self.minutes = minutes
             self.isStretch = isStretch
+            self.stretchIDs = stretchIDs
         }
     }
 

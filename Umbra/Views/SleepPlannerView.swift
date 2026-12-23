@@ -40,7 +40,7 @@ struct SleepPlannerView: View {
 
             ScrollView {
                 VStack(spacing: 0) {
-                    Image("LogoMark")
+                    Image(uiImage: Theme.logoMark())
                         .resizable()
                         .scaledToFit()
                         .frame(width: 48, height: 48)
@@ -209,8 +209,10 @@ private struct DashedLine: View {
 /// Diagonal grey stripes, like WHOOP's time-in-bed bar.
 struct HatchedBar: View {
     var body: some View {
+        // Read here, not inside the drawing, so a new theme redraws it.
+        let back = Theme.card, stripe = Theme.mist.opacity(0.45)
         Canvas { context, size in
-            context.fill(Path(CGRect(origin: .zero, size: size)), with: .color(Theme.card))
+            context.fill(Path(CGRect(origin: .zero, size: size)), with: .color(back))
             var stripes = Path()
             var x: CGFloat = -size.height
             while x < size.width {
@@ -218,7 +220,7 @@ struct HatchedBar: View {
                 stripes.addLine(to: CGPoint(x: x + size.height, y: 0))
                 x += 9
             }
-            context.stroke(stripes, with: .color(Theme.mist.opacity(0.45)), lineWidth: 3)
+            context.stroke(stripes, with: .color(stripe), lineWidth: 3)
         }
     }
 }
@@ -332,7 +334,7 @@ private struct WakeTimeSheet: View {
             DatePicker("Wake time", selection: time, displayedComponents: .hourAndMinute)
                 .datePickerStyle(.wheel)
                 .labelsHidden()
-                .colorScheme(.dark)
+                .colorScheme(Theme.colorScheme)
                 .padding(.horizontal, 24)
         }
     }

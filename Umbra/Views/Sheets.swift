@@ -170,11 +170,11 @@ struct ProfileView: View {
                 VStack(spacing: 40) {
                     VStack(spacing: 14) {
                         // The mark in the colours of the app icon you picked.
-                        Image("LogoMark-\(appIconID)")
+                        Image(uiImage: Theme.logoMark(appIconID: appIconID))
                             .resizable()
                             .scaledToFit()
                             .frame(width: 118, height: 118)
-                            .logoShine(asset: "LogoMark-\(appIconID)", size: 118)
+                            .logoShine(image: Theme.logoMark(appIconID: appIconID), size: 118)
                             .scaleEffect(appeared ? 1 : 0.85)
                         // The name in Comfortaa, the same as on the startup screen.
                         UmbraName()
@@ -327,8 +327,12 @@ struct ProfileView: View {
                             NotificationSettings()
                         }
                         RowDivider()
-                        SettingsLink(title: "Appearance", detail: model.settings.vortexStyle.title, id: "settingsAppearance") {
+                        SettingsLink(title: "Appearance", detail: model.settings.look.title, id: "settingsAppearance") {
                             SettingsPage(title: "APPEARANCE") {
+                                ProfileSection(title: "THEME") {
+                                    ThemePicker()
+                                }
+
                                 ProfileSection(title: "HEALTH ANIMATION") {
                                     ProfileRow(title: "Shape") {
                                         Menu {
@@ -370,6 +374,35 @@ struct ProfileView: View {
 
                                 ProfileSection(title: "APP ICON") {
                                     AppIconPicker()
+                                }
+                            }
+                        }
+                        RowDivider()
+                        SettingsLink(title: "Training", detail: nil, id: "settingsTraining") {
+                            SettingsPage(title: "TRAINING") {
+                                ProfileSection(title: "BODY CHECKS") {
+                                    ProfileRow(title: "Find the cause") {
+                                        Toggle("", isOn: $model.settings.bodyChecksEnabled)
+                                            .labelsHidden()
+                                            .tint(Theme.accent)
+                                            .accessibilityIdentifier("bodyChecksToggle")
+                                    }
+                                    Text("Small tests that help you find out which muscle, tendon or joint is behind a sore spot. A direction, not a diagnosis.")
+                                        .font(.footnote)
+                                        .foregroundStyle(Theme.mist)
+                                        .padding(.bottom, 6)
+                                }
+                                ProfileSection(title: "SHOES") {
+                                    ProfileRow(title: "Shoe advice") {
+                                        Toggle("", isOn: $model.settings.shoeGuideEnabled)
+                                            .labelsHidden()
+                                            .tint(Theme.accent)
+                                            .accessibilityIdentifier("shoeGuideToggle")
+                                    }
+                                    Text("What to look for in a shoe, for your feet and your sport. Shows at the bottom of Training.")
+                                        .font(.footnote)
+                                        .foregroundStyle(Theme.mist)
+                                        .padding(.bottom, 6)
                                 }
                             }
                         }

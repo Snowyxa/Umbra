@@ -146,19 +146,19 @@ struct ULetterProgress: View {
     var to: CGFloat
     var showsTrack = true
     /// Which colouring of the mark to draw (the Profile and splash follow the chosen app icon).
-    var asset = "LogoMark"
+    var image = Theme.logoMark()
 
     var body: some View {
         GeometryReader { geometry in
             let side = min(geometry.size.width, geometry.size.height)
             ZStack {
                 if showsTrack {
-                    Image(asset)
+                    Image(uiImage: image)
                         .resizable()
                         .scaledToFit()
                         .opacity(0.12)
                 }
-                Image(asset)
+                Image(uiImage: image)
                     .resizable()
                     .scaledToFit()
                     .mask(
@@ -186,6 +186,8 @@ struct SplashView: View {
 
     @AppStorage(AppIconPicker.storageKey) private var appIconID = AppIconPicker.currentID
     @State private var showName = false
+    /// iOS always opens on the dark launch screen (it can't know your theme), so a lighter page fades in.
+    @State private var pageShown = AppModel.skipsAnimations
 
     static let delay = 0.15
     static let drawTime = 0.8
@@ -193,10 +195,11 @@ struct SplashView: View {
 
     var body: some View {
         ZStack {
-            Theme.ink.ignoresSafeArea()
+            Color("LaunchBackground").ignoresSafeArea()
+            Theme.ink.ignoresSafeArea().opacity(pageShown ? 1 : 0)
 
             VStack(spacing: 18) {
-                SplashBlade(asset: "LogoMark-\(appIconID)", side: Self.logoSize, animated: !AppModel.isUITesting)
+                SplashBlade(image: Theme.logoMark(appIconID: appIconID), side: Self.logoSize, animated: !AppModel.isUITesting)
                     .frame(width: Self.logoSize, height: Self.logoSize)
 
                 UmbraName()
@@ -207,6 +210,7 @@ struct SplashView: View {
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Umbra")
         .accessibilityIdentifier("splash")
+        .onAppear { withAnimation(.easeOut(duration: 0.3)) { pageShown = true } }
         .task {
             try? await Task.sleep(for: .milliseconds(150 + 700))
             withAnimation(.easeOut(duration: 0.5)) { showName = true }
@@ -218,12 +222,12 @@ struct SplashView: View {
 
 /// The splash blade as Core Animation layers (see `SplashView`).
 struct SplashBlade: UIViewRepresentable {
-    let asset: String
+    let image: UIImage
     let side: CGFloat
     var animated = true
 
     func makeUIView(context: Context) -> SplashBladeView {
-        let view = SplashBladeView(image: UIImage(named: asset)?.cgImage, side: side)
+        let view = SplashBladeView(image: image.cgImage, side: side)
         view.play(animated: animated)
         return view
     }
@@ -410,7 +414,7 @@ struct UmbraName: View {
 /// The splash screen's shine, softer: each time the view appears, a light passes once across the
 /// logo while a faint halo swells and settles. Used on Profile.
 private struct LogoShine: ViewModifier {
-    let asset: String
+    let image: UIImage
     let size: CGFloat
     @State private var sweep: CGFloat = 0
     @State private var glow: Double = 0
@@ -419,7 +423,7 @@ private struct LogoShine: ViewModifier {
         content
             .background {
                 // Soft halo: a blurred copy of the logo, no hard edge.
-                Image(asset).resizable().scaledToFit()
+                Image(uiImage: image).resizable().scaledToFit()
                     .frame(width: size, height: size)
                     .blur(radius: 16)
                     .opacity(glow)
@@ -433,7 +437,7 @@ private struct LogoShine: ViewModifier {
                 }
                 .frame(width: size, height: size)
                 .clipped()
-                .mask(Image(asset).resizable().scaledToFit().frame(width: size, height: size))
+                .mask(Image(uiImage: image).resizable().scaledToFit().frame(width: size, height: size))
                 .blendMode(.plusLighter)
                 .allowsHitTesting(false)
             }
@@ -456,7 +460,7 @@ private struct LogoShine: ViewModifier {
 
 extension View {
     /// A soft one-time shine across a logo each time it appears.
-    func logoShine(asset: String, size: CGFloat) -> some View {
-        modifier(LogoShine(asset: asset, size: size))
+    func logoShine(image: UIImage, size: CGFloat) -> some View {
+        modifier(LogoShine(image: image, size: size))
     }
 }

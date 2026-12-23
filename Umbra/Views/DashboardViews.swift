@@ -166,10 +166,10 @@ struct MyDashboardSection: View {
                         Text("CUSTOMIZE").font(.umbraLabel).tracking(1.4)
                         Image(systemName: "pencil").font(.system(size: 12, weight: .semibold))
                     }
-                    .foregroundStyle(Theme.paper)
+                    .foregroundStyle(Theme.onColor)
                     .padding(.horizontal, 14)
                     .padding(.vertical, 9)
-                    .background(LinearGradient(colors: [Theme.accent.opacity(0.55), Theme.indigo.opacity(0.85)],
+                    .background(LinearGradient(colors: [Theme.accent.opacity(Theme.isLight ? 1 : 0.55), Theme.indigo.opacity(0.85)],
                                                startPoint: .leading, endPoint: .trailing),
                                 in: RoundedRectangle(cornerRadius: 6, style: .continuous))
                 }
@@ -535,7 +535,7 @@ struct CustomizeDashboardView: View {
             }
         }
         .onAppear { chosen = model.settings.dashboardMetrics }
-        .preferredColorScheme(.dark)
+        .preferredColorScheme(Theme.colorScheme)
     }
 
     private func row(_ metric: DashboardMetric, icon: String, tint: Color) -> some View {

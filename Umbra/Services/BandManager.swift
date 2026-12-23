@@ -31,6 +31,34 @@ final class BandManager: NSObject {
     private static let liveWindow: TimeInterval = 120
     @ObservationIgnored private var lastWhoopLive: Date?
 
+    /// The live number. Kept apart from `status`, so a heartbeat only redraws what shows it.
+    private(set) var liveHeartRate: Int?
+    /// Heart rate is coming in. Changes a few times a day, not every second.
+    private(set) var isLive = false
+    /// The newest number, for screens that don't have to redraw with every beat.
+    @ObservationIgnored private(set) var latestHeartRate: Int?
+
+    /// Umbra is in the background: everything is still saved, but nothing on screen is kept up to date.
+    @ObservationIgnored var isQuiet = false {
+        didSet {
+            guard isQuiet != oldValue else { return }
+            if isQuiet {
+                recentLive.removeAll()
+                recentGaps.removeAll()
+            } else if let latestSync, latestSync != status.lastSync {
+                status.lastSync = latestSync
+            }
+        }
+    }
+    /// The real sync time. `status.lastSync` follows it every 20 seconds, which is plenty for a clock without seconds.
+    @ObservationIgnored private var latestSync: Date?
+
+    private func clearLive() {
+        latestHeartRate = nil
+        if liveHeartRate != nil { liveHeartRate = nil }
+        if isLive { isLive = false }
+    }
+
     /// Called for every heart-rate reading (bpm, beat gaps in ms).
     var onHeartRate: ((Int, [Double]) -> Void)?
     /// Called with each downloaded history chunk. Must save it before returning true:
@@ -170,14 +198,16 @@ final class BandManager: NSObject {
     /// Everything the band has up to `now` is on the phone. This is the only place the sync time moves
     /// forward, so "Last synced" is never just the current time while data is still missing.
     private func markSynced(_ now: Date) {
-        status.lastSync = now
-        // Live data calls this every second: write it to disk at most twice a minute.
-        if now.timeIntervalSince(lastSyncSaved) > 30 { saveSyncTime() }
+        latestSync = now
+        let shown = status.lastSync ?? .distantPast
+        if now.timeIntervalSince(shown) > (isQuiet ? 600 : 20) || now < shown { status.lastSync = now }
+        // Live data calls this every second: write it to disk once a minute, or every 5 in the background.
+        if now.timeIntervalSince(lastSyncSaved) > (isQuiet ? 300 : 60) { saveSyncTime() }
     }
 
     /// Writes the sync time to disk (also when the band drops out or Umbra closes).
     func saveSyncTime() {
-        guard let lastSync = status.lastSync else { return }
+        guard let lastSync = latestSync ?? status.lastSync else { return }
         lastSyncSaved = Date()
         UserDefaults.standard.set(lastSync, forKey: Self.lastSyncKey)
     }
@@ -293,7 +323,7 @@ final class BandManager: NSObject {
         batteryReadThisLink = false
         stopHistory(reason: "unpaired")
         status.connection = .disconnected
-        status.liveHeartRate = nil
+        clearLive()
         log.note("unpaired")
     }
 
@@ -670,27 +700,32 @@ final class BandManager: NSObject {
 
     private func receiveHeartRate(_ bpm: Int, gaps: [Double], source: String) {
         guard bpm > 0 else { return }
-        status.liveHeartRate = bpm
         let now = Date()
         // Both channels can send the same beat. The WHOOP stream (with beat gaps) wins while it's flowing,
         // so the line and live HRV don't count a beat twice.
         if source == "WHOOP" { lastWhoopLive = now }
         let whoopFlowing = lastWhoopLive.map { now.timeIntervalSince($0) < 5 } ?? false
         let isMain = source == "WHOOP" || !whoopFlowing
-        if isMain {
-            liveSource = source
+        if isMain, !isQuiet {
+            if liveHeartRate != bpm { liveHeartRate = bpm }
+            if liveSource != source { liveSource = source }
             recentLive.append(LivePoint(time: now, bpm: bpm))
+        }
+        if isMain {
+            latestHeartRate = bpm
+            if !isLive { isLive = true }
         }
         if let first = recentLive.first, now.timeIntervalSince(first.time) > Self.liveWindow {
             recentLive.removeAll { now.timeIntervalSince($0.time) > Self.liveWindow }
         }
-        if isMain, !gaps.isEmpty {
+        if isMain, !isQuiet, !gaps.isEmpty {
             recentGaps.append(contentsOf: gaps)
             if recentGaps.count > 120 { recentGaps.removeFirst(recentGaps.count - 120) }
         }
         // Live data only counts as "synced" when nothing older is still waiting on the band.
         if !bandHasMore { markSynced(now) }
-        onHeartRate?(bpm, gaps)
+        // The second channel repeats the same beats: no need to save them twice.
+        if isMain { onHeartRate?(bpm, gaps) }
     }
 
     /// Logs the first reading and then one every 30 seconds, so the packet log shows what arrives.
@@ -795,7 +830,7 @@ extension BandManager: CBCentralManagerDelegate {
             onDisconnect?()
             if band?.identifier == peripheral.identifier { beginSettling() }
             status.connection = .disconnected
-            status.liveHeartRate = nil
+            clearLive()
             recentLive.removeAll()
             recentGaps.removeAll()
             liveSource = nil

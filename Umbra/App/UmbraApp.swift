@@ -49,9 +49,12 @@ struct UmbraApp: App {
                 .environment(model)
                 // UI tests look at the result, not at the way there: no waiting for animations.
                 .transaction { if AppModel.skipsAnimations { $0.animation = nil; $0.disablesAnimations = true } }
-                .preferredColorScheme(.dark)
+                .preferredColorScheme(Theme.colorScheme)
                 .tint(Theme.accent)
-                .task { model.start() }
+                .task {
+                    ThemeStore.shared.applyToWindows()
+                    model.start()
+                }
                 .alert("Welcome back", isPresented: Binding(get: { restoredFrom != nil && !showSplash }, set: { if !$0 { restoredFrom = nil } })) {
                     Button("OK") { restoredFrom = nil }
                 } message: {

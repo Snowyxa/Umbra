@@ -86,6 +86,14 @@ final class DayTurnTests: XCTestCase {
         XCTAssertEqual(DayWindow.make(day: tuesday, activities: [], isOpen: false, calendar: calendar), .clock(tuesday, calendar: calendar))
     }
 
+    func testALateSessionIsLoggedForTheEveningOnScreen() {
+        func logged(_ now: Date, _ today: DayKey) -> Date { DayTurn.logDate(now: now, today: today, calendar: calendar) }
+        XCTAssertEqual(logged(at(23, 0, 30), tuesday), at(22, 23, 59), "Stretching at 00:30 counts for the evening")
+        XCTAssertEqual(logged(at(23, 0, 30), wednesday), at(23, 0, 30), "The page has already turned")
+        XCTAssertEqual(logged(at(22, 20), tuesday), at(22, 20))
+        XCTAssertEqual(logged(at(23, 10), tuesday), at(23, 10), "A morning session is never moved back")
+    }
+
     func testAnAfternoonSleepDoesNotSplitTheDay() {
         let afternoon = [activity(.sleep, at(23, 14), at(23, 18))]
         XCTAssertEqual(DayWindow.make(day: wednesday, activities: afternoon, isOpen: false, calendar: calendar).start, at(23, 0))

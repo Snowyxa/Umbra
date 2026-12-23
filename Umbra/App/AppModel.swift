@@ -26,6 +26,9 @@ final class AppModel {
     private var storedWeekPlan: WeekPlan
     private var storedTrainingLog: TrainingLog
     private var storedWeighIns: [WeighIn]
+    private var storedCare: TrainingCare
+    /// The guided body check on screen (opened from the injury log or by the Coach).
+    var openCheck: BodyCheck?
     /// Steps from the iPhone (calories on days the band wasn't connected).
     @ObservationIgnored let steps = StepCounter()
 
@@ -64,19 +67,26 @@ final class AppModel {
         set { storedTrainingLog = newValue; if !Self.isUITesting { save(newValue, key: Keys.trainingLog) } }
     }
 
+    /// Injuries, your steps on the ladders and how you like to train.
+    var care: TrainingCare {
+        get { storedCare }
+        set { storedCare = newValue; if !Self.isUITesting { save(newValue, key: Keys.care) } }
+    }
+
     /// Weight and body composition over time, one entry per day (the last change that day).
     private(set) var weighIns: [WeighIn] {
         get { storedWeighIns }
         set { storedWeighIns = newValue; if !Self.isUITesting { save(newValue, key: Keys.weighIns) } }
     }
 
-    /// Saves today's visit to the scale: one change to the profile, so one weigh-in.
+    /// Saves today's visit to the scale. Without fat and muscle numbers your profile keeps the last ones,
+    /// but they aren't copied into this weigh-in: they weren't measured today.
     func logWeighIn(weightKg: Double, composition: BodyComposition) {
         var changed = profile
         changed.weightKg = weightKg
-        changed.bodyComposition = composition.isEmpty ? nil : composition
-        // The same numbers as last time are a weigh-in too.
-        if changed == profile { recordWeighIn() } else { profile = changed }
+        if !composition.isEmpty { changed.bodyComposition = composition }
+        if changed != profile { profile = changed }
+        recordWeighIn(composition: composition)
     }
 
     func removeWeighIn(_ weighIn: WeighIn) {
@@ -96,8 +106,8 @@ final class AppModel {
     @ObservationIgnored private let notices = NoticeCenter()
     @ObservationIgnored private var lastMorningCheck = Date.distantPast
 
-    private func recordWeighIn() {
-        let entry = WeighIn(date: Date(), weightKg: storedProfile.weightKg, composition: storedProfile.bodyComposition ?? .init())
+    private func recordWeighIn(composition: BodyComposition? = nil) {
+        let entry = WeighIn(date: Date(), weightKg: storedProfile.weightKg, composition: composition ?? storedProfile.bodyComposition ?? .init())
         var list = weighIns.filter { !calendar.isDate($0.date, inSameDayAs: entry.date) }
         list.append(entry)
         weighIns = list.sorted { $0.date < $1.date }
@@ -110,10 +120,22 @@ final class AppModel {
             storedSettings = newValue
             save(newValue, key: Keys.settings)
             if !Self.isUITesting { SharedContainer.kitchenEnabled = newValue.kitchenEnabled }
+            applyLook(newValue.look)
             if demoChanged { invalidateAll() }
             notices.enabled = newValue.notices
             scheduleBedtimeNotice()
         }
+    }
+
+    /// Colours the app, and tells the Share sheet (a separate little app) which colours to use.
+    private func applyLook(_ look: ThemeLook) {
+        guard look != ThemeStore.shared.colors.look else { return }
+        ThemeStore.shared.select(look)
+        if !Self.isUITesting { SharedContainer.shareColors = Self.shareColors(look.palette) }
+    }
+
+    private static func shareColors(_ p: ThemePalette) -> ShareColors {
+        ShareColors(isLight: p.isLight, ink: p.ink, line: p.hairline, paper: p.paper, mist: p.mist, accent: p.accent)
     }
 
     /// Your own activity edits on top of what was detected.
@@ -136,6 +158,7 @@ final class AppModel {
         static let weekPlan = "umbra.weekPlan"
         static let trainingLog = "umbra.trainingLog"
         static let weighIns = "umbra.weighIns"
+        static let care = "umbra.trainingCare"
         /// Set once the one-time fresh start for the older band firmware (50.41) has run.
         static let firmwareFreshStart = "umbra.freshStart.fw5041"
     }
@@ -163,10 +186,15 @@ final class AppModel {
         var settings = Self.load(AppSettings.self, key: Keys.settings) ?? AppSettings()
         if Self.isUITesting {
             settings.kitchenEnabled = true
+            settings.bodyChecksEnabled = true
+            settings.shoeGuideEnabled = true
         } else {
             SharedContainer.kitchenEnabled = settings.kitchenEnabled
+            SharedContainer.shareColors = Self.shareColors(settings.look.palette)
         }
         storedSettings = settings
+        // Before the first screen is drawn, so it opens in your colours.
+        ThemeStore.shared.load(settings.look)
         storedTrackedDays = Self.load(Set<DayKey>.self, key: Keys.trackedDays) ?? []
         storedActivityLog = Self.isUITesting ? ActivityLog() : (Self.load(ActivityLog.self, key: Keys.activityLog) ?? ActivityLog())
         storedMemory = Self.isUITesting ? UserMemory() : (Self.load(UserMemory.self, key: Keys.memory) ?? UserMemory())
@@ -176,6 +204,7 @@ final class AppModel {
         storedWeekPlan = Self.isUITesting ? .starter : (savedWeek == .starter ? .empty : (savedWeek ?? .empty))
         storedTrainingLog = Self.isUITesting ? TrainingLog() : (Self.load(TrainingLog.self, key: Keys.trainingLog) ?? TrainingLog())
         storedWeighIns = Self.isUITesting ? Self.demoWeighIns : (Self.load([WeighIn].self, key: Keys.weighIns) ?? [])
+        storedCare = Self.isUITesting ? TrainingCare() : (Self.load(TrainingCare.self, key: Keys.care) ?? TrainingCare())
         if Self.isUITesting { readings.eraseAll() }
         if freshStart {
             readings.eraseAll()
@@ -244,6 +273,11 @@ final class AppModel {
 
     /// Umbra came to the front.
     func appBecameActive() {
+        band.isQuiet = false
+        if staleScreens {
+            staleScreens = false
+            dataVersion += 1
+        }
         refreshToday()
         notices.appOpened()
         band.refreshOnOpen()
@@ -260,7 +294,7 @@ final class AppModel {
     /// Sends "Recovery 72%" (or "Unusual night") once, when last night has been worked out.
     private func checkMorningNotice() {
         let now = Date()
-        guard !Self.isUITesting, now.timeIntervalSince(lastMorningCheck) > 300 else { return }
+        guard !Self.isUITesting, now.timeIntervalSince(lastMorningCheck) > (band.isQuiet ? 900 : 300) else { return }
         lastMorningCheck = now
         // In the background nobody turned the page to the new day yet.
         if DayKey(now, calendar: calendar) != today { refreshToday() }
@@ -410,7 +444,8 @@ final class AppModel {
         markTodayTracked()
         if now.timeIntervalSince(lastLiveRefresh) > 60 {
             lastLiveRefresh = now
-            invalidate([day])
+            // In the background: forget the old numbers, but redraw nothing and work nothing out.
+            invalidate([day], quietly: band.isQuiet)
         }
         notices.dataArrived(now: now)
         checkMorningNotice()
@@ -547,15 +582,18 @@ final class AppModel {
         return DayBuilder.build(inputs, calendar: calendar)
     }
 
-    private func invalidate(_ days: [DayKey]) {
+    private func invalidate(_ days: [DayKey], quietly: Bool = false) {
         for day in days {
             summaryCache[day] = nil
             summaryCache[day.adding(days: 1, calendar: calendar)] = nil
             // The day before ends at this day's bedtime. One more live minute of today can't change that.
             if day != today || days.count > 1 { summaryCache[day.adding(days: -1, calendar: calendar)] = nil }
         }
-        dataVersion += 1
+        if quietly { staleScreens = true } else { dataVersion += 1 }
     }
+
+    /// Numbers changed while nobody was looking: the screens catch up when Umbra comes back.
+    @ObservationIgnored private var staleScreens = false
 
     private func invalidateAll() {
         summaryCache.removeAll()
@@ -855,7 +893,7 @@ final class AppModel {
             summary(for: today.adding(days: -offset, calendar: calendar))
         }
         return HealthState.make(
-            liveHeartRate: band.status.liveHeartRate,
+            liveHeartRate: band.isLive ? band.latestHeartRate : nil,
             today: summary(for: today),
             history: history,
             // Demo days count as a fully calibrated month; real nights count from the band.
@@ -938,6 +976,7 @@ final class AppModel {
 
     /// The app went to the background: free the model as soon as any answer is finished.
     func appWentToBackground() {
+        band.isQuiet = true
         scheduleAISleep(after: .zero)
         raw.flush()
         saveDayFiles()
@@ -1385,7 +1424,9 @@ final class AppModel {
             },
             training: { [weak self] in self?.trainingTool() ?? "" },
             planDay: { [weak self] day, sessions in self?.planDayTool(day: day, sessions: sessions) ?? "" },
-            findTraining: { [weak self] topic in self?.findTrainingTool(topic) ?? "" }
+            findTraining: { [weak self] topic in self?.findTrainingTool(topic) ?? "" },
+            logInjury: { [weak self] area, side, pain in self?.logInjuryTool(area: area, side: side, pain: pain) ?? "" },
+            bodyCheck: { [weak self] area in self?.bodyCheckTool(area: area) ?? "" }
         )
     }
 

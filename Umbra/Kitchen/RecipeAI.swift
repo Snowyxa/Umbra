@@ -73,6 +73,31 @@ enum RecipeAI {
         }
     }
 
+    // MARK: Names
+
+    @available(iOS 26.0, *)
+    @Generable
+    struct DishName {
+        @Guide(description: "What the dish is, 2 to 6 words, like 'Creamy garlic chicken pasta'. Name the main ingredient and the kind of dish. No hype, emojis or hashtags")
+        var name: String
+    }
+    #endif
+
+    /// A name you can search for, from the caption and the ingredients. Nil without on-device AI.
+    static func name(for recipe: Recipe) async -> String? {
+        guard refiner != nil else { return nil }
+        #if canImport(FoundationModels)
+        if #available(iOS 26.0, *) {
+            let session = LanguageModelSession(instructions: "You name recipes so people can find them back. Use only the dish that is really described.")
+            let ingredients = recipe.ingredients.prefix(15).map(\.name).joined(separator: ", ")
+            let answer = try? await session.respond(to: "Ingredients: \(ingredients)\n\nPost: \(recipe.caption.prefix(1500))", generating: DishName.self)
+            let name = CaptionParser.cleanTitle(answer?.content.name ?? "")
+            return (3...60).contains(name.count) ? name : nil
+        }
+        #endif
+        return nil
+    }
+
     // MARK: Dutch shop names
 
     /// Names every ingredient the way a Belgian or Dutch supermarket label does, using the whole recipe as context
@@ -88,6 +113,7 @@ enum RecipeAI {
         return nil
     }
 
+    #if canImport(FoundationModels)
     @available(iOS 26.0, *)
     @Generable
     struct DutchList {

@@ -80,7 +80,7 @@ private struct ConnectionBar: View {
         }
         .padding(.horizontal, 20)
         .padding(.vertical, 18)
-        .background(Color.black, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .background(Theme.panel, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("monitorConnection")
     }

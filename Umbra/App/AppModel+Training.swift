@@ -5,10 +5,9 @@ import UmbraKit
 extension AppModel {
     /// Today's training, adjusted to this morning's recovery.
     var trainingToday: TrainingDay {
-        let now = Date()
         let summary = summary(for: today)
         let yesterday = self.summary(for: today.adding(days: -1, calendar: calendar))
-        return TrainingDay.make(weekday: WeekPlan.weekday(of: now, calendar: calendar), plan: weekPlan,
+        return TrainingDay.make(weekday: todayWeekday, plan: weekPlan,
                                 recovery: summary?.isDemo == true ? nil : summary?.recovery,
                                 yesterdayStrain: yesterday?.isDemo == true ? nil : yesterday?.dayStrain)
     }
@@ -22,7 +21,10 @@ extension AppModel {
         return HRVReadiness.trend(nights: nights)
     }
 
-    var todayWeekday: Int { WeekPlan.weekday(of: Date(), calendar: calendar) }
+    /// Of the day on screen, which after midnight can still be the evening before.
+    var todayWeekday: Int { WeekPlan.weekday(of: today.startDate(in: calendar), calendar: calendar) }
+
+    private func logDate(_ now: Date) -> Date { DayTurn.logDate(now: now, today: today, calendar: calendar) }
 
     var stretchStreak: Int { trainingLog.stretchStreak(today: today, calendar: calendar) }
     var stretchConsistency: Int { trainingLog.stretchConsistency(today: today, calendar: calendar) }
@@ -51,7 +53,7 @@ extension AppModel {
         let end = Date()
         let minutes = max(1, Int(end.timeIntervalSince(start) / 60))
         var log = trainingLog
-        log.entries.append(.init(date: end, kind: .mobility, title: routine.title, minutes: minutes, isStretch: true))
+        log.entries.append(.init(date: logDate(end), kind: .mobility, title: routine.title, minutes: minutes, isStretch: true, stretchIDs: routine.stretchIDs))
         trainingLog = log
         if end.timeIntervalSince(start) >= 120 {
             _ = addActivity(kind: .stretching, start: start, end: end)
@@ -64,7 +66,7 @@ extension AppModel {
         let end = Date()
         let minutes = max(1, Int(end.timeIntervalSince(start) / 60))
         var log = trainingLog
-        log.entries.append(.init(date: end, kind: .gym, title: workout.title, minutes: minutes, isStretch: false))
+        log.entries.append(.init(date: logDate(end), kind: .gym, title: workout.title, minutes: minutes, isStretch: false))
         trainingLog = log
         if end.timeIntervalSince(start) >= 300 {
             _ = addActivity(kind: .weightlifting, start: start, end: end)
@@ -79,7 +81,7 @@ extension AppModel {
         let start = end.addingTimeInterval(-Double(max(15, session.minutes)) * 60)
         _ = addActivity(kind: kind, start: start, end: end)
         var log = trainingLog
-        log.entries.append(.init(date: end, kind: session.kind, title: session.title, minutes: session.minutes, isStretch: false))
+        log.entries.append(.init(date: logDate(end), kind: session.kind, title: session.title, minutes: session.minutes, isStretch: false))
         trainingLog = log
     }
 
@@ -114,6 +116,8 @@ extension AppModel {
         let done = doneToday.map(\.title)
         lines.append("Done today: \(done.isEmpty ? "nothing yet" : done.joined(separator: ", "))")
         lines.append("Stretch streak: \(stretchStreak) days, stretched \(stretchConsistency)% of the last 2 weeks")
+        lines.append("Bend-O-Meter (whole-body flexibility, last week): \(bend.score) of 100, stiffest: \(bend.stiffest.rawValue)")
+        lines.append(careReport)
         lines.append("Usual week:\n" + weekPlan.text)
         return lines.joined(separator: "\n")
     }
@@ -145,14 +149,14 @@ extension AppModel {
         let day = trainingToday
         if let first = day.sessions.first, first.kind != .rest { lines.append("\(first.title) today.") } else { lines.append("Rest day. Recover well.") }
         lines.append(contentsOf: ["Drink some water.", "Sleep is training too.", "Strong, not just big.", "Tap me in the chat."])
-        // A little ghost-type Pokémon flavour, mixed in between the useful lines.
+        // A little game flavour, mixed in between the useful lines.
         let lore = [
-            "A wild Umbra appeared!", "Umbra used Rest. It's super effective!", "Ghost type. Allergic to skipped stretches.",
+            "A wild Umbra appeared!", "Umbra used Rest. It's super effective!", "Allergic to skipped stretches.",
             "Gastly → Haunter → Gengar. You → stronger.", "I hide in your shadow, like Gengar.", "Shadow Ball charged. Go train!",
             "Umbra learned Recover!", "Snorlax would approve of that sleep.", "Gotta stretch 'em all!",
             "It's not very effective… skipping leg day.", "Your HP is full. Mostly.", "Haunter tip: lights off before midnight.",
-            "I'm level 5. You're levelling up too.", "Boo! …did your heart rate spike?", "Even ghosts need rest days.",
-            "Using Agility: tennis footwork time.", "Ghosts don't sweat. You should.", "Night Shade? No, just night sleep.",
+            "I'm level 5. You're levelling up too.", "Boo! …did your heart rate spike?", "Even legends need rest days.",
+            "Using Agility: tennis footwork time.", "Night Shade? No, just night sleep.",
         ]
         var mixed: [String] = []
         var loreIndex = Int(Date().timeIntervalSince1970 / 3600) % lore.count   // a different start every hour

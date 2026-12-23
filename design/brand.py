@@ -19,6 +19,12 @@ PALETTES = {
     "Navy":     ("#07112A", "#020615", "#3B5C99", "#EAF2FF", "#3D8BFF"),
     "Silver":   ("#0E1015", "#05060A", "#6B7686", "#F2F4F7", "#C9D1DB"),
     "Original": ("#0E1015", "#05060A", "#6B7686", "#F2F4F7", "#2E9BFF"),
+    # The app's other themes (AppTheme in UmbraKit). Only the see-through mark, no app icon.
+    "Sakura":    ("#160D14", "#0B0509", "#8E5F76", "#FFEAF1", "#FF9EBB"),
+    "Matcha":    ("#0B1410", "#040906", "#5F8468", "#F3FAE6", "#B9E08C"),
+    "Eclipse":   ("#000000", "#0A0806", "#7D6F55", "#FBF3E0", "#E6D0A0"),
+    # On a light page the blade is deep sea blue and its tips stay dark enough to see.
+    "Pearl":     ("#56798A", "#0D2430", "#2F5A6C", "#7798A6", "#265466"),
 }
 
 def _hx(c): c = c.lstrip("#"); return tuple(int(c[i:i + 2], 16) for i in (0, 2, 4))
@@ -141,6 +147,8 @@ def _iconset(name, image):
 
 ICONS = [("ice", "AppIcon", "Ice"), ("navy", "AppIcon-Navy", "Navy"), ("silver", "AppIcon-Silver", "Silver"), ("original", "AppIcon-Original", "Original")]
 
+THEMES = ["Sakura", "Matcha", "Eclipse", "Pearl"]
+
 if __name__ == "__main__":
     group = mark_group()
     for oid, setname, pal in ICONS:
@@ -150,6 +158,9 @@ if __name__ == "__main__":
         # The see-through mark in this icon's colours, for the Profile page (follows the chosen icon).
         tinted = svg(recolor(group, pal), MARK_BOX)
         _imageset(f"LogoMark-{oid}", [(1, 240), (2, 480), (3, 720)], lambda px, tinted=tinted: png(tinted, px))
+    for pal in THEMES:
+        themed = svg(recolor(group, pal), MARK_BOX)
+        _imageset(f"LogoMark-theme-{pal.lower()}", [(1, 240), (2, 480), (3, 720)], lambda px, themed=themed: png(themed, px))
     ice_icon = svg(recolor(group, "Ice", ICON_BOOST), ICON_BOX, PALETTES["Ice"][0])
     mark = svg(recolor(group, "Ice"), MARK_BOX)
     _imageset("LogoMark", [(1, 240), (2, 480), (3, 720)], lambda px: png(mark, px))

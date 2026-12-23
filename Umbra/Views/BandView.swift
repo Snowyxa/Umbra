@@ -475,9 +475,7 @@ private struct BandInfoPage: View {
                         .foregroundStyle(Theme.paper)
                         .padding(.top, 36)
 
-                    Image("BandArt")
-                        .resizable()
-                        .scaledToFit()
+                    BandArtImage()
                         .frame(maxWidth: 300)
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 28)

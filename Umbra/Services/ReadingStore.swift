@@ -2,7 +2,7 @@ import Foundation
 import UmbraKit
 
 /// Saves every heart-rate reading to disk, one small file per day, and reads them back.
-/// Writing is batched (every 30 readings or 60 seconds) so the band's once-a-second stream costs almost nothing.
+/// Writing is batched (every 2 minutes) so the band's once-a-second stream costs almost nothing.
 /// Everything stays on the phone.
 final class ReadingStore: @unchecked Sendable {
     private let folder: URL
@@ -21,7 +21,7 @@ final class ReadingStore: @unchecked Sendable {
     func append(_ reading: HeartReading) {
         queue.async {
             self.pending.append(reading)
-            if self.pending.count >= 30 || Date().timeIntervalSince(self.lastFlush) > 60 {
+            if self.pending.count >= 120 || Date().timeIntervalSince(self.lastFlush) > 120 {
                 self.flushLocked()
             }
         }

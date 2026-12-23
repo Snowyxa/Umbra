@@ -7,6 +7,7 @@ public struct Movement: Identifiable, Equatable, Sendable {
         case strength = "Strength"
         case prehab = "Injury-proofing"
         case core = "Core"
+        case tendon = "Tendons and joints"
 
         public var symbol: String {
             switch self {
@@ -14,6 +15,7 @@ public struct Movement: Identifiable, Equatable, Sendable {
             case .strength: return "dumbbell"
             case .prehab: return "cross.case"
             case .core: return "circle.grid.cross"
+            case .tendon: return "link"
             }
         }
     }
@@ -42,6 +44,8 @@ public struct Workout: Identifiable, Equatable, Sendable {
     public let symbol: String
     public let minutes: Int
     public let movementIDs: [String]
+    /// The moves to leave out first when time is short, in that order.
+    public var extraIDs: [String] = []
     /// Stretch routines that go before and after.
     public let warmUpID: String
     public let coolDownID: String
@@ -59,13 +63,16 @@ public enum TrainingLibrary {
     public static func movement(_ id: String) -> Movement? { movements.first { $0.id == id } }
     public static func workout(_ id: String) -> Workout? { workouts.first { $0.id == id } }
 
-    private static func m(_ id: String, _ name: String, _ symbol: String, _ category: Movement.Category, _ sets: Int, _ reps: String,
+    static func m(_ id: String, _ name: String, _ symbol: String, _ category: Movement.Category, _ sets: Int, _ reps: String,
                           rest: Int, _ areas: [BodyArea], how: String, why: String) -> Movement {
         Movement(id: id, name: name, symbol: symbol, category: category, sets: sets, reps: reps, restSeconds: rest,
                  areas: areas, how: how, why: why)
     }
 
-    public static let movements: [Movement] = [
+    /// Everything, kept small on purpose: one good move per job, plus its easier and harder versions.
+    public static let movements: [Movement] = base + careMovements
+
+    private static let base: [Movement] = [
         // Power: always first, while you're fresh. Few reps, full speed.
         m("box-jump", "Box jump", "figure.step.training", .power, 4, "3", rest: 90, [.quads, .glutes, .calves],
           how: "Swing the arms, jump onto a box, land soft and quiet. Step down, don't jump down.",
@@ -150,18 +157,29 @@ public enum TrainingLibrary {
           why: "Side core and hip strength for cutting and landing.")
     ]
 
+    /// Order inside a workout: power while you're fresh, then strength, then tendons and joints, then core.
     public static let workouts: [Workout] = [
         Workout(id: "lower-power", title: "Lower body + power", subtitle: "Jumps, deadlift, single-leg strength", symbol: "figure.strengthtraining.traditional",
-                minutes: 60, movementIDs: ["box-jump", "pogo-jumps", "trap-bar-deadlift", "split-squat", "single-leg-rdl", "nordic-curl", "copenhagen", "calf-raise"],
+                minutes: 75, movementIDs: ["box-jump", "trap-bar-deadlift", "split-squat", "nordic-curl", "spanish-squat", "calf-raise", "copenhagen",
+                                           "reverse-crunch", "single-leg-rdl", "tib-raise", "pogo-jumps"],
+                extraIDs: ["pogo-jumps", "tib-raise", "single-leg-rdl", "copenhagen", "box-jump", "spanish-squat"],
                 warmUpID: "warmup-gym", coolDownID: "post-lower"),
         Workout(id: "upper-shoulders", title: "Upper body + shoulders", subtitle: "Pull, press, throw, healthy shoulders", symbol: "figure.strengthtraining.functional",
-                minutes: 55, movementIDs: ["med-ball-rotation", "med-ball-slam", "pull-up", "landmine-press", "db-row", "push-up", "external-rotation", "ytw", "pallof-press"],
+                minutes: 75, movementIDs: ["med-ball-rotation", "pull-up", "landmine-press", "push-up", "db-row", "external-rotation", "forearm-rotation",
+                                           "reverse-crunch", "pallof-press", "ytw", "farmer-carry"],
+                extraIDs: ["ytw", "farmer-carry", "med-ball-rotation", "pallof-press", "db-row", "forearm-rotation"],
                 warmUpID: "warmup-gym", coolDownID: "post-upper"),
         Workout(id: "full-athletic", title: "Full-body athletic", subtitle: "Power and strength in one session", symbol: "figure.cross.training",
-                minutes: 50, movementIDs: ["kb-swing", "lateral-bound", "goblet-squat", "push-up", "inverted-row", "single-leg-rdl", "side-plank"],
+                minutes: 60, movementIDs: ["kb-swing", "lateral-bound", "goblet-squat", "push-up", "inverted-row", "single-leg-rdl", "calf-raise", "hollow-hold", "side-plank"],
+                extraIDs: ["lateral-bound", "side-plank", "calf-raise", "kb-swing"],
                 warmUpID: "warmup-gym", coolDownID: "full-body"),
-        Workout(id: "prehab", title: "Injury-proofing", subtitle: "Light: knees, ankles, shoulders, elbows", symbol: "cross.case",
-                minutes: 25, movementIDs: ["external-rotation", "ytw", "wrist-eccentric", "spanish-squat", "calf-raise", "single-leg-balance", "dead-bug"],
+        Workout(id: "calisthenics", title: "Calisthenics + core", subtitle: "Your own body weight, step by step", symbol: "figure.core.training",
+                minutes: 60, movementIDs: ["pull-up", "dip", "split-squat", "push-up", "inverted-row", "nordic-curl", "reverse-crunch", "hollow-hold", "single-leg-balance"],
+                extraIDs: ["single-leg-balance", "inverted-row", "nordic-curl", "hollow-hold"],
+                warmUpID: "warmup-gym", coolDownID: "full-body"),
+        Workout(id: "prehab", title: "Injury-proofing", subtitle: "Light: tendons, knees, ankles, shoulders, wrists", symbol: "cross.case",
+                minutes: 30, movementIDs: ["wall-sit", "calf-hold", "wrist-hold", "external-rotation", "step-down", "single-leg-balance", "dead-bug", "scap-push-up"],
+                extraIDs: ["scap-push-up", "dead-bug", "step-down"],
                 warmUpID: "warmup-gym", coolDownID: "rest-day")
     ]
 
@@ -170,10 +188,10 @@ public enum TrainingLibrary {
         let lower = text.lowercased()
         func pick(_ ids: [String]) -> [Movement] { ids.compactMap(movement) }
         if lower.contains("elbow") || lower.contains("wrist") || lower.contains("forearm") {
-            return pick(["wrist-eccentric", "external-rotation", "db-row"])
+            return pick(["wrist-eccentric", "wrist-hold", "forearm-rotation", "external-rotation"])
         }
         if lower.contains("knee") || lower.contains("patella") || lower.contains("jumper") {
-            return pick(["spanish-squat", "split-squat", "calf-raise", "single-leg-balance"])
+            return pick(["spanish-squat", "wall-sit", "step-down", "split-squat", "calf-raise"])
         }
         if lower.contains("ankle") { return pick(["single-leg-balance", "calf-raise", "pogo-jumps"]) }
         if lower.contains("shoulder") { return pick(["external-rotation", "ytw", "landmine-press", "db-row"]) }
@@ -189,6 +207,10 @@ public enum TrainingLibrary {
         if lower.contains("speed") || lower.contains("quick") || lower.contains("agility") || lower.contains("footwork") {
             return pick(["lateral-bound", "pogo-jumps", "single-leg-rdl", "copenhagen"])
         }
+        if lower.contains("lower ab") { return pick(["reverse-crunch", "knee-raise", "leg-raise", "hollow-hold"]) }
+        if lower.contains("tendon") || lower.contains("isometric") { return pick(["wall-sit", "calf-hold", "wrist-hold", "shoulder-hold", "adductor-squeeze"]) }
+        if lower.contains("balance") { return pick(["single-leg-balance", "single-leg-rdl", "step-down"]) }
+        if lower.contains("calisthenic") { return pick(["push-up", "pull-up", "dip", "split-squat", "hollow-hold"]) }
         if lower.contains("core") || lower.contains("abs") { return pick(["pallof-press", "dead-bug", "side-plank", "med-ball-rotation"]) }
         if lower.contains("strong") || lower.contains("strength") {
             return pick(["trap-bar-deadlift", "split-squat", "pull-up", "landmine-press", "push-up"])

@@ -16,8 +16,8 @@ SideStore, so a version that fails a test never reaches your phone.
 
 | Check | What it proves |
 |---|---|
-| Logic tests (Linux + Apple) | Every formula, message and decision, also with thousands of random broken Bluetooth packets |
-| Screen tests (iPhone simulator, 2 machines) | The screens open, connect and save. 13 walks through the app |
+| Logic tests (Linux; every Monday also on a Mac) | Every formula, message and decision, also with thousands of random broken Bluetooth packets |
+| Screen tests (iPhone simulator, 2 machines) | The screens open, connect and save. 14 walks through the app |
 | Build Umbra.ipa | The real app, AI engine included |
 
 - **Results:** GitHub → Actions → the run. Failures are listed first, with the reason and the slowest steps.
