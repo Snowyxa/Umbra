@@ -1,8 +1,8 @@
 # Umbra's CI/CD.
 #
-# Macs: everything runs on GitHub's Intel Macs. The Apple silicon ones are faster, but on busy days they
-# never came: jobs waited 15 minutes and were cancelled. If no Intel Mac is free either ("cancelled"
-# without having started), retry.yml asks again by itself.
+# Macs: the screen tests first ask for a fast one (Apple silicon). On busy days GitHub has none and
+# cancels after 15 minutes; retry.yml then asks again, and from the second try on they use an Intel Mac.
+# That one comes quickly but is slow (53 minutes on Dec 23), so it's only the backup.
 #
 #   logic (Linux) ──┐
 #   screens (UI)  ──┼──► publish to SideStore   (only on main, only when everything above is green)
@@ -66,8 +66,8 @@ jobs:
 
   screens:
     name: Screen tests
-    runs-on: macos-26-intel
-    timeout-minutes: 60
+    runs-on: ${{ github.run_attempt == 1 && 'macos-26' || 'macos-26-intel' }}
+    timeout-minutes: 80
     # One machine on purpose. Building the app takes longer than half of the tests, and a second machine
     # had to build it again and often waited 15 minutes in GitHub's queue.
     steps:
