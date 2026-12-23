@@ -2,8 +2,8 @@
 import math,os
 from PIL import Image,ImageDraw
 N=36; FPS=12; LOOP=12.0; GROUND=33
-C=dict(body=(27,24,48),dark=(17,15,32),light=(46,40,82),rim=(112,92,196),eye=(150,240,255),core=(240,254,255),
-       ear=(92,50,110),fang=(236,240,255),pool=(20,17,38),wisp=(84,70,150))
+C=dict(body=(158,216,247),dark=(104,172,226),light=(226,246,255),rim=(44,92,168),eye=(22,38,84),core=(255,255,255),
+       ear=(255,176,204),fang=(255,255,255),pool=(24,46,92),wisp=(127,224,255),iris=(74,132,222),stripe=(96,164,224))
 # Left half of the head; the right half is its mirror. r rim, b body, l light fur, e inner ear.
 HEAD='''
 ..rr........
@@ -43,7 +43,7 @@ def cat(t,look=0,lids=0,squash=0,mouth=False):
                 if (a-x)**2+(b-y)**2<=r*r+.3: tail.add((a,b))
     for a,b in tail:
         edge=any(q not in tail for q in((a+1,b),(a-1,b),(a,b-1),(a,b+1)))
-        put(a,b,'rim' if edge else 'body')
+        put(a,b,'rim' if edge else 'stripe' if b%5<2 else 'body')
     # body: a small bean with two front paws
     body=set()
     for y in range(20,GROUND+1):
@@ -66,32 +66,30 @@ def cat(t,look=0,lids=0,squash=0,mouth=False):
             if ch=='.': continue
             put(cx-12+x,top+y,m[ch]); put(cx+11-x,top+y,m[ch])
     for x in range(cx-8,cx+8): put(x,top+17,'rim')
-    # an ear with a nick in it
-    p[cx+9,top+1]=(0,0,0,0)
-    # eyes: big slanted glows
-    for sgn in (-1,1):
-        ex=(cx-9 if sgn<0 else cx+4)
-        for y in range(5):
+    # tabby stripes on its forehead
+    for x in (cx-4,cx+3): put(x,top+5,'stripe'); put(x,top+6,'stripe')
+    for x in (cx-1,cx): put(x,top+5,'stripe'); put(x,top+6,'stripe'); put(x,top+7,'stripe')
+    # big round eyes with a sparkle
+    for ex in (cx-9,cx+4):
+        if lids>=1:      # a happy closed eye
+            for x,y in((0,3),(1,2),(2,2),(3,2),(4,3)): put(ex+x,top+8+y,'eye')
+            continue
+        lx=max(-1,min(1,look))
+        for y in range(6):
             for x in range(5):
-                inner=x if sgn<0 else 4-x        # grows toward the nose
-                if y==0 and inner>1: continue    # slanted lid: sly look
-                if y==1 and inner>3: continue
-                if y==4 and inner in(0,4): continue
-                if y<lids*5 and lids<1: continue
-                if lids>=1:
-                    if y==3: put(ex+x,top+8+y,'eye')
-                    continue
-                put(ex+x,top+8+y,'eye')
+                if y in(0,5) and x in(0,4): continue
+                if y<lids*5: continue
+                put(ex+x,top+7+y,'iris' if y==4 and 0<x<4 else 'eye')
         if lids<.5:
-            px=ex+2+look
-            for y in(1,2,3): put(px,top+8+y,'dark')
-            put(px-1 if look>=0 else px+1,top+9,'core')
-    # nose, mouth, one fang
-    put(cx-1,top+13,'ear'); put(cx,top+13,'ear')
-    for x in(cx-3,cx-2,cx+1,cx+2): put(x,top+15,'dark')
-    put(cx-1,top+14,'dark');put(cx,top+14,'dark')
-    put(cx+2,top+16,'fang')
-    if mouth: put(cx-1,top+15,'ear');put(cx,top+15,'ear');put(cx-3,top+16,'fang')
+            for x,y in((1+lx,1),(2+lx,1),(1+lx,2),(2+lx,2),(3-(lx>0),4)): put(ex+x,top+7+y,'core')
+    # blush, nose and a smile
+    for x in (cx-11,cx-10,cx+9,cx+10): put(x,top+13,'ear')
+    put(cx-1,top+12,'ear'); put(cx,top+12,'ear')
+    if mouth:
+        for x in range(cx-2,cx+2): put(x,top+14,'rim')
+        put(cx-1,top+15,'ear'); put(cx,top+15,'ear')
+    else:
+        for x,y in((-3,13),(-2,14),(-1,13),(0,13),(1,14),(2,13)): put(cx+x,top+y,'rim')
     return im
 def pool(im,x,w,t):
     """The shadow on the floor, with a wobbling rim."""
@@ -117,7 +115,7 @@ def eyes(im,x,t,up,shut=False):
             for a in range(2):
                 for b in range(1 if shut else 2):
                     q=round(x)+s+a
-                    if 0<=q<N: p[q,GROUND-3+b]=C['eye']+(255,)
+                    if 0<=q<N: p[q,GROUND-3+b]=C['core' if not shut and a==0 and b==0 else 'eye']+(255,)
 def ease(k): k=max(0,min(1,k)); return k*k*(3-2*k)
 # (from, to, where it sits): between them it dives and glides
 SITS=((0,3.6,0),(6.6,9.2,3),(11.4,12.6,0))

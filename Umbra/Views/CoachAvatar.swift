@@ -4,7 +4,7 @@ import PhotosUI
 import UmbraKit
 
 /// The Coach's little character. Shows the picture you chose (a still image or an animated GIF),
-/// or Umbra's shadow cat when you haven't chosen one. Moves with what the Coach is doing.
+/// or Umbra's light blue cat when you haven't chosen one. Moves with what the Coach is doing.
 struct CoachAvatar: View {
     enum Mood { case idle, thinking, talking }
 
@@ -160,7 +160,7 @@ struct AvatarSettingRow: View {
                 Text("Coach avatar")
                     .font(.umbraWide(15, .medium))
                     .foregroundStyle(Theme.paper)
-                Text(failed ? "That file isn't a picture." : (model.avatar.isCustom ? "Your picture" : "Shadow cat. Or choose your own picture or GIF"))
+                Text(failed ? "That file isn't a picture." : (model.avatar.isCustom ? "Your picture" : "Umbra's cat. Or choose your own picture or GIF"))
                     .font(.footnote)
                     .foregroundStyle(Theme.mist)
             }
