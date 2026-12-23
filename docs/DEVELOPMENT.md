@@ -21,6 +21,7 @@ SideStore, so a version that fails a test never reaches your phone.
 | Build Umbra.ipa | The real app, AI engine included |
 
 - **Results:** GitHub → Actions → the run. Failures are listed first, with the reason and the slowest steps.
+- **"Cancelled" without starting:** GitHub had no free Mac. `retry.yml` asks again, up to 5 times.
 - **Release notes:** the newest part of `WHATS_NEW.md` is what SideStore shows. Add a part on top with every change you can notice.
 - **README:** `scripts/check_readme.sh` stops the release when the README hasn't been checked against that newest part.
 - **Beta:** every version is a beta (0.1.N) until 1.0.

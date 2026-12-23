@@ -1,7 +1,7 @@
 # Umbra's CI/CD.
 #
 # Macs: the screen tests need a fast one (Apple silicon). Those sometimes have a queue; if a
-# screen test says "cancelled" without having started, press "Re-run failed jobs". The other Mac jobs use
+# screen test says "cancelled" without having started, retry.yml asks again by itself. The other Mac jobs use
 # Intel machines, which start right away, so they don't compete for the fast ones.
 #
 #   logic (Linux) ──┐
@@ -16,7 +16,7 @@ on:
   push:
     branches: [main]
     # Nothing in here ends up in the app, so there is nothing to test or publish.
-    paths-ignore: ["**.md", "docs/**", "design/**", "tutorial/**", "LICENSE", ".github/workflows/tutorial.yml"]
+    paths-ignore: ["**.md", "docs/**", "design/**", "tutorial/**", "LICENSE", ".github/workflows/tutorial.yml", ".github/workflows/retry.yml"]
   pull_request:
   workflow_dispatch:
   # Mondays 04:17 in Belgium: catches breakage from a new Xcode or iOS, also in a quiet week.
