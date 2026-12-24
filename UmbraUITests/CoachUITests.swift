@@ -33,6 +33,14 @@ final class CoachUITests: UmbraUITestCase {
         XCTAssertTrue(appears(text(containing: "Got it")))
         screenshot("10-companion")
 
+        // The Coach switches something off and puts it back.
+        for (order, answer) in [("Turn off Kitchen", "Kitchen is off now"), ("Undo", "back to how it was")] {
+            input.tap()
+            input.typeText(order)
+            element("companionSend").tap()
+            XCTAssertTrue(appears(text(containing: answer)), order)
+        }
+
         XCTAssertTrue(closeCoach())
         XCTAssertTrue(element("trainingHeadline").exists, "Back on the same tab")
         element("tab-home").tap()

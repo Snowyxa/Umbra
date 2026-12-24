@@ -3,6 +3,21 @@
 The newest part is shown in SideStore with the update. Write it for the person using the app:
 short, what changed for them, no code words.
 
+## One workout stays one workout
+
+NEW
+• Tell the Coach "combine my last workouts" and they become one. It already knows the times, so it doesn't ask.
+• Say "undo" and the Coach puts its last change back.
+• The Coach can change more of Umbra: turn parts on or off (Kitchen, shopping list, injuries, notifications), change the theme, open a page, set how hard the alarm buzzes, and write on your shopping list.
+
+FIXED
+• Resting in the gym no longer cuts your workout into pieces. Breaks up to 15 minutes stay in it, as long as your heart rate stays up a little.
+• The Coach no longer adds a new workout when you talk about one that's already there.
+
+BETTER
+• The Coach can fix or delete the exact activity you mean: "the one at 14:46 was tennis".
+• It understands "5 before 2" and "half past four".
+
 ## Talking to the Coach works
 
 FIXED

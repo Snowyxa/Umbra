@@ -14,6 +14,7 @@
 | Sleep needed | Usual need + 5 min per strain point over 10 + missed sleep (half fades each day, 2 h at most) | WHOOP's parts, Umbra's sizes |
 | Sleep consistency | Last 4 nights, every two compared: time both asleep ÷ time at least one asleep | WHOOP's idea, Umbra's formula |
 | Sleep performance | Hours ÷ needed, minus up to 10% for efficiency under 90% and up to 10% for consistency under 80% | WHOOP's parts without sleep stress, Umbra's weights |
+| Workouts | Heart rate 40% of the way from resting to max for 12+ minutes. Pieces with a break up to 15 min become one, if the average in the break stays above 20% | Umbra's sizes |
 | Calories | Cunningham / ten Haaf rest, Keytel / Swain active | |
 | VO₂ max | 15.3 × max HR ÷ calm awake HR. Keeps the last number until there's enough awake time | Uth 2004 |
 | Umbra Age | Sleep, regularity, VO₂ max, zones, steps, strength → years | Yin 2017, Windred 2024, Kodama 2009, Arem 2015, Banach 2023, Momma 2022 |
@@ -69,6 +70,13 @@ A day runs from one night to the next, like WHOOP's.
 - **App stats:** Share app stats, 30 days. The dashboard numbers as a table (CSV). Yesterday's day file and this
   table are also saved by themselves in Files → Umbra → Day files.
 - **Backups:** Keychain lifeboat (survives reinstall) and automatic full backups in Files → Umbra → Backups.
+
+## What the Coach may change
+
+- Clear orders (combine, undo, on or off, theme, open a page) are carried out by the app itself, without the AI.
+  Everything else goes to the AI, which can do the same things.
+- **Undo** puts back the Coach's last change to activities, settings or your week, unless you changed something there since.
+- It can't delete your data, or touch the band's pairing or firmware.
 
 ## Opening Umbra
 

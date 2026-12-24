@@ -34,6 +34,10 @@ public enum ActivityDetector {
         /// Gaps bridged inside one block.
         public var restGapMinutes = 20.0
         public var effortGapMinutes = 4.0
+        /// Two workouts with a rest this long between them are one session (sets in the gym, a break at tennis)…
+        public var sessionGapMinutes = 15.0
+        /// …as long as the heart stayed up a little: this share of the way from resting to max.
+        public var sessionGapShare = 0.20
         /// "Real drop": within this many bpm of resting (at least), or 8% of it.
         public var sleepCoreMarginBpm = 5.0
         public var sleepCoreMinutes = 20.0
@@ -68,6 +72,7 @@ public enum ActivityDetector {
         public var restCeiling: Double { restingHeartRate + max(restMarginBpm, restingHeartRate * 0.12) }
         public var lightSleepCeiling: Double { restingHeartRate + max(lightSleepMarginBpm, restingHeartRate * 0.25) }
         public var effortFloor: Double { restingHeartRate + effortShare * (maxHeartRate - restingHeartRate) }
+        public var sessionGapFloor: Double { restingHeartRate + sessionGapShare * (maxHeartRate - restingHeartRate) }
         public var sleepCoreCeiling: Double { restingHeartRate + max(sleepCoreMarginBpm, restingHeartRate * 0.08) }
     }
 
@@ -93,6 +98,28 @@ public enum ActivityDetector {
             .filter { candidate in !rest.contains { $0.kind == .sleep && $0.mostlyOverlaps(start: candidate.start, end: candidate.end) } }
 
         return (rest + effort).sorted { $0.start < $1.start }
+    }
+
+    /// One session instead of loose pieces: a rest in the gym is longer than the pauses `detect` bridges, so one
+    /// workout came out as three. Joins found workouts when the rest between them is short, your heart hadn't
+    /// calmed down, and nothing else happened in between (`others`: sleep, or something you logged yourself).
+    public static func joinedSessions(_ found: [ActivitySummary], others: [ActivitySummary] = [],
+                                      minutes: [MinuteHeartRate], settings: Settings) -> [ActivitySummary] {
+        let sorted = minutes.sorted { $0.time < $1.time }
+        let rests = found.filter(\.kind.isRest)
+        var sessions: [ActivitySummary] = []
+        for next in found.filter({ !$0.kind.isRest }).sorted(by: { $0.start < $1.start }) {
+            guard let last = sessions.last, last.kind == next.kind, last.wasAutoDetected, next.wasAutoDetected,
+                  next.start.timeIntervalSince(last.end) <= settings.sessionGapMinutes * 60,
+                  !(rests + others).contains(where: { $0.end > last.end && $0.start < next.start }),
+                  let pause = Statistics.mean(sorted.filter { $0.time >= last.end && $0.time < next.start }.map(\.bpm)),
+                  pause >= settings.sessionGapFloor else {
+                sessions.append(next)
+                continue
+            }
+            sessions[sessions.count - 1] = effort(start: last.start, end: max(last.end, next.end), all: sorted, settings: settings)
+        }
+        return (rests + sessions).sorted { $0.start < $1.start }
     }
 
     /// Rolling median over ±radius minutes (by time, so gaps are respected).
@@ -267,6 +294,11 @@ public enum ActivityDetector {
     private static func workout(_ block: [MinuteHeartRate], all: [MinuteHeartRate], settings: Settings) -> ActivitySummary? {
         let (start, end, length) = span(block)
         guard length >= settings.minimumWorkoutMinutes, Double(block.count) / length >= 0.6 else { return nil }
+        return effort(start: start, end: end, all: all, settings: settings)
+    }
+
+    /// The numbers of a workout between two times, rests included.
+    private static func effort(start: Date, end: Date, all: [MinuteHeartRate], settings: Settings) -> ActivitySummary {
         let inside = all.filter { $0.time >= start && $0.time < end }.map(\.bpm)
         let load = Strain.load(heartRates: inside, sampleMinutes: 1, restingHeartRate: settings.restingHeartRate,
                                maxHeartRate: settings.maxHeartRate, sex: settings.sex)
@@ -307,13 +339,25 @@ public struct ActivityLog: Equatable, Sendable, Codable {
 
     /// Detected activities, minus hidden ones and ones your own entries replace, plus your entries.
     public func merged(with detected: [ActivitySummary]) -> [ActivitySummary] {
-        let kept = detected.filter { auto in
+        (visible(detected) + manual).sorted { $0.start < $1.start }
+    }
+
+    /// The same, with pieces of one session joined. Joining comes after hiding: a piece you deleted stays gone,
+    /// and your own shorter entry never hides the rest of the session. `naming` gets the joined sessions.
+    public func merged(with detected: [ActivitySummary], minutes: [MinuteHeartRate], settings: ActivityDetector.Settings,
+                       naming: ([ActivitySummary]) -> [ActivitySummary] = { $0 }) -> [ActivitySummary] {
+        let sessions = ActivityDetector.joinedSessions(visible(detected), others: manual, minutes: minutes, settings: settings)
+        return (naming(sessions) + manual).sorted { $0.start < $1.start }
+    }
+
+    /// Detected activities you didn't remove or replace.
+    private func visible(_ detected: [ActivitySummary]) -> [ActivitySummary] {
+        detected.filter { auto in
             // A removed piece only hides a detection it covers most of: deleting a wrong 2 h block
             // must not hide the whole 9 h night that later grew around it.
             !dismissed.contains { auto.isMostlyCovered(by: $0.start, end: $0.end) }
                 && !manual.contains { $0.kind.isRest == auto.kind.isRest && auto.mostlyOverlaps(start: $0.start, end: $0.end) }
         }
-        return (kept + manual).sorted { $0.start < $1.start }
     }
 
     public mutating func add(_ activity: ActivitySummary) {
@@ -338,6 +382,20 @@ public struct ActivityLog: Equatable, Sendable, Codable {
         } else {
             manual.removeAll { $0.id == activity.id }
         }
+    }
+
+    /// Puts one activity in the place of several.
+    public mutating func combine(_ parts: [ActivitySummary], into whole: ActivitySummary) {
+        for part in parts { remove(part) }
+        add(whole)
+    }
+
+    /// The same activities at the same times (numbers filled in later don't count).
+    public func hasSameEntries(as other: ActivityLog) -> Bool {
+        func lines(_ log: ActivityLog) -> [String] {
+            log.manual.map { "\($0.id) \($0.kind.rawValue) \($0.start.timeIntervalSince1970) \($0.end.timeIntervalSince1970)" }
+        }
+        return lines(self) == lines(other) && dismissed == other.dismissed
     }
 }
 

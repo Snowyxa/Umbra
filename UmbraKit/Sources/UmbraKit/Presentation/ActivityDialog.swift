@@ -83,6 +83,8 @@ public enum ActivityDialog {
         let tokens = words(lower)
         guard let first = tokens.first else { return false }
         if ["delete", "remove", "undo", "change", "edit", "move", "fix"].contains(where: lower.contains) { return false }
+        // "Combine those, I trained chest" is about activities that are already there.
+        if CombineRequest.read(text) != nil { return false }
         let asks = ["how", "what", "why", "which", "when", "should", "was", "is", "are", "do", "does"].contains(first)
         let logVerb = ["log", "add", "track", "record", "save", "note"].contains(where: tokens.contains)
         if asks && !logVerb { return false }
@@ -126,7 +128,7 @@ public enum ActivityDialog {
     /// Everything about an activity this message mentions.
     /// `expecting` is the question we just asked, so "5" can mean 5 o'clock or 5 minutes depending on it.
     public static func read(_ text: String, expecting: Question?) -> ActivityDraft {
-        var lower = normalize(text)
+        var lower = spokenTimes(normalize(text))
         var draft = ActivityDraft()
         draft.kind = ActivitySummary.Kind.find(in: lower)
 
@@ -201,6 +203,37 @@ public enum ActivityDialog {
         text.lowercased()
             .replacingOccurrences(of: "’", with: "'")
             .trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    /// "5 before 2", "ten past four", "quarter to 3" as clock times: "1:55", "4:10", "2:45".
+    /// "5 to 7" stays as it is: that's from five until seven.
+    static func spokenTimes(_ text: String) -> String {
+        let small = ["five": 5, "ten": 10, "quarter": 15, "kwart": 15, "twenty": 20, "vijf": 5, "tien": 10]
+        let hours = ["one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8, "nine": 9, "ten": 10,
+                     "eleven": 11, "twelve": 12]
+        let hourWords = hours.keys.sorted().joined(separator: "|")
+        let patterns = [
+            #"\b(?:a\s+)?(\d{1,2}|five|ten|quarter|kwart|twenty|vijf|tien)\s+(?:min(?:ute)?s?\s+)?(before|past|voor|over)\s+(\d{1,2}|"# + hourWords + #")\b(?!\s*[:.h]\s*\d)"#,
+            #"\b(?:a\s+)?(quarter)\s+(to)\s+(\d{1,2}|"# + hourWords + #")\b"#,
+            #"\b(half)\s+(past)\s+(\d{1,2}|"# + hourWords + #")\b"#
+        ]
+        var result = text
+        for pattern in patterns {
+            guard let regex = try? NSRegularExpression(pattern: pattern) else { continue }
+            for match in regex.matches(in: result, range: NSRange(result.startIndex..., in: result)).reversed() {
+                guard let whole = Range(match.range, in: result), let first = Range(match.range(at: 1), in: result),
+                      let word = Range(match.range(at: 2), in: result), let last = Range(match.range(at: 3), in: result) else { continue }
+                let amount = String(result[first]), hourText = String(result[last])
+                guard let minutes = amount == "half" ? 30 : Int(amount) ?? small[amount], (1...30).contains(minutes),
+                      let hour = Int(hourText) ?? hours[hourText], (0...23).contains(hour) else { continue }
+                let isAfter = ["past", "over"].contains(String(result[word]))
+                // "5 before 1" is 12:55 on the clock.
+                let before = hour == 1 ? 12 : (hour + 23) % 24
+                let time = isAfter ? (hour, minutes) : (before, 60 - minutes)
+                result.replaceSubrange(whole, with: "\(time.0):" + (time.1 < 10 ? "0" : "") + "\(time.1)")
+            }
+        }
+        return result
     }
 
     static func words(_ text: String) -> [String] {

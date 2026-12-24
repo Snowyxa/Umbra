@@ -637,21 +637,22 @@ final class AppModel {
         )
         detectorSettings.habits = SleepHabits.learn(history, calendar: calendar)
         // With the band's motion, so lying awake on your phone isn't logged as sleep.
-        let found = ActivityDetector.detect(MinuteHeartRate.withMotion(minutes, body: bodySamples), settings: detectorSettings, calendar: calendar)
-            .map { activity -> ActivitySummary in
+        let pieces = ActivityDetector.detect(MinuteHeartRate.withMotion(minutes, body: bodySamples), settings: detectorSettings, calendar: calendar)
+        let activities = activityLog.merged(with: pieces, minutes: minutes, settings: detectorSettings) { sessions in
+            let found = sessions.map { activity -> ActivitySummary in
                 guard !activity.kind.isRest else { return activity }
                 var copy = activity
                 copy.averageMotion = ActivityLabeler.motion(from: activity.start, to: activity.end, body: bodySamples)
                 return copy
             }
-        // Name detected workouts (tennis, gym…) from the ones you labelled before and your week plan.
-        let detected = ActivityLabeler.label(
-            found,
-            examples: activityLog.manual, plan: weekPlan,
-            settings: .init(restingHeartRate: resting, maxHeartRate: detectorSettings.maxHeartRate),
-            calendar: calendar
-        )
-        let activities = activityLog.merged(with: detected)
+            // Name detected workouts (tennis, gym…) from the ones you labelled before and your week plan.
+            return ActivityLabeler.label(
+                found,
+                examples: activityLog.manual, plan: weekPlan,
+                settings: .init(restingHeartRate: resting, maxHeartRate: detectorSettings.maxHeartRate),
+                calendar: calendar
+            )
+        }
         var inputs = DayBuilder.Inputs(
             day: day, minutes: minutes, samples: dayReadings, activities: activities,
             profile: profile, baselineSleepHours: settings.baselineSleepHours, history: history, now: now,
@@ -1156,6 +1157,16 @@ final class AppModel {
             .map { LocalCompanion.Line(fromUser: $0.fromUser, text: String($0.text.prefix(400))) }
         chat.append(ChatMessage(fromUser: true, text: trimmed))
 
+        // Clear orders ("combine those activities", "undo", "turn off the shopping list") are carried out at once.
+        if !coachNeedsModel, let command = CoachCommand.parse(trimmed) {
+            pendingActivity = nil
+            pendingQuestion = nil
+            let answer = carryOut(command)
+            aiStatus = nil
+            chat.append(ChatMessage(fromUser: false, text: answer))
+            return
+        }
+
         // Without an AI model, the built-in parser answers. With one, the model does everything itself
         // (following its guidelines and using the app's tools), so nothing below is hard-coded.
         if coachNeedsModel { return }
@@ -1295,7 +1306,7 @@ final class AppModel {
         case let .done(kind, start, end):
             pendingActivity = nil
             pendingQuestion = nil
-            _ = addActivity(kind: kind, start: start, end: end)
+            changeLog("the \(kind.title.lowercased())") { addActivity(kind: kind, start: start, end: end) }
             let minutes = Int(end.timeIntervalSince(start) / 60)
             let length = minutes >= 60 ? "\(minutes / 60) h" + (minutes % 60 > 0 ? " \(minutes % 60) min" : "") : "\(minutes) min"
             return "Added \(kind.title.lowercased()), \(timeRange(start, end)) (\(length)). You'll see it under My Day. Want to change anything?"
@@ -1378,13 +1389,13 @@ final class AppModel {
         var detail: String?
         switch intent {
         case .setAlarm(let hour, let minute):
-            setAlarm(hour: hour, minute: minute)
+            coachSetsAlarm(hour: hour, minute: minute)
             alarmText = sleepPlan.wakeTime
         case .alarm(let on):
-            settings.alarmIsOn = on
+            changeSettings("the alarm") { $0.alarmIsOn = on }
             applyAlarmToBand()
         case .setGoal(let goal):
-            settings.sleepGoal = goal
+            changeSettings("the sleep goal") { $0.sleepGoal = goal }
         case let .logActivity(kind, startHour, startMinute, endHour, endMinute):
             detail = logActivity(kind, startHour, startMinute, endHour, endMinute)
         case .deleteActivity(let kind):
@@ -1409,14 +1420,14 @@ final class AppModel {
             setAlarm: { [weak self] hour, minute in
                 guard let self else { return "" }
                 self.aiStatus = "Setting your alarm…"
-                self.setAlarm(hour: hour, minute: minute)
+                self.coachSetsAlarm(hour: hour, minute: minute)
                 self.showCard(.init(symbol: "alarm", title: "Alarm set", detail: self.sleepPlan.wakeTime))
                 return "Alarm set for \(self.sleepPlan.wakeTime) and turned on."
             },
             setAlarmOn: { [weak self] on in
                 guard let self else { return "" }
                 self.aiStatus = on ? "Turning the alarm on…" : "Turning the alarm off…"
-                self.settings.alarmIsOn = on
+                self.changeSettings("the alarm") { $0.alarmIsOn = on }
                 self.applyAlarmToBand()
                 self.showCard(.init(symbol: on ? "alarm" : "alarm.waves.left.and.right", title: on ? "Alarm on" : "Alarm off",
                                     detail: on ? self.sleepPlan.wakeTime : ""))
@@ -1425,7 +1436,7 @@ final class AppModel {
             setGoal: { [weak self] goal in
                 guard let self else { return "" }
                 self.aiStatus = "Changing your sleep goal…"
-                self.settings.sleepGoal = goal
+                self.changeSettings("the sleep goal") { $0.sleepGoal = goal }
                 self.showCard(.init(symbol: "moon", title: "Sleep goal", detail: goal.title))
                 return "Sleep goal set to \(goal.title)."
             },
@@ -1437,26 +1448,44 @@ final class AppModel {
                                                                now: Date(), calendar: self.calendar) else {
                     return self.refuse("Those times don't fit the last 24 hours.", ask: "When was that exactly?")
                 }
-                let added = self.addActivity(kind: kind, start: range.start, end: range.end)
+                let added = self.changeLog("the \(kind.title.lowercased())") { self.addActivity(kind: kind, start: range.start, end: range.end) }
                 let day = added.day(calendar: self.calendar)
                 let when = self.relativeDay(day) + ", " + self.timeRange(range.start, range.end)
                 self.showCard(.init(symbol: "checkmark.circle.fill", title: "Added \(kind.title.lowercased())", detail: when, day: day))
                 return "Added \(kind.title.lowercased()) on \(when). It shows under My Day for \(self.relativeDay(day))."
             },
-            editActivity: { [weak self] kind, sh, sm, eh, em in
+            editActivity: { [weak self] kind, time, start, end, newKind in
                 guard let self else { return "" }
-                if let refusal = self.checkTimes(sh, sm, eh, em) { return refusal }
-                self.aiStatus = "Changing the activity…"
-                guard let result = self.editRecentActivity(kind, sh, sm, eh, em) else {
-                    return self.refuse("No matching activity found today or last night.", ask: "Which activity do you mean?")
+                self.leaveDraft()
+                if start != nil || end != nil, !ActivityDialog.mentionsTime(self.recentUserText) {
+                    return self.refuse("The user has not said the new times. Don't invent them.", ask: "What should the start and end be?")
                 }
+                self.aiStatus = "Changing the activity…"
+                guard let match = ActivityPicker.find(kind, at: time, in: self.recentActivities, calendar: self.calendar) else {
+                    return self.refuse("No matching activity found today or yesterday.", ask: "Which activity do you mean?")
+                }
+                // "Make the one at 14:46 weightlifting": found by its time, so the kind is what it should become.
+                let become = newKind ?? (kind == .activity ? nil : kind) ?? match.kind
+                guard become != match.kind || start != nil || end != nil else {
+                    return self.refuse("Nothing to change was given.", ask: "What should I change about it?")
+                }
+                guard let range = ActivityPicker.times(of: match, start: start, end: end, now: Date(), calendar: self.calendar) else {
+                    return self.refuse("Those times don't fit together.", ask: "What should the start and end be?")
+                }
+                self.changeLog("the \(match.kind.title.lowercased())") {
+                    self.updateActivity(match, kind: become, start: range.start, end: range.end)
+                }
+                let result = "\(become.title.lowercased()), \(self.timeRange(range.start, range.end))"
                 self.showCard(.init(symbol: "pencil.circle.fill", title: "Changed", detail: result))
                 return "Changed to \(result)."
             },
-            deleteActivity: { [weak self] kind in
+            deleteActivity: { [weak self] kind, time in
                 guard let self else { return "" }
+                self.leaveDraft()
                 self.aiStatus = "Deleting the activity…"
-                guard let detail = self.deleteRecentActivity(kind) else { return "No matching activity found today or last night." }
+                guard let detail = self.deleteRecentActivity(kind, at: time) else {
+                    return self.refuse("No matching activity found today or yesterday.", ask: "Which activity do you mean?")
+                }
                 self.showCard(.init(symbol: "trash.circle.fill", title: "Deleted", detail: detail))
                 return "Deleted \(detail)."
             },
@@ -1535,8 +1564,62 @@ final class AppModel {
             planDay: { [weak self] day, sessions in self?.planDayTool(day: day, sessions: sessions) ?? "" },
             findTraining: { [weak self] topic in self?.findTrainingTool(topic) ?? "" },
             logInjury: { [weak self] area, side, pain in self?.logInjuryTool(area: area, side: side, pain: pain) ?? "" },
-            bodyCheck: { [weak self] area in self?.bodyCheckTool(area: area) ?? "" }
+            bodyCheck: { [weak self] area in self?.bodyCheckTool(area: area) ?? "" },
+            carryOut: { [weak self] command in
+                guard let self else { return "" }
+                self.leaveDraft()
+                return self.carryOutTool(command)
+            },
+            addToShopping: { [weak self] items in self?.shoppingTool(items) ?? "" }
         )
+    }
+
+    // MARK: Undo for what the Coach changed
+
+    /// The Coach's last change, so "undo" puts exactly that back.
+    @ObservationIgnored var coachUndo: CoachUndo?
+
+    /// Changes activities so that "undo" can put them back.
+    @discardableResult
+    func changeLog<T>(_ what: String, _ change: () -> T) -> T {
+        let before = activityLog
+        let result = change()
+        if !activityLog.hasSameEntries(as: before) { coachUndo = .activities(what: what, before: before, after: activityLog) }
+        return result
+    }
+
+    func putBack(_ log: ActivityLog) {
+        let old = activityLog
+        activityLog = log
+        // Only the days that differ.
+        let entries = old.manual.filter { !log.manual.contains($0) } + log.manual.filter { !old.manual.contains($0) }
+        let hidden = old.dismissed.filter { !log.dismissed.contains($0) } + log.dismissed.filter { !old.dismissed.contains($0) }
+        let moments = entries.flatMap { [$0.start, $0.end] } + hidden.flatMap { [$0.start, $0.end] }
+        invalidate(Array(Set(moments.map { DayKey($0, calendar: calendar) })))
+    }
+
+    /// Several activities become one, with the heart rate of the whole stretch.
+    func combine(_ found: CombineRequest.Result) {
+        let whole = makeActivity(kind: found.kind, start: found.start, end: found.end)
+        changeLog("the combining") { activityLog.combine(found.parts, into: whole) }
+        let days = (found.parts.flatMap { [$0.start, $0.end] } + [found.start, found.end]).map { DayKey($0, calendar: calendar) }
+        invalidate(Array(Set(days)))
+    }
+
+    private func coachSetsAlarm(hour: Int, minute: Int) {
+        changeSettings("the alarm") {
+            $0.alarmHour = hour
+            $0.alarmMinute = minute
+            $0.alarmIsOn = true
+        }
+        applyAlarmToBand()
+    }
+
+    /// The message was about something that's already there: no new activity.
+    private func leaveDraft() {
+        draftTouched = true
+        pendingActivity = nil
+        pendingQuestion = nil
     }
 
     // MARK: Activity draft (the AI fills it in, step by step)
@@ -1558,7 +1641,7 @@ final class AppModel {
         case let .done(kind, start, end):
             pendingActivity = nil
             pendingQuestion = nil
-            let added = addActivity(kind: kind, start: start, end: end)
+            let added = changeLog("the \(kind.title.lowercased())") { addActivity(kind: kind, start: start, end: end) }
             let day = added.day(calendar: calendar)
             let when = relativeDay(day) + ", " + timeRange(start, end)
             showCard(.init(symbol: "checkmark.circle.fill", title: "Added \(kind.title.lowercased())", detail: when, day: day))
@@ -1646,33 +1729,21 @@ final class AppModel {
     }
 
     /// Activities from last night and today, newest last.
-    private var recentActivities: [ActivitySummary] {
+    var recentActivities: [ActivitySummary] {
         let yesterday = today.adding(days: -1, calendar: calendar)
         return ((summary(for: yesterday)?.activities ?? []) + (summary(for: today)?.activities ?? [])).sorted { $0.start < $1.start }
-    }
-
-    private func matches(_ activity: ActivitySummary, _ kind: ActivitySummary.Kind?) -> Bool {
-        guard let kind else { return true }
-        return kind == .activity ? !activity.kind.isRest : activity.kind == kind
     }
 
     /// Adds an activity from clock times; returns "23:30–07:15", or nil when the times don't fit.
     private func logActivity(_ kind: ActivitySummary.Kind, _ sh: Int, _ sm: Int, _ eh: Int, _ em: Int) -> String? {
         guard let range = ActivityTimeResolver.resolve(startHour: sh, startMinute: sm, endHour: eh, endMinute: em, now: Date(), calendar: calendar) else { return nil }
-        addActivity(kind: kind, start: range.start, end: range.end)
+        changeLog("the \(kind.title.lowercased())") { addActivity(kind: kind, start: range.start, end: range.end) }
         return timeRange(range.start, range.end)
     }
 
-    private func editRecentActivity(_ kind: ActivitySummary.Kind?, _ sh: Int, _ sm: Int, _ eh: Int, _ em: Int) -> String? {
-        guard let match = recentActivities.last(where: { matches($0, kind) }),
-              let range = ActivityTimeResolver.resolve(startHour: sh, startMinute: sm, endHour: eh, endMinute: em, now: Date(), calendar: calendar) else { return nil }
-        updateActivity(match, kind: match.kind, start: range.start, end: range.end)
-        return "\(match.kind.title.lowercased()), \(timeRange(range.start, range.end))"
-    }
-
-    private func deleteRecentActivity(_ kind: ActivitySummary.Kind?) -> String? {
-        guard let match = recentActivities.last(where: { matches($0, kind) }) else { return nil }
-        removeActivity(match)
+    private func deleteRecentActivity(_ kind: ActivitySummary.Kind?, at time: ClockTime? = nil) -> String? {
+        guard let match = ActivityPicker.find(kind, at: time, in: recentActivities, calendar: calendar) else { return nil }
+        changeLog("the \(match.kind.title.lowercased())") { removeActivity(match) }
         return "\(match.kind.title.lowercased()), \(timeRange(match.start, match.end))"
     }
 

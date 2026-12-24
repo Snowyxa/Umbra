@@ -3,19 +3,21 @@ import Foundation
 /// What a message to the Coach is about. The model only gets the tools and rules for those subjects:
 /// everything at once costs so much memory that iOS closes the app.
 public enum CoachTopic: String, CaseIterable, Sendable {
-    case log, sleep, training, body
+    case log, sleep, training, body, app
 
     /// Words that start with one of these belong to the subject.
     private var stems: [String] {
         switch self {
         case .log: return ["log", "add", "delet", "remov", "undo", "chang", "edit", "fix", "track", "record", "did", "play", "train", "ran",
-                           "run", "went", "slept", "nap", "swam", "cycl", "bik", "walk", "lift", "workout", "session"]
-        case .sleep: return ["alarm", "wake", "sleep", "slept", "bed", "nap", "tired", "goal"]
+                           "run", "went", "slept", "nap", "swam", "cycl", "bik", "walk", "lift", "workout", "session", "activit", "combin", "merg", "join", "split"]
+        case .sleep: return ["alarm", "wake", "sleep", "slept", "bed", "nap", "tired", "goal", "buzz", "vibrat"]
         case .training: return ["train", "gym", "week", "plan", "exercis", "stretch", "jump", "serve", "speed", "strong", "strength", "workout",
                                 "vo2", "cardio", "rest", "volleyball", "tennis", "schedul", "monday", "tuesday", "wednesday", "thursday",
                                 "friday", "saturday", "sunday", "tomorrow"]
         case .body: return ["hurt", "pain", "ache", "aching", "sore", "injur", "weigh", "weight", "height", "tall", "kg", "cm", "knee",
                             "wrist", "elbow", "shoulder", "neck", "back", "hip", "groin", "hamstring", "calf", "ankle", "stiff", "tight"]
+        case .app: return ["turn", "switch", "enabl", "disabl", "hide", "theme", "colo", "dark", "light", "open", "setting", "notif",
+                           "remind", "kitchen", "shop", "grocer", "buy", "broadcast", "undo", "app"]
         }
     }
 
@@ -43,13 +45,15 @@ public enum CoachTopic: String, CaseIterable, Sendable {
         return Array(found.prefix(most))
     }
 
-    /// What this subject's tools cost, in tokens (counted with Qwen's own word list, rounded up).
+    /// What this subject's tools cost, in tokens (counted with Qwen's own word list, rounded up;
+    /// log, sleep and app worked out from the length of their text at the same rate).
     public var toolTokens: Int {
         switch self {
-        case .log: return 460
-        case .sleep: return 240
+        case .log: return 620
+        case .sleep: return 340
         case .training: return 220
         case .body: return 390
+        case .app: return 460
         }
     }
     /// The tools that are always there (remember, look up) and the text around all tools.

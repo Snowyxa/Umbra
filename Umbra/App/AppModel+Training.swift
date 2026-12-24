@@ -240,7 +240,9 @@ extension AppModel {
             return "NOT DONE. Sessions must be words like: gym lower, gym upper, gym full, prehab, tennis 120, volleyball 90, stretch hips, rest."
         }
         aiStatus = "Changing your week…"
+        let before = weekPlan
         setSessions(sessions.contains { $0.kind == .rest } ? [PlannedSession(kind: .rest)] : sessions, on: weekday)
+        coachUndo = .week(before: before, after: weekPlan)
         let titles = weekPlan.sessions(on: weekday).map(\.title).joined(separator: " + ")
         showCard(.init(symbol: "calendar", title: "\(WeekPlan.name(weekday)) planned", detail: titles))
         return "\(WeekPlan.name(weekday)) is now: \(titles)."

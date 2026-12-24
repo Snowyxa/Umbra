@@ -167,12 +167,19 @@ final class LocalCompanion {
                                                  .optional("start", type: .string, description: "Start time HH:mm, only if the user said it"),
                                                  .optional("end", type: .string, description: "End time HH:mm, only if the user said it"),
                                                  .optional("minutes", type: .int, description: "Length in minutes, only if the user said it")]) { _ in "" }.schema,
-                Tool<Empty, String>(name: "editActivity", description: "Change the start and end time of the most recent activity of a kind.",
-                                    parameters: [.required("kind", type: .string, description: "One of: \(kinds), or any"),
-                                                 .required("start", type: .string, description: "New start, 24-hour HH:mm"),
-                                                 .required("end", type: .string, description: "New end, 24-hour HH:mm")]) { _ in "" }.schema,
-                Tool<Empty, String>(name: "deleteActivity", description: "Delete the most recent activity of a kind.",
-                                    parameters: [.required("kind", type: .string, description: "One of: \(kinds), or any")]) { _ in "" }.schema
+                Tool<Empty, String>(name: "editActivity", description: "Change the times or the kind of an activity that already exists. Without 'at' it's the latest of that kind.",
+                                    parameters: [.required("kind", type: .string, description: "Its kind now, or any"),
+                                                 .optional("at", type: .string, description: "Its start time now, HH:mm"),
+                                                 .optional("start", type: .string, description: "New start HH:mm"),
+                                                 .optional("end", type: .string, description: "New end HH:mm"),
+                                                 .optional("newKind", type: .string, description: "New kind")]) { _ in "" }.schema,
+                Tool<Empty, String>(name: "deleteActivity", description: "Delete an activity. Without 'at' it's the latest of that kind.",
+                                    parameters: [.required("kind", type: .string, description: "Its kind, or any"),
+                                                 .optional("at", type: .string, description: "Its start time, HH:mm")]) { _ in "" }.schema,
+                Tool<Empty, String>(name: "combineActivities", description: "Make one activity of several that were one session. Without times it's the latest group.",
+                                    parameters: [.optional("kind", type: .string, description: "What it was, if the user said it"),
+                                                 .optional("start", type: .string, description: "Start of the first one, HH:mm"),
+                                                 .optional("end", type: .string, description: "End of the last one, HH:mm")]) { _ in "" }.schema
             ]
         case .sleep:
             return [
@@ -182,7 +189,9 @@ final class LocalCompanion {
                 Tool<Empty, String>(name: "setAlarmOn", description: "Turn the wake-up alarm on or off.",
                                     parameters: [.required("on", type: .bool, description: "true for on, false for off")]) { _ in "" }.schema,
                 Tool<Empty, String>(name: "setSleepGoal", description: "Set tomorrow's sleep goal.",
-                                    parameters: [.required("goal", type: .string, description: "peak, perform or getBy")]) { _ in "" }.schema
+                                    parameters: [.required("goal", type: .string, description: "peak, perform or getBy")]) { _ in "" }.schema,
+                Tool<Empty, String>(name: "setAlarmStrength", description: "How hard the band buzzes for the alarm.",
+                                    parameters: [.required("strength", type: .string, description: "light, standard, strong or maximum")]) { _ in "" }.schema
             ]
         case .training:
             return [
@@ -205,6 +214,20 @@ final class LocalCompanion {
                 Tool<Empty, String>(name: "updateBody", description: "Save the user's weight and/or height.",
                                     parameters: [.optional("weightKg", type: .double, description: "Weight in kg"),
                                                  .optional("heightCm", type: .double, description: "Height in cm")]) { _ in "" }.schema
+            ]
+        case .app:
+            return [
+                Tool<Empty, String>(name: "changeSetting", description: "Turn a part of the app on or off.",
+                                    parameters: [.required("name", type: .string, description: "One of: \(AppSwitch.allCases.map(\.rawValue).joined(separator: ", "))"),
+                                                 .required("on", type: .bool, description: "true for on, false for off")]) { _ in "" }.schema,
+                Tool<Empty, String>(name: "setTheme", description: "Change the colours of the app.",
+                                    parameters: [.required("name", type: .string, description: "umbra (dark blue), sakura (pink), matcha (green), eclipse (black), pearl (light), or a theme they made")]) { _ in "" }.schema,
+                Tool<Empty, String>(name: "openPage", description: "Open a page for the user.",
+                                    parameters: [.required("page", type: .string, description: "\(CoachPage.allCases.map(\.rawValue).joined(separator: ", "))")]) { _ in "" }.schema,
+                Tool<Empty, String>(name: "addToShoppingList", description: "Put things on the shopping list.",
+                                    parameters: [.required("items", type: .string, description: "Comma list, e.g. milk, 6 eggs")]) { _ in "" }.schema,
+                Tool<Empty, String>(name: "undo", description: "Put back the last thing you changed.",
+                                    parameters: []) { _ in "" }.schema
             ]
         }
     }
@@ -233,11 +256,18 @@ final class LocalCompanion {
             if case .string(let value)? = args[key] { return value }
             return nil
         }
-        func clock(_ key: String) -> (Int, Int)? {
+        func bool(_ key: String) -> Bool? {
+            switch args[key] {
+            case .bool(let value)?: return value
+            case .string(let value)?: return ["true": true, "on": true, "false": false, "off": false][value.lowercased()]
+            default: return nil
+            }
+        }
+        func clock(_ key: String) -> ClockTime? {
             guard let text = string(key) else { return nil }
             let parts = text.split(separator: ":").compactMap { Int($0) }
             guard parts.count == 2, (0...23).contains(parts[0]), (0...59).contains(parts[1]) else { return nil }
-            return (parts[0], parts[1])
+            return ClockTime(hour: parts[0], minute: parts[1], isExact: true)
         }
         func kind(_ key: String) -> ActivitySummary.Kind? {
             guard let text = string(key)?.lowercased(), text != "any" else { return nil }
@@ -253,8 +283,13 @@ final class LocalCompanion {
                 guard let hour = int("hour"), let minute = int("minute") else { return "Need hour and minute." }
                 return actions.setAlarm(hour, minute)
             case "setAlarmOn":
-                if case .bool(let on)? = args["on"] { return actions.setAlarmOn(on) }
-                return "Need on: true or false."
+                guard let on = bool("on") else { return "Need on: true or false." }
+                return actions.setAlarmOn(on)
+            case "setAlarmStrength":
+                guard let strength = AlarmProtocol.Strength(rawValue: string("strength")?.lowercased() ?? "") else {
+                    return "Strength must be light, standard, strong or maximum."
+                }
+                return actions.carryOut(.alarmStrength(strength))
             case "setSleepGoal":
                 let goal: SleepGoal
                 switch string("goal")?.lowercased() {
@@ -264,15 +299,29 @@ final class LocalCompanion {
                 }
                 return actions.setGoal(goal)
             case "logActivity":
-                let start = clock("start").map { ClockTime(hour: $0.0, minute: $0.1, isExact: true) }
-                let end = clock("end").map { ClockTime(hour: $0.0, minute: $0.1, isExact: true) }
                 let minutes = int("minutes").flatMap { (1...1440).contains($0) ? $0 : nil }
-                return actions.draftActivity(kind("kind"), start, end, minutes)
+                return actions.draftActivity(kind("kind"), clock("start"), clock("end"), minutes)
             case "editActivity":
-                guard let start = clock("start"), let end = clock("end") else { return "Times must be HH:mm." }
-                return actions.editActivity(kind("kind"), start.0, start.1, end.0, end.1)
+                return actions.editActivity(kind("kind"), clock("at"), clock("start"), clock("end"), kind("newKind"))
             case "deleteActivity":
-                return actions.deleteActivity(kind("kind"))
+                return actions.deleteActivity(kind("kind"), clock("at"))
+            case "combineActivities":
+                let said = kind("kind")
+                return actions.carryOut(.combine(CombineRequest(kind: said == .activity ? nil : said, start: clock("start"), end: clock("end"))))
+            case "changeSetting":
+                guard let found = AppSwitch.find(in: string("name") ?? ""), let on = bool("on") else {
+                    return "NOT DONE. That can't be changed from here. It may be in Profile, under Settings."
+                }
+                return actions.carryOut(.turn(found, on: on))
+            case "setTheme":
+                return actions.carryOut(.theme(string("name") ?? ""))
+            case "openPage":
+                guard let page = CoachPage.find(in: string("page") ?? "") else { return "NOT DONE. Pages: home, health, training, kitchen, yesterday." }
+                return actions.carryOut(.open(page))
+            case "addToShoppingList":
+                return actions.addToShopping(string("items") ?? "")
+            case "undo":
+                return actions.carryOut(.undo)
             case "rememberFact":
                 return actions.remember(string("category") ?? "life", string("fact") ?? "")
             case "getToday":

@@ -184,6 +184,7 @@ public enum CompanionReply {
     public static let suggestions = [
         "I slept from 23:30 to 7:15",
         "Set my alarm to 7:30",
+        "Combine my last workouts",
         "How did I sleep?",
         "What's my recovery?",
         "What should I train today?",
@@ -194,7 +195,7 @@ public enum CompanionReply {
     public static func greeting(name: String) -> String {
         let trimmed = name.trimmingCharacters(in: .whitespaces)
         let hello = trimmed.isEmpty ? "Hi" : "Hi \(trimmed)"
-        return "\(hello). I can log sleep and workouts, fix activities, set your alarm and sleep goal, and tell you how you slept and recovered. Type it, say it, or tap an example below."
+        return "\(hello). I can log, fix and combine activities, set your alarm and sleep goal, turn parts of Umbra on or off, and tell you how you slept and recovered. Changed your mind? Say \"undo\". Type it, say it, or tap an example below."
     }
 
     /// The reply after the action (if any) has been carried out.
@@ -237,7 +238,7 @@ public enum CompanionReply {
         case .greeting:
             return greeting(name: context.name)
         case .help:
-            return "Try: \"I slept from 23:30 to 7:15\", \"tennis from 18:00 to 19:30\", \"delete my last nap\", \"set my alarm to 6:45\", \"sleep goal peak\" or \"how did I sleep?\""
+            return "Try: \"I slept from 23:30 to 7:15\", \"tennis from 18:00 to 19:30\", \"delete my last nap\", \"combine my last workouts\", \"turn off the shopping list\", \"undo\", \"set my alarm to 6:45\", \"sleep goal peak\" or \"how did I sleep?\""
         case .unknown:
             return "I didn't get that yet. Try \"set my alarm to 7:30\" or \"how did I sleep?\""
         }

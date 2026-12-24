@@ -16,8 +16,9 @@ final class CompanionAI {
         var setAlarmOn: @MainActor @Sendable (Bool) -> String
         var setGoal: @MainActor @Sendable (SleepGoal) -> String
         var logActivity: @MainActor @Sendable (ActivitySummary.Kind, Int, Int, Int, Int) -> String
-        var editActivity: @MainActor @Sendable (ActivitySummary.Kind?, Int, Int, Int, Int) -> String
-        var deleteActivity: @MainActor @Sendable (ActivitySummary.Kind?) -> String
+        /// Which one (kind, and its time when known), then what changes: start, end, kind.
+        var editActivity: @MainActor @Sendable (ActivitySummary.Kind?, ClockTime?, ClockTime?, ClockTime?, ActivitySummary.Kind?) -> String
+        var deleteActivity: @MainActor @Sendable (ActivitySummary.Kind?, ClockTime?) -> String
         var today: @MainActor @Sendable () -> String
         var remember: @MainActor @Sendable (String, String) -> String
         /// Adds what's known about an activity to a draft; logs it once start and length are known.
@@ -38,6 +39,10 @@ final class CompanionAI {
         var logInjury: @MainActor @Sendable (String, String, Int?) -> String = { _, _, _ in "" }
         /// Opens the guided body check for an area.
         var bodyCheck: @MainActor @Sendable (String) -> String = { _ in "" }
+        /// Combining activities, undo, switches, theme, opening a page.
+        var carryOut: @MainActor @Sendable (CoachCommand) -> String = { _ in "" }
+        /// Puts things on the shopping list.
+        var addToShopping: @MainActor @Sendable (String) -> String = { _ in "" }
     }
 
     private let actions: Actions
@@ -162,12 +167,15 @@ final class CompanionAI {
         for topic in topics {
             switch topic {
             case .log:
+                rules.append("Something about an activity that is already in \"Today so far\": never log it again. Wrong time or kind: editActivity. "
+                    + "Gone: deleteActivity. Pieces of one session: combineActivities. You know their times, so don't ask for them.")
                 rules.append("They did a workout, sport, nap or sleep: call logActivity with the kind right away, plus start, end or minutes ONLY if they said them. "
                     + "The app keeps a draft and tells you what is missing. Ask for that, then call logActivity again with their answer. Never invent a time.")
                 examples.append("User: i trained legs today\nCoach: (calls logActivity kind=weightlifting) Leg day, nice! What time did you start, and how long did you train?\n"
-                    + "User: 17:00 for an hour\nCoach: (calls logActivity kind=weightlifting start=17:00 minutes=60) Added weightlifting today, 17:00-18:00.")
+                    + "User: 17:00 for an hour\nCoach: (calls logActivity kind=weightlifting start=17:00 minutes=60) Added weightlifting today, 17:00-18:00.\n"
+                    + "User: the activity at 14:46 was tennis\nCoach: (calls editActivity kind=activity at=14:46 newKind=tennis) Fixed, that one is tennis now.")
             case .sleep:
-                rules.append("Alarm or sleep goal: call setAlarm, setAlarmOn or setSleepGoal.")
+                rules.append("Alarm or sleep goal: call setAlarm, setAlarmOn, setAlarmStrength or setSleepGoal.")
             case .training:
                 rules.append("What to train, better exercises, jumping higher, a faster serve, stretching: call findTraining and answer from it. Never invent exercises.")
                 rules.append("They want to change their week: call planDay.")
@@ -176,6 +184,9 @@ final class CompanionAI {
                 rules.append("Something hurts: ask where, which side and how much from 0 to 10, then call logInjury and share what it says in short lines. "
                     + "They want to know the cause: call bodyCheck. Never diagnose. Exercises for an ache: call suggestExercises.")
                 rules.append("They tell you their weight or height: call updateBody.")
+            case .app:
+                rules.append("Something in the app on, off or different: call changeSetting, setTheme, openPage or addToShoppingList. They regret your last change: call undo. "
+                    + "Other settings, deleting data and the band itself: you can't, they are in Profile.")
                 examples.append("User: my knee hurts after tennis\nCoach: Sorry to hear that. Left or right, and how much from 0 to 10?\n"
                     + "User: left, 5\nCoach: (calls logInjury area=knee side=left pain=5) Saved. No jumps for 2 days, then we look again.")
             }
@@ -291,7 +302,7 @@ private struct LogActivityTool: Tool {
 private struct EditActivityTool: Tool {
     let name = "editActivity"
     let description = "Changes the start and end time of the most recent activity of a kind (today or last night)."
-    let action: @MainActor @Sendable (ActivitySummary.Kind?, Int, Int, Int, Int) -> String
+    let action: @MainActor @Sendable (ActivitySummary.Kind?, ClockTime?, ClockTime?, ClockTime?, ActivitySummary.Kind?) -> String
 
     @Generable
     struct Arguments {
@@ -306,7 +317,8 @@ private struct EditActivityTool: Tool {
     func call(arguments: Arguments) async throws -> String {
         guard let start = clock(arguments.start), let end = clock(arguments.end) else { return "Times must be HH:mm." }
         let which = arguments.kind.lowercased() == "any" ? nil : kind(arguments.kind)
-        return await action(which, start.0, start.1, end.0, end.1)
+        return await action(which, nil, ClockTime(hour: start.0, minute: start.1, isExact: true),
+                            ClockTime(hour: end.0, minute: end.1, isExact: true), nil)
     }
 }
 
@@ -314,7 +326,7 @@ private struct EditActivityTool: Tool {
 private struct DeleteActivityTool: Tool {
     let name = "deleteActivity"
     let description = "Deletes the most recent activity of a kind (today or last night)."
-    let action: @MainActor @Sendable (ActivitySummary.Kind?) -> String
+    let action: @MainActor @Sendable (ActivitySummary.Kind?, ClockTime?) -> String
 
     @Generable
     struct Arguments {
@@ -323,7 +335,7 @@ private struct DeleteActivityTool: Tool {
     }
 
     func call(arguments: Arguments) async throws -> String {
-        await action(arguments.kind.lowercased() == "any" ? nil : kind(arguments.kind))
+        await action(arguments.kind.lowercased() == "any" ? nil : kind(arguments.kind), nil)
     }
 }
 
