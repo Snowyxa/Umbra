@@ -162,6 +162,7 @@ jobs:
           PY
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
+        continue-on-error: true   # the pictures are extra: a hiccup here isn't a broken screen
         with:
           name: screenshots-all
           path: shots
