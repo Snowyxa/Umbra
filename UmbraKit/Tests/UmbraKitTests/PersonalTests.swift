@@ -28,6 +28,26 @@ final class PersonalSleepTests: XCTestCase {
         XCTAssertEqual(sleep.end.timeIntervalSince(at(8)), 0, accuracy: 10 * 60)
     }
 
+    /// Asleep 04:00–10:38, then awake in bed for `awake` minutes, still again for `tail` minutes, then up.
+    func morning(awake: Int, tail: Int) throws -> ActivitySummary {
+        let minutes = (0..<(9 * 60)).map { offset -> MinuteHeartRate in
+            let time = at(3).addingTimeInterval(Double(offset) * 60)
+            let woke = at(10, 38), still = woke.addingTimeInterval(Double(awake) * 60), up = still.addingTimeInterval(Double(tail) * 60)
+            if time < at(4) || time >= up { return MinuteHeartRate(time: time, bpm: 70, still: false) }
+            return MinuteHeartRate(time: time, bpm: 44 + sin(Double(offset) / 3), still: time < woke || time >= still)
+        }
+        return try XCTUnwrap(ActivityDetector.detect(minutes, settings: settings, calendar: calendar).first { $0.kind == .sleep })
+    }
+
+    func testAShortStillMomentAfterWakingUpIsNotSleep() throws {
+        XCTAssertEqual(try morning(awake: 16, tail: 7).end, at(10, 38))
+    }
+
+    func testFallingAsleepAgainStillCounts() throws {
+        XCTAssertGreaterThan(try morning(awake: 11, tail: 27).end, at(11, 10), "Half an hour more sleep")
+        XCTAssertGreaterThan(try morning(awake: 5, tail: 10).end, at(10, 48), "A short stir isn't waking up")
+    }
+
     func testWithoutMotionOnlyTheSurePartCounts() throws {
         let sleep = try XCTUnwrap(ActivityDetector.detect(night(motion: false), settings: settings, calendar: calendar).first { $0.kind == .sleep })
         XCTAssertEqual(sleep.start.timeIntervalSince(at(3, 40)), 0, accuracy: 10 * 60)

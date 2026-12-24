@@ -47,6 +47,9 @@ public enum ActivityDetector {
         public var maximumGrowthBefore = 10.0
         /// After it: light sleep and REM towards the morning.
         public var maximumGrowthAfter = 120.0
+        /// Awake this long near the end, with only a short still moment after it, was the real wake-up.
+        public var finalWakeMinutes = 10.0
+        public var shortTailMinutes = 15.0
         /// Your own usual hours, once known.
         public var habits: SleepHabits?
 
@@ -74,7 +77,7 @@ public enum ActivityDetector {
         let restMinutes = calm.filter { $0.bpm <= settings.restCeiling && $0.still != false }
         let found = blocks(restMinutes, maxGapMinutes: settings.restGapMinutes)
             .compactMap { restActivity($0, all: sorted, calm: calm, settings: settings, calendar: calendar) }
-        let rest = grown(found, all: sorted, calm: calm, settings: settings)
+        let rest = grown(found, all: sorted, calm: calm, settings: settings).map { endedAtWakeUp($0, all: sorted, settings: settings) }
 
         let effortMinutes = smoothed(sorted, radiusMinutes: 2).filter { $0.bpm >= settings.effortFloor }
         let effort = blocks(effortMinutes, maxGapMinutes: settings.effortGapMinutes)
@@ -144,6 +147,30 @@ public enum ActivityDetector {
             }
         }
         return result
+    }
+
+    /// Waking up, turning around for a while and then lying still for a few minutes isn't more sleep. The gap
+    /// rule bridged that, so nights ended 20 minutes late. Sleep-lab scoring does the same: a few "asleep"
+    /// minutes after a long wake count as awake (Webster 1982). Needs the motion sensor.
+    static func endedAtWakeUp(_ rest: ActivitySummary, all: [MinuteHeartRate], settings: Settings) -> ActivitySummary {
+        guard rest.kind == .sleep else { return rest }
+        let inside = all.filter { $0.time >= rest.start && $0.time < rest.end && $0.still != nil }
+        var end = rest.end
+        var last = inside.count - 1
+        while true {
+            while last >= 0, inside[last].still == true { last -= 1 }
+            guard last >= 0 else { break }
+            var first = last
+            while first > 0, inside[first - 1].still == false { first -= 1 }
+            let wakeUp = inside[first].time
+            let backUp = inside[last].time.addingTimeInterval(60)
+            guard backUp.timeIntervalSince(wakeUp) >= settings.finalWakeMinutes * 60,
+                  end.timeIntervalSince(backUp) < settings.shortTailMinutes * 60,
+                  wakeUp.timeIntervalSince(rest.start) >= settings.minimumSleepMinutes * 60 else { break }
+            end = wakeUp
+            last = first - 1
+        }
+        return end == rest.end ? rest : summary(.sleep, start: rest.start, end: end, all: all)
     }
 
     /// Share of the minutes between two times that are in the block.

@@ -359,6 +359,17 @@ final class DayBuilderTests: XCTestCase {
         XCTAssertGreaterThan(try XCTUnwrap(day.calories) - base, 1000)
     }
 
+    func testVO2MaxKeepsTheLastNumberUntilThereIsEnoughAwakeTime() throws {
+        // 40 awake minutes this morning; the newest earlier day said 61.
+        let samples = (0..<(40 * 60)).map { HeartReading(time: FakeDay.at(16, 9).addingTimeInterval(Double($0)), bpm: 58, rrMs: []) }
+        let day = FakeDay.wakeDay
+        let history = [DaySummary(day: day.adding(days: -2, calendar: calendar), vo2Max: 55),
+                       DaySummary(day: day.adding(days: -1, calendar: calendar), vo2Max: 61)]
+        let input = DayBuilder.Inputs(day: day, minutes: MinuteHeartRate.from(samples), samples: samples, activities: [],
+                                      profile: profile, baselineSleepHours: 8, history: history, now: FakeDay.at(16, 10))
+        XCTAssertEqual(try XCTUnwrap(DayBuilder.build(input, calendar: calendar)).vo2Max, 61)
+    }
+
     func testRestingHeartRateAndHRVFromAwakeMinutesWithoutSleep() throws {
         // Two calm awake hours with beat gaps, no night.
         var samples: [HeartReading] = []

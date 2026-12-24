@@ -109,9 +109,14 @@ public enum DayBuilder {
         // Fitness estimate, from calm-awake heart rate (see VO2Max).
         let rests = activities.filter(\.kind.isRest)
         let awakeMinutes = dayMinutes.filter { minute in !rests.contains { minute.time >= $0.start && minute.time < $0.end } }.map(\.bpm)
-        let fitnessResting = (awakeMinutes.count >= VO2Max.minimumAwakeMinutes ? Statistics.percentile(awakeMinutes, 0.05) : nil)
-            ?? restingHR.map { $0 * VO2Max.awakeOverAsleep } ?? awakeResting
-        let vo2Max = fitnessResting.flatMap { VO2Max.uth(maxHeartRate: maxHR, restingHeartRate: $0) }.map { $0.rounded() }
+        func fitness(_ resting: Double?) -> Double? {
+            resting.flatMap { VO2Max.uth(maxHeartRate: maxHR, restingHeartRate: $0) }.map { $0.rounded() }
+        }
+        // Early in the day there's too little awake time to measure it: fitness doesn't change overnight, so the
+        // last known number stays. Only without one is it guessed from the night.
+        let lastKnown = input.history.filter { !$0.isDemo && $0.vo2Max != nil }.max { $0.day < $1.day }?.vo2Max
+        let vo2Max = (awakeMinutes.count >= VO2Max.minimumAwakeMinutes ? fitness(Statistics.percentile(awakeMinutes, 0.05)) : nil)
+            ?? lastKnown ?? fitness(restingHR.map { $0 * VO2Max.awakeOverAsleep } ?? awakeResting)
 
         // Calories: resting burn for the day so far, plus heart rate, activities and steps.
         let elapsed = min(1440, max(0, min(input.now, dayEnd).timeIntervalSince(dayStart) / 60))

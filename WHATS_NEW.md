@@ -3,6 +3,14 @@
 The newest part is shown in SideStore with the update. Write it for the person using the app:
 short, what changed for them, no code words.
 
+## A more exact wake-up time
+
+BETA: tell me if your wake time is right tomorrow.
+
+BETTER
+• Your wake-up time is more exact. Turning around in bed and then lying still for a few minutes no longer counts as more sleep.
+• VO₂ max no longer jumps in the morning. It keeps your last number until you've been awake long enough to measure it.
+
 ## A new day when you wake up
 
 BETA: tell me if tomorrow morning shows your new night right away.

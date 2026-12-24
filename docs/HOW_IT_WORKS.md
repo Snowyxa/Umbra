@@ -10,9 +10,9 @@
 | Breathing rate | From beat gaps (respiratory sinus arrhythmia) | Lomb–Scargle |
 | Recovery | HRV, resting HR, sleep vs your 30-night normal | |
 | Strain 0–21 | Banister TRIMP, log scale | Banister 1991 |
-| Sleep + stages | Heart rate, its steadiness, and a still wrist | |
+| Sleep + stages | Heart rate, its steadiness, and a still wrist. The night ends at the last real wake-up: 10+ minutes awake, then less than 15 still | van Hees 2015, Webster 1982 |
 | Calories | Cunningham / ten Haaf rest, Keytel / Swain active | |
-| VO₂ max | 15.3 × max HR ÷ calm awake HR | Uth 2004 |
+| VO₂ max | 15.3 × max HR ÷ calm awake HR. Keeps the last number until there's enough awake time | Uth 2004 |
 | Umbra Age | Sleep, regularity, VO₂ max, zones, steps, strength → years | Yin 2017, Windred 2024, Kodama 2009, Arem 2015, Banach 2023, Momma 2022 |
 
 **Not decoded yet:** blood oxygen. The bytes are already being saved (see below).
