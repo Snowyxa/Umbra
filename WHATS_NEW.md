@@ -3,6 +3,18 @@
 The newest part is shown in SideStore with the update. Write it for the person using the app:
 short, what changed for them, no code words.
 
+## A talking cat and clearer calories
+
+NEW
+• The cat talks while the Coach answers: her mouth moves, she nods and waves a paw.
+• Long messages to the Coach get the full width, with a cross to clear them. Cleared by accident? Tap Put my text back.
+• The Calories page shows what your body burned at rest, and what you added by moving.
+
+BETTER
+• The Coach's answers no longer show stars around words.
+• The band on its page sits more to the right and stays on screen while it turns.
+• A workout's calories now use the same formula as your day. They show only the extra on top of resting, so the number is lower than before. Your earlier workouts change along.
+
 ## Your band lasts longer
 
 NEW

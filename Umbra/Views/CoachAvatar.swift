@@ -13,6 +13,7 @@ struct CoachAvatar: View {
     var animated = true
     /// On the Profile page the cat roams and dives into her shadow. Everywhere else she just sits.
     var roams = false
+    @Environment(AppModel.self) private var model
 
     var body: some View {
         // A small creature doesn't need 120 fps: 20 fps when idle, 30 when busy. Saves battery.
@@ -32,15 +33,18 @@ struct CoachAvatar: View {
     }
 
     private func picture(at t: TimeInterval) -> some View {
-        AvatarPicture(time: animated && !AppModel.isUITesting ? t : 0, roams: roams)
+        AvatarPicture(time: animated && !AppModel.isUITesting ? t : 0, roams: roams, talks: catTalks)
     }
+
+    /// The cat has her own talking drawings. Your own picture bounces instead.
+    private var catTalks: Bool { mood == .talking && !roams && !model.avatar.isCustom }
 
     // Motion: slow breathing when idle, a bob while thinking, a quick bounce while talking.
     private func bob(_ t: TimeInterval) -> CGFloat {
         switch mood {
         case .idle: return 0
         case .thinking: return CGFloat(sin(t * 3.2)) * size * 0.07
-        case .talking: return -abs(CGFloat(sin(t * 9))) * size * 0.06
+        case .talking: return catTalks ? 0 : -abs(CGFloat(sin(t * 9))) * size * 0.06
         }
     }
 
@@ -48,7 +52,7 @@ struct CoachAvatar: View {
         switch mood {
         case .idle: return 1 + CGFloat(sin(t * 1.6)) * 0.025
         case .thinking: return 1
-        case .talking: return 1 + abs(CGFloat(sin(t * 9))) * 0.04
+        case .talking: return catTalks ? 1 : 1 + abs(CGFloat(sin(t * 9))) * 0.04
         }
     }
 }
@@ -116,11 +120,14 @@ struct AvatarAnimation {
 final class AvatarStore {
     /// Your own picture, when you chose one.
     private(set) var animation: AvatarAnimation?
-    /// What to show: yours, or Umbra's cat (both sheets are drawn by design/shadow-cat/make.py).
-    func picture(roams: Bool) -> AvatarAnimation? { animation ?? (roams ? Self.roamingCat : Self.sittingCat) }
+    /// What to show: yours, or Umbra's cat (her sheets are drawn by design/shadow-cat/make.py).
+    func picture(roams: Bool, talks: Bool = false) -> AvatarAnimation? {
+        animation ?? (talks ? Self.talkingCat : nil) ?? (roams ? Self.roamingCat : Self.sittingCat)
+    }
 
     private static let roamingCat = AvatarAnimation(sheet: UIImage(named: "ShadowCat.png"), cell: 36, perSecond: 12)
     private static let sittingCat = AvatarAnimation(sheet: UIImage(named: "SittingCat.png"), cell: 36, perSecond: 12)
+    private static let talkingCat = AvatarAnimation(sheet: UIImage(named: "TalkingCat.png"), cell: 36, perSecond: 12)
 
     private static var file: URL {
         FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]

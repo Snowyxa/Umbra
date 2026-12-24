@@ -16,7 +16,10 @@ public struct DaySummary: Equatable, Sendable, Codable {
     public var restingHeartRate: Double?
     public var respiratoryRate: Double?
     public var steps: Int?
+    /// Everything burned: resting plus active.
     public var calories: Double?
+    /// The resting part of `calories`.
+    public var restingCalories: Double?
     public var vo2Max: Double?
     /// Blood oxygen during sleep, %.
     public var bloodOxygen: Double?
@@ -55,6 +58,7 @@ public struct DaySummary: Equatable, Sendable, Codable {
         respiratoryRate: Double? = nil,
         steps: Int? = nil,
         calories: Double? = nil,
+        restingCalories: Double? = nil,
         vo2Max: Double? = nil,
         bloodOxygen: Double? = nil,
         skinTemperature: Double? = nil,
@@ -87,6 +91,7 @@ public struct DaySummary: Equatable, Sendable, Codable {
         self.respiratoryRate = respiratoryRate
         self.steps = steps
         self.calories = calories
+        self.restingCalories = restingCalories
         self.vo2Max = vo2Max
         self.bloodOxygen = bloodOxygen
         self.skinTemperature = skinTemperature
@@ -106,6 +111,12 @@ public struct DaySummary: Equatable, Sendable, Codable {
     public var shownRestingHeartRate: Double? { restingHeartRate ?? awakeRestingHeartRate }
     /// HRV to show: from sleep, or else from the calmest awake minutes.
     public var shownHRV: Double? { hrv ?? awakeHRV }
+
+    /// The extra from moving: what's left of `calories` without the resting part.
+    public var activeCalories: Double? {
+        guard let calories, let restingCalories else { return nil }
+        return max(0, calories - restingCalories)
+    }
 
     public var averageStress: Double? {
         Statistics.mean(stress.map(\.value))
@@ -196,6 +207,7 @@ public struct ActivitySummary: Equatable, Sendable, Codable, Identifiable {
     public var strain: Double
     public var averageHeartRate: Int
     public var maxHeartRate: Int
+    /// Active kcal: the extra on top of resting, worked out with the day (see `DayBuilder`).
     public var calories: Double
     public var wasAutoDetected: Bool
     /// How much the wrist moved on average, in g. Every sport has its own: this tells tennis from a bike ride

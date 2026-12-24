@@ -18,8 +18,6 @@ public enum ActivityDetector {
     public struct Settings: Equatable, Sendable {
         public var restingHeartRate: Double
         public var maxHeartRate: Double
-        public var weightKg: Double
-        public var age: Int
         public var sex: Sex
 
         /// Rest: within this many bpm of resting (at least), or 12% of it.
@@ -61,11 +59,9 @@ public enum ActivityDetector {
         /// Your own usual hours, once known.
         public var habits: SleepHabits?
 
-        public init(restingHeartRate: Double, maxHeartRate: Double, weightKg: Double = 75, age: Int = 23, sex: Sex = .male) {
+        public init(restingHeartRate: Double, maxHeartRate: Double, sex: Sex = .male) {
             self.restingHeartRate = restingHeartRate
             self.maxHeartRate = maxHeartRate
-            self.weightKg = weightKg
-            self.age = age
             self.sex = sex
         }
 
@@ -302,16 +298,13 @@ public enum ActivityDetector {
         let inside = all.filter { $0.time >= start && $0.time < end }.map(\.bpm)
         let load = Strain.load(heartRates: inside, sampleMinutes: 1, restingHeartRate: settings.restingHeartRate,
                                maxHeartRate: settings.maxHeartRate, sex: settings.sex)
-        let calories = inside.reduce(0) {
-            $0 + Calories.activePerMinute(heartRate: $1, weightKg: settings.weightKg, age: settings.age, sex: settings.sex)
-        }
         return ActivitySummary(
             id: "auto-activity-\(Int(start.timeIntervalSinceReferenceDate / 60))",
             kind: .activity, start: start, end: end,
             strain: (Strain.score(load: load) * 10).rounded() / 10,
             averageHeartRate: Int((Statistics.mean(inside) ?? 0).rounded()),
             maxHeartRate: Int((inside.max() ?? 0).rounded()),
-            calories: calories.rounded(), wasAutoDetected: true
+            calories: 0, wasAutoDetected: true
         )
     }
 }

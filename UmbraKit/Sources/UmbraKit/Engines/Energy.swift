@@ -164,46 +164,82 @@ public enum Energy {
         }
     }
 
-    /// A day's total burn so far.
+    /// What moving burns on top of resting, for one person on one day. The day and every activity in it
+    /// use the same rates, so an activity is always a part of the day's active calories.
     /// With `restingHeartRate`, `maxHeartRate` and `vo2Max` known it uses your calibrated burn
     /// (see `calibratedPerMinute`); otherwise Keytel above a fixed 90 bpm.
-    public static func dayTotal(_ day: DayInputs, profile: UserProfile, age: Int, vo2Max: Double?,
-                                activeThreshold: Double = 90,
-                                restingHeartRate: Double? = nil, maxHeartRate: Double? = nil) -> Double {
-        let restingPerMinute = restingPerDay(profile, age: age) / 1440
-        let elapsed = min(1440, max(0, day.elapsedMinutes))
-        var total = elapsed * restingPerMinute
+    public struct Rates: Sendable {
+        public var profile: UserProfile
+        public var age: Int
+        public var vo2Max: Double?
+        public var restingHeartRate: Double?
+        public var maxHeartRate: Double?
+        public var activeThreshold = 90.0
 
-        // Heart rate: every working minute adds what it burns above resting.
-        if let rest = restingHeartRate, let peak = maxHeartRate, let vo2Max, peak > rest {
-            for heartRate in day.minuteHeartRates {
-                guard let burn = calibratedPerMinute(heartRate: heartRate, restingHeartRate: rest, maxHeartRate: peak,
-                                                     vo2Max: vo2Max, weightKg: profile.weightKg) else { continue }
-                total += max(0, burn - restingPerMinute)
-            }
-        } else {
-            for heartRate in day.minuteHeartRates where heartRate >= activeThreshold {
-                let burn = activePerMinute(heartRate: heartRate, weightKg: profile.weightKg, age: age, sex: profile.sex, vo2Max: vo2Max)
-                total += max(0, burn - restingPerMinute)
-            }
+        public init(profile: UserProfile, age: Int, vo2Max: Double?, restingHeartRate: Double? = nil, maxHeartRate: Double? = nil) {
+            self.profile = profile
+            self.age = age
+            self.vo2Max = vo2Max
+            self.restingHeartRate = restingHeartRate
+            self.maxHeartRate = maxHeartRate
         }
 
-        // Activities without heart rate (band not connected): MET estimate for the missing minutes.
+        public var restingPerMinute: Double { Energy.restingPerDay(profile, age: age) / 1440 }
+
+        /// Extra kcal of these minutes with heart rate, one value per minute.
+        public func active(minuteHeartRates: [Double]) -> Double {
+            let resting = restingPerMinute
+            var total = 0.0
+            if let rest = restingHeartRate, let peak = maxHeartRate, let vo2Max, peak > rest {
+                for heartRate in minuteHeartRates {
+                    guard let burn = Energy.calibratedPerMinute(heartRate: heartRate, restingHeartRate: rest, maxHeartRate: peak,
+                                                                vo2Max: vo2Max, weightKg: profile.weightKg) else { continue }
+                    total += max(0, burn - resting)
+                }
+            } else {
+                for heartRate in minuteHeartRates where heartRate >= activeThreshold {
+                    let burn = Energy.activePerMinute(heartRate: heartRate, weightKg: profile.weightKg, age: age, sex: profile.sex, vo2Max: vo2Max)
+                    total += max(0, burn - resting)
+                }
+            }
+            return total
+        }
+
+        /// Extra kcal of an activity's minutes without heart rate (band not connected): from its MET value.
+        public func active(kind: ActivitySummary.Kind, minutesWithoutHeartRate minutes: Double) -> Double {
+            guard minutes > 0, !kind.isRest else { return 0 }
+            return max(0, Energy.metCalories(kind: kind, minutes: 1, weightKg: profile.weightKg) - restingPerMinute) * minutes
+        }
+    }
+
+    /// A day's burn so far, in whole kcal. The two parts always add up to the total.
+    public struct Burn: Equatable, Sendable {
+        /// What your body uses just staying alive.
+        public var resting: Double
+        /// The extra from moving.
+        public var active: Double
+        public var total: Double { resting + active }
+    }
+
+    public static func day(_ day: DayInputs, rates: Rates) -> Burn {
+        let elapsed = min(1440, max(0, day.elapsedMinutes))
+        let resting = elapsed * rates.restingPerMinute
+        // Heart rate: every working minute adds what it burns above resting.
+        var active = rates.active(minuteHeartRates: day.minuteHeartRates)
+
         var uncoveredActivityMinutes = 0.0
         for activity in day.activities where !activity.kind.isRest {
             let missing = max(0, activity.minutes - activity.minutesWithHeartRate)
-            guard missing > 0 else { continue }
             uncoveredActivityMinutes += missing
-            let perMinute = metCalories(kind: activity.kind, minutes: 1, weightKg: profile.weightKg)
-            total += max(0, perMinute - restingPerMinute) * missing
+            active += rates.active(kind: activity.kind, minutesWithoutHeartRate: missing)
         }
 
         // Steps: only for the part of the day nothing else measured, so nothing counts twice.
         if let steps = day.steps, steps > 0, elapsed > 0 {
             let measured = Double(day.minuteHeartRates.count) + uncoveredActivityMinutes
             let share = max(0, 1 - measured / elapsed)
-            total += stepCalories(steps: steps, weightKg: profile.weightKg, heightCm: profile.heightCm) * share
+            active += stepCalories(steps: steps, weightKg: rates.profile.weightKg, heightCm: rates.profile.heightCm) * share
         }
-        return total.rounded()
+        return Burn(resting: resting.rounded(), active: active.rounded())
     }
 }

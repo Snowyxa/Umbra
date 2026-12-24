@@ -1,5 +1,6 @@
 # Draws Umbra's shadow cat, an original character, and writes two sheets (12 drawings a second, 12 per row):
-# ShadowCat roams and dives (Profile), SittingCat stays put (the Coach button and chat). Run: python make.py
+# ShadowCat roams and dives (Profile), SittingCat stays put (the Coach button and chat),
+# TalkingCat is what she does while the Coach answers. Run: python make.py
 import math,os
 from PIL import Image,ImageDraw
 N=36; FPS=12; LOOP=12.0; GROUND=33
@@ -25,7 +26,7 @@ rbbbbbbbbbbb
 ..rdbbbbbbbb
 ...rddbbbbbb
 '''.split()
-def cat(t,look=0,lids=0,squash=0,mouth=False,tucked=False):
+def cat(t,look=0,lids=0,squash=0,mouth=False,tucked=False,paw=0):
     """The sitting cat on its own layer, feet on GROUND."""
     im=Image.new('RGBA',(N,N)); p=im.load()
     def put(x,y,c):
@@ -88,11 +89,24 @@ def cat(t,look=0,lids=0,squash=0,mouth=False,tucked=False):
     # blush, nose and a smile
     for x in (cx-11,cx-10,cx+9,cx+10): put(x,top+13,'ear')
     put(cx-1,top+12,'ear'); put(cx,top+12,'ear')
-    if mouth:
+    if mouth=='small':
+        for x in (cx-1,cx): put(x,top+14,'rim'); put(x,top+15,'ear')
+    elif mouth=='wide':
+        for x in range(cx-3,cx+3): put(x,top+14,'rim')
+        for x in range(cx-2,cx+2): put(x,top+15,'eye'); put(x,top+16,'ear')
+    elif mouth:
         for x in range(cx-2,cx+2): put(x,top+14,'rim')
         put(cx-1,top+15,'ear'); put(cx,top+15,'ear')
     else:
         for x,y in((-3,13),(-2,14),(-1,13),(0,13),(1,14),(2,13)): put(cx+x,top+y,'rim')
+    if paw:                  # one round paw up beside her, waving along with the words
+        tip=(cx-10.5-(paw>1),24.0-(paw>1)); arm=set()
+        for i in range(12):
+            k=i/11; x=cx-6+(tip[0]-cx+6)*k; y=29+(tip[1]-29)*k; r=1.9+.7*k
+            arm|={(a,b) for a in range(int(x-4),int(x+5)) for b in range(int(y-4),int(y+5)) if (a-x)**2+(b-y)**2<=r*r+.3}
+        for a,b in arm:
+            edge=any(q not in arm and q not in body for q in((a+1,b),(a-1,b),(a,b-1),(a,b+1)))
+            put(a,b,'rim' if edge else 'light' if (a-tip[0])**2+(b-tip[1])**2<2.6 else 'body')
     return im
 def pool(im,x,w,t):
     """The shadow on the floor, with a wobbling rim."""
@@ -174,10 +188,21 @@ def sitting(t):
     c=cat(t*w,lids=1 if blink or happy else 0,look=look,mouth=happy,tucked=True)
     f=Image.new('RGBA',(N,N)); f.alpha_composite(c,(1,0))  # her face exactly in the middle
     return f
+TALK=3.0
+# Her mouth, 12 times a second: words with short breaths between them. . shut, s small, o open, w wide
+WORDS='.sosw.osow..soswso.wosos...sowos.wo.'
+def talking(t):
+    """While the Coach answers: her mouth moves, her head nods along and one paw helps explain."""
+    i=round(t*FPS); m={'.':False,'s':'small','o':True,'w':'wide'}[WORDS[i%len(WORDS)]]
+    paw=(1+(i//3)%2) if 12<=i<26 else 0
+    nod=1 if i%9 in(3,4,5) else 0
+    c=cat(t*2*math.pi/TALK*2/2.1,lids=1 if i in(8,9,29,30) else 0,look=1 if 14<=i<24 else 0,squash=nod,mouth=m,tucked=True,paw=paw)
+    f=Image.new('RGBA',(N,N)); f.alpha_composite(c,(1,0))
+    return f
 if __name__=='__main__':
     here=os.path.dirname(os.path.abspath(__file__)); COLS=12
-    n=int(LOOP*FPS)
-    for draw,name in((frame,'ShadowCat'),(sitting,'SittingCat')):
+    for draw,name,loop in((frame,'ShadowCat',LOOP),(sitting,'SittingCat',LOOP),(talking,'TalkingCat',TALK)):
+        n=int(loop*FPS)
         sheet=Image.new('RGBA',(N*COLS,N*((n+COLS-1)//COLS)))
         for i in range(n): sheet.paste(draw(i/FPS),(i%COLS*N,i//COLS*N))
         sheet.save(here+f'/../../Umbra/Resources/{name}.png')

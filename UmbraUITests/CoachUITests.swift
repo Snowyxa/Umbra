@@ -28,6 +28,13 @@ final class CoachUITests: UmbraUITestCase {
 
         let input = element("companionInput")
         input.tap()
+        input.typeText("A long message that doesn't fit on one line, to see how the text box looks with a lot of words in it")
+        screenshot("10-companion-long-text")
+        element("companionClear").tap()
+        XCTAssertTrue(waitForGone(element("companionClear")))
+        XCTAssertTrue(appears(element("companionRestore")), "A cleared text can come back")
+
+        input.tap()
         input.typeText("Remember that I play tennis on weekends")
         element("companionSend").tap()
         XCTAssertTrue(appears(text(containing: "Got it")))

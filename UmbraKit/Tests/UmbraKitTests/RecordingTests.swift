@@ -41,7 +41,7 @@ enum FakeDay {
     }
 
     static var settings: ActivityDetector.Settings {
-        ActivityDetector.Settings(restingHeartRate: 52, maxHeartRate: 191, weightKg: 75, age: 23, sex: .male)
+        ActivityDetector.Settings(restingHeartRate: 52, maxHeartRate: 191, sex: .male)
     }
 }
 
@@ -106,7 +106,6 @@ final class ActivityDetectorTests: XCTestCase {
         XCTAssertEqual(Double(workout.averageHeartRate), 145, accuracy: 4)
         XCTAssertGreaterThan(workout.strain, 8)
         XCTAssertLessThan(workout.strain, 21)
-        XCTAssertGreaterThan(workout.calories, 400)
     }
 
     func testIdsStayTheSameWhenRunAgain() {
@@ -308,6 +307,10 @@ final class DayBuilderTests: XCTestCase {
         XCTAssertGreaterThan(strain, 8)
         XCTAssertLessThanOrEqual(strain, 21)
         XCTAssertGreaterThan(try XCTUnwrap(day.calories), 2000)
+        let workout = try XCTUnwrap(day.activities.first { $0.kind == .activity })
+        XCTAssertGreaterThan(workout.calories, 300)
+        XCTAssertLessThanOrEqual(workout.calories, try XCTUnwrap(day.activeCalories) + 1, "A workout is a part of the active calories")
+        XCTAssertEqual(try XCTUnwrap(day.restingCalories) + (try XCTUnwrap(day.activeCalories)), try XCTUnwrap(day.calories))
         XCTAssertFalse(day.stress.isEmpty)
         XCTAssertTrue(day.stress.allSatisfy { (0...3).contains($0.value) })
         // No stress points while asleep or playing.
@@ -341,6 +344,7 @@ final class DayBuilderTests: XCTestCase {
         let day = try XCTUnwrap(DayBuilder.build(input, calendar: calendar))
         // Half a day of resting burn for a 75 kg, 180 cm, 23-year-old man (ten Haaf ≈ 1986 kcal/day).
         XCTAssertEqual(try XCTUnwrap(day.calories), 993, accuracy: 3)
+        XCTAssertEqual(day.activeCalories, 0)
         XCTAssertNil(day.dayStrain, "No strain without heart rate")
     }
 
@@ -357,6 +361,8 @@ final class DayBuilderTests: XCTestCase {
         XCTAssertEqual(day.steps, 8000)
         // 2 h of tennis at 7.3 MET ≈ 1095 kcal, minus resting burn already counted, plus steps.
         XCTAssertGreaterThan(try XCTUnwrap(day.calories) - base, 1000)
+        // Tennis alone: 1095 − 2 h of resting burn (166).
+        XCTAssertEqual(try XCTUnwrap(day.activities.first).calories, 929, accuracy: 2)
     }
 
     func testVO2MaxKeepsTheLastNumberUntilThereIsEnoughAwakeTime() throws {

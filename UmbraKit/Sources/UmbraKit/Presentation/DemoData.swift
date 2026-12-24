@@ -65,6 +65,7 @@ public enum DemoData {
             respiratoryRate: (random.double(in: 13.5...16) * 10).rounded() / 10,
             steps: Int(random.double(in: 4000...14000)),
             calories: random.double(in: 2000...3200).rounded(),
+            restingCalories: 1750,
             vo2Max: random.double(in: 50...56).rounded(),
             bloodOxygen: (random.double(in: 95.5...98.5) * 10).rounded() / 10,
             skinTemperature: (random.double(in: 33.7...34.2) * 100).rounded() / 100,

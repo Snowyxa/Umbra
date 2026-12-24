@@ -45,6 +45,19 @@ final class EnergyTests: XCTestCase {
                        Calories.activePerMinute(heartRate: 150, weightKg: 75, age: 23, sex: .male))
     }
 
+    func testWorkoutUsesTheSameRatesAsTheDay() {
+        let profile = UserProfile(name: "", birthYear: 2003, sex: .male, heightCm: 180, weightKg: 75)
+        let rates = Energy.Rates(profile: profile, age: 23, vo2Max: 50, restingHeartRate: 50, maxHeartRate: 190)
+        let workout = [Double](repeating: 148, count: 60)
+        // 70% of the reserve: 3.5 + 0.7·46.5 = 36.05 ml/kg/min → 13.52 kcal a minute, minus 1.38 resting.
+        XCTAssertEqual(rates.active(minuteHeartRates: workout), 728, accuracy: 2)
+        XCTAssertEqual(rates.active(minuteHeartRates: [Double](repeating: 70, count: 60)), 0, "Sitting is resting")
+        let day = Energy.day(.init(elapsedMinutes: 1440, minuteHeartRates: workout), rates: rates)
+        XCTAssertEqual(day.active, rates.active(minuteHeartRates: workout).rounded())
+        XCTAssertEqual(day.resting, 1986)
+        XCTAssertEqual(day.total, day.resting + day.active)
+    }
+
     func testStepsAndMET() {
         XCTAssertEqual(Energy.stepCalories(steps: 10000, weightKg: 75, heightCm: 180), 280.1, accuracy: 0.1)
         XCTAssertEqual(Energy.metCalories(kind: .tennis, minutes: 60, weightKg: 75), 547.5, accuracy: 1e-9)

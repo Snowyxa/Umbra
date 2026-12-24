@@ -633,8 +633,6 @@ final class AppModel {
         var detectorSettings = ActivityDetector.Settings(
             restingHeartRate: resting,
             maxHeartRate: profile.maxHeartRate(on: now, calendar: calendar),
-            weightKg: profile.weightKg,
-            age: profile.age(on: now, calendar: calendar),
             sex: profile.sex
         )
         detectorSettings.habits = SleepHabits.learn(history, calendar: calendar)
@@ -694,21 +692,17 @@ final class AppModel {
         let inside = MinuteHeartRate.from(readings.readings(from: start, to: end)).map(\.bpm)
         let now = Date()
         var strain = 0.0
-        var calories = 0.0
         if !kind.isRest, !inside.isEmpty {
             let resting = summary(for: today)?.restingHeartRate ?? 60
             let load = Strain.load(heartRates: inside, sampleMinutes: 1, restingHeartRate: resting,
                                    maxHeartRate: profile.maxHeartRate(on: now, calendar: calendar), sex: profile.sex)
             strain = (Strain.score(load: load) * 10).rounded() / 10
-            calories = inside.reduce(0) {
-                $0 + Calories.activePerMinute(heartRate: $1, weightKg: profile.weightKg, age: profile.age(on: now, calendar: calendar), sex: profile.sex)
-            }.rounded()
         }
         return ActivitySummary(
             id: id, kind: kind, start: start, end: end, strain: strain,
             averageHeartRate: Int((Statistics.mean(inside) ?? 0).rounded()),
             maxHeartRate: Int((inside.max() ?? 0).rounded()),
-            calories: calories, wasAutoDetected: false,
+            calories: 0, wasAutoDetected: false,   // Worked out with the day (see `DayBuilder`).
             // Remembered with the session, so the next one that feels the same gets the same name.
             averageMotion: kind.isRest ? nil : ActivityLabeler.motion(from: start, to: end, body: body.samples(from: start, to: end))
         )
@@ -1684,7 +1678,7 @@ final class AppModel {
 
     /// Small models sometimes copy "(calls logActivity …)" from the examples into their answer.
     static func withoutToolNotes(_ text: String) -> String {
-        text.replacingOccurrences(of: #"\(calls? [^)]*\)\s*"#, with: "", options: .regularExpression)
+        CoachText.plain(text.replacingOccurrences(of: #"\(calls? [^)]*\)\s*"#, with: "", options: .regularExpression))
             .trimmingCharacters(in: .whitespacesAndNewlines)
     }
 

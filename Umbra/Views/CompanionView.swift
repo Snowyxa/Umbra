@@ -8,6 +8,8 @@ struct CompanionView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var draft = ""
     @State private var dictation = Dictation()
+    /// What you just cleared, to put it back after a slip.
+    @State private var cleared: String?
     @FocusState private var typing: Bool
 
     private var headerMood: CoachAvatar.Mood {
@@ -87,6 +89,14 @@ struct CompanionView: View {
                         withAnimation(.snappy) { reader.scrollTo(last.id, anchor: .bottom) }
                     }
                 }
+                // A bigger text box leaves less room: keep the last message above it.
+                .onChange(of: isLong) { _, _ in
+                    Task { @MainActor in
+                        try? await Task.sleep(for: .milliseconds(300))
+                        guard let last = model.chat.last else { return }
+                        withAnimation(.snappy) { reader.scrollTo(last.id, anchor: .bottom) }
+                    }
+                }
                 // An answer that's still being written grows: keep its end in view.
                 .onChange(of: model.chat.last?.text) { _, _ in
                     guard model.isStreaming, let last = model.chat.last else { return }
@@ -94,26 +104,28 @@ struct CompanionView: View {
                 }
             }
 
-            ScrollView(.horizontal) {
-                HStack(spacing: 8) {
-                    ForEach(CompanionReply.suggestions, id: \.self) { suggestion in
-                        Button { send(suggestion) } label: {
-                            Text(suggestion)
-                                .font(.umbraWide(13, .semibold))
-                                .foregroundStyle(Theme.paper)
-                                .padding(.horizontal, 14)
-                                .frame(height: 36)
-                                .background(Theme.card, in: Capsule())
-                                .overlay(Capsule().stroke(Theme.hairline, lineWidth: 1))
+            // Ideas for when you haven't typed anything: they make room for your own words.
+            if !hasText {
+                ScrollView(.horizontal) {
+                    HStack(spacing: 8) {
+                        if let text = cleared {
+                            chip("Put my text back") {
+                                draft = text
+                                cleared = nil
+                            }
+                            .accessibilityIdentifier("companionRestore")
                         }
-                        .buttonStyle(.plain)
-                        .accessibilityIdentifier("chip-\(suggestion)")
+                        ForEach(CompanionReply.suggestions, id: \.self) { suggestion in
+                            chip(suggestion) { send(suggestion) }
+                                .accessibilityIdentifier("chip-\(suggestion)")
+                        }
                     }
+                    .padding(.horizontal, 20)
                 }
-                .padding(.horizontal, 20)
+                .scrollIndicators(.hidden)
+                .padding(.top, 8)
+                .padding(.bottom, 10)
             }
-            .scrollIndicators(.hidden)
-            .padding(.bottom, 10)
 
             if dictation.state == .recording || dictation.state == .transcribing || dictation.state == .failed {
                 DictationBar(dictation: dictation)
@@ -154,21 +166,55 @@ struct CompanionView: View {
         .animation(.snappy, value: model.coachNeedsModel)
     }
 
+    private var hasText: Bool { !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+    private var isLong: Bool { CoachText.isLong(draft) }
+
+    /// One box. Short text: the buttons sit next to it. Long text: it gets the full width and the buttons go underneath.
+    /// The same field in both, so the keyboard stays up when it changes.
     private var inputRow: some View {
-        HStack(alignment: .bottom, spacing: 10) {
+        let layout = isLong ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6)) : AnyLayout(HStackLayout(alignment: .bottom, spacing: 4))
+        return layout {
             TextField("Ask or tell Umbra…", text: $draft, axis: .vertical)
                 .font(.umbraWide(15, .medium))
                 .foregroundStyle(Theme.paper)
+                .lineSpacing(3)
                 .lineLimit(1...8)
                 .focused($typing)
                 .submitLabel(.send)
                 .onSubmit { send(draft) }
-                .padding(.horizontal, 16)
-                .padding(.vertical, 12)
-                .background(Theme.card, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
-                .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous)
-                    .stroke(Theme.hairline, lineWidth: 1))
+                .padding(.leading, 12)
+                .padding(.trailing, isLong ? 12 : 0)
+                .padding(.vertical, 10)
                 .accessibilityIdentifier("companionInput")
+
+            inputButtons
+        }
+        .padding(6)
+        .background(Theme.card, in: RoundedRectangle(cornerRadius: 26, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 26, style: .continuous).stroke(Theme.hairline, lineWidth: 1))
+        .padding(.horizontal, 20)
+        .padding(.bottom, 10)
+        .animation(.snappy, value: isLong)
+        .animation(.snappy, value: hasText)
+    }
+
+    private var inputButtons: some View {
+        HStack(spacing: 6) {
+            if hasText {
+                Button {
+                    cleared = draft
+                    draft = ""
+                } label: {
+                    Image(systemName: "xmark")
+                        .font(.system(size: 14, weight: .semibold))
+                        .foregroundStyle(Theme.mist)
+                        .frame(width: 40, height: 40)
+                        .contentShape(Rectangle())
+                }
+                .accessibilityLabel("Clear text")
+                .accessibilityIdentifier("companionClear")
+            }
+            if isLong { Spacer() }
 
             // Always there, so you can add more to what's in the field.
             Button {
@@ -176,20 +222,20 @@ struct CompanionView: View {
                 Task { await dictation.start() }
             } label: {
                 Image(systemName: "mic.fill")
-                    .font(.system(size: 17, weight: .semibold))
+                    .font(.system(size: 16, weight: .semibold))
                     .foregroundStyle(Theme.paper)
-                    .frame(width: 44, height: 44)
+                    .frame(width: 40, height: 40)
                     .background(Theme.cardRaised, in: Circle())
             }
             .accessibilityLabel("Talk")
             .accessibilityIdentifier("companionMic")
 
-            if !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            if hasText {
                 Button { send(draft) } label: {
                     Image(systemName: "arrow.up")
-                        .font(.system(size: 17, weight: .bold))
+                        .font(.system(size: 16, weight: .bold))
                         .foregroundStyle(Theme.ink)
-                        .frame(width: 44, height: 44)
+                        .frame(width: 40, height: 40)
                         .background(model.isThinking ? Theme.mist : Theme.accent, in: Circle())
                 }
                 .disabled(model.isThinking)
@@ -197,13 +243,26 @@ struct CompanionView: View {
                 .accessibilityIdentifier("companionSend")
             }
         }
-        .padding(.horizontal, 20)
-        .padding(.bottom, 10)
+        .buttonStyle(.plain)
+    }
+
+    private func chip(_ title: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(title)
+                .font(.umbraWide(13, .semibold))
+                .foregroundStyle(Theme.paper)
+                .padding(.horizontal, 14)
+                .frame(height: 36)
+                .background(Theme.card, in: Capsule())
+                .overlay(Capsule().stroke(Theme.hairline, lineWidth: 1))
+        }
+        .buttonStyle(.plain)
     }
 
     private func send(_ text: String) {
         let message = text
         draft = ""
+        cleared = nil
         typing = false
         model.send(message)
     }

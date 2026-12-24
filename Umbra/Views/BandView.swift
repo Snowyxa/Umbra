@@ -178,18 +178,21 @@ private struct StatusSection: View {
 
         VStack(spacing: 0) {
             Spacer(minLength: 12)
-            HStack(alignment: .bottom, spacing: 0) {
-                // The band bleeds a little off the left edge, like WHOOP's.
+            // Two layers, so a wide "100%" never pushes the band aside.
+            ZStack(alignment: .bottomTrailing) {
+                // The dots take up the middle 83% of this square at every angle: pulled left by the empty edge,
+                // the band stays right of the page's margin all the way round.
                 BandSpinner()
-                    .frame(width: 280, height: 280)
-                    .padding(.leading, -44)
+                    .frame(width: 260, height: 260)
+                    .padding(.leading, -22)
+                    .frame(maxWidth: .infinity, alignment: .leading)
                     .accessibilityHidden(true)
-                Spacer(minLength: 0)
-                HStack(alignment: .bottom, spacing: 14) {
+                HStack(alignment: .bottom, spacing: 10) {
                     VStack(alignment: .trailing, spacing: 2) {
                         Text(battery.label)
                             .font(.umbraNumber(44))
                             .foregroundStyle(Theme.paper)
+                            .fixedSize()
                         Text(battery.isCharging ? "CHARGING" : "WHOOP 5.0")
                             .font(.system(size: 12, weight: .semibold))
                             .tracking(1.6)
@@ -198,7 +201,6 @@ private struct StatusSection: View {
                     }
                     BatteryBar(indicator: battery, height: 150)
                 }
-                .padding(.trailing, 14)
                 .padding(.bottom, 30)
                 .accessibilityElement(children: .combine)
             }

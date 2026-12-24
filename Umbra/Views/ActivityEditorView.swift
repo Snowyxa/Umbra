@@ -113,7 +113,7 @@ struct ActivityEditorView: View {
                         StatLine(title: "Highest heart rate", value: "\(original.maxHeartRate) bpm")
                         if !original.kind.isRest {
                             StatLine(title: "Strain", value: Format.oneDecimal(original.strain))
-                            StatLine(title: "Calories", value: "\(Int(original.calories)) kcal")
+                            StatLine(title: "Active calories", value: "\(Int(original.calories)) kcal")
                         }
                     }
 

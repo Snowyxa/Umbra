@@ -296,6 +296,20 @@ struct DashboardMetricView: View {
                     }
                     .accessibilityElement(children: .combine)
 
+                    if metric == .calories, let summary = model.selectedSummary,
+                       let resting = summary.restingCalories, let active = summary.activeCalories {
+                        HStack(spacing: 0) {
+                            compare("RESTING") {
+                                Text(metric.format(resting, locale: .current)).font(.umbraNumber(26)).foregroundStyle(Theme.paper)
+                            }
+                            Text("+").font(.umbraNumber(26)).foregroundStyle(Theme.mist)
+                            compare("ACTIVE") {
+                                Text(metric.format(active, locale: .current)).font(.umbraNumber(26)).foregroundStyle(Theme.accent)
+                            }
+                        }
+                        .accessibilityIdentifier("calorieSplit")
+                    }
+
                     // Your normal, and how far today is from it.
                     HStack(spacing: 0) {
                         compare(metric.isWeekly ? "USUAL WEEK" : "30-DAY AVERAGE") {
@@ -374,7 +388,7 @@ struct DashboardMetricView: View {
         case .hrZones45: return "Hard effort (80% of your reserve and up), added up over the last 7 days."
         case .strengthTime: return "Time logged as weightlifting."
         case .vo2Max: return "Estimated from your calm awake heart rate and your maximum. It shows after 14 nights, when it's steady enough. A guide to aerobic fitness, not a lab test."
-        case .calories: return "Calories burned over the whole day: resting energy plus activity."
+        case .calories: return "Resting is what your body uses just staying alive. Active is the extra from moving. The calories of a workout are already in Active, so don't add them. It's an estimate: best for comparing your days."
         case .breathing: return "Breaths per minute during sleep, from your heart-rate rhythm. Usually very steady; a rise of 1 or more can be an early sign of getting ill."
         case .dayStrain: return "How much your heart worked today, on WHOOP's 0–21 scale."
         case .recovery: return "How ready your body is, from HRV, resting heart rate, sleep and breathing against your own 30-day normal."

@@ -6,10 +6,12 @@ struct AvatarPicture: View {
     var time: TimeInterval = 0
     /// The cat that sneaks around and dives into her shadow, instead of the one that sits still.
     var roams = false
+    /// The cat with a moving mouth and a waving paw, for while the Coach answers.
+    var talks = false
     @Environment(AppModel.self) private var model
 
     var body: some View {
-        if let picture = model.avatar.picture(roams: roams) {
+        if let picture = model.avatar.picture(roams: roams, talks: talks) {
             Image(uiImage: picture.frame(at: time))
                 .interpolation(.none)
                 .resizable()

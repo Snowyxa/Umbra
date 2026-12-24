@@ -126,6 +126,9 @@ final class BandCloud: @unchecked Sendable {
         let cr: Float = cos(rl), sr: Float = sin(rl)
         let r: SIMD3<Float> = r0 * cr + u0 * sr
         let u: SIMD3<Float> = u0 * cr - r0 * sr
+        // The band turns around its own middle (0, 0, 0), always in the middle of the view. The camera looks a bit
+        // beside it, which made the band swing from side to side and off the screen.
+        let middleX: Float = simd_dot(-eye, r) / simd_dot(-eye, f) / fov
         // Light stays fixed relative to the viewer: from above, slightly right.
         let lightRaw: SIMD3<Float> = r * 0.35 + u * 0.85 - f * 0.5
         let light = simd_normalize(lightRaw)
@@ -146,7 +149,7 @@ final class BandCloud: @unchecked Sendable {
             let dz: Float = simd_dot(v, f)
             let sx: Float = simd_dot(v, r) / dz / fov
             let sy: Float = simd_dot(v, u) / dz / fov
-            let x: Float = (sx - center.x) / span * side + ox
+            let x: Float = (sx - middleX) / span * side + ox
             let y: Float = (center.y - sy) / span * side + oy
 
             let nrm: SIMD3<Float> = normals[i]
