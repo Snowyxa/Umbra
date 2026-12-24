@@ -8,7 +8,7 @@
    - Small change or fix: leave the text alone.
    - Always set `<!-- covers: ... -->` to the title of the newest `WHATS_NEW.md` part.
    - Home, Sleep, Health, Training, Coach or Kitchen looks clearly different: replace its picture in `docs/images`
-     (600 px wide, demo data, from the branch `tutorial-media`, see `tutorial/README.md`).
+     (600 px wide, demo data).
 3. Formulas, syncing or storage changed: `docs/HOW_IT_WORKS.md`. Tests, CI or releases: `docs/DEVELOPMENT.md`.
 
 `scripts/check_readme.sh` checks step 2 in CI. Without it nothing is published.

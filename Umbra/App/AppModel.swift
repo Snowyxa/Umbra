@@ -184,9 +184,7 @@ final class AppModel {
         raw = RawRecorder(folderName: Self.isUITesting ? "Raw-UITests" : RawRecorder.folderName)
         body = BodyStore(folderName: Self.isUITesting ? "Body-UITests" : "Body")
         navigator = DayNavigator(today: DayKey(Date(), calendar: .current))
-        var profile = Self.load(UserProfile.self, key: Keys.profile) ?? UserProfile()
-        if Self.isTour { profile.birthYear = 1992 }
-        storedProfile = profile
+        storedProfile = Self.load(UserProfile.self, key: Keys.profile) ?? UserProfile()
         var settings = Self.load(AppSettings.self, key: Keys.settings) ?? AppSettings()
         if Self.isUITesting {
             settings.kitchenEnabled = true
@@ -252,9 +250,6 @@ final class AppModel {
 
     /// UI tests launch with "-UITests": no Bluetooth or location prompts, fixed demo data.
     static var isUITesting: Bool { ProcessInfo.processInfo.arguments.contains("-UITests") }
-
-    /// Filming the README video (see tutorial/): demo data, a full month of it, and the cat flies.
-    static var isTour: Bool { isUITesting && ProcessInfo.processInfo.arguments.contains("-Tour") }
 
     /// UI tests skip animations, except the test that watches the startup animation.
     static var skipsAnimations: Bool { isUITesting && !ProcessInfo.processInfo.arguments.contains("-SplashTest") }
@@ -964,11 +959,7 @@ final class AppModel {
     @ObservationIgnored private var umbraAgeCache: (key: String, result: UmbraAge.Result?, nights: Int)?
 
     private func computeUmbraAge() -> (result: UmbraAge.Result?, nights: Int) {
-        var days = recordedDays.filter { $0 <= today }.sorted().suffix(UmbraAge.windowDays).compactMap { summary(for: $0) }
-        if Self.isTour {
-            days = ([summary(for: today)].compactMap { $0 } + history(before: today, days: 30))
-                .map { var day = $0; day.isDemo = false; return day }
-        }
+        let days = recordedDays.filter { $0 <= today }.sorted().suffix(UmbraAge.windowDays).compactMap { summary(for: $0) }
         let now = Date()
         return (UmbraAge.calculate(days: days, age: Double(profile.age(on: now, calendar: calendar)),
                                    sex: profile.sex, now: now, calendar: calendar), UmbraAge.nights(in: days))

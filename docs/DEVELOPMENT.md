@@ -7,9 +7,9 @@
 - `RecipeKit/`: the Kitchen logic. Tested too.
 - `UmbraShare/`: the Share extension (one more app slot). `Shared/`: what it shares with the app.
 - `UmbraUITests/`: the walks through the real app.
-- `design/`: logo, band drawing and the Python check of every formula.
+- `design/`: logo, the cat and the Python check of every formula.
 - `docs/`: this file, how the numbers are made, name and logo rules, and whose work Umbra builds on.
-- `scripts/`: small helpers for CI. `tutorial/`: the README video.
+- `scripts/`: small helpers for CI, the exercise figures and the README video.
 - `project.yml`: the Xcode project, made by XcodeGen. `project-uitests.yml`: the same without the AI engine.
 
 ## CI/CD: from push to phone
@@ -39,7 +39,7 @@ SideStore, so a version that fails a test never reaches your phone.
   `python scripts/draw_figures.py out.png [id]` draws it, so you can check the pose without a Mac.
 - **Keeping it fast:** in a screen test every look at the screen costs about a second, so use the helpers in
   `UmbraUITestCase` (`appears`, `open`, `tapScrolling`, `identifiersOnScreen`).
-- Changes to only text, `docs/`, `design/` or `tutorial/` don't start CI: nothing in the app changed.
+- Changes to only text, `docs/` or `design/` don't start CI: nothing in the app changed.
 - The screen tests use `project-uitests.yml`: the same app without the AI engine, which took half an hour to compile.
 
 ## Security
@@ -57,4 +57,4 @@ Profile → Troubleshooting → Export error log, and send the file.
 
 ## The README video
 
-A robot films a walk through the app: see [tutorial/](../tutorial/README.md).
+Record your iPhone's screen, set the scenes at the top of `scripts/make_video.py` and run it. It takes a few seconds.

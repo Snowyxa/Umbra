@@ -36,9 +36,9 @@
 ## A quick look
 
 <p align="center">
-  <a href="https://github.com/Snowyxa/Umbra/blob/tutorial-media/tutorial.mp4"><img src="https://raw.githubusercontent.com/Snowyxa/Umbra/tutorial-media/tutorial.gif" alt="A short walk through Umbra" width="800"></a>
+  <a href="docs/video.mp4"><img src="docs/video.gif" alt="A short walk through Umbra" width="760"></a>
 </p>
-<p align="center"><a href="https://github.com/Snowyxa/Umbra/blob/tutorial-media/tutorial.mp4"><b>▶ Play the video</b></a> · demo data, no sound</p>
+<p align="center"><a href="docs/video.mp4"><b>▶ Play the video</b></a></p>
 
 ## Install
 
@@ -58,8 +58,13 @@ You need an iPhone (iOS 17 or newer), a WHOOP 5.0 band and [SideStore](https://s
 
 ## Your data
 
-No account and no Umbra server. Umbra only goes online to download the Coach, read a recipe link, or let the Coach look
-something up (you can switch that off). Speech goes to Apple if your iPhone can't turn it into text itself.
+It stays on your iPhone: no account, no Umbra server. Umbra goes online for three things:
+
+- downloading the Coach
+- reading a recipe link
+- letting the Coach look something up (you can switch that off)
+
+Speech goes to Apple if your iPhone can't turn it into text itself.
 
 ## More
 

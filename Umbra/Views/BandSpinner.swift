@@ -2,7 +2,7 @@ import SwiftUI
 import simd
 
 /// The band as small dots (white, or the theme's text colour), turning slowly.
-/// The dots are fixed points on a 3D model of the band (design/band, BandCloud.bin),
+/// The dots are fixed points on a 3D model of the band (BandCloud.bin),
 /// so they move together as it turns. Which dots are hidden behind the band was
 /// worked out ahead of time for every 3 degrees.
 struct BandSpinner: View {
@@ -113,7 +113,7 @@ final class BandCloud: @unchecked Sendable {
         let frameB = (frameA + 1) % frames
         let blend = Float(position - position.rounded(.down))
 
-        // Camera turning around the band (same maths as design/band/vis.py).
+        // Camera turning around the band.
         let az: Float = (azimuth + Float(degrees)) * Float.pi / 180
         let el: Float = elevation * Float.pi / 180
         let rl: Float = roll * Float.pi / 180

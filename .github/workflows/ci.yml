@@ -20,7 +20,7 @@ on:
     # try/…: every test runs, nothing is published. For big changes, before they go to main.
     branches: [main, "try/**"]
     # Nothing in here ends up in the app, so there is nothing to test or publish.
-    paths-ignore: ["**.md", "docs/**", "design/**", "tutorial/**", "LICENSE", ".github/workflows/tutorial.yml", ".github/workflows/retry.yml"]
+    paths-ignore: ["**.md", "docs/**", "design/**", "LICENSE", ".github/workflows/retry.yml"]
   pull_request:
   workflow_dispatch:
   # Mondays 04:17 in Belgium: catches breakage from a new Xcode or iOS, also in a quiet week.
@@ -130,7 +130,7 @@ jobs:
           grep -A25 "Build Timing Summary" build.log | grep seconds | head -12
       - name: Test
         env:
-          TESTS: ${{ needs.plan.outputs.screens == 'one' && '-only-testing:UmbraUITests/SmokeUITests' || '-skip-testing:UmbraUITests/TutorialTour' }}
+          TESTS: ${{ needs.plan.outputs.screens == 'one' && '-only-testing:UmbraUITests/SmokeUITests' || '-only-testing:UmbraUITests' }}
         run: |
           xcrun simctl bootstatus "$SIMULATOR"
           xcodebuild test-without-building -project Umbra.xcodeproj -scheme Umbra \

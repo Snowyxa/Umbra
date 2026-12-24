@@ -27,10 +27,8 @@ final class LocationService: NSObject {
     }
 
     func refresh() {
-        guard !AppModel.isUITesting else {
-            if AppModel.isTour { coordinate = CLLocationCoordinate2D(latitude: 50.85, longitude: 4.35) }   // Brussels
-            return
-        }
+        // No question about your location over the screen during the tests.
+        guard !AppModel.isUITesting else { return }
         switch manager.authorizationStatus {
         case .notDetermined:
             manager.requestWhenInUseAuthorization()
