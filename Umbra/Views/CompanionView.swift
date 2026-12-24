@@ -60,7 +60,8 @@ struct CompanionView: View {
             } else {
             ScrollViewReader { reader in
                 ScrollView {
-                    LazyVStack(spacing: 12) {
+                    // Not lazy: a lazy list doesn't know a new answer yet, and then can't scroll to it.
+                    VStack(spacing: 12) {
                         ForEach(model.chat) { message in
                             Bubble(message: message)
                                 .id(message.id)
@@ -82,11 +83,13 @@ struct CompanionView: View {
                 }
                 .onChange(of: model.chat.count) { _, _ in
                     // One moment later, when the new bubble has its real height: otherwise a long
-                    // answer ends up half behind the buttons.
+                    // answer ends up half behind the buttons. And once more when the keyboard is gone.
                     Task { @MainActor in
-                        try? await Task.sleep(for: .milliseconds(60))
-                        guard let last = model.chat.last else { return }
-                        withAnimation(.snappy) { reader.scrollTo(last.id, anchor: .bottom) }
+                        for pause in [60, 450] {
+                            try? await Task.sleep(for: .milliseconds(pause))
+                            guard let last = model.chat.last else { return }
+                            withAnimation(.snappy) { reader.scrollTo(last.id, anchor: .bottom) }
+                        }
                     }
                 }
                 // A bigger text box leaves less room: keep the last message above it.

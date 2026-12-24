@@ -20,10 +20,6 @@
         {
           "name": "home",
           "seconds": 3
-        },
-        {
-          "name": "home-more",
-          "seconds": 3.5
         }
       ]
     },
@@ -37,12 +33,8 @@
           "seconds": 2.5
         },
         {
-          "name": "sleep-more",
-          "seconds": 3.5
-        },
-        {
           "name": "recovery",
-          "seconds": 3
+          "seconds": 2
         }
       ]
     },
@@ -53,7 +45,7 @@
       "shots": [
         {
           "name": "health",
-          "seconds": 4
+          "seconds": 3
         }
       ],
       "own_clip_is_better": "the simulator has no band, so there is no live heart rate"
@@ -65,11 +57,11 @@
       "shots": [
         {
           "name": "training",
-          "seconds": 3.5
+          "seconds": 2.5
         },
         {
           "name": "stretching",
-          "seconds": 3
+          "seconds": 2
         }
       ]
     },
@@ -81,10 +73,6 @@
         {
           "name": "kitchen",
           "seconds": 2.5
-        },
-        {
-          "name": "recipe",
-          "seconds": 3
         }
       ]
     },
@@ -95,11 +83,11 @@
       "shots": [
         {
           "name": "coach",
-          "seconds": 2.5
+          "seconds": 1.5
         },
         {
           "name": "coach-reply",
-          "seconds": 4
+          "seconds": 3
         }
       ],
       "own_clip_is_better": "the simulator shows Umbra's plain numbers, not the AI's words"
@@ -111,7 +99,7 @@
       "shots": [
         {
           "name": "profile",
-          "seconds": 10
+          "seconds": 4.5
         }
       ]
     }

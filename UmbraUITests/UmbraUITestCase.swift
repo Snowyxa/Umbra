@@ -83,11 +83,16 @@ class UmbraUITestCase: XCTestCase {
         func isClear() -> Bool { frame.minY > top && frame.maxY < bottom }
         // Where it was after every drag, so a failure says whether the page moved at all.
         var path = [frame]
+        // A page can slide on after a drag. When it shot past, the next drag is half as strong.
+        var strength: CGFloat = 1, wentDown: Bool?
         for _ in 0..<maxDrags where !isClear() {
             // Drag exactly as far as needed, at most half a screen. Holding still at the end stops the page
             // dead: a tap on a page that still slides only stops the sliding, and the row never opens.
             let limit = screen.height * 0.5
-            var distance = min(limit, max(-limit, frame.midY - (top + bottom) / 2))
+            let missing = frame.midY - (top + bottom) / 2
+            if let wentDown, wentDown != (missing > 0) { strength /= 2 }
+            wentDown = missing > 0
+            var distance = min(limit, max(-limit, missing * strength))
             if abs(distance) < 30 { distance = distance < 0 ? -30 : 30 }
             let start = window.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: distance > 0 ? 0.7 : 0.25))
             start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -distance)),

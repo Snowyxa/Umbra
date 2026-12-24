@@ -51,6 +51,8 @@ final class CoachUITests: UmbraUITestCase {
         input.typeText("Remember that I play tennis on weekends")
         element("companionSend").tap()
         XCTAssertTrue(appears(text(containing: "Got it")), chatNow())
+        let seen = XCTNSPredicateExpectation(predicate: NSPredicate(format: "hittable == true"), object: text(containing: "Got it"))
+        XCTAssertEqual(XCTWaiter.wait(for: [seen], timeout: 10), .completed, "The chat scrolls to the newest answer")
         screenshot("10-companion")
 
         // The Coach switches something off and puts it back.
@@ -58,7 +60,7 @@ final class CoachUITests: UmbraUITestCase {
             input.tap()
             input.typeText(order)
             element("companionSend").tap()
-            XCTAssertTrue(appears(text(containing: answer)), order)
+            XCTAssertTrue(appears(text(containing: answer)), order + ". " + chatNow())
         }
 
         XCTAssertTrue(closeCoach())
