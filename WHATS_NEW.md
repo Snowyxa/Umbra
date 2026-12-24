@@ -7,10 +7,12 @@ short, what changed for them, no code words.
 
 NEW
 • On your Profile the cat now flies around the logo, with her whole body. She does flips and twirls.
+• Stretching has a new button: a pixel moon. Tap it for today's stretch. It fills with light as you stretch more this week.
 
 BETTER
 • She stays out of the logo, and her words don't cover it anymore.
 • She says one small word at a time, like "Wheee!".
+• The Coach always scrolls to its newest answer, and compares your weeks in short lines.
 
 ## The Coach looks back
 

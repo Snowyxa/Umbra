@@ -10,27 +10,27 @@ struct StretchingSection: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
                 NavigationLink(value: TrainingView.Route.daily) {
-                    VStack(spacing: 34) {
-                        StretchMoon(reading: bend, length: model.dailyBend.lengthText)
-                        VStack(spacing: 6) {
+                    VStack(spacing: 14) {
+                        StretchMoon(reading: bend)
+                        VStack(spacing: 7) {
                             Text(headline(bend))
-                                .font(.umbraWide(18, .semibold))
+                                .font(.umbraWide(22, .semibold))
                                 .foregroundStyle(Theme.paper)
+                            Text(about(bend))
                             Text(streak)
-                                .font(.umbraWide(14, .medium))
-                                .foregroundStyle(Theme.mist)
                         }
+                        .font(.umbraWide(15, .medium))
+                        .foregroundStyle(Theme.mist)
                         .multilineTextAlignment(.center)
                     }
                     .frame(maxWidth: .infinity)
                     .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(MoonButtonStyle())
                 .accessibilityElement(children: .ignore)
                 .accessibilityAddTraits(.isButton)
-                .accessibilityLabel("\(bend.stretchedToday ? "Stretched today" : "Start today's stretch"), \(model.dailyBend.lengthText). \(headline(bend)). Stretched \(bend.score) percent this week.")
+                .accessibilityLabel("\(headline(bend)). \(about(bend)). Stretched \(bend.score) percent this week.")
                 .accessibilityIdentifier("dailyBend")
-                .padding(.top, 12)
                 .padding(.bottom, 32)
 
                 Text("Or pick one")
@@ -69,18 +69,23 @@ struct StretchingSection: View {
                 .buttonStyle(.plain)
             }
             .padding(.horizontal, 20)
-            .padding(.top, 28)
+            .padding(.top, 16)
             .padding(.bottom, 120)
         }
         .scrollIndicators(.hidden)
     }
 
     private func headline(_ bend: BendMeter.Reading) -> String {
-        bend.stretchedToday ? "Nice, that's today done" : "Your \(bend.stiffest.rawValue.lowercased()) need\(bend.stiffest == .back ? "s" : "") it most"
+        bend.stretchedToday ? "Done for today" : "Today's stretch"
+    }
+
+    /// What the button is for: how long it takes, and which body part gets one stretch more.
+    private func about(_ bend: BendMeter.Reading) -> String {
+        bend.stretchedToday ? "Tap to do it again" : "\(model.dailyBend.lengthText), whole body, extra \(bend.stiffest.rawValue.lowercased())"
     }
 
     private var streak: String {
         let days = model.stretchStreak
-        return days > 0 ? "\(days) \(days == 1 ? "day" : "days") in a row" : "Every stretch lets in more light"
+        return days > 0 ? "\(days) \(days == 1 ? "day" : "days") in a row" : "Every stretch fills the moon"
     }
 }
