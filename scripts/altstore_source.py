@@ -74,9 +74,9 @@ source = {
             "privacy": {
                 "NSBluetoothAlwaysUsageDescription": "Umbra connects to your WHOOP band.",
                 "NSLocationWhenInUseUsageDescription": "Umbra uses your location for sunset times in the sleep planner.",
-                "NSMicrophoneUsageDescription": "Umbra listens while you talk to the Companion.",
+                "NSMicrophoneUsageDescription": "Umbra records when you tap the microphone button, so you can talk to the Coach.",
                 "NSMotionUsageDescription": "Umbra counts your steps with the iPhone.",
-                "NSSpeechRecognitionUsageDescription": "Umbra turns what you say to the Companion into text.",
+                "NSSpeechRecognitionUsageDescription": "Umbra turns what you say to the Coach into text.",
             },
         },
     }],

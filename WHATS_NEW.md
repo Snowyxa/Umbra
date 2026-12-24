@@ -3,6 +3,16 @@
 The newest part is shown in SideStore with the update. Write it for the person using the app:
 short, what changed for them, no code words.
 
+## Talking to the Coach works
+
+FIXED
+• Your words no longer disappear after a pause.
+
+BETTER
+• Tap the mic, talk as long as you like, tap ✓. Then the text appears.
+• Nothing is sent by itself: check it, then press send.
+• Didn't work? The recording is kept, so you can try again.
+
 ## Better sleep, less clutter
 
 BETA: this is round one of better sleep. Your past sleep scores change too. Tell me if they feel off.

@@ -7,7 +7,7 @@ struct CompanionView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
     @State private var draft = ""
-    @State private var speech = SpeechRecognizer()
+    @State private var dictation = Dictation()
     @FocusState private var typing: Bool
 
     private var headerMood: CoachAvatar.Mood {
@@ -115,53 +115,18 @@ struct CompanionView: View {
             .scrollIndicators(.hidden)
             .padding(.bottom, 10)
 
-            HStack(spacing: 10) {
-                TextField(speech.isRecording ? "Listening…" : "Ask or tell Umbra…", text: $draft, axis: .vertical)
-                    .font(.umbraWide(15, .medium))
-                    .foregroundStyle(Theme.paper)
-                    .lineLimit(1...4)
-                    .focused($typing)
-                    .submitLabel(.send)
-                    .onSubmit { send(draft) }
-                    .padding(.horizontal, 16)
-                    .padding(.vertical, 12)
-                    .background(Theme.card, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
-                    .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous)
-                        .stroke(speech.isRecording ? Theme.accent : Theme.hairline, lineWidth: 1))
-                    .accessibilityIdentifier("companionInput")
-
-                if draft.trimmingCharacters(in: .whitespaces).isEmpty || speech.isRecording {
-                    // Tap to talk; tap again to stop and send.
-                    Button(action: toggleRecording) {
-                        Image(systemName: speech.isRecording ? "stop.fill" : "mic.fill")
-                            .font(.system(size: 17, weight: .semibold))
-                            .foregroundStyle(speech.isRecording ? Theme.ink : Theme.paper)
-                            .frame(width: 44, height: 44)
-                            .background(speech.isRecording ? Theme.crimson : Theme.cardRaised, in: Circle())
-                            .symbolEffect(.pulse, isActive: speech.isRecording)
-                    }
-                    .accessibilityLabel(speech.isRecording ? "Stop and send" : "Talk")
-                    .accessibilityIdentifier("companionMic")
-                } else {
-                    Button { send(draft) } label: {
-                        Image(systemName: "arrow.up")
-                            .font(.system(size: 17, weight: .bold))
-                            .foregroundStyle(Theme.ink)
-                            .frame(width: 44, height: 44)
-                            .background(model.isThinking ? Theme.mist : Theme.accent, in: Circle())
-                    }
-                    .disabled(model.isThinking)
-                    .accessibilityLabel("Send")
-                    .accessibilityIdentifier("companionSend")
-                }
+            if dictation.state == .recording || dictation.state == .transcribing || dictation.state == .failed {
+                DictationBar(dictation: dictation)
+                    .padding(.horizontal, 20)
+                    .padding(.bottom, 10)
+            } else {
+                inputRow
             }
-            .padding(.horizontal, 20)
-            .padding(.bottom, 10)
 
-            if speech.state == .denied || speech.state == .unavailable {
-                Text(speech.state == .denied
-                     ? "Allow the microphone and speech recognition for Umbra in Settings to talk."
-                     : "Speech recognition isn't available right now.")
+            if dictation.state == .denied || dictation.state == .unavailable {
+                Text(dictation.state == .denied
+                     ? "Allow the microphone for Umbra in Settings to talk."
+                     : "The microphone isn't available right now.")
                     .font(.caption)
                     .foregroundStyle(Theme.mist)
                     .padding(.bottom, 8)
@@ -173,12 +138,67 @@ struct CompanionView: View {
             model.startChatIfNeeded()
             model.coachAppeared()
         }
-        .onDisappear { model.coachDisappeared() }
-        .onChange(of: speech.transcript) { _, heard in
-            if speech.isRecording { draft = heard }
+        .onDisappear {
+            dictation.cancel()
+            model.coachDisappeared()
+        }
+        // A swipe down must not throw away what you're saying.
+        .interactiveDismissDisabled(dictation.isActive)
+        .onChange(of: dictation.heard) { _, _ in
+            // Added to the field, not sent: read it over first.
+            guard let text = dictation.take() else { return }
+            let typed = draft.trimmingCharacters(in: .whitespacesAndNewlines)
+            draft = typed.isEmpty ? text : "\(typed) \(text)"
         }
         .animation(.snappy, value: model.chat.count)
         .animation(.snappy, value: model.coachNeedsModel)
+    }
+
+    private var inputRow: some View {
+        HStack(alignment: .bottom, spacing: 10) {
+            TextField("Ask or tell Umbra…", text: $draft, axis: .vertical)
+                .font(.umbraWide(15, .medium))
+                .foregroundStyle(Theme.paper)
+                .lineLimit(1...8)
+                .focused($typing)
+                .submitLabel(.send)
+                .onSubmit { send(draft) }
+                .padding(.horizontal, 16)
+                .padding(.vertical, 12)
+                .background(Theme.card, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous)
+                    .stroke(Theme.hairline, lineWidth: 1))
+                .accessibilityIdentifier("companionInput")
+
+            // Always there, so you can add more to what's in the field.
+            Button {
+                typing = false
+                Task { await dictation.start() }
+            } label: {
+                Image(systemName: "mic.fill")
+                    .font(.system(size: 17, weight: .semibold))
+                    .foregroundStyle(Theme.paper)
+                    .frame(width: 44, height: 44)
+                    .background(Theme.cardRaised, in: Circle())
+            }
+            .accessibilityLabel("Talk")
+            .accessibilityIdentifier("companionMic")
+
+            if !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                Button { send(draft) } label: {
+                    Image(systemName: "arrow.up")
+                        .font(.system(size: 17, weight: .bold))
+                        .foregroundStyle(Theme.ink)
+                        .frame(width: 44, height: 44)
+                        .background(model.isThinking ? Theme.mist : Theme.accent, in: Circle())
+                }
+                .disabled(model.isThinking)
+                .accessibilityLabel("Send")
+                .accessibilityIdentifier("companionSend")
+            }
+        }
+        .padding(.horizontal, 20)
+        .padding(.bottom, 10)
     }
 
     private func send(_ text: String) {
@@ -187,15 +207,64 @@ struct CompanionView: View {
         typing = false
         model.send(message)
     }
+}
 
-    private func toggleRecording() {
-        if speech.isRecording {
-            let heard = speech.stop()
-            send(heard)
-        } else {
-            typing = false
-            Task { await speech.start() }
+/// Takes the text field's place while you talk: ✕ throws it away, ✓ turns it into text.
+private struct DictationBar: View {
+    let dictation: Dictation
+
+    var body: some View {
+        HStack(spacing: 10) {
+            button("xmark", "Discard recording", Theme.paper, Theme.cardRaised) { dictation.cancel() }
+
+            HStack(spacing: 10) {
+                switch dictation.state {
+                case .recording:
+                    HStack(spacing: 2) {
+                        ForEach(Array(dictation.levels.enumerated()), id: \.offset) { _, level in
+                            Capsule()
+                                .fill(Theme.accent)
+                                .frame(width: 3, height: 3 + 23 * level)
+                        }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .trailing)
+                    .clipped()
+                    Text(String(format: "%d:%02d", dictation.seconds / 60, dictation.seconds % 60))
+                        .monospacedDigit()
+                case .transcribing:
+                    ProgressView()
+                    Text("Writing it out…")
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                default:
+                    Text("Didn't work. Recording kept.")
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+            }
+            .font(.umbraWide(14, .medium))
+            .foregroundStyle(Theme.mist)
+            .padding(.horizontal, 16)
+            .frame(height: 44)
+            .background(Theme.card, in: Capsule())
+            .overlay(Capsule().stroke(Theme.accent.opacity(0.5), lineWidth: 1))
+
+            if dictation.state == .recording {
+                button("checkmark", "Done talking", Theme.ink, Theme.accent) { dictation.finish() }
+            } else if dictation.state == .failed {
+                button("arrow.clockwise", "Try again", Theme.ink, Theme.accent) { dictation.retry() }
+            }
         }
+    }
+
+    private func button(_ symbol: String, _ label: String, _ color: Color, _ fill: Color,
+                        action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: symbol)
+                .font(.system(size: 17, weight: .bold))
+                .foregroundStyle(color)
+                .frame(width: 44, height: 44)
+                .background(fill, in: Circle())
+        }
+        .accessibilityLabel(label)
     }
 }
 

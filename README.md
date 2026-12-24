@@ -28,7 +28,7 @@
 3. You see **how ready you are today**, and what to do with it.
 
 <!-- Keep this list in step with WHATS_NEW.md. scripts/check_readme.sh checks the line below. -->
-<!-- covers: Better sleep, less clutter -->
+<!-- covers: Talking to the Coach works -->
 ## What's in it
 
 | | |

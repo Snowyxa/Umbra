@@ -92,8 +92,8 @@ targets:
         NSBluetoothAlwaysUsageDescription: Umbra connects to your band to read heart rate, battery and sleep data.
         NSLocationWhenInUseUsageDescription: Umbra uses your location to work out today's sundown time. It never leaves your phone.
         NSMotionUsageDescription: Umbra counts your steps with the iPhone, for calories on days the band isn't connected.
-        NSMicrophoneUsageDescription: Umbra listens while you hold the microphone button, so you can talk to the Companion.
-        NSSpeechRecognitionUsageDescription: Umbra turns what you say to the Companion into text, on your iPhone when possible.
+        NSMicrophoneUsageDescription: Umbra records when you tap the microphone button, so you can talk to the Coach.
+        NSSpeechRecognitionUsageDescription: Umbra turns what you say to the Coach into text, on your iPhone when possible.
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: app.umbra.personal
