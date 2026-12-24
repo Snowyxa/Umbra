@@ -184,7 +184,9 @@ final class AppModel {
         raw = RawRecorder(folderName: Self.isUITesting ? "Raw-UITests" : RawRecorder.folderName)
         body = BodyStore(folderName: Self.isUITesting ? "Body-UITests" : "Body")
         navigator = DayNavigator(today: DayKey(Date(), calendar: .current))
-        storedProfile = Self.load(UserProfile.self, key: Keys.profile) ?? UserProfile()
+        var profile = Self.load(UserProfile.self, key: Keys.profile) ?? UserProfile()
+        if Self.isTour { profile.birthYear = 1992 }
+        storedProfile = profile
         var settings = Self.load(AppSettings.self, key: Keys.settings) ?? AppSettings()
         if Self.isUITesting {
             settings.kitchenEnabled = true
@@ -192,7 +194,6 @@ final class AppModel {
             settings.injuriesEnabled = true
             settings.bodyChecksEnabled = true
             settings.shoeGuideEnabled = true
-            if Self.isTour { storedProfile.birthYear = 1992 }
         } else {
             SharedContainer.kitchenEnabled = settings.kitchenEnabled
             SharedContainer.shareColors = Self.shareColors(settings.look.palette)
