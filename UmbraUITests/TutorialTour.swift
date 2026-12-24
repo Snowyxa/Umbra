@@ -75,7 +75,7 @@ final class TutorialTour: UmbraUITestCase {
         tap("tab-home")
         tap("profileButton")
         shot("profile")
-        // Longer than the scene: the film's clock can run ahead of the real one.
+        // Longer than the scene, because the film can lose seconds.
         Thread.sleep(forTimeInterval: 25)
         XCTAssertEqual(app.state, .runningForeground, "Umbra is still open while the cat flies")
         print("TOUR|done|\(Date().timeIntervalSince1970)")
@@ -86,11 +86,26 @@ final class TutorialTour: UmbraUITestCase {
     /// Marks the start of a shot and leaves the screen alone long enough to film it.
     private func shot(_ name: String, _ move: (() -> Void)? = nil) {
         print("TOUR|shot|\(name)|\(Date().timeIntervalSince1970)")
+        photo(name, "early")
         if let move {
             Thread.sleep(forTimeInterval: 1)
             move()
         }
-        Thread.sleep(forTimeInterval: 5)
+        Thread.sleep(forTimeInterval: 5.5)
+        photo(name, "late")
+    }
+
+    /// A real screenshot. The camera's clock jumps on a busy Mac, so the video finds each shot in the film by these.
+    private func photo(_ name: String, _ moment: String) {
+        guard let folder = ProcessInfo.processInfo.environment["UMBRA_PHOTOS"] else { return }
+        let time = Date().timeIntervalSince1970
+        let picture = XCUIScreen.main.screenshot().pngRepresentation
+        do {
+            try picture.write(to: URL(fileURLWithPath: folder).appendingPathComponent("\(name)-\(moment).png"))
+            print("TOUR|photo|\(name)-\(moment)|\((time + Date().timeIntervalSince1970) / 2)")
+        } catch {
+            XCTFail("Could not save the photo \(name): \(error)")
+        }
     }
 
     /// Taps, and notes where on the screen, so the video can show a dot there.

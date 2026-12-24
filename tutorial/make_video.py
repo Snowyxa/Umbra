@@ -5,7 +5,8 @@
 
 FILM_FOLDER holds film.mp4, start.txt (the clock when filming began) and tour.log (the "TOUR|" lines).
 Texts and lengths: tutorial.json. Your own recordings: clips/<scene>.mp4 or .mov replace that scene.
-Needs ffmpeg and Pillow (the check needs neither)."""
+photos/ holds two real screenshots per shot: they tell where that shot is in the film.
+Needs ffmpeg, Pillow and numpy (the check needs none of them)."""
 import json, os, re, subprocess, sys, tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -33,21 +34,23 @@ def own_clip(scene):
 
 
 def read_tour(folder):
-    """Shots {name: seconds into the film} and taps [(seconds, x, y)], x and y from 0 to 1."""
+    """Shots {name: seconds after filming began}, taps [(seconds, x, y)], x and y from 0 to 1, the end, and photos {name: seconds}."""
     start = float(open(os.path.join(folder, "start.txt")).read())
-    shots, taps, done = {}, [], None
+    shots, taps, done, photos = {}, [], None, {}
     for line in open(os.path.join(folder, "tour.log"), errors="replace"):
-        found = re.search(r"TOUR\|(shot|tap|done)\|(\S+)", line)
+        found = re.search(r"TOUR\|(shot|tap|done|photo)\|(\S+)", line)
         if not found:
             continue
         kind, parts = found[1], found[2].split("|")
         if kind == "shot":
             shots[parts[0]] = float(parts[1]) - start
+        elif kind == "photo":
+            photos[parts[0]] = float(parts[1]) - start
         elif kind == "tap":
             taps.append((float(parts[0]) - start, float(parts[1]), float(parts[2])))
         else:
             done = float(parts[0]) - start
-    return shots, taps, done
+    return shots, taps, done, photos
 
 
 def check(shots, taps, done):
@@ -90,6 +93,65 @@ def wrap(draw, text, face, width):
         else:
             line = longer
     return lines + [line]
+
+
+def film_offset(frames, rate, photos, least):
+    """How many seconds the film runs ahead of the real clock during one shot.
+
+    The simulator's camera drops seconds on a busy Mac, at any moment. So look where the film shows the shot's photos.
+    frames: small grey pictures of the film. photos: [(real seconds into the film, small grey picture)].
+    least: the smallest it can be, from the shot before: lost time never comes back.
+    A page stands still, so more than one offset fits. Returns (smallest, largest, how much the film differs from the photos there: 0 is the same, 255 is the opposite)."""
+    import numpy as np
+    tries = np.arange(least, least + 25, 1 / rate)
+    cost = np.full(len(tries), 255.0)
+    for n, ahead in enumerate(tries):
+        spots = [round((at - ahead) * rate) for at, _ in photos]
+        if all(0 <= s < len(frames) for s in spots):
+            cost[n] = max(np.abs(frames[s] - photo).mean() for s, (_, photo) in zip(spots, photos))
+    fits = cost <= cost.min() + 1.0
+    # The first stretch that fits; a page can come back later in the film.
+    first = int(np.argmax(fits))
+    end = first
+    while end + 1 < len(fits) and fits[end + 1]:
+        end += 1
+    return float(tries[first]), float(tries[end]), float(cost[first:end + 1].max())
+
+
+def narrow(ranges):
+    """One offset per shot. It never goes down, so a later shot can't allow less than an earlier one, and the other way round."""
+    lows, highs = [low for low, _ in ranges], [high for _, high in ranges]
+    for i in range(1, len(ranges)):
+        lows[i] = max(lows[i], lows[i - 1])
+    for i in reversed(range(len(ranges) - 1)):
+        highs[i] = min(highs[i], highs[i + 1])
+    return [(low + max(low, high)) / 2 for low, high in zip(lows, highs)]
+
+
+def match_film(folder, film, shots, photo_times):
+    """The offset of every shot, found with the photos."""
+    import numpy as np
+    from PIL import Image
+    width, height, rate = 113, 245, 10
+    raw = subprocess.run(["ffmpeg", "-v", "error", "-i", film, "-vf", f"fps={rate},scale={width}:{height}", "-f", "rawvideo",
+                          "-pix_fmt", "gray", "-"], capture_output=True, check=True).stdout
+    frames = np.frombuffer(raw, np.uint8).reshape(-1, height, width).astype(np.float32)
+    names, ranges, bad, least = sorted(shots, key=shots.get), [], [], -1.0
+    for name in names:
+        photos = []
+        for moment in ("early", "late"):
+            picture = Image.open(os.path.join(folder, "photos", f"{name}-{moment}.png")).convert("L").resize((width, height), Image.BOX)
+            photos.append((photo_times[f"{name}-{moment}"], np.asarray(picture, np.float32)))
+        low, high, differs = film_offset(frames, rate, photos, least)
+        print(f"Film clock: {name} is {low:.1f} to {high:.1f} s ahead (differs {differs:.1f})")
+        if differs > 9:
+            bad.append(name)
+        else:
+            least = low
+        ranges.append((low, high))
+    if bad:
+        sys.exit("The film doesn't show these shots whole, so film again: " + ", ".join(bad))
+    return dict(zip(names, narrow(ranges)))
 
 
 def smooth_box(size, radius, inset=0):
@@ -152,7 +214,7 @@ def still(card, seconds, out, work):
            f"{TO_VIDEO},loop=-1:1,trim=duration={seconds},{fades(seconds)}", *ENCODE, out)
 
 
-def render_scene(number, scene, film, shots, taps, out, work):
+def render_scene(number, scene, film, shots, taps, offsets, out, work):
     """One scene: the card, with the shots playing inside the phone. Returns its length in seconds."""
     card, mask, dot = (os.path.join(work, n) for n in ("card.png", "mask.png", "dot.png"))
     scene_card(number, scene).save(card)
@@ -168,7 +230,7 @@ def render_scene(number, scene, film, shots, taps, out, work):
         for shot in scene["shots"]:
             begin = max(0, shots[shot["name"]] - LEAD)
             near = [(t - begin, x, y) for t, x, y in taps if begin < t < begin + shot["seconds"] - 0.3]
-            parts.append((film, begin, shot["seconds"], near))
+            parts.append((film, max(0, begin - offsets[shot["name"]]), shot["seconds"], near))
 
     inputs, graph = [], []
     for i, (source, begin, seconds, near) in enumerate(parts):
@@ -215,18 +277,18 @@ def make_gif(video, starts, out, work):
             return
 
 
-def pictures(folder, shots, out):
-    """Screenshots for the README, from the film. Three seconds in: everything has stopped moving by then."""
+def pictures(folder, out):
+    """Screenshots for the README: the photos the tour took."""
+    from PIL import Image
     os.makedirs(out, exist_ok=True)
     for name in PLAN["pictures"]:
-        # The film only has a frame when something moved, so first even it out, then cut.
-        ffmpeg("-i", os.path.join(folder, "film.mp4"), "-vf",
-               f"fps={FPS},trim=start={shots[name] + 3:.3f},scale=600:-2:flags=lanczos", "-frames:v", 1, os.path.join(out, name + ".png"))
+        photo = Image.open(os.path.join(folder, "photos", name + "-late.png")).convert("RGB")
+        photo.resize((600, round(photo.height * 600 / photo.width)), Image.LANCZOS).save(os.path.join(out, name + ".png"), optimize=True)
 
 
 def main():
     folder = sys.argv[1]
-    shots, taps, done = read_tour(folder)
+    shots, taps, done, photos = read_tour(folder)
     problems = check(shots, taps, done)
     if problems:
         sys.exit("The tour needs a fix:\n- " + "\n- ".join(problems))
@@ -236,7 +298,7 @@ def main():
             print(f"Tip: record '{scene['title']}' on your iPhone (clips/{scene['id']}.mp4): {scene['own_clip_is_better']}.")
     if sys.argv[2] == "--check":
         return
-    pictures(folder, shots, sys.argv[2])
+    pictures(folder, sys.argv[2])
 
     out = sys.argv[2]
     os.makedirs(out, exist_ok=True)
@@ -247,12 +309,13 @@ def main():
         ffmpeg("-i", os.path.join(folder, "film.mp4"), "-vf",
                f"fps={FPS},scale={PHONE_W}:{PHONE_H}:flags=lanczos,setsar=1", "-crf", "12", "-preset", "veryfast",
                "-pix_fmt", "yuv420p", "-g", FPS, "-an", film)
+        offsets = match_film(folder, film, shots, photos)
         pieces, starts, clock = [os.path.join(work, "00.mp4")], [], 3.0
         still(end_card([(PLAN["tagline"], "Montserrat-Medium", 40, GREY)]), 3, pieces[0], work)
         for i, scene in enumerate(PLAN["scenes"]):
             pieces.append(os.path.join(work, f"{i + 1:02}.mp4"))
             starts.append(clock)
-            clock += render_scene(i, scene, film, shots, taps, pieces[-1], work)
+            clock += render_scene(i, scene, film, shots, taps, offsets, pieces[-1], work)
         pieces.append(os.path.join(work, "99.mp4"))
         still(end_card([(PLAN["ending"], "Montserrat-SemiBold", 46, PAPER), (PLAN["small_print"], "Montserrat-Medium", 30, GREY)]),
               4, pieces[-1], work)
@@ -265,4 +328,5 @@ def main():
     print(f"Video: {clock + 4:.0f} seconds, GIF: {os.path.getsize(os.path.join(out, 'tutorial.gif')) / 1e6:.1f} MB")
 
 
-main()
+if __name__ == "__main__":
+    main()
