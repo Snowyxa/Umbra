@@ -25,7 +25,7 @@ rbbbbbbbbbbb
 ..rdbbbbbbbb
 ...rddbbbbbb
 '''.split()
-def cat(t,look=0,lids=0,squash=0,mouth=False):
+def cat(t,look=0,lids=0,squash=0,mouth=False,tucked=False):
     """The sitting cat on its own layer, feet on GROUND."""
     im=Image.new('RGBA',(N,N)); p=im.load()
     def put(x,y,c):
@@ -36,6 +36,8 @@ def cat(t,look=0,lids=0,squash=0,mouth=False):
     for i in range(34):
         s=i/33; sway=math.sin(t*2.1-s*2.6)*2.0*s
         x=cx+4+8*math.sin(s*1.9)+sway; y=GROUND-2-14*s**1.3
+        # tucked: close to her side, never wider than her ears, so she looks centred in a round button
+        if tucked: x=cx+4+4.2*math.sin(s*1.9)+sway*.4; y=GROUND-2-11*s**1.3
         pts.append((x,y,2.3-1.0*s))
     tail=set()
     for x,y,r in pts:
@@ -169,7 +171,9 @@ def sitting(t):
     blink=any(0<=t-x<.17 for x in(1.4,1.75,5.2,11.2))
     happy=8<=t<9.4          # Umbra jumps here when you switch tabs
     look=1 if 2.6<=t<3.8 else -1 if 6.2<=t<7.2 else 0
-    return cat(t*w,lids=1 if blink or happy else 0,look=look,mouth=happy)
+    c=cat(t*w,lids=1 if blink or happy else 0,look=look,mouth=happy,tucked=True)
+    f=Image.new('RGBA',(N,N)); f.alpha_composite(c,(1,0))  # her face exactly in the middle
+    return f
 if __name__=='__main__':
     here=os.path.dirname(os.path.abspath(__file__)); COLS=12
     n=int(LOOP*FPS)
