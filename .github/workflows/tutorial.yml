@@ -62,6 +62,9 @@ jobs:
           wait "$CAMERA" || true
           if [ "$RESULT" != 0 ]; then
             grep -E "error:|TOUR\|" film/tour.log | tail -40
+            # Also as a note on the run, so you see where it stopped without opening the log.
+            grep -E "error:" film/tour.log | sort -u | head -5 | cut -c1-600 | sed 's/^/::error::/'
+            echo "::error::Last step: $(grep -E 'TOUR\|' film/tour.log | tail -1)"
             exit 1
           fi
       - name: Is every shot there?
