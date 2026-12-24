@@ -11,8 +11,6 @@ struct CoachAvatar: View {
     let mood: Mood
     var size: CGFloat = 44
     var animated = true
-    /// On the Profile page the cat roams and dives into her shadow. Everywhere else she just sits.
-    var roams = false
     @Environment(AppModel.self) private var model
 
     var body: some View {
@@ -33,11 +31,11 @@ struct CoachAvatar: View {
     }
 
     private func picture(at t: TimeInterval) -> some View {
-        AvatarPicture(time: animated && !AppModel.isUITesting ? t : 0, roams: roams, talks: catTalks)
+        AvatarPicture(time: animated && !AppModel.isUITesting ? t : 0, talks: catTalks)
     }
 
     /// The cat has her own talking drawings. Your own picture bounces instead.
-    private var catTalks: Bool { mood == .talking && !roams && !model.avatar.isCustom }
+    private var catTalks: Bool { mood == .talking && !model.avatar.isCustom }
 
     // Motion: slow breathing when idle, a bob while thinking, a quick bounce while talking.
     private func bob(_ t: TimeInterval) -> CGFloat {
@@ -103,6 +101,18 @@ struct AvatarAnimation {
         total = Double(frames.count) / perSecond
     }
 
+    private init(frames: [UIImage], delays: [Double]) {
+        self.frames = frames
+        self.delays = delays
+        total = delays.reduce(0, +)
+    }
+
+    /// Some of the drawings as an animation of their own.
+    func part(_ range: Range<Int>) -> AvatarAnimation? {
+        guard range.upperBound <= frames.count else { return nil }
+        return AvatarAnimation(frames: Array(frames[range]), delays: Array(delays[range]))
+    }
+
     func frame(at time: TimeInterval) -> UIImage {
         guard frames.count > 1, total > 0 else { return frames[0] }
         var position = time.truncatingRemainder(dividingBy: total)
@@ -121,11 +131,25 @@ final class AvatarStore {
     /// Your own picture, when you chose one.
     private(set) var animation: AvatarAnimation?
     /// What to show: yours, or Umbra's cat (her sheets are drawn by design/shadow-cat/make.py).
-    func picture(roams: Bool, talks: Bool = false) -> AvatarAnimation? {
-        animation ?? (talks ? Self.talkingCat : nil) ?? (roams ? Self.roamingCat : Self.sittingCat)
+    func picture(talks: Bool = false) -> AvatarAnimation? {
+        animation ?? (talks ? Self.talkingCat : nil) ?? Self.sittingCat
     }
 
-    private static let roamingCat = AvatarAnimation(sheet: UIImage(named: "ShadowCat.png"), cell: 36, perSecond: 12)
+    /// The same, flying on the Profile page.
+    func flying(_ move: CatFlight.Move) -> AvatarAnimation? {
+        if let animation { return animation }
+        switch move {
+        case .glide: return Self.glidingCat
+        case .hover: return Self.hoveringCat
+        case .flip: return Self.flippingCat
+        }
+    }
+
+    // One sheet: 12 drawings of gliding, 24 of talking in the air, 12 rolled up for a flip.
+    private static let flyingCat = AvatarAnimation(sheet: UIImage(named: "FlyingCat.png"), cell: 48, perSecond: 12)
+    private static let glidingCat = flyingCat?.part(0..<12)
+    private static let hoveringCat = flyingCat?.part(12..<36)
+    private static let flippingCat = flyingCat?.part(36..<48)
     private static let sittingCat = AvatarAnimation(sheet: UIImage(named: "SittingCat.png"), cell: 36, perSecond: 12)
     private static let talkingCat = AvatarAnimation(sheet: UIImage(named: "TalkingCat.png"), cell: 36, perSecond: 12)
 
@@ -201,85 +225,74 @@ struct AvatarSettingRow: View {
 }
 
 
-/// Umbra's shadow flying around the logo on the Profile page: smooth curves, loops, spins and
-/// now and then a dive straight through the U. Every so often it stops, floats on the spot and
-/// says something in a little speech bubble. The path itself lives in `ShadowFlight` (tested).
-/// It always stays inside this view, so it never slides under the header.
-struct FloatingShadow: View {
-    /// What this copy draws. The page uses two copies of the same flight: the shadow behind the
-    /// logo (so it seems to pass through the U) and its speech bubble above it (so the U never
-    /// cuts through the words).
-    enum Layer { case shadow, bubble }
+/// Umbra's cat on the Profile page: she flies around the logo, does flips, and stops beside it to say a word.
+/// The path lives in `CatFlight` (tested). Her words get the room between the logo and the edge of the page,
+/// so they never cover the logo.
+struct FlyingCat: View {
+    /// Free space above and below the logo and its name, for her to fly through.
+    static let room: CGFloat = 54
+    /// The logo with its name, and a little air.
+    static let logoWidth: CGFloat = 140
 
-    /// Where the U's hollow middle is, in this view's space.
-    let logoCenter: CGPoint
-    let logoSize: CGFloat
-    /// What it says while it hovers, in turn.
-    var lines: [String] = []
-    var layer: Layer = .shadow
-    /// Both layers share the seed and start time, so they follow exactly the same path.
-    var seed: UInt64 = 1
-    var started: Date = Date()
-
-    /// Big enough to see the face and the cloak.
-    static let avatarSize: CGFloat = 48
+    /// What she says, one at each stop.
+    let words: [String]
+    @Environment(AppModel.self) private var model
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var flight: ShadowFlight?
+    @State private var flight: CatFlight?
+    @State private var seed = UInt64.random(in: 0...UInt64.max)
+    @State private var started = Date()
 
     var body: some View {
         GeometryReader { geometry in
             // 60 frames a second only while the Profile page is open. Still in UI tests.
-            TimelineView(.animation(minimumInterval: 1.0 / 60, paused: reduceMotion || AppModel.isUITesting)) { context in
-                let pose = currentFlight(for: geometry.size).pose(at: max(0, context.date.timeIntervalSince(started)))
-                let line = pose.hoverNumber.flatMap { lines.isEmpty ? nil : lines[$0 % lines.count] }
+            TimelineView(.animation(minimumInterval: 1.0 / 60, paused: isStill)) { context in
+                let time = isStill ? 0 : max(0, context.date.timeIntervalSince(started))
+                let pose = currentFlight(for: geometry.size).pose(at: time)
                 ZStack {
-                    switch layer {
-                    case .shadow:
-                        CoachAvatar(mood: line == nil ? .idle : .talking, size: Self.avatarSize, animated: !AppModel.isUITesting, roams: true)
-                            .scaleEffect(x: pose.facingLeft ? -pose.scale : pose.scale, y: pose.scale)
+                    if let picture = model.avatar.flying(pose.move) {
+                        Image(uiImage: picture.frame(at: time))
+                            .interpolation(.none)
+                            .resizable()
+                            .scaledToFit()
+                            .frame(width: size, height: size)
+                            // Never exactly 0 wide: that can't be drawn.
+                            .scaleEffect(x: abs(pose.turn) < 0.05 ? 0.05 : pose.move == .hover ? abs(pose.turn) : pose.turn)
                             .rotationEffect(.degrees(pose.angle))
-                            .animation(.easeInOut(duration: 0.25), value: pose.facingLeft)
                             .position(x: pose.position.x, y: pose.position.y)
-                    case .bubble:
-                        if let line {
-                            let above = pose.position.y > Self.roomAbove
-                            BubblePlacement(point: CGPoint(x: pose.position.x, y: pose.position.y), above: above,
-                                            gap: Self.avatarSize / 2 + 6) {
-                                SpeechBubble(text: line, pointsDown: above)
-                            }
-                            .transition(.opacity)
+                    }
+                    if pose.move == .hover, !words.isEmpty {
+                        BesideLogo(point: CGPoint(x: pose.position.x, y: pose.position.y - size / 2 + 2), logoWidth: Self.logoWidth) {
+                            SpeechBubble(text: words[pose.stops % words.count])
                         }
+                        .transition(.opacity)
                     }
                 }
-                .animation(.easeOut(duration: 0.2), value: line)
+                .animation(.easeOut(duration: 0.2), value: pose.move == .hover)
             }
         }
         .allowsHitTesting(false)
+        .accessibilityHidden(true)
     }
 
-    /// Below this height there's no room for a bubble of three lines above the shadow, so it goes under it.
-    static let roomAbove: Double = 110
+    private var isStill: Bool { reduceMotion || AppModel.isUITesting && !ProcessInfo.processInfo.arguments.contains("-FlyingCat") }
+    /// The flying cat's drawings have room around them for her tail; your own picture fills its square.
+    private var size: CGFloat { model.avatar.isCustom ? 46 : 64 }
 
     /// Makes the flight once per area size (the first layout, or rotation).
-    private func currentFlight(for size: CGSize) -> ShadowFlight {
+    private func currentFlight(for size: CGSize) -> CatFlight {
         if let flight, flight.width == Double(size.width), flight.height == Double(size.height) { return flight }
-        let made = ShadowFlight(width: Double(size.width), height: Double(size.height), margin: 26,
-                                logoCenter: .init(x: Double(logoCenter.x), y: Double(logoCenter.y)),
-                                logoSize: Double(logoSize), seed: seed)
+        let made = CatFlight(width: Double(size.width), height: Double(size.height), logoWidth: Double(Self.logoWidth),
+                             logoHeight: Double(size.height - 2 * Self.room), seed: seed)
         DispatchQueue.main.async { flight = made }
         return made
     }
 }
 
-
-/// Puts the speech bubble above or below the shadow, using the bubble's real size: long lines wrap,
-/// and the bubble always stays inside the page.
-private struct BubblePlacement: Layout {
+/// Puts the bubble above the cat, between the logo and the edge of the page.
+private struct BesideLogo: Layout {
+    /// Where the bubble's tail points.
     let point: CGPoint
-    let above: Bool
-    let gap: CGFloat
-
-    static let widest: CGFloat = 230
+    let logoWidth: CGFloat
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
         proposal.replacingUnspecifiedDimensions()
@@ -287,41 +300,33 @@ private struct BubblePlacement: Layout {
 
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
         guard let bubble = subviews.first else { return }
-        let offer = ProposedViewSize(width: min(Self.widest, bounds.width), height: nil)
-        let size = bubble.sizeThatFits(offer)
-        let x = min(max(point.x - size.width / 2, 0), max(0, bounds.width - size.width))
-        let y = above ? point.y - gap - size.height : point.y + gap
-        bubble.place(at: CGPoint(x: bounds.minX + x, y: bounds.minY + max(0, y)), anchor: .topLeading, proposal: offer)
+        let side = max(0, (bounds.width - logoWidth) / 2)
+        let size = bubble.sizeThatFits(.unspecified)
+        let isLeft = point.x < bounds.width / 2
+        let lowest = isLeft ? 0 : bounds.width - side
+        let highest = max(lowest, lowest + side - size.width)
+        let x = min(max(point.x - size.width / 2, lowest), highest)
+        bubble.place(at: CGPoint(x: bounds.minX + x, y: bounds.minY + max(0, point.y - size.height)), anchor: .topLeading, proposal: .unspecified)
     }
 }
 
-/// A small rounded bubble with a little tail, for the shadow's lines.
+/// A small rounded bubble with a little tail.
 private struct SpeechBubble: View {
     let text: String
-    /// Tail pointing down (bubble above the shadow) or up (bubble below it).
-    let pointsDown: Bool
 
     var body: some View {
         VStack(spacing: -1) {
-            if !pointsDown { tail.rotationEffect(.degrees(180)) }
             Text(text)
-                .font(.umbraWide(14, .semibold))
+                .font(.umbraWide(13, .semibold))
                 .foregroundStyle(Theme.paper)
-                .multilineTextAlignment(.center)
-                .fixedSize(horizontal: false, vertical: true)
-                .padding(.horizontal, 14)
-                .padding(.vertical, 9)
-                .background(Theme.cardRaised, in: RoundedRectangle(cornerRadius: 15, style: .continuous))
-                .overlay(RoundedRectangle(cornerRadius: 15, style: .continuous).stroke(Theme.hairline, lineWidth: 0.5))
-                .shadow(color: Theme.shadow, radius: 8, y: 3)
-            if pointsDown { tail }
+                .fixedSize()
+                .padding(.horizontal, 11)
+                .padding(.vertical, 7)
+                .background(Theme.cardRaised, in: Capsule())
+            Triangle()
+                .fill(Theme.cardRaised)
+                .frame(width: 10, height: 6)
         }
-    }
-
-    private var tail: some View {
-        Triangle()
-            .fill(Theme.cardRaised)
-            .frame(width: 12, height: 7)
     }
 }
 

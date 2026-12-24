@@ -1,207 +1,117 @@
 {
-  "tagline": "Your health, on your phone, and nowhere else.",
+  "tagline": "Your health, on your phone.",
   "ending": "Get it with SideStore",
   "small_print": "Personal project. Not made by, connected to or approved by WHOOP. Not medical advice.",
+  "pictures": [
+    "home",
+    "sleep",
+    "health",
+    "training",
+    "kitchen",
+    "coach-reply",
+    "profile"
+  ],
   "scenes": [
     {
       "id": "home",
       "title": "Your day",
-      "text": "Three rings: how you slept, how recovered you are, and how hard your day was.",
+      "text": "Sleep, recovery and strain in three rings.",
       "shots": [
         {
           "name": "home",
-          "seconds": 4
+          "seconds": 3
         },
         {
           "name": "home-more",
-          "seconds": 4
+          "seconds": 3.5
         }
-      ],
-      "part": "Basics"
+      ]
     },
     {
       "id": "sleep",
-      "title": "Sleep",
-      "text": "Tap a ring to see what is behind it, like your hours and sleep stages.",
+      "title": "Tap a ring",
+      "text": "See your sleep stages, and why your recovery is high or low.",
       "shots": [
         {
           "name": "sleep",
-          "seconds": 3.5
+          "seconds": 2.5
         },
         {
           "name": "sleep-more",
-          "seconds": 4
-        }
-      ],
-      "part": "Basics"
-    },
-    {
-      "id": "recovery",
-      "title": "Recovery",
-      "text": "Your night compared with your own normal, so you know how hard to push.",
-      "shots": [
-        {
-          "name": "recovery",
-          "seconds": 4
+          "seconds": 3.5
         },
         {
-          "name": "strain",
-          "seconds": 3.5
+          "name": "recovery",
+          "seconds": 3
         }
-      ],
-      "part": "Basics"
+      ]
     },
     {
       "id": "health",
       "title": "Health",
-      "text": "Heart rate, breathing and stress in one place.",
-      "own_clip_is_better": "the simulator has no band, so there is no live heart rate",
+      "text": "Heart rate, stress and breathing in one place.",
       "shots": [
         {
           "name": "health",
           "seconds": 4
-        },
-        {
-          "name": "health-monitor",
-          "seconds": 3.5
         }
       ],
-      "part": "Basics"
+      "own_clip_is_better": "the simulator has no band, so there is no live heart rate"
     },
     {
       "id": "training",
       "title": "Training",
-      "text": "A plan for today, with stretches that guide you step by step.",
+      "text": "Workouts and stretching that fit how fit you are today.",
       "shots": [
         {
           "name": "training",
           "seconds": 3.5
         },
         {
-          "name": "stretch",
-          "seconds": 4
+          "name": "stretching",
+          "seconds": 3
         }
-      ],
-      "part": "Basics"
+      ]
     },
     {
       "id": "kitchen",
       "title": "Kitchen",
-      "text": "Save recipes you find online. Change the servings and the amounts follow.",
+      "text": "Save recipes you find online.",
       "shots": [
         {
           "name": "kitchen",
-          "seconds": 3
+          "seconds": 2.5
         },
         {
           "name": "recipe",
           "seconds": 3
-        },
-        {
-          "name": "servings",
-          "seconds": 3
         }
-      ],
-      "part": "Basics"
+      ]
     },
     {
       "id": "coach",
       "title": "Coach",
-      "text": "Ask a question, or let it change things for you, like your alarm.",
-      "own_clip_is_better": "the simulator shows simple test replies, not the real Umbra AI",
+      "text": "Ask about your day or your week.",
       "shots": [
         {
           "name": "coach",
-          "seconds": 3
+          "seconds": 2.5
         },
         {
           "name": "coach-reply",
           "seconds": 4
         }
       ],
-      "part": "Basics"
+      "own_clip_is_better": "the simulator shows Umbra's plain numbers, not the AI's words"
     },
     {
-      "id": "planner",
-      "part": "Advanced",
-      "title": "Sleep planner",
-      "text": "Pick a goal and a wake-up time. Umbra tells you when to go to bed.",
+      "id": "profile",
+      "title": "And a cat",
+      "text": "She lives in your profile.",
       "shots": [
         {
-          "name": "planner",
-          "seconds": 4.5
-        }
-      ]
-    },
-    {
-      "id": "logbook",
-      "part": "Advanced",
-      "title": "Logbook",
-      "text": "All your workouts in one place.",
-      "shots": [
-        {
-          "name": "logbook",
-          "seconds": 4
-        }
-      ]
-    },
-    {
-      "id": "injuries",
-      "part": "Advanced",
-      "title": "Injuries",
-      "text": "Tap where it hurts and say how much. Umbra helps you train around it.",
-      "shots": [
-        {
-          "name": "injuries",
-          "seconds": 3.5
-        },
-        {
-          "name": "pain",
-          "seconds": 4
-        }
-      ]
-    },
-    {
-      "id": "themes",
-      "part": "Advanced",
-      "title": "Themes",
-      "text": "Change the look of the whole app.",
-      "shots": [
-        {
-          "name": "themes",
-          "seconds": 3
-        },
-        {
-          "name": "theme-on",
-          "seconds": 3.5
-        }
-      ]
-    },
-    {
-      "id": "data",
-      "part": "Advanced",
-      "title": "Your data",
-      "text": "Backups, exports and help.",
-      "shots": [
-        {
-          "name": "data",
-          "seconds": 4
-        }
-      ]
-    },
-    {
-      "id": "band",
-      "part": "Advanced",
-      "title": "Band",
-      "text": "Check your band. Advanced holds pairing, firmware and vibration.",
-      "shots": [
-        {
-          "name": "band",
-          "seconds": 3.5
-        },
-        {
-          "name": "band-advanced",
-          "seconds": 4
+          "name": "profile",
+          "seconds": 9
         }
       ]
     }

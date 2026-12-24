@@ -14,8 +14,8 @@ final class TutorialTour: UmbraUITestCase {
     }
 
     private func start() {
-        // -UITests: demo data. -SplashTest: animations stay on.
-        app.launchArguments = ["-UITests", "-SplashTest"]
+        // -UITests: demo data. -SplashTest: animations stay on. -FlyingCat: she flies, which normal tests don't want.
+        app.launchArguments = ["-UITests", "-SplashTest", "-FlyingCat"]
         app.launch()
         XCTAssertTrue(waitForGone(element("splash"), timeout: 60), "The splash ends")
         let ready = NSPredicate(format: "hittable == true")
@@ -29,57 +29,35 @@ final class TutorialTour: UmbraUITestCase {
         shot("home-more") { self.scroll(up: true) }
         scroll(up: false)
 
-        // Sleep
+        // Sleep and recovery
         tap("ring-SLEEP")
         shot("sleep")
         see("sleepStages")
         shot("sleep-more") { self.scroll(up: true) }
         close("closeDetail")
-
-        // Recovery and strain
         tap("ring-RECOVERY")
         shot("recovery")
         see("recoveryContributors")
-        close("closeDetail")
-        tap("ring-STRAIN")
-        shot("strain")
         close("closeDetail")
 
         // Health
         tap("tab-health")
         shot("health")
         see("heartRateCard")
-        tap("healthMonitorCard")
-        shot("health-monitor")
-        close("closeMonitor")
 
         // Training
         tap("tab-training")
         shot("training")
         see("trainingHeadline")
         tap("section-stretching")
-        let routine = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'routine-'")).firstMatch
-        XCTAssertTrue(routine.waitForExistence(timeout: 15), "A stretch routine")
-        tapScrolling(routine.identifier)
-        see("startRoutine")
-        element("startRoutine").tap()
-        see("playerPhase")
-        tap("nextStretch")
-        shot("stretch")
-        close("closePlayer")
-        // A fresh start: the routine page covers the tabs.
-        app.terminate()
-        start()
+        shot("stretching")
 
         // Kitchen
-        see("tab-kitchen")
         tap("tab-kitchen")
         shot("kitchen")
         tap("recipe-Crispy Chicken Rice Bowl")
         shot("recipe")
-        see("servingsUp")
-        tap("servingsUp")
-        shot("servings")
+        see("closeRecipe")
         element("closeRecipe").tap()
 
         // Coach
@@ -87,57 +65,16 @@ final class TutorialTour: UmbraUITestCase {
         tap("coachBubble")
         shot("coach")
         see("companionInput")
-        tap("chip-Set my alarm to 7:30")
+        tap("chip-How was this week compared to last week?")
         shot("coach-reply")
-        XCTAssertTrue(text(containing: "alarm is set for").waitForExistence(timeout: 15), "The Coach answers")
+        XCTAssertTrue(text(containing: "Average recovery").waitForExistence(timeout: 15), "The Coach looks back")
+        XCTAssertTrue(closeCoach())
 
-        // Advanced. A fresh start each time a sheet or sub-page would be in the way.
-        app.terminate()
-        start()
-
-        // Sleep planner and alarm
-        tap("alarmButton")
-        see("alarmToggle")
-        shot("planner")
-        close("closePlanner")
-
-        // Logbook and injuries
-        tap("tab-training")
-        see("trainingHeadline")
-        tapScrolling("logbook", expect: "back")
-        shot("logbook")
-        element("back").tap()
-        see("section-injuries")
-        tap("section-injuries")
-        shot("injuries")
-        tap("spot-kneeleft")
-        see("saveInjury")
-        shot("pain")
-        app.terminate()
-        start()
-
-        // Themes and data
+        // Profile, with the cat. Last: she never stops flying, and the robot can't tap on a moving screen.
+        tap("tab-home")
         tap("profileButton")
-        see("closeProfile")
-        tapScrolling("settingsAppearance")
-        see("theme-sakura")
-        shot("themes")
-        tap("theme-sakura")
-        shot("theme-on")
-        close("closeSettingsPage")
-        tapScrolling("settingsData")
-        see("closeSettingsPage")
-        shot("data")
-        close("closeSettingsPage")
-        close("closeProfile")
-
-        // Band
-        tap("bandButton")
-        see("bandHeader")
-        shot("band")
-        tap("bandAdvanced")
-        see("row-Firmware")
-        shot("band-advanced")
+        shot("profile")
+        Thread.sleep(forTimeInterval: 8)
         print("TOUR|done|\(Date().timeIntervalSince1970)")
     }
 

@@ -5,7 +5,7 @@
 #   build app        ──┘
 #
 # Screen tests are slow, so a push only runs one walk that opens every tab (SmokeUITests). All walks run at
-# night when something changed, every Monday, on pull requests and by hand (Actions → CI → Run workflow).
+# night when something changed, every Monday, on try/ branches, on pull requests and by hand (Actions → CI → Run workflow).
 #
 # Macs: the one walk goes straight to an Intel Mac. It's slow but comes at once; the fast ones often never came.
 # All walks together first ask for a fast one (Apple silicon). When GitHub has none it cancels after
@@ -17,7 +17,8 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    # try/…: every test runs, nothing is published. For big changes, before they go to main.
+    branches: [main, "try/**"]
     # Nothing in here ends up in the app, so there is nothing to test or publish.
     paths-ignore: ["**.md", "docs/**", "design/**", "tutorial/**", "LICENSE", ".github/workflows/tutorial.yml", ".github/workflows/retry.yml"]
   pull_request:
@@ -45,16 +46,17 @@ jobs:
     outputs:
       screens: ${{ steps.pick.outputs.screens }}
     steps:
-      # A push: one walk. At night: all of them, or none when nothing changed. Everything else: all.
+      # A push to main: one walk. At night: all of them, or none when nothing changed. Everything else: all.
       - id: pick
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           EVENT: ${{ github.event_name }}
+          REF: ${{ github.ref }}
           CRON: ${{ github.event.schedule }}
         run: |
           SCREENS=all
-          if [ "$EVENT" = push ]; then SCREENS=one; fi
+          if [ "$EVENT" = push ] && [ "$REF" = refs/heads/main ]; then SCREENS=one; fi
           if [ "$CRON" = "43 1 * * *" ]; then
             NEW=$(gh api "repos/$GH_REPO/commits?per_page=1&since=$(date -u -d '24 hours ago' +%Y-%m-%dT%H:%M:%SZ)" --jq length)
             if [ "$NEW" -eq 0 ]; then SCREENS=none; fi

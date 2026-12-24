@@ -1,19 +1,19 @@
 # The README video
 
-A ready-made machine that films Umbra and turns it into a video. **Nothing runs by itself.**
+A robot taps through the app with demo data and films it. The film gets titles and a phone frame.
 
-```
-robot taps through the app  →  film gets titles and a phone frame  →  you watch it  →  it goes in the README
-          check / preview                    preview                     you                 publish
-```
+## Make a new one
 
-## At the release
+Push a branch called `try/video-1` (any name after `try/video`). About half an hour later the new video and
+screenshots are on the branch `tutorial-media`, and the README shows the video by itself.
 
-GitHub → **Actions** → **Tutorial video** → **Run workflow**, and pick:
+Or by hand: GitHub → **Actions** → **Tutorial video** → **Run workflow**:
 
 1. **check**: does the robot still find every screen? Makes no video.
 2. **preview**: makes the video. Download it at the bottom of the run and watch it.
-3. **publish**: puts the newest preview in the README, where the four pictures are now. Fill in the version. It refuses anything below 1.0.
+3. **publish**: shows the newest preview in the README.
+
+The screenshots in the README are copies in `docs/images`.
 
 ## Two scenes are better from your iPhone
 

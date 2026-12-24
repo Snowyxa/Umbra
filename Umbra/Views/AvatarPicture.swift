@@ -4,14 +4,12 @@ import SwiftUI
 struct AvatarPicture: View {
     /// Which moment of the animation to show. 0 = the cat sits and looks at you.
     var time: TimeInterval = 0
-    /// The cat that sneaks around and dives into her shadow, instead of the one that sits still.
-    var roams = false
     /// The cat with a moving mouth and a waving paw, for while the Coach answers.
     var talks = false
     @Environment(AppModel.self) private var model
 
     var body: some View {
-        if let picture = model.avatar.picture(roams: roams, talks: talks) {
+        if let picture = model.avatar.picture(talks: talks) {
             Image(uiImage: picture.frame(at: time))
                 .interpolation(.none)
                 .resizable()

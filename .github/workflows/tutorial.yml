@@ -2,17 +2,16 @@
 name: Tutorial video
 
 on:
+  # A push to a branch like try/video-1 films, and publishes the video and the pictures.
+  push:
+    branches: ["try/video*"]
   workflow_dispatch:
     inputs:
       step:
-        description: "check = no video, preview = make it, publish = put it in the README"
+        description: "check = no video, preview = make it, publish = show the newest preview in the README"
         type: choice
         options: [check, preview, publish]
         default: check
-      version:
-        description: "Only for publish: the release, like 1.0"
-        type: string
-        default: ""
 
 permissions:
   contents: read
@@ -70,12 +69,12 @@ jobs:
           test "$(stat -f %z film/film.mp4)" -gt 100000 || { echo "The film is empty"; exit 1; }
           python3 tutorial/make_video.py film --check | tee -a "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: inputs.step == 'preview'
+        if: github.event_name == 'push' || inputs.step == 'preview'
         with: { name: tutorial-film, path: film, retention-days: 2 }
 
   make:
     name: Make the video
-    if: inputs.step == 'preview'
+    if: github.event_name == 'push' || inputs.step == 'preview'
     needs: film
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -97,8 +96,9 @@ jobs:
         with: { name: tutorial-video, path: video, retention-days: 30 }
 
   publish:
-    name: Put it in the README
-    if: inputs.step == 'publish'
+    name: Show it in the README
+    needs: make
+    if: always() && (inputs.step == 'publish' || github.event_name == 'push' && needs.make.result == 'success')
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -107,14 +107,7 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
-      VERSION: ${{ inputs.version }}
     steps:
-      - name: Only for a real release
-        run: |
-          [[ "$VERSION" =~ ^[1-9][0-9]*(\.[0-9]+)+$ ]] || { echo "Fill in the release version, 1.0 or higher. Umbra is still a beta below that."; exit 1; }
-          [ "$GITHUB_REF" = refs/heads/main ] || { echo "Publish from main."; exit 1; }
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with: { persist-credentials: false }
       - name: Get the newest preview
         run: |
           RUN=$(gh api "repos/$GH_REPO/actions/artifacts?name=tutorial-video&per_page=100" \
@@ -123,13 +116,9 @@ jobs:
           gh run download "$RUN" -n tutorial-video -D video
       - name: Publish
         run: |
-          python3 tutorial/update_readme.py "$VERSION"
           gh auth setup-git
           git config --global user.name umbra-ci
           git config --global user.email umbra-ci@users.noreply.github.com
-          # The video lives on its own branch, replaced every time, so the repo doesn't grow.
-          (cd video && git init -q -b tutorial-media && git add tutorial.mp4 tutorial.gif poster.jpg \
-            && git commit -qm "Tutorial video for $VERSION" && git push -qf "https://github.com/$GH_REPO.git" tutorial-media)
-          git add README.md
-          git diff --cached --quiet || git commit -qm "README: tutorial video for $VERSION"
-          git push -q "https://github.com/$GH_REPO.git" HEAD:main
+          # The video lives on its own branch, replaced every time, so the repo doesn't grow. The README points there.
+          cd video && git init -q -b tutorial-media && git add . \
+            && git commit -qm "Tutorial video" && git push -qf "https://github.com/$GH_REPO.git" tutorial-media

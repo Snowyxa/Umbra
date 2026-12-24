@@ -19,7 +19,19 @@ Umbra's Bluetooth code is written from scratch, using these public references:
 Formulas: Banister TRIMP, Malik RR filtering, RMSSD, Tanaka max heart rate,
 Keytel and Mifflin-St Jeor calories, Uth VO₂ max, NOAA solar equations.
 
-Logo typeface: Cinzel by Natanael Gama (SIL Open Font License).
+## The Coach's AI
+
+- **Model:** Qwen3 1.7B and 4B by the Qwen team (Apache License 2.0), in the 4-bit versions of mlx-community.
+  Not part of the app: Umbra downloads the one you pick from Hugging Face.
+- **Engine:** [mlx-swift](https://github.com/ml-explore/mlx-swift) and
+  [mlx-swift-lm](https://github.com/ml-explore/mlx-swift-lm) by Apple's MLX team (MIT License).
+- **Around it:** [swift-transformers](https://github.com/huggingface/swift-transformers),
+  [swift-huggingface](https://github.com/huggingface/swift-huggingface) and
+  [swift-jinja](https://github.com/huggingface/swift-jinja) by Hugging Face, and Apple's swift-collections, swift-crypto,
+  swift-asn1, swift-numerics and swift-syntax (Apache License 2.0). [EventSource](https://github.com/mattt/EventSource) and
+  [yyjson](https://github.com/ibireme/yyjson) (MIT License).
+
+The exact versions are in `Package.resolved`. Every link holds its full license and copyright notice.
 
 WhoopBLE MIT notice:
 

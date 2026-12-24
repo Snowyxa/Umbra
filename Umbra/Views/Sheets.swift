@@ -115,9 +115,6 @@ struct ProfileView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var appeared = false
     @State private var showBody = false
-    /// One flight shared by the shadow (behind the logo) and its speech bubble (above it).
-    @State private var shadowSeed = UInt64.random(in: 0...UInt64.max)
-    @State private var shadowStart = Date()
     /// Set by the app icon picker, so the logo here follows the icon.
     @AppStorage(AppIconPicker.storageKey) private var appIconID = AppIconPicker.currentID
 
@@ -157,25 +154,14 @@ struct ProfileView: View {
                         // The name in Comfortaa, the same as on the startup screen.
                         UmbraName()
                     }
-                    // Room above the U, so the shadow can dive in from the top without leaving the page.
-                    .padding(.top, 48)
+                    // Room for the cat to fly all the way round.
+                    .padding(.vertical, FlyingCat.room)
                     .frame(maxWidth: .infinity)
-                    // The shadow floats behind the logo, so it seems to pass through the U;
-                    // its speech bubble floats above, so the U never covers the words.
-                    .background {
-                        GeometryReader { geometry in
-                            FloatingShadow(logoCenter: CGPoint(x: geometry.size.width / 2, y: 48 + 59), logoSize: 118,
-                                           lines: model.shadowLines, layer: .shadow, seed: shadowSeed, started: shadowStart)
-                        }
-                    }
-                    .overlay {
-                        GeometryReader { geometry in
-                            FloatingShadow(logoCenter: CGPoint(x: geometry.size.width / 2, y: 48 + 59), logoSize: 118,
-                                           lines: model.shadowLines, layer: .bubble, seed: shadowSeed, started: shadowStart)
-                        }
-                    }
+                    .overlay { FlyingCat(words: AppModel.catWords) }
                     .accessibilityElement(children: .ignore)
                     .accessibilityLabel("Umbra")
+                    // The flying room already separates the logo from what's below it.
+                    .padding(.bottom, -28)
 
                     HStack(spacing: 0) {
                         StreakNumber(value: model.currentStreak, label: "CURRENT STREAK")

@@ -3,6 +3,15 @@
 The newest part is shown in SideStore with the update. Write it for the person using the app:
 short, what changed for them, no code words.
 
+## The cat can fly
+
+NEW
+• On your Profile the cat now flies around the logo, with her whole body. She does flips and twirls.
+
+BETTER
+• She stays out of the logo, and her words don't cover it anymore.
+• She says one small word at a time, like "Wheee!".
+
 ## The Coach looks back
 
 NEW

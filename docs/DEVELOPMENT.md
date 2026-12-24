@@ -9,7 +9,7 @@
 - `UmbraUITests/`: the walks through the real app.
 - `design/`: logo, band drawing and the Python check of every formula.
 - `docs/`: this file, how the numbers are made, name and logo rules, and whose work Umbra builds on.
-- `scripts/`: small helpers for CI. `tutorial/`: the README video for 1.0.
+- `scripts/`: small helpers for CI. `tutorial/`: the README video.
 - `project.yml`: the Xcode project, made by XcodeGen. `project-uitests.yml`: the same without the AI engine.
 
 ## CI/CD: from push to phone
@@ -25,6 +25,7 @@ SideStore, so a version that fails a test never reaches your phone.
 
 - **All screen tests:** the 12 deeper walks (open, connect, save) run at night when something changed, every Monday and
   by hand (Actions → CI → Run workflow). They don't hold up an update, so look at a red night before the next one.
+- **Try branches:** push to `try/something` and every test runs, but nothing is published. For big changes, before they go to `main`.
 - **Results:** GitHub → Actions → the run. Failures are listed first, with the reason and the slowest steps.
 - **"Cancelled" without starting:** GitHub had no free Mac. `retry.yml` asks again, up to 5 times,
   and then uses a slower Intel Mac for the screen tests.
@@ -56,4 +57,4 @@ Profile → Troubleshooting → Export error log, and send the file.
 
 ## The README video
 
-Ready for the 1.0 release and only runs when you press the button: see [tutorial/](../tutorial/README.md).
+A robot films a walk through the app: see [tutorial/](../tutorial/README.md).

@@ -214,6 +214,14 @@ def make_gif(video, starts, out, work):
             return
 
 
+def pictures(folder, shots, out):
+    """Screenshots for the README, from the film. Three seconds in: everything has stopped moving by then."""
+    os.makedirs(out, exist_ok=True)
+    for name in PLAN["pictures"]:
+        ffmpeg("-ss", f"{shots[name] + 3:.3f}", "-i", os.path.join(folder, "film.mp4"), "-frames:v", 1,
+               "-vf", "scale=600:-2:flags=lanczos", os.path.join(out, name + ".png"))
+
+
 def main():
     folder = sys.argv[1]
     shots, taps, done = read_tour(folder)
@@ -226,6 +234,7 @@ def main():
             print(f"Tip: record '{scene['title']}' on your iPhone (clips/{scene['id']}.mp4): {scene['own_clip_is_better']}.")
     if sys.argv[2] == "--check":
         return
+    pictures(folder, shots, sys.argv[2])
 
     out = sys.argv[2]
     os.makedirs(out, exist_ok=True)

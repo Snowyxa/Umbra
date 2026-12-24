@@ -193,36 +193,9 @@ extension AppModel {
         }
     }
 
-    /// Short lines the shadow says on the Profile page.
-    var shadowLines: [String] {
-        var lines: [String] = []
-        let first = profile.name.split(separator: " ").first.map(String.init)
-        lines.append(first.map { "Hey \($0)!" } ?? "Hey there!")
-        if let recovery = summary(for: today)?.recovery {
-            lines.append(recovery >= 67 ? "Recovery \(Int(recovery))%. Go hard today." : recovery < 34 ? "Recovery \(Int(recovery))%. Easy day." : "Recovery \(Int(recovery))%. Steady day.")
-        }
-        if stretchStreak > 0 { lines.append("\(stretchStreak)-day stretch streak!") } else { lines.append("Stretched today?") }
-        let day = trainingToday
-        if let first = day.sessions.first, first.kind != .rest { lines.append("\(first.title) today.") } else if !weekPlan.isEmpty { lines.append("Rest day. Recover well.") }
-        lines.append(contentsOf: ["Drink some water.", "Sleep is training too.", "Strong, not just big.", "Tap me in the chat."])
-        // A little game flavour, mixed in between the useful lines.
-        let lore = [
-            "A wild Umbra appeared!", "Umbra used Rest. It's super effective!", "Allergic to skipped stretches.",
-            "Gastly → Haunter → Gengar. You → stronger.", "I hide in your shadow, like Gengar.", "Shadow Ball charged. Go train!",
-            "Umbra learned Recover!", "Snorlax would approve of that sleep.", "Gotta stretch 'em all!",
-            "It's not very effective… skipping leg day.", "Your HP is full. Mostly.", "Haunter tip: lights off before midnight.",
-            "I'm level 5. You're levelling up too.", "Boo! …did your heart rate spike?", "Even legends need rest days.",
-            "Using Agility: tennis footwork time.", "Night Shade? No, just night sleep.",
-        ]
-        var mixed: [String] = []
-        var loreIndex = Int(Date().timeIntervalSince1970 / 3600) % lore.count   // a different start every hour
-        for line in lines {
-            mixed.append(line)
-            mixed.append(lore[loreIndex % lore.count]); loreIndex += 1
-            mixed.append(lore[loreIndex % lore.count]); loreIndex += 1
-        }
-        return mixed
-    }
+    /// What the cat says while she flies around the logo: a word, no more. Hello first, then in any order.
+    static let catWords = ["Hi!"] + ["Wheee!", "Purr…", "Boop!", "Nyoom!", "Mrrp?", "Snack?", "Yay!", "Zoom!", "Meow!", "Boing!", "Hehe!",
+                                     "Naptime?", "Tadaa!", "Prrrt!", "Psst!", "Again!", "Fluffy!", "Oops!"].shuffled()
 
     // MARK: Tools
 
