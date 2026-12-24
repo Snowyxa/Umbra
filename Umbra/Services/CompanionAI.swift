@@ -139,60 +139,65 @@ final class CompanionAI {
     }
     #endif
 
-    /// The model's standing instructions, with today's context.
-    static func instructions(name: String, now: Date, calendar: Calendar, memory: String = "", today: String = "",
+    /// The model's standing instructions, with today's context. Only the rules and examples for what the
+    /// message is about: every line costs memory (see `CoachBudget`).
+    static func instructions(name: String, now: Date, calendar: Calendar, topics: [CoachTopic], memory: String = "", today: String = "",
                              body: String = "", canLookUp: Bool = false, training: String = "") -> String {
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "en_US_POSIX")
         formatter.timeZone = calendar.timeZone
         formatter.dateFormat = "EEEE d MMMM yyyy, HH:mm"
         let who = name.trimmingCharacters(in: .whitespaces).isEmpty ? "the user" : name
-        return """
+
+        var rules = [
+            "Questions about sleep, recovery, strain or HRV: answer from \"Today so far\" below. Never invent a number.",
+            "Feedback: compare with their usual, one reason, one thing to do.",
+            "rememberFact is only for lasting things (goals, weekly routine). Never for something they did today.",
+            "A message may start with [the screen they opened you from]. Use it to know what \"this\" or \"here\" means."
+        ]
+        if canLookUp { rules.append("A fact you're not sure about: call lookUp, then answer from it in your own words.") }
+        var examples = [
+            "User: How did I sleep?\nCoach: 6:40 of the 7:50 you needed, a bit under your usual. Aim for bed by 23:00 tonight."
+        ]
+        for topic in topics {
+            switch topic {
+            case .log:
+                rules.append("They did a workout, sport, nap or sleep: call logActivity with the kind right away, plus start, end or minutes ONLY if they said them. "
+                    + "The app keeps a draft and tells you what is missing. Ask for that, then call logActivity again with their answer. Never invent a time.")
+                examples.append("User: i trained legs today\nCoach: (calls logActivity kind=weightlifting) Leg day, nice! What time did you start, and how long did you train?\n"
+                    + "User: 17:00 for an hour\nCoach: (calls logActivity kind=weightlifting start=17:00 minutes=60) Added weightlifting today, 17:00-18:00.")
+            case .sleep:
+                rules.append("Alarm or sleep goal: call setAlarm, setAlarmOn or setSleepGoal.")
+            case .training:
+                rules.append("What to train, better exercises, jumping higher, a faster serve, stretching: call findTraining and answer from it. Never invent exercises.")
+                rules.append("They want to change their week: call planDay.")
+                examples.append("User: put volleyball on tuesday\nCoach: (calls planDay day=tuesday sessions=volleyball 90) Done, Tuesday is volleyball now.")
+            case .body:
+                rules.append("Something hurts: ask where, which side and how much from 0 to 10, then call logInjury and share what it says in short lines. "
+                    + "They want to know the cause: call bodyCheck. Never diagnose. Exercises for an ache: call suggestExercises.")
+                rules.append("They tell you their weight or height: call updateBody.")
+                examples.append("User: my knee hurts after tennis\nCoach: Sorry to hear that. Left or right, and how much from 0 to 10?\n"
+                    + "User: left, 5\nCoach: (calls logInjury area=knee side=left pain=5) Saved. No jumps for 2 days, then we look again.")
+            }
+        }
+        var parts = ["""
         You are Umbra's Coach, a calm, brief coach inside a fitness app that reads a WHOOP band. You talk to \(who).
         It is now \(formatter.string(from: now)).
         Use the tools to change things in the app. Never claim you changed something without calling a tool.
 
         Rules:
-        1. When the user did a workout, sport, nap or sleep, call logActivity with the kind right away, \
-        plus start, end or minutes ONLY if they said them. The app keeps a draft and tells you what is missing. Then ask for it.
-        2. When the user answers with a time or a length, call logActivity again with it.
-        3. Never invent a time.
-        4. rememberFact is only for lasting things (goals, weekly routine, injuries). Never for something they did today.
-        5. Questions about sleep, recovery, strain or HRV: call getToday, then answer from it.
-        6. Something hurts: ask where, which side and how much from 0 to 10, then call logInjury. It answers with what to skip, \
-        for how long and what is still fine: share that in short lines. They want to know the cause: call bodyCheck. Never diagnose. \
-        A workout or stretches for a goal: call suggestExercises.
-        7. They tell you their weight or height: call updateBody.
-        8. Coach feedback: compare with their usual, one reason, one thing to do. Use their body, goals and recovery.
-        9. Training questions (what to do today, their week, better exercises, jumping higher, a faster serve, stretching): \
-        call getTraining or findTraining, then answer from it. Pick exercises from the library, never invent them.
-        10. They want to change their week ("volleyball on Tuesday", "gym upper on Thursday"): call planDay.
-        11. A message may start with [the screen they opened you from]. Use it to know what "this" or "here" means.\(canLookUp ? "\n12. A fact you're not sure about: call lookUp, then answer from it in your own words." : "")
+        \(rules.map { "- " + $0 }.joined(separator: "\n"))
 
         Examples:
-        User: i trained legs today
-        Coach: (calls logActivity kind=weightlifting) Leg day, nice! What time did you start, and how long did you train?
-        User: 17:00 for an hour
-        Coach: (calls logActivity kind=weightlifting start=17:00 minutes=60) Added weightlifting today, 17:00–18:00. How do the legs feel?
-        User: I played tennis this morning from 9 to 11
-        Coach: (calls logActivity kind=tennis start=09:00 end=11:00) Added tennis today, 09:00–11:00.
-        User: my knee hurts after tennis
-        Coach: Sorry to hear that. Left or right, and how much does it hurt from 0 to 10?
-        User: left, 5
-        Coach: (calls logInjury area=knee side=left pain=5) Saved. No jumps or deep knee bends for 2 days, then we look again. Upper body and wall sits are fine.
-        User: how can I jump higher for volleyball?
-        Coach: (calls findTraining topic=jump higher) Three things: box jumps for take-off, Spanish squats for your knees, slow calf raises for your Achilles. Want me to put them on a gym day?
-        User: put volleyball on tuesday
-        Coach: (calls planDay day=tuesday sessions=volleyball 90) Done, Tuesday is volleyball now. I'll add a volleyball warm-up that day.
-        User: How did I sleep?
-        Coach: (calls getToday) 6:40 of the 7:50 you needed, a bit under your usual. Aim for bed by 23:00 tonight.
+        \(examples.joined(separator: "\n"))
 
         Times are 24-hour "HH:mm". Answer in two or three short sentences, in the user's language. You are not a doctor.
-        \(body.isEmpty ? "" : "Their body: " + body)
-        \(memory.isEmpty ? "" : "What you know about \(who):\n" + memory)
-        \(today.isEmpty ? "" : "Today so far:\n" + today)
-        \(training.isEmpty ? "" : training)
-        """
+        """]
+        if !body.isEmpty { parts.append("Their body: " + body) }
+        if !memory.isEmpty { parts.append("What you know about \(who):\n" + memory) }
+        if !today.isEmpty { parts.append("Today so far:\n" + today) }
+        if !training.isEmpty { parts.append(training) }
+        return parts.joined(separator: "\n")
     }
 }
 

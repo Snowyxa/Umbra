@@ -38,8 +38,14 @@ final class LocalModel {
         var displayName: String { self == .standard ? "Qwen 3 1.7B" : "Qwen 3 4B" }
         var title: String { self == .standard ? "Standard" : "Smarter" }
         var downloadSize: String { self == .standard ? "1.0 GB" : "2.3 GB" }
-        /// Free memory needed to run it: the weights plus room to think.
-        var neededBytes: UInt64 { self == .standard ? 1_400_000_000 : 2_800_000_000 }
+        /// How smart it is, out of `mostSmart`: the dots next to its name.
+        var smartness: Int { self == .standard ? 1 : 2 }
+        static let mostSmart = 2
+        var summary: String { self == .standard ? "Faster, simpler answers" : "Better answers, slower" }
+        /// Free memory needed to run it: the weights plus room to read a question and answer it.
+        var neededBytes: UInt64 { self == .standard ? 1_500_000_000 : 2_900_000_000 }
+        /// Memory for each token it reads or writes: layers x 2 (keys, values) x 8 heads x 128 numbers x 2 bytes.
+        var bytesPerToken: Int { (self == .standard ? 28 : 36) * 2 * 8 * 128 * 2 }
     }
 
     private static let variantKey = "umbra.localModel.variant"
@@ -165,7 +171,7 @@ final class LocalModel {
         AppLog.info("Loading \(variant.displayName) (installed: \(isInstalled)), free memory \(AppLog.freeMemory)", "ai")
         if free > 0, free < variant.neededBytes {
             let gb = { (bytes: UInt64) in String(format: "%.1f GB", Double(bytes) / 1_000_000_000) }
-            state = .failed("iOS gives Umbra \(gb(free)) of memory right now; the \(variant.title) model needs about \(gb(variant.neededBytes)).")
+            state = .failed("iOS gives Umbra \(gb(free)) of memory right now; the \(variant.title) model needs about \(gb(variant.neededBytes)). \(variant == .smarter ? "Tap its name at the top and pick Standard, or close some apps." : "Close some apps and try again.")")
             AppLog.error("Not enough memory to load: \(gb(free)) free", "ai")
             return
         }

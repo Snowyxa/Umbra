@@ -3,6 +3,18 @@
 The newest part is shown in SideStore with the update. Write it for the person using the app:
 short, what changed for them, no code words.
 
+## A Coach that keeps answering
+
+BETA: ask the Coach a few questions and tell me if it still closes. If it does, send the error log (Profile → Troubleshooting).
+
+NEW
+• The Coach shows which AI model you're using, with dots for how smart it is. Tap it to switch.
+
+FIXED
+• Umbra could close while the Coach was thinking, because it used too much memory. It now reads only what your question needs.
+• If there really isn't enough memory, the Coach tells you instead of closing Umbra.
+• The cat sits in the middle of her button. Her tail stays close to her side.
+
 ## Clear countdowns while Umbra learns you
 
 BETA: tell me if you still see two different counts for the same thing.
