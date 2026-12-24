@@ -112,6 +112,10 @@ Advanced → **Alarm vibration**.
 - The band frees a piece of memory only after Umbra saved it. A piece with missing packets is asked again. If exactly
   the same packets are missing three times, and more than half arrived,
   Umbra keeps what it got and moves on (`HistorySync`).
+- **The band's clock** can be lost after an empty battery. The band then stops saving, or saves with impossible dates.
+  On every connection Umbra reads the clock, sets it when it's more than a minute off, and reads it again (`BandClock`).
+  Records with impossible dates stay on the band until its clock is right. After that they're skipped, so newer
+  data can come in; their raw bytes stay on the phone.
 - **Green** = everything is in. **Orange** = more than 20 minutes still has to come in. **Red** = no band.
 - "Last sync" is the moment up to which your data is really on the phone.
 - Swiping Umbra away stops syncing (iOS doesn't restart it). Umbra tells you once when that happens.

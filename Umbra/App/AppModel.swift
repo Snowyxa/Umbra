@@ -538,12 +538,14 @@ final class AppModel {
         let fresh = HistorySync.readings(from: samples, now: Date())
         let earliest = Date(timeIntervalSince1970: 1_672_531_200), latest = Date().addingTimeInterval(600)
         let goodBody = bodySamples.filter { $0.time >= earliest && $0.time <= latest }
-        // If most readings carry an impossible time, the band's clock is wrong (it can reset after a
-        // firmware change). Don't let the band free that memory: refuse, so it sends it again later.
+        // Most readings with an impossible time: the band lost its clock (an empty battery, new firmware).
         let withReading = samples.filter(\.hasReading).count
-        if withReading > 0, fresh.count * 2 < withReading {
-            AppLog.error("History refused: \(withReading - fresh.count) of \(withReading) readings have an impossible time (band clock?)", "band")
-            return false
+        if fresh.count * 2 < withReading {
+            let mayFree = HistorySync.mayFree(received: withReading, usable: fresh.count, clockIsRight: band.clock.isRight)
+            AppLog.error("History \(mayFree ? "skipped" : "refused"): \(withReading - fresh.count) of \(withReading) readings have an impossible time", "band")
+            guard mayFree else { return false }
+            // The band frees this part next, so its raw bytes go to disk first.
+            band.raw?.flush()
         }
         body.saveNow(goodBody)
         guard !fresh.isEmpty else {

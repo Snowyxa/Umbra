@@ -131,6 +131,9 @@ final class BandManager: NSObject {
     @ObservationIgnored private var heartRateCharacteristic: CBCharacteristic?
     private var assemblers: [CBUUID: FrameAssembler] = [:]
     private var sequencer = CommandSequencer()
+    /// The band's own clock, checked on every connection.
+    @ObservationIgnored private(set) var clock = BandClock()
+    @ObservationIgnored private var clockWatch: Task<Void, Never>?
     @ObservationIgnored private var history = HistorySync()
     @ObservationIgnored private var historyWatch: Task<Void, Never>?
     @ObservationIgnored private var historyTimer: Task<Void, Never>?
@@ -396,6 +399,42 @@ final class BandManager: NSObject {
         let type: CBCharacteristicWriteType = characteristic.properties.contains(.write) ? .withResponse : .withoutResponse
         band.writeValue(Data(bytes), for: characteristic, type: type)
         return true
+    }
+
+    // MARK: - The band's clock
+
+    /// Checks the clock, sets it when it's off, and then asks for the band's memory.
+    private func checkClock() {
+        guard !flashOwnsLink, !firmwareUnresolved else { return }
+        clock.start(now: Date()) { [weak self] command, arguments in self?.sendCommand(command, arguments) }
+        clockWatch?.cancel()
+        guard clock.isChecking else {
+            startHistory()
+            return
+        }
+        clockWatch = Task { [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(1))
+                guard !Task.isCancelled, let self else { return }
+                self.updateClock { $0.checkTimeout(now: Date(), send: $1) }
+            }
+        }
+    }
+
+    private func updateClock(_ step: (inout BandClock, BandClock.Send) -> Void) {
+        let wasChecking = clock.isChecking
+        step(&clock) { [weak self] command, arguments in self?.sendCommand(command, arguments) }
+        guard wasChecking, !clock.isChecking else { return }
+        clockWatch?.cancel()
+        clockWatch = nil
+        let offset = clock.wasOffBy.map { "\(Int($0)) s off" } ?? "no answer"
+        log.note("clock: \(offset), set \(clock.timesSet)×, \(clock.isRight ? "right" : "not confirmed")")
+        if clock.timesSet > 0 {
+            AppLog.info("Band clock: \(offset), set, \(clock.isRight ? "right now" : "not confirmed")", "band")
+            // The alarm on the band follows this clock.
+            onReady?()
+        }
+        startHistory()
     }
 
     // MARK: - History (the band's own memory)
@@ -741,6 +780,7 @@ final class BandManager: NSObject {
 
         for frame in frames {
             receiveFirmware(frame)
+            updateClock { $0.receive(frame, now: Date(), send: $1) }
             let isOldEvent = history.isRunning && BatteryDecoder.isFromMemory(frame, now: Date())
             receiveHistory(frame)
             if !isOldEvent, let update = BatteryDecoder.decode(frame) {
@@ -811,8 +851,8 @@ final class BandManager: NSObject {
             send { DeviceInformation.broadcastFrame(enabled: true, sequence: $0) }
         }
         onReady?()
-        // Every connection checks the band's memory again, and again every 15 minutes while connected.
-        startHistory()
+        // Every connection checks the band's clock and then its memory, and the memory again every 15 minutes.
+        checkClock()
         startHistoryTimer()
     }
 
@@ -919,6 +959,8 @@ extension BandManager: CBCentralManagerDelegate {
             commandCharacteristic = nil
             heartRateCharacteristic = nil
             isReady = false
+            clockWatch?.cancel()
+            clock = BandClock()
             batteryReadThisLink = false
             if firmware.isActive {
                 firmware.connectionLost()

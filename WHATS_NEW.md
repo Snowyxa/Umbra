@@ -10,6 +10,7 @@ NEW
 • Stretching has a new button: a pixel moon. Tap it for today's stretch. It fills with light as you stretch more this week.
 
 BETTER
+• After an empty battery, Umbra sets your band's clock again. Syncing no longer gets stuck on wrong dates.
 • She stays out of the logo, and her words don't cover it anymore.
 • She says one small word at a time, like "Wheee!".
 • The Coach always scrolls to its newest answer, and compares your weeks in short lines.

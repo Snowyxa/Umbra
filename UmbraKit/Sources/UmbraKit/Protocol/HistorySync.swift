@@ -206,6 +206,13 @@ public struct HistorySync: Sendable {
         }
     }
 
+    /// Whether the band may free a chunk. Mostly impossible times means the band's clock is or was wrong.
+    /// While it may still be wrong, the band keeps the chunk. Once the clock is right, those old records
+    /// never get a good time anymore, and everything recorded after them is waiting behind them.
+    public static func mayFree(received: Int, usable: Int, clockIsRight: Bool) -> Bool {
+        usable * 2 >= received || clockIsRight
+    }
+
     // MARK: - Private
 
     private mutating func handle(_ response: CommandResponse, now: Date, send: Send) {
