@@ -42,6 +42,7 @@ final class BandManager: NSObject {
     @ObservationIgnored var isQuiet = false {
         didSet {
             guard isQuiet != oldValue else { return }
+            updateLiveStream()
             if isQuiet {
                 recentLive.removeAll()
                 recentGaps.removeAll()
@@ -83,6 +84,15 @@ final class BandManager: NSObject {
     var bandHasMore: Bool {
         status.connection == .connected && (isDownloadingHistory || (!historyUpToDate && historyAccess != .liveOnly))
     }
+    /// Why the last download broke off, for the Band page. Nil when it went well.
+    private(set) var historyProblem: String?
+    /// The band sends live heart rate now.
+    @ObservationIgnored private var streamIsOn = false
+    /// The live stream was off, so the last minutes are only in the band's memory.
+    @ObservationIgnored private var streamWasOff = false
+    /// Newest record that came out of the band's memory.
+    @ObservationIgnored private var newestStored: Date?
+    @ObservationIgnored private var lastHistoryStart: Date?
     /// Umbra was just opened, or the band just dropped out: iOS needs a few seconds to hand it back.
     /// The screens don't call that "not connected" until this runs out.
     private(set) var isSettling = false
@@ -132,7 +142,7 @@ final class BandManager: NSObject {
     @ObservationIgnored private var batteryReadThisLink = false
     private static let firmwareUnresolvedKey = "umbra.firmwareUnresolvedBands"
     /// While connected, look for new history this often (the band also records when the phone is away).
-    private static let historyInterval: Duration = .seconds(30 * 60)
+    private static let historyInterval: Duration = .seconds(BandPower.downloadInterval)
     private static let historyAccessKey = "umbra.historyAccess"
 
     private static let restoreIdentifier = "app.umbra.band-central"
@@ -226,7 +236,7 @@ final class BandManager: NSObject {
         guard !isUnpaired, central != nil else { return }
         switch status.connection {
         case .connected:
-            if lastHistoryEnd.map({ Date().timeIntervalSince($0) > SyncStatus.freshWindow }) ?? true { startHistory() }
+            if streamWasOff || (lastHistoryEnd.map { Date().timeIntervalSince($0) > SyncStatus.freshWindow } ?? true) { startHistory() }
         case .disconnected, .searching:
             beginSettling()
             reconnect()
@@ -275,6 +285,8 @@ final class BandManager: NSObject {
     /// Creates the Bluetooth manager. iOS shows the Bluetooth permission prompt the first time.
     func start() {
         guard central == nil else { return }
+        // iOS can start Umbra in the background, without anyone looking.
+        if UIApplication.shared.applicationState == .background { isQuiet = true }
         if savedIdentifier != nil { beginSettling() }
         central = CBCentralManager(
             delegate: self,
@@ -388,6 +400,8 @@ final class BandManager: NSObject {
             return
         }
         log.note("history: asking the band")
+        lastHistoryStart = Date()
+        streamWasOff = false
         isDownloadingHistory = true
         historyReadings = 0
         historyWatch?.cancel()
@@ -410,14 +424,29 @@ final class BandManager: NSObject {
         if let chunk = history.receive(frame, now: Date(), send: send) {
             let saved = (chunk.samples.isEmpty && chunk.body.isEmpty) || (onHistory?(chunk.samples, chunk.body) ?? false)
             historyReadings = history.samplesReceived
+            if chunk.missing > 0 {
+                // The band frees this part next, so every byte that did arrive goes to disk first.
+                raw?.flush()
+                log.note("history: \(chunk.missing) packets never arrived, moving on")
+                AppLog.error("History: \(chunk.missing) packets of a chunk never arrived, moving on", "band")
+            }
             if saved, chunk.canAcknowledge {
                 history.acknowledge(now: Date(), send: send)
+                downloaded(upTo: chunk.newest)
             } else if !saved {
                 // Not saved means no ack: the band keeps the data and sends it again next time.
-                history.cancel(reason: "could not save")
+                history.cancel(reason: "not saved, the band's clock may be wrong")
             }
         }
         if !history.isRunning { historyFinished() }
+    }
+
+    /// The band sends its oldest data first, so everything up to this record is on the phone.
+    private func downloaded(upTo newest: Date?) {
+        guard let newest, newest <= Date().addingTimeInterval(60) else { return }
+        newestStored = max(newest, newestStored ?? .distantPast)
+        let time = min(newest, Date())
+        if time > (latestSync ?? status.lastSync ?? .distantPast) { markSynced(time) }
     }
 
     private func historyFinished() {
@@ -427,6 +456,7 @@ final class BandManager: NSObject {
         isDownloadingHistory = false
         let outcome = history.outcome
         historyUpToDate = outcome == .completed || outcome == .locked
+        if case .failed(let reason) = outcome { historyProblem = reason } else { historyProblem = nil }
         historyAccess = historyAccess.after(outcome, chunksSaved: history.chunksSaved)
         UserDefaults.standard.set(historyAccess.rawValue, forKey: Self.historyAccessKey)
         log.note("history: \(outcome), \(history.chunksSaved) chunks, \(history.samplesReceived) readings")
@@ -441,6 +471,19 @@ final class BandManager: NSObject {
         } else {
             retryHistorySoon()
         }
+        updateLiveStream()
+    }
+
+    /// Live heart rate costs the band battery, so it's only on when it's needed (see `BandPower`).
+    private func updateLiveStream() {
+        guard isReady, status.connection == .connected, !flashOwnsLink else { return }
+        let needed = BandPower.needsLiveStream(isOpen: !isQuiet, downloaded: historyUpToDate && historyAccess == .available,
+                                               newestStored: newestStored, now: Date())
+        guard needed != streamIsOn,
+              sendCommand(.toggleRealtimeHR, needed ? WhoopFrame.defaultCommandArguments : [0x00]) != nil else { return }
+        streamIsOn = needed
+        if !needed { streamWasOff = true }
+        log.note("live heart rate \(needed ? "on" : "off")")
     }
 
     /// A download that broke off is tried again after 30 s, 1, 2, 4 and 8 minutes, instead of
@@ -681,10 +724,17 @@ final class BandManager: NSObject {
         let frames = assembler.feed(bytes)
         assemblers[characteristic] = assembler
 
+        // In the background timers stand still; the band's own small messages wake Umbra up instead.
+        if isQuiet, isReady, !streamIsOn, !history.isRunning,
+           BandPower.isDownloadDue(lastStart: lastHistoryStart, now: Date()) {
+            startHistory()
+        }
+
         for frame in frames {
             receiveFirmware(frame)
+            let isOldEvent = history.isRunning && BatteryDecoder.isFromMemory(frame, now: Date())
             receiveHistory(frame)
-            if let update = BatteryDecoder.decode(frame) {
+            if !isOldEvent, let update = BatteryDecoder.decode(frame) {
                 if update.percentage != nil { batteryReadThisLink = true }
                 applyBattery(update)
             }
@@ -745,7 +795,9 @@ final class BandManager: NSObject {
         log.note("ready")
         send { WhoopFrame.command(.getBatteryLevel, sequence: $0) }
         // Ask for live heart rate on the WHOOP channel. On locked firmware the band answers but sends nothing.
-        send { WhoopFrame.command(.toggleRealtimeHR, sequence: $0) }
+        // It goes off again in the background, once the band's memory has proven to work.
+        streamIsOn = false
+        updateLiveStream()
         if broadcastOnConnect {
             send { DeviceInformation.broadcastFrame(enabled: true, sequence: $0) }
         }
@@ -761,8 +813,9 @@ final class BandManager: NSObject {
         historyTimer = Task { [weak self] in
             while !Task.isCancelled {
                 try? await Task.sleep(for: Self.historyInterval)
-                guard !Task.isCancelled else { return }
-                self?.startHistory()
+                guard !Task.isCancelled, let self else { return }
+                // Opening Umbra or a wake-up in the background may just have done it.
+                if self.lastHistoryStart.map({ Date().timeIntervalSince($0) > 60 }) ?? true { self.startHistory() }
             }
         }
     }
@@ -830,6 +883,8 @@ extension BandManager: CBCentralManagerDelegate {
             onDisconnect?()
             if band?.identifier == peripheral.identifier { beginSettling() }
             status.connection = .disconnected
+            status.isCharging = false
+            streamIsOn = false
             clearLive()
             recentLive.removeAll()
             recentGaps.removeAll()

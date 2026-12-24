@@ -61,6 +61,13 @@ public enum BatteryDecoder {
         }
     }
 
+    /// True for an event from the band's memory. Old charger events come along with a download
+    /// and say nothing about now.
+    public static func isFromMemory(_ frame: WhoopFrame, now: Date) -> Bool {
+        guard frame.packetType == .event, let seconds = frame.payload.uint32LE(at: 4) else { return false }
+        return now.timeIntervalSince1970 - TimeInterval(seconds) > 120
+    }
+
     /// Standard Bluetooth Battery Level characteristic (0x2A19): one byte, 0–100.
     public static func decodeStandardLevel(_ bytes: [UInt8]) -> Double? {
         guard bytes.count == 1, bytes[0] <= 100 else { return nil }

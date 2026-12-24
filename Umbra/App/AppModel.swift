@@ -551,6 +551,8 @@ final class AppModel {
             return true
         }
         let days = readings.saveNow(fresh)
+        // In the background this is the only data coming in: it also proves that Umbra still runs.
+        notices.dataArrived()
         recordedDays.formUnion(days)
         trackedDays.formUnion(days)
         invalidateSoon(days)

@@ -161,6 +161,121 @@ final class HistorySyncTests: XCTestCase {
         if case .failed = sync.outcome {} else { XCTFail("expected failed, got \(sync.outcome)") }
     }
 
+    func testSameGapThreeTimesMovesOn() {
+        let band = Band()
+        var sync = HistorySync()
+        for attempt in 1...3 {
+            sync.start(now: t0, send: band.send)
+            _ = sync.receive(response(.getDataRange, sequence: band.lastSequence, result: 1), now: t0, send: band.send)
+            _ = sync.receive(metadata(1), now: t0, send: band.send)
+            for i in 0..<4 {
+                _ = sync.receive(record(index: UInt32(i), time: t0.addingTimeInterval(-60), bpm: 60), now: t0, send: band.send)
+            }
+            let chunk = sync.receive(metadata(2, count: 5, token: token), now: t0, send: band.send)
+            XCTAssertEqual(chunk?.samples.count, 4, "What arrived is always saved")
+            XCTAssertEqual(chunk?.canAcknowledge, attempt == 3)
+            XCTAssertEqual(chunk?.missing, attempt == 3 ? 1 : 0)
+        }
+        sync.acknowledge(now: t0, send: band.send)
+        XCTAssertEqual(band.sent.last?.command, .historicalDataResult)
+    }
+
+    func testABigGapIsNeverAccepted() {
+        let band = Band()
+        var sync = HistorySync()
+        for _ in 1...5 {
+            sync.start(now: t0, send: band.send)
+            _ = sync.receive(response(.getDataRange, sequence: band.lastSequence, result: 1), now: t0, send: band.send)
+            _ = sync.receive(metadata(1), now: t0, send: band.send)
+            _ = sync.receive(record(index: 1, time: t0.addingTimeInterval(-60), bpm: 60), now: t0, send: band.send)
+            XCTAssertEqual(sync.receive(metadata(2, count: 5, token: token), now: t0, send: band.send)?.canAcknowledge, false)
+        }
+        XCTAssertFalse(band.sent.contains { $0.command == .historicalDataResult })
+    }
+
+    func testChangingGapIsNeverAccepted() {
+        let band = Band()
+        var sync = HistorySync()
+        for attempt in 5...8 {
+            sync.start(now: t0, send: band.send)
+            _ = sync.receive(response(.getDataRange, sequence: band.lastSequence, result: 1), now: t0, send: band.send)
+            _ = sync.receive(metadata(1), now: t0, send: band.send)
+            for i in 0..<attempt {
+                _ = sync.receive(record(index: UInt32(i), time: t0.addingTimeInterval(-60), bpm: 60), now: t0, send: band.send)
+            }
+            let chunk = sync.receive(metadata(2, count: 9, token: token), now: t0, send: band.send)
+            XCTAssertEqual(chunk?.canAcknowledge, false, "Different packets get lost each time: asking again helps")
+        }
+    }
+
+    func testLiveEventInsideAChunkIsNoProblem() {
+        let band = Band()
+        var sync = agreed(band)
+        _ = sync.receive(metadata(1), now: t0, send: band.send)
+        _ = sync.receive(record(index: 1, time: t0.addingTimeInterval(-60), bpm: 60), now: t0, send: band.send)
+        _ = sync.receive(event, now: t0, send: band.send)
+        let chunk = sync.receive(metadata(2, count: 1, token: token), now: t0, send: band.send)
+        XCTAssertEqual(chunk?.canAcknowledge, true)
+        XCTAssertEqual(chunk?.newest, t0.addingTimeInterval(-60))
+    }
+
+    func testEmptyChunkIsAcked() {
+        let band = Band()
+        var sync = agreed(band)
+        _ = sync.receive(metadata(1), now: t0, send: band.send)
+        let chunk = sync.receive(metadata(2, count: 0, token: token), now: t0, send: band.send)
+        XCTAssertEqual(chunk?.canAcknowledge, true, "Without an ack the band offers it forever")
+        XCTAssertNil(chunk?.newest)
+        sync.acknowledge(now: t0, send: band.send)
+        XCTAssertEqual(band.sent.last?.arguments, [0x01] + token)
+        XCTAssertTrue(sync.isRunning)
+    }
+
+    func testDataBeforeTheAnswer() {
+        let band = Band()
+        var sync = HistorySync()
+        sync.start(now: t0, send: band.send)
+        _ = sync.receive(response(.getDataRange, sequence: band.lastSequence, result: 1), now: t0, send: band.send)
+        let request = band.lastSequence
+        // The chunk starts before the band answers the request.
+        _ = sync.receive(metadata(1), now: t0, send: band.send)
+        _ = sync.receive(response(.sendHistoricalData, sequence: request, result: 1), now: t0, send: band.send)
+        _ = sync.receive(record(index: 1, time: t0.addingTimeInterval(-60), bpm: 60), now: t0, send: band.send)
+        XCTAssertEqual(sync.receive(metadata(2, count: 1, token: token), now: t0, send: band.send)?.canAcknowledge, true)
+        sync.acknowledge(now: t0, send: band.send)
+        // And the next one before the answer to the ack.
+        _ = sync.receive(metadata(1), now: t0, send: band.send)
+        XCTAssertTrue(sync.isRunning)
+        XCTAssertEqual(sync.chunksSaved, 1)
+    }
+
+    func testLeftoversOfAnEarlierRunAreIgnored() {
+        let band = Band()
+        var sync = HistorySync()
+        sync.start(now: t0, send: band.send)
+        _ = sync.receive(metadata(1), now: t0, send: band.send)
+        _ = sync.receive(metadata(2, count: 3, token: token), now: t0, send: band.send)
+        _ = sync.receive(metadata(3), now: t0, send: band.send)
+        XCTAssertTrue(sync.isRunning)
+        XCTAssertEqual(band.sent.count, 1)
+    }
+
+    func testARepeatedChunkIsAckedAgainButNotForever() {
+        let band = Band()
+        var sync = agreed(band)
+        for _ in 0..<5 where sync.isRunning {
+            _ = sync.receive(metadata(1), now: t0, send: band.send)
+            _ = sync.receive(record(index: 1, time: t0.addingTimeInterval(-60), bpm: 60), now: t0, send: band.send)
+            _ = sync.receive(metadata(2, count: 1, token: token), now: t0, send: band.send)
+            sync.acknowledge(now: t0, send: band.send)
+            if sync.isRunning {
+                _ = sync.receive(response(.historicalDataResult, sequence: band.lastSequence, result: 1), now: t0, send: band.send)
+            }
+        }
+        XCTAssertEqual(band.sent.filter { $0.command == .historicalDataResult }.count, HistorySync.repeatLimit)
+        if case .failed = sync.outcome {} else { XCTFail("expected failed, got \(sync.outcome)") }
+    }
+
     func testEmptyHistoryCompletesWithoutAck() {
         let band = Band()
         var sync = agreed(band)
@@ -169,6 +284,7 @@ final class HistorySyncTests: XCTestCase {
         XCTAssertNil(chunk)
         XCTAssertEqual(sync.outcome, .completed)
         XCTAssertFalse(band.sent.contains { $0.command == .historicalDataResult })
+        XCTAssertEqual(band.sent.last?.command, .abortHistoricalTransmits, "Closed the way WHOOP's app does it")
     }
 
     func testBusyAndForeignResponsesAreIgnored() {

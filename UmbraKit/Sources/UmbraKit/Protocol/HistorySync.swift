@@ -36,6 +36,20 @@ public struct HistorySync: Sendable {
         /// Motion and skin temperature from the same records.
         public var body: [BodySample] = []
         public var canAcknowledge: Bool
+        /// Packets the band counted but Umbra never got, also not after asking again. Normally 0.
+        public var missing = 0
+
+        /// The time of the newest record in this chunk.
+        public var newest: Date? {
+            (samples.compactMap(\.timestamp) + body.map(\.time)).max()
+        }
+    }
+
+    /// A chunk that came in with packets missing.
+    private struct Gap: Equatable, Sendable {
+        var token: [UInt8]
+        var received: UInt32
+        var reported: UInt32
     }
 
     enum MetadataKind: UInt8 {
@@ -59,6 +73,10 @@ public struct HistorySync: Sendable {
     public static let silenceLimit: TimeInterval = 12
     /// A chunk that stops arriving half-way for this long has failed.
     public static let stallLimit: TimeInterval = 30
+    /// A chunk that misses the same packets this many times is accepted as it is.
+    static let gapLimit = 3
+    /// The band may offer a chunk it was already told to free this many times.
+    static let repeatLimit = 3
     /// End-of-chunk cursors that mean "nothing to trim".
     static let specialCursors: Set<UInt32> = [0xFFFF_FFFF, 0xFEFE_FEFE, 0xFDFD_FDFD]
 
@@ -73,6 +91,10 @@ public struct HistorySync: Sendable {
     private var body: [BodySample] = []
     private var lastAcknowledgedToken: [UInt8]?
     private var sawChunk = false
+    private var ackRepeats = 0
+    /// Kept from run to run: a chunk that keeps failing is only recognised across runs.
+    private var lastGap: Gap?
+    private var gapRepeats = 0
 
     public init() {}
 
@@ -82,7 +104,10 @@ public struct HistorySync: Sendable {
 
     public mutating func start(now: Date, send: Send) {
         guard !isRunning else { return }
-        self = HistorySync()
+        var fresh = HistorySync()
+        fresh.lastGap = lastGap
+        fresh.gapRepeats = gapRepeats
+        self = fresh
         guard let sequence = send(.getDataRange, [0x00]) else {
             outcome = .failed("band not ready")
             return
@@ -102,7 +127,7 @@ public struct HistorySync: Sendable {
             }
             return nil
         case .metadata:
-            return handleMetadata(frame.payload, now: now)
+            return handleMetadata(frame.payload, now: now, send: send)
         case .historicalData:
             guard case .chunk(let frames) = phase else { return nil }
             phase = .chunk(frames: frames + 1)
@@ -120,6 +145,10 @@ public struct HistorySync: Sendable {
                 lastProgress = now
             }
             return nil
+        case .realtimeRawData, nil:
+            // Kinds Umbra can't read yet. The band may count them in a chunk, so they aren't "lost".
+            if case .chunk(let frames) = phase { phase = .chunk(frames: frames + 1) }
+            return nil
         default:
             return nil
         }
@@ -128,8 +157,10 @@ public struct HistorySync: Sendable {
     /// Call after the chunk's samples are safely saved. Tells the band it may free that memory.
     public mutating func acknowledge(now: Date, send: Send) {
         guard case .awaitingSave(let token) = phase else { return }
-        if token == lastAcknowledgedToken {
-            phase = .betweenChunks
+        // The same chunk again: our ack got lost, so ack it again, but not forever.
+        ackRepeats = token == lastAcknowledgedToken ? ackRepeats + 1 : 0
+        guard ackRepeats < Self.repeatLimit else {
+            fail("the band repeats one chunk")
             return
         }
         guard let sequence = send(.historicalDataResult, [0x01] + token) else {
@@ -195,8 +226,7 @@ public struct HistorySync: Sendable {
         case .acknowledging(let expected, let token) where response.command == WhoopCommand.historicalDataResult.rawValue
             && response.originSequence == expected:
             guard response.result == 1 else { fail("ack refused"); return }
-            lastAcknowledgedToken = token
-            chunksSaved += 1
+            acknowledged(token)
             phase = .betweenChunks
             lastProgress = now
         default:
@@ -204,11 +234,23 @@ public struct HistorySync: Sendable {
         }
     }
 
-    private mutating func handleMetadata(_ payload: [UInt8], now: Date) -> Chunk? {
+    private mutating func handleMetadata(_ payload: [UInt8], now: Date, send: Send) -> Chunk? {
         guard payload.count >= 3, let kind = MetadataKind(rawValue: payload[2]) else { return nil }
+        // Before this run asked for history, these belong to an earlier run the band is still finishing.
+        if case .range = phase { return nil }
         switch kind {
         case .start:
-            guard case .betweenChunks = phase else { fail("unexpected chunk start"); return nil }
+            switch phase {
+            case .acknowledging(_, let token):
+                // The next chunk is here before the answer to the ack: then the ack arrived.
+                acknowledged(token)
+            case .request, .betweenChunks, .chunk:
+                // The answer to the request may come after the data. A second START begins the chunk again.
+                break
+            case .idle, .range, .awaitingSave, .done:
+                fail("unexpected chunk start")
+                return nil
+            }
             phase = .chunk(frames: 0)
             samples = []
             body = []
@@ -217,44 +259,69 @@ public struct HistorySync: Sendable {
             return nil
 
         case .end:
-            guard case .chunk(let frames) = phase else {
-                // A repeated END for the chunk we're already acking: ignore.
-                if case .acknowledging = phase { return nil }
-                fail("unexpected chunk end")
-                return nil
-            }
-            guard payload.count >= 21, let reported = payload.uint32LE(at: 9) else {
-                fail("short chunk end")
-                return nil
-            }
-            let token = Array(payload[13..<21])
-            let cursor = token.uint32LE(at: 0) ?? 0
-            let chunk = Chunk(samples: samples, body: body, canAcknowledge: false)
-            samples = []
-            body = []
-            lastProgress = now
+            return handleEnd(payload, now: now, send: send)
 
-            if frames == 0, reported == 0, token.allSatisfy({ $0 == 0xFF }) {
-                // Empty history: nothing stored on the band.
-                finish(.completed)
-                return nil
-            }
-            if Self.specialCursors.contains(cursor) {
-                finish(.completed)
-                return chunk.samples.isEmpty && chunk.body.isEmpty ? nil : chunk
-            }
-            guard frames > 0, frames == reported else {
+        case .complete:
+            if case .acknowledging(_, let token) = phase { acknowledged(token) }
+            finish(.completed)
+            return nil
+        }
+    }
+
+    private mutating func handleEnd(_ payload: [UInt8], now: Date, send: Send) -> Chunk? {
+        // A leftover of an earlier run, or a repeat of the chunk we're already acking.
+        switch phase {
+        case .request, .acknowledging: return nil
+        default: break
+        }
+        guard payload.count >= 21, let reported = payload.uint32LE(at: 9) else {
+            fail("short chunk end")
+            return nil
+        }
+        let token = Array(payload[13..<21])
+        guard case .chunk(let frames) = phase else {
+            if token != lastAcknowledgedToken { fail("unexpected chunk end") }
+            return nil
+        }
+        // The END of the last chunk once more, right after the next START.
+        if frames == 0, reported > 0, token == lastAcknowledgedToken { return nil }
+
+        var chunk = Chunk(samples: samples, body: body, canAcknowledge: false)
+        samples = []
+        body = []
+        lastProgress = now
+
+        if Self.specialCursors.contains(token.uint32LE(at: 0) ?? 0) {
+            // Nothing (more) stored on the band. WHOOP's app closes the transfer here too.
+            _ = send(.abortHistoricalTransmits, [0x00])
+            finish(.completed)
+            return chunk.samples.isEmpty && chunk.body.isEmpty ? nil : chunk
+        }
+        // More than reported is fine: live events (the charger, the battery) can land in the middle of a chunk.
+        // Fewer means something got lost on the way.
+        if reported > frames {
+            let gap = Gap(token: token, received: frames, reported: reported)
+            gapRepeats = gap == lastGap ? gapRepeats + 1 : 1
+            lastGap = gap
+            // When less than half came in, never let the band free it: that isn't a small gap.
+            guard gapRepeats >= Self.gapLimit, frames > reported / 2 else {
                 // Keep what arrived, but don't ack: the band keeps it and resends next time.
                 fail("chunk count \(frames) ≠ \(reported)")
                 return chunk.samples.isEmpty && chunk.body.isEmpty ? nil : chunk
             }
-            phase = .awaitingSave(token: token)
-            return Chunk(samples: chunk.samples, body: chunk.body, canAcknowledge: true)
-
-        case .complete:
-            finish(.completed)
-            return nil
+            // Exactly the same again and again: sending it once more changes nothing, and everything
+            // recorded after it is waiting behind it. What's readable is saved, so move on.
+            chunk.missing = Int(reported - frames)
         }
+        // An empty chunk (0 of 0) is acked too. Without that the band offers it forever.
+        phase = .awaitingSave(token: token)
+        chunk.canAcknowledge = true
+        return chunk
+    }
+
+    private mutating func acknowledged(_ token: [UInt8]) {
+        lastAcknowledgedToken = token
+        chunksSaved += 1
     }
 
     private mutating func finish(_ result: Outcome) {

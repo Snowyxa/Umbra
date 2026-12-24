@@ -44,7 +44,7 @@ struct HeaderBar: View {
                 Button(action: onBand) {
                     BandBatteryIcon(indicator: battery, isConnected: isConnected, dot: dot)
                 }
-                .accessibilityLabel(isConnected ? (dot == .syncing ? "Band connected, syncing, battery \(battery.label)" : "Band connected, battery \(battery.label)") : "Band not connected")
+                .accessibilityLabel(isConnected ? "Band connected, \(dot == .syncing ? "syncing, " : "")battery \(battery.label)\(battery.isCharging ? ", charging" : "")" : "Band not connected")
                 .accessibilityIdentifier("bandButton")
             }
 
@@ -99,7 +99,10 @@ struct BandBatteryIcon: View {
         }
     }
 
+    private var isCharging: Bool { indicator.isCharging && isConnected }
+
     private var fillColor: Color {
+        if isCharging { return Theme.connected }
         switch indicator.level {
         case .low: return Theme.crimson
         case .unknown: return Theme.mist
@@ -131,7 +134,8 @@ struct BandBatteryIcon: View {
                     Spacer(minLength: 0)
                     RoundedRectangle(cornerRadius: 1.5)
                         .fill(fillColor)
-                        .frame(width: 9, height: isConnected ? max(1.5, 13 * indicator.fill) : 0)
+                        .frame(width: 9, height: isConnected ? max(isCharging ? 3 : 1.5, 13 * indicator.fill) : 0)
+                        .chargingGlow(isCharging)
                 }
                 .frame(width: 9, height: 13)
             }
@@ -146,14 +150,30 @@ struct BandBatteryIcon: View {
                     .offset(x: 5, y: -1)
                     .accessibilityIdentifier(dot == .synced ? "dot-connected" : dot == .syncing ? "dot-syncing" : "dot-disconnected")
             }
-            .overlay(alignment: .bottomTrailing) {
-                if indicator.isCharging && isConnected {
-                    Image(systemName: "bolt.fill")
-                        .font(.system(size: 8))
-                        .foregroundStyle(Theme.amber)
-                        .offset(x: 6, y: 2)
-                }
+        }
+    }
+}
+
+extension View {
+    /// Charging: the battery itself turns green (at the call site) and slowly breathes. No extra signs.
+    func chargingGlow(_ isCharging: Bool) -> some View {
+        modifier(ChargingGlow(isCharging: isCharging))
+    }
+}
+
+private struct ChargingGlow: ViewModifier {
+    let isCharging: Bool
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func body(content: Content) -> some View {
+        if isCharging, !reduceMotion, !AppModel.isUITesting {
+            content.phaseAnimator([1.0, 0.45]) { view, opacity in
+                view.opacity(opacity)
+            } animation: { _ in
+                .easeInOut(duration: 1.5)
             }
+        } else {
+            content
         }
     }
 }

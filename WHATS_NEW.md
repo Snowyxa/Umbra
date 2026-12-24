@@ -3,6 +3,18 @@
 The newest part is shown in SideStore with the update. Write it for the person using the app:
 short, what changed for them, no code words.
 
+## Syncing that finishes
+
+FIXED
+• Syncing could stay orange for hours, because one difficult piece of data blocked everything after it. Umbra now gets past it.
+• Old charger messages from the band's memory no longer change the battery on screen.
+
+BETTER
+• Easier on your band's battery: with Umbra in the background, the band stops sending every heartbeat. Umbra collects everything from its memory about every half hour.
+• The dot turns green as soon as your data is up to date, also while the last bit is still coming in.
+• Charging looks calmer: the battery turns green and slowly breathes. The little lightning bolt is gone.
+• If a download breaks off, the (i) page of your band tells you why.
+
 ## Every exercise moves
 
 NEW

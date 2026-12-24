@@ -93,8 +93,13 @@ Advanced → **Alarm vibration**.
 
 ## Syncing
 
-- Leave Umbra in the background: the band streams all the time, and its memory is checked on every
-  connection and every 30 minutes.
+- **Umbra open:** the band sends live heart rate. **In the background:** the live stream is off to spare the band's
+  battery, and its memory is downloaded about every 30 minutes and on every connection.
+- The live stream stays on in the background when the memory can't be trusted: downloads fail, the firmware is
+  locked, or the band has no recent records (`BandPower`).
+- The band frees a piece of memory only after Umbra saved it. A piece with missing packets is asked again. If exactly
+  the same packets are missing three times, and more than half arrived,
+  Umbra keeps what it got and moves on (`HistorySync`).
 - **Green** = everything is in. **Orange** = more than 5 minutes still has to come in. **Red** = no band.
 - "Last sync" is the moment up to which your data is really on the phone.
 - Swiping Umbra away stops syncing (iOS doesn't restart it). Umbra tells you once when that happens.

@@ -134,12 +134,13 @@ struct BandView: View {
 }
 
 /// Vertical battery: grey track, coloured fill from the bottom.
-/// Green above 50%, orange from 20%, red below 20%.
+/// Green above 50%, orange from 20%, red below 20%. Charging: green, and it slowly breathes.
 struct BatteryBar: View {
     let indicator: BatteryIndicator
     var height: CGFloat = 60
 
     private var color: Color {
+        if indicator.isCharging { return Theme.jade }
         switch indicator.level {
         case .high: return Theme.jade
         case .medium: return Theme.orange
@@ -155,6 +156,7 @@ struct BatteryBar: View {
             Capsule(style: .continuous)
                 .fill(color)
                 .frame(height: height * indicator.fill)
+                .chargingGlow(indicator.isCharging)
         }
         .frame(width: 8, height: height)
         .animation(.easeOut(duration: 0.6), value: indicator.fill)
@@ -188,15 +190,10 @@ private struct StatusSection: View {
                         Text(battery.label)
                             .font(.umbraNumber(44))
                             .foregroundStyle(Theme.paper)
-                        if battery.isCharging {
-                            Label("Charging", systemImage: "bolt.fill")
-                                .font(.caption)
-                                .foregroundStyle(Theme.amber)
-                        }
-                        Text("WHOOP 5.0")
+                        Text(battery.isCharging ? "CHARGING" : "WHOOP 5.0")
                             .font(.system(size: 12, weight: .semibold))
                             .tracking(1.6)
-                            .foregroundStyle(Theme.mist)
+                            .foregroundStyle(battery.isCharging ? Theme.jade : Theme.mist)
                             .fixedSize()
                     }
                     BatteryBar(indicator: battery, height: 150)
@@ -478,6 +475,13 @@ private struct BandInfoPage: View {
                     InfoLine(title: "Band memory", value: model.band.isDownloadingHistory
                         ? "Downloading… \(model.band.historyReadings) readings"
                         : model.band.historyAccess.label)
+                    if let problem = model.band.historyProblem {
+                        Text("The last download broke off: \(problem). Umbra tries again by itself.")
+                            .font(.footnote)
+                            .foregroundStyle(Theme.mist)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .padding(.bottom, 12)
+                    }
                     RowDivider()
                     InfoLine(title: "Serial", value: info["serial"])
 
