@@ -12,6 +12,29 @@ extension AppModel {
                                 yesterdayStrain: yesterday?.isDemo == true ? nil : yesterday?.dayStrain)
     }
 
+    /// VO₂ max: where you are and the session that raises it.
+    var cardioPlan: CardioPlan {
+        let now = Date()
+        let recent = [summary(for: today)].compactMap { $0 } + history(before: today, days: 30)
+        let monday = self.monday(weeksAgo: 0)
+        let peaks = recent.filter { !$0.isDemo }.compactMap { day in
+            day.activities.filter { !$0.kind.isRest }.map { Double($0.maxHeartRate) }.max()
+        }
+        let formula = profile.maxHeartRate(on: now, calendar: calendar)
+        let yesterday = today.adding(days: -1, calendar: calendar)
+        let weekAgo = today.adding(days: -6, calendar: calendar)
+        return CardioPlan.make(
+            recentValues: recent.filter { $0.day >= weekAgo }.compactMap(\.vo2Max),
+            age: profile.age(on: now, calendar: calendar), sex: profile.sex,
+            maxHeartRate: MaxHeartRate.learned(dailyPeaks: peaks, floor: formula) ?? formula,
+            weekZones: recent.filter { $0.day >= monday }.compactMap(\.zoneMinutes),
+            todayZones: recent.first { $0.day == today }?.zoneMinutes,
+            yesterdayZones: recent.first { $0.day == yesterday }?.zoneMinutes,
+            recovery: summary(for: today)?.recovery,
+            sportTomorrow: weekPlan.sessions(on: todayWeekday % 7 + 1).first { $0.kind == .tennis || $0.kind == .volleyball }?.title
+        )
+    }
+
     /// This week's HRV against your normal: needs two weeks of real nights (newest first, today included).
     var hrvTrend: HRVReadiness.Trend? {
         let nights = (0..<(HRVReadiness.rollingNights + HRVReadiness.baselineNights)).compactMap { offset -> Double? in
@@ -145,6 +168,10 @@ extension AppModel {
         lines.append("Done today: \(done.isEmpty ? "nothing yet" : done.joined(separator: ", "))")
         lines.append("Stretch streak: \(stretchStreak) days, stretched \(stretchConsistency)% of the last 2 weeks")
         lines.append("Bend-O-Meter (whole-body flexibility, last week): \(bend.score) of 100, stiffest: \(bend.stiffest.rawValue)")
+        let cardio = cardioPlan
+        if let value = cardio.value {
+            lines.append("VO2 max (estimate): \(value), middle for their age \(cardio.average). To raise it: 4 x 4 min at \(cardio.steps[1].heartRate.lowerBound)-\(cardio.steps[1].heartRate.upperBound) bpm with 3 easy min between, once or twice a week. Today: \(cardio.today)")
+        }
         lines.append(careReport)
         lines.append("Usual week:\n" + weekPlan.text)
         return lines.joined(separator: "\n")

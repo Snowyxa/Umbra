@@ -51,7 +51,7 @@ final class UmbraAgeTests: XCTestCase {
 
     func testTheReferencePersonIsTheirOwnAge() {
         // 7 h every night at the same time, VO₂max at the norm, 150 min/wk moderate activity.
-        let days = (0..<28).map { day($0, from: now, vo2: 48.0, zones: [0, 0, 21, 0, 0, 0]) }
+        let days = (0..<28).map { day($0, from: now, vo2: 48.0, zones: [0, 21, 0, 0, 0]) }
         let result = UmbraAge.calculate(days: days, age: 25, sex: .male, now: now, calendar: calendar)!
         // Everything at the reference except sleep regularity, which is perfect (HR 0.90).
         XCTAssertEqual(result.age, 25 + UmbraAge.years(fromHazardRatio: 0.9), accuracy: 0.15)
@@ -60,8 +60,8 @@ final class UmbraAgeTests: XCTestCase {
     }
 
     func testFitterAndMoreActiveIsYounger() {
-        let fit = (0..<28).map { day($0, from: now, vo2: 58, zones: [0, 0, 30, 10, 10, 0]) }
-        let unfit = (0..<28).map { day($0, from: now, sleepHours: 5.5, bedHour: $0.isMultiple(of: 2) ? 22 : 26, vo2: 38, zones: [0, 0, 2, 0, 0, 0]) }
+        let fit = (0..<28).map { day($0, from: now, vo2: 58, zones: [0, 30, 10, 10, 0]) }
+        let unfit = (0..<28).map { day($0, from: now, sleepHours: 5.5, bedHour: $0.isMultiple(of: 2) ? 22 : 26, vo2: 38, zones: [0, 2, 0, 0, 0]) }
         let young = UmbraAge.calculate(days: fit, age: 25, sex: .male, now: now, calendar: calendar)!
         let old = UmbraAge.calculate(days: unfit, age: 25, sex: .male, now: now, calendar: calendar)!
         XCTAssertLessThan(young.age, 25)

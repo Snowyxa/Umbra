@@ -10,13 +10,13 @@ final class PersonalSleepTests: XCTestCase {
 
     func at(_ hour: Int, _ minute: Int = 0, day: Int = 16) -> Date { TestSupport.date(2026, 12, day, hour, minute) }
 
-    /// In bed from 01:00 but can't sleep (still, 53 bpm), asleep at 03:40 (45), light sleep from 07:00 (53), up at 08:00.
+    /// In bed from 01:00 but can't sleep (53 bpm, stirring every 12 minutes, like the real night), asleep at 03:40 (45), light sleep from 07:00 (53), up at 08:00.
     func night(motion: Bool) -> [MinuteHeartRate] {
         stride(from: 0, to: 11 * 60, by: 1).map { offset in
             let time = at(22, day: 15).addingTimeInterval(Double(offset) * 60)
             let wobble = sin(Double(offset) / 3)
             let bpm = time < at(1) ? 62 + wobble : time < at(3, 40) ? 53 + wobble : time < at(7) ? 45 + wobble : time < at(8) ? 53 + wobble : 72
-            return MinuteHeartRate(time: time, bpm: bpm, still: motion ? time >= at(1) && time < at(8) : nil)
+            return MinuteHeartRate(time: time, bpm: bpm, still: motion ? time >= at(1) && time < at(8) && (time >= at(3, 40) || offset % 12 != 0) : nil)
         }
     }
 
@@ -26,6 +26,18 @@ final class PersonalSleepTests: XCTestCase {
         let sleep = try XCTUnwrap(rests.first)
         XCTAssertEqual(sleep.start.timeIntervalSince(at(3, 30)), 0, accuracy: 10 * 60, "At most a normal drift-off before the sure part")
         XCTAssertEqual(sleep.end.timeIntervalSince(at(8)), 0, accuracy: 10 * 60)
+    }
+
+    func testAnHourOfLightSleepAtTheStartCounts() throws {
+        // Still from 02:39 at 51 bpm, two short stirs, then 43 bpm from 04:10.
+        let minutes = (0..<(10 * 60)).map { offset -> MinuteHeartRate in
+            let time = at(1).addingTimeInterval(Double(offset) * 60)
+            if time < at(2, 39) || time >= at(10) { return MinuteHeartRate(time: time, bpm: 65, still: false) }
+            let stirs = (time >= at(3, 40) && time < at(3, 44)) || (time >= at(4, 5) && time < at(4, 10))
+            return MinuteHeartRate(time: time, bpm: (time < at(4, 5) ? 51 : 43) + sin(Double(offset) / 3), still: !stirs)
+        }
+        let sleep = try XCTUnwrap(ActivityDetector.detect(minutes, settings: settings, calendar: calendar).first { $0.kind == .sleep })
+        XCTAssertEqual(sleep.start, at(2, 39))
     }
 
     /// Asleep 04:00–10:38, then awake in bed for `awake` minutes, still again for `tail` minutes, then up.

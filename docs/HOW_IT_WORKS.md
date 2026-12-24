@@ -10,12 +10,18 @@
 | Breathing rate | From beat gaps (respiratory sinus arrhythmia) | Lomb–Scargle |
 | Recovery | HRV, resting HR, sleep vs your 30-night normal | |
 | Strain 0–21 | Banister TRIMP, log scale | Banister 1991 |
-| Sleep + stages | Heart rate, its steadiness, and a still wrist. The night ends at the last real wake-up: 10+ minutes awake, then less than 15 still | van Hees 2015, Webster 1982 |
+| Sleep + stages | Heart rate, its steadiness, and a still wrist. The night starts at the first 30+ minutes without a stir. It ends at the last real wake-up: 10+ minutes awake, then less than 15 still | van Hees 2015, Webster 1982 |
 | Calories | Cunningham / ten Haaf rest, Keytel / Swain active | |
 | VO₂ max | 15.3 × max HR ÷ calm awake HR. Keeps the last number until there's enough awake time | Uth 2004 |
 | Umbra Age | Sleep, regularity, VO₂ max, zones, steps, strength → years | Yin 2017, Windred 2024, Kodama 2009, Arem 2015, Banach 2023, Momma 2022 |
 
 **Not decoded yet:** blood oxygen. The bytes are already being saved (see below).
+
+## Raising VO₂ max
+
+Training → VO₂ max uses one session: 4 × 4 minutes at 90–95% of your max heart rate, 3 easy minutes in between.
+Helgerud 2007 and Hov 2023 found it works better than calm training or short sprints. The average for your age is from
+the FRIEND registry, the 12-minute run is Cooper's.
 
 ## When a new day starts
 

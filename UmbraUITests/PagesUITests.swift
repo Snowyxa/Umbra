@@ -59,6 +59,10 @@ final class PagesUITests: UmbraUITestCase {
         XCTAssertTrue(waitForGone(element("saveWorkout")), "Saved")
         XCTAssertTrue(appears(element("logged-weightlifting")), "The workout is in this week's list")
 
+        tapScrolling("vo2max", expect: "vo2Value")
+        screenshot("16g-vo2-max")
+        open("back", expect: "vo2max")
+
         open("section-stretching", expect: "dailyBend")
         screenshot("16c-stretching")
 

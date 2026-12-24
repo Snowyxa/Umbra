@@ -91,10 +91,10 @@ public enum UmbraAge {
                                   years: years(fromHazardRatio: pow(0.87, mets))))
         }
 
-        // Moderate-to-vigorous activity from heart-rate zones (2–3 moderate, 4–5 vigorous).
-        let zoneDays = recent.compactMap(\.zoneMinutes).filter { $0.count >= 6 }
+        // Moderate-to-vigorous activity from heart-rate zones (2–3 moderate, 4–5 vigorous). A day holds zones 1–5.
+        let zoneDays = recent.compactMap(\.zoneMinutes).filter { $0.count == 5 }
         if zoneDays.count >= 14 {
-            let perDay = zoneDays.map { Double($0[2] + $0[3]) + 2 * Double($0[4] + $0[5]) }
+            let perDay = zoneDays.map { Double($0[1] + $0[2]) + 2 * Double($0[3] + $0[4]) }
             let weekly = perDay.reduce(0, +) / Double(perDay.count) * 7
             factors.append(Factor(name: "Time in zones 2–5", value: "\(Int(weekly.rounded())) min/wk", reference: "150 min/wk",
                                   years: capped(years(fromHazardRatio: activityRatio(weeklyMinutes: weekly) / activityRatio(weeklyMinutes: 150)), 4)))

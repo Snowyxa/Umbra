@@ -45,6 +45,10 @@ public enum ActivityDetector {
         /// How far a sleep can grow. Before it: only a normal drift-off. Someone who can't sleep lies just as
         /// still for hours, at the same heart rate as light sleep, and that must never count as sleep.
         public var maximumGrowthBefore = 10.0
+        /// Unless the wrist didn't stir once for this long: nobody lies awake like that. Checked on real nights:
+        /// awake in bed never got past 13 minutes, the light start of a night lasted 61.
+        public var unbrokenStillMinutes = 30.0
+        public var maximumStillBefore = 240.0
         /// After it: light sleep and REM towards the morning.
         public var maximumGrowthAfter = 120.0
         /// Awake this long near the end, with only a short still moment after it, was the real wake-up.
@@ -77,7 +81,10 @@ public enum ActivityDetector {
         let restMinutes = calm.filter { $0.bpm <= settings.restCeiling && $0.still != false }
         let found = blocks(restMinutes, maxGapMinutes: settings.restGapMinutes)
             .compactMap { restActivity($0, all: sorted, calm: calm, settings: settings, calendar: calendar) }
-        let rest = grown(found, all: sorted, calm: calm, settings: settings).map { endedAtWakeUp($0, all: sorted, settings: settings) }
+        let whole = grown(found, all: sorted, calm: calm, settings: settings)
+        let rest = whole
+            .map { startedWhenStill($0, others: whole, all: sorted, calm: calm, settings: settings) }
+            .map { endedAtWakeUp($0, all: sorted, settings: settings) }
 
         let effortMinutes = smoothed(sorted, radiusMinutes: 2).filter { $0.bpm >= settings.effortFloor }
         let effort = blocks(effortMinutes, maxGapMinutes: settings.effortGapMinutes)
@@ -147,6 +154,26 @@ public enum ActivityDetector {
             }
         }
         return result
+    }
+
+    /// A night can start with an hour of light sleep, a few beats above the sure part. Lying awake looks the same to
+    /// the heart, but not to the wrist: awake it stirs every few minutes, asleep it can lie still for an hour.
+    static func startedWhenStill(_ rest: ActivitySummary, others: [ActivitySummary], all: [MinuteHeartRate],
+                                 calm: [MinuteHeartRate], settings: Settings) -> ActivitySummary {
+        guard rest.kind == .sleep else { return rest }
+        let earlierRest = others.filter { $0.end <= rest.start }.map(\.end).max() ?? .distantPast
+        let earliest = max(earlierRest, rest.start.addingTimeInterval(-settings.maximumStillBefore * 60))
+        let before = calm.filter { $0.time >= earliest && $0.time < rest.start && $0.still == true }
+        var start = rest.start
+        var edge = rest.start
+        for run in blocks(before, maxGapMinutes: 0).reversed() {
+            let (from, to, length) = span(run)
+            guard edge.timeIntervalSince(to) <= settings.lightSleepGapMinutes * 60 else { break }
+            edge = from
+            if length >= settings.unbrokenStillMinutes,
+               let middle = Statistics.percentile(run.map(\.bpm), 0.5), middle <= settings.lightSleepCeiling { start = from }
+        }
+        return start == rest.start ? rest : summary(.sleep, start: start, end: rest.end, all: all)
     }
 
     /// Waking up, turning around for a while and then lying still for a few minutes isn't more sleep. The gap

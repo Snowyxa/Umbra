@@ -3,6 +3,18 @@
 The newest part is shown in SideStore with the update. Write it for the person using the app:
 short, what changed for them, no code words.
 
+## Raise your VO₂ max
+
+BETA: tell me if you fell asleep when Umbra says you did.
+
+NEW
+• Training → Workouts → VO₂ max. Where you are, one session that raises it with your own heart rates, and whether today is a good day for it. Plus a 12-minute run to check the number for real.
+• The Coach knows about it too. Ask how to raise your VO₂ max.
+
+FIXED
+• Nights that start with an hour of light sleep started too late. A wrist that doesn't stir for half an hour now counts as asleep. Lying awake still doesn't.
+• Umbra Age never counted your minutes in the heart-rate zones. Now it does.
+
 ## A more exact wake-up time
 
 BETA: tell me if your wake time is right tomorrow.
