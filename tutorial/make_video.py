@@ -111,6 +111,7 @@ def scene_card(number, scene):
     title, body = font("Comfortaa-Medium", 104), font("Montserrat-Medium", 44)
     lines = wrap(draw, scene["text"], body, 830)
     y = (H - (170 + 66 * len(lines))) // 2
+    draw.text((174, y - 80), scene.get("part", "").upper(), font=font("Montserrat-SemiBold", 34), fill=BLUE)
     draw.text((170, y), scene["title"], font=title, fill=PAPER)
     for i, line in enumerate(lines):
         draw.text((174, y + 170 + i * 66), line, font=body, fill=GREY)

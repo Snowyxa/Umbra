@@ -90,6 +90,54 @@ final class TutorialTour: UmbraUITestCase {
         tap("chip-Set my alarm to 7:30")
         shot("coach-reply")
         XCTAssertTrue(text(containing: "alarm is set for").waitForExistence(timeout: 15), "The Coach answers")
+
+        // Advanced. A fresh start each time a sheet or sub-page would be in the way.
+        app.terminate()
+        start()
+
+        // Sleep planner and alarm
+        tap("alarmButton")
+        see("alarmToggle")
+        shot("planner")
+        close("closePlanner")
+
+        // Logbook and injuries
+        tap("tab-training")
+        see("trainingHeadline")
+        tapScrolling("logbook", expect: "back")
+        shot("logbook")
+        element("back").tap()
+        see("section-injuries")
+        tap("section-injuries")
+        shot("injuries")
+        tap("spot-kneeleft")
+        see("saveInjury")
+        shot("pain")
+        app.terminate()
+        start()
+
+        // Themes and data
+        tap("profileButton")
+        see("closeProfile")
+        tapScrolling("settingsAppearance")
+        see("theme-sakura")
+        shot("themes")
+        tap("theme-sakura")
+        shot("theme-on")
+        close("closeSettingsPage")
+        tapScrolling("settingsData")
+        see("closeSettingsPage")
+        shot("data")
+        close("closeSettingsPage")
+        close("closeProfile")
+
+        // Band
+        tap("bandButton")
+        see("bandHeader")
+        shot("band")
+        tap("bandAdvanced")
+        see("row-Firmware")
+        shot("band-advanced")
         print("TOUR|done|\(Date().timeIntervalSince1970)")
     }
 
