@@ -164,7 +164,6 @@ if __name__ == "__main__":
     ice_icon = svg(recolor(group, "Ice", ICON_BOOST), ICON_BOX, PALETTES["Ice"][0])
     mark = svg(recolor(group, "Ice"), MARK_BOX)
     _imageset("LogoMark", [(1, 240), (2, 480), (3, 720)], lambda px: png(mark, px))
-    _imageset("Wordmark", [(1, (240, 60)), (2, (480, 120)), (3, (720, 180))], lambda size: wordmark_png(*size))
     open(os.path.join(D, "app-icon.svg"), "w").write(ice_icon)
     open(os.path.join(D, "logo-mark.svg"), "w").write(mark)
     open(os.path.join(D, "wordmark.svg"), "w").write(wordmark_svg())

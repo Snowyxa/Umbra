@@ -44,7 +44,6 @@ enum BackupService {
     static var lastBackup: Date? { UserDefaults.standard.object(forKey: Keys.lastBackup) as? Date }
     static var lastFolderBackup: Date? { UserDefaults.standard.object(forKey: Keys.lastFolderBackup) as? Date }
     static var folderError: String? { UserDefaults.standard.string(forKey: Keys.lastFolderError) }
-    static var lifeboatDate: Date? { (try? readLifeboat())?.createdAt }
 
     /// The folder Umbra makes itself. Visible in the Files app.
     static var folder: URL {
@@ -193,11 +192,6 @@ enum BackupService {
         writeLifeboat(archive.fitted(within: lifeboatLimit))
         UserDefaults.standard.synchronize()
         AppLog.info("Restored file from \(archive.createdAt)", "backup")
-    }
-
-    /// Deletes the Keychain copy (for a real fresh start).
-    static func deleteLifeboat() {
-        SecItemDelete(keychainQuery() as CFDictionary)
     }
 
     // MARK: - What goes in

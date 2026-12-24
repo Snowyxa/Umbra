@@ -28,7 +28,7 @@
 3. You see **how ready you are today**, and what to do with it.
 
 <!-- Keep this list in step with WHATS_NEW.md. scripts/check_readme.sh checks the line below. -->
-<!-- covers: A talking cat and clearer calories -->
+<!-- covers: The Coach looks back -->
 ## What's in it
 
 | | |
@@ -37,7 +37,7 @@
 | **Health** | Live heart rate, stress, HRV, breathing, weight, VO₂ max with a plan to raise it, and Umbra Age. |
 | **Training** | Workouts: a simple logbook, plus gym sessions that adapt to your recovery. Stretching: guided routines, one tap to start. Every exercise has a moving figure. Injuries: what to skip and what's still fine (off until you switch it on). |
 | **Kitchen** | Save recipes from Instagram, TikTok and YouTube, with an optional shopping list. You can switch it off. |
-| **Coach** | An AI that knows your numbers, changes things in Umbra when you ask, and runs on the phone itself. |
+| **Coach** | An AI that knows your numbers, looks back at earlier days, explains your workouts, changes things in Umbra when you ask, and runs on the phone itself. |
 | **Alarm** | The band wakes you by vibrating. Your phone rings 2 minutes later as a backup. |
 | **Themes** | Five looks, or make your own. |
 
@@ -83,9 +83,9 @@ Umbra is in **beta**, so numbers can still change. Blood oxygen isn't measured y
 The **code** is free to use, change and share under the [MIT license](LICENSE). Keep the copyright notice in.
 
 The **Umbra name, logo and artwork** are not included. Make your own version, but give it
-[its own name and look](BRANDING.md).
+[its own name and look](docs/BRANDING.md).
 
-Built with the help of [other people's open work](ACKNOWLEDGEMENTS.md).
+Built with the help of [other people's open work](docs/ACKNOWLEDGEMENTS.md).
 
 ---
 

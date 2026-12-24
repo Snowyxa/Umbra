@@ -23,3 +23,7 @@ Raw band data/
 *.p12
 *.mobileprovision
 .env
+
+# Python leftovers from the scripts
+__pycache__/
+*.whl

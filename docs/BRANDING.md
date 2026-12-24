@@ -1,6 +1,6 @@
 # The Umbra name and logo
 
-The **code** is free to use (see [LICENSE](LICENSE)). The **identity** is not: it belongs to Snowyxa, all rights reserved.
+The **code** is free to use (see [LICENSE](../LICENSE)). The **identity** is not: it belongs to Snowyxa, all rights reserved.
 
 ## What is reserved
 
@@ -9,7 +9,7 @@ The **code** is free to use (see [LICENSE](LICENSE)). The **identity** is not: i
 - The umbra wordmark
 - The Coach character artwork
 
-In this repo that means the pictures in `design/` and the `AppIcon`, `IconPreview`, `LogoMark` and `Wordmark`
+In this repo that means the pictures in `design/` and the `AppIcon`, `IconPreview` and `LogoMark`
 images in `Umbra/Resources/Assets.xcassets`, and the same artwork where it's drawn in code.
 The fonts are not mine: they have their own open license.
 
@@ -22,7 +22,7 @@ The fonts are not mine: they have their own open license.
 
 **You must**
 
-- Keep the copyright and license text from [LICENSE](LICENSE)
+- Keep the copyright and license text from [LICENSE](../LICENSE)
 - Give your version its own name, icon and artwork before you share it
 
 **You may not**

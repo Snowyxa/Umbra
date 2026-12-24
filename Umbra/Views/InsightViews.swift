@@ -411,23 +411,6 @@ private struct ShareRow: View {
     }
 }
 
-/// A small fact under the big ring.
-private struct HeadlineFact: View {
-    let title: String
-    let value: String
-
-    var body: some View {
-        VStack(spacing: 4) {
-            Text(value)
-                .font(.umbraNumber(20))
-                .foregroundStyle(Theme.paper)
-            Text(title).umbraLabelStyle().lineLimit(1).minimumScaleFactor(0.7)
-        }
-        .frame(maxWidth: .infinity)
-        .accessibilityElement(children: .combine)
-    }
-}
-
 // MARK: Recovery
 
 private struct RecoveryDetailContent: View {
@@ -498,52 +481,6 @@ private struct RecoveryDetailContent: View {
         case .yellow: return "Recovered enough for steady, moderate training."
         case .red: return "Your body is under strain. Go easy and stretch."
         }
-    }
-}
-
-private struct FactorRow: View {
-    let name: String
-    let unit: String
-    let value: Double?
-    var decimals = 0
-    let comparison: Insights.Comparison?
-    /// nil when neither direction is better.
-    let higherIsBetter: Bool?
-
-    var body: some View {
-        HStack(spacing: 8) {
-            Text(name)
-                .font(.umbraWide(15, .semibold))
-                .foregroundStyle(Theme.paper)
-            Spacer()
-            if let comparison, abs(comparison.share) >= 0.01 {
-                let up = comparison.difference > 0
-                let good = higherIsBetter.map { $0 == up }
-                let color = good == nil ? Theme.mist : (good! ? Theme.jade : Theme.crimson)
-                HStack(spacing: 2) {
-                    Image(systemName: up ? "arrow.up" : "arrow.down")
-                        .font(.system(size: 10, weight: .bold))
-                    Text("\(Int((abs(comparison.share) * 100).rounded()))%")
-                        .font(.umbraNumber(12))
-                }
-                .foregroundStyle(color)
-            }
-            Text(value.map { "\(number($0)) \(unit)" } ?? "—")
-                .font(.umbraNumber(16))
-                .foregroundStyle(Theme.paper)
-            if let comparison {
-                Text("/ \(number(comparison.average))")
-                    .font(.umbraNumber(14))
-                    .foregroundStyle(Theme.mist)
-            }
-        }
-        .padding(.vertical, 12)
-        .overlay(alignment: .bottom) { Rectangle().fill(Theme.hairline).frame(height: 0.5) }
-        .accessibilityElement(children: .combine)
-    }
-
-    private func number(_ value: Double) -> String {
-        decimals == 0 ? "\(Int(value.rounded()))" : Format.oneDecimal(value)
     }
 }
 
@@ -885,22 +822,6 @@ private struct ContributorRow: View {
         guard let percent else { return nil }
         if higherIsBetter { return percent >= 85 ? 2 : percent >= 70 ? 1 : 0 }
         return percent <= 10 ? 2 : percent <= 25 ? 1 : 0
-    }
-}
-
-private struct BigNumber: View {
-    let value: String
-    let label: String
-    let color: Color
-
-    var body: some View {
-        VStack(spacing: 6) {
-            Text(value)
-                .font(.umbraNumber(54))
-                .foregroundStyle(color)
-            Text(label).umbraLabelStyle()
-        }
-        .frame(maxWidth: .infinity)
     }
 }
 

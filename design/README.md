@@ -16,5 +16,5 @@ The app icon also comes in Navy, Silver and Original (Settings > App icon).
 ## Making the files
 
 `python3 design/brand.py` (needs `pip install cairosvg pillow`) writes every logo file from
-`source/`: the four app icons and their previews, LogoMark, Wordmark, the SVGs here and
+`source/`: the four app icons and their previews, LogoMark, the wordmark, the SVGs here and
 `app-icon-preview.png` (the icon SideStore shows). The SVGs hold the letters as paths, so no font is needed.

@@ -1,5 +1,5 @@
 /// Command numbers the band understands (third byte of a command payload).
-/// Source: Dofek WHOOP BLE protocol notes and WhoopBLE (MIT), see ACKNOWLEDGEMENTS.md.
+/// Source: Dofek WHOOP BLE protocol notes and WhoopBLE (MIT), see docs/ACKNOWLEDGEMENTS.md.
 public enum WhoopCommand: UInt8, CaseIterable, Sendable {
     case linkValid = 0x01
     case getMaxProtocolVersion = 0x02

@@ -3,6 +3,17 @@
 The newest part is shown in SideStore with the update. Write it for the person using the app:
 short, what changed for them, no code words.
 
+## The Coach looks back
+
+NEW
+• Ask about earlier days: "When was my recovery lowest?" or "How was this week compared to last week?"
+• Ask why: "Why is my recovery like this?" The Coach compares last night and yesterday with your normal.
+• Tap a workout to see what it did: how hard it was, against your usual, and one tip. Or ask the Coach.
+
+BETTER
+• Umbra works these numbers out itself. The AI only puts them into words.
+• The Coach's text box is calmer: no outline, smaller, and long text scrolls inside it. Tap Clear to start over.
+
 ## A talking cat and clearer calories
 
 NEW

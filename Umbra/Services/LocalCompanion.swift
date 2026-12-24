@@ -6,7 +6,7 @@ import MLX
 import MLXLMCommon
 
 /// The Companion running on Umbra's own downloaded model (see `LocalModel`).
-/// It uses the same actions as Apple's model (`CompanionAI.Actions`), offered as tools,
+/// Its actions (`CompanionAI.Actions`) are offered as tools,
 /// so it can change things in the app: alarm, sleep goal, activities.
 @MainActor
 final class LocalCompanion {

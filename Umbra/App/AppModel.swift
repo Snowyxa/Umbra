@@ -1172,6 +1172,8 @@ final class AppModel {
                 chat.append(ChatMessage(fromUser: false, text: "Got it, I'll remember that. You can see everything I know in Profile."))
             } else if let answer = continueActivityDialog(trimmed) {
                 chat.append(ChatMessage(fromUser: false, text: answer))
+            } else if let facts = lookBack(trimmed, previous: nil) {
+                chat.append(ChatMessage(fromUser: false, text: facts))
             } else {
                 chat.append(ChatMessage(fromUser: false, text: basicAnswer(trimmed)))
             }
@@ -1194,6 +1196,7 @@ final class AppModel {
         // The message added to an open draft, or starts a new one.
         let aboutDraft = (draftBefore != nil && draftAtStart != draftBefore) || ActivityDialog.wantsToLog(trimmed)
         let topics = CoachTopic.find(in: trimmed, previous: earlier.last(where: \.fromUser)?.text ?? "", isLogging: draftAtStart != nil)
+        let facts = aboutDraft ? "" : lookBack(trimmed, previous: earlier.last(where: \.fromUser)?.text) ?? ""
         var index: Int?
         let show: @MainActor (String) -> Void = { [weak self] raw in
             // Show the answer word by word while it's being written.
@@ -1217,7 +1220,7 @@ final class AppModel {
         }
         if localModel.isReady {
             do {
-                rawReply = try await localAI.respond(to: withScreen(trimmed), instructions: companionInstructions, history: earlier,
+                rawReply = try await localAI.respond(to: withScreen(trimmed), instructions: { companionInstructions(for: $0, facts: facts) }, history: earlier,
                                                       topics: topics, canLookUp: settings.webLookupEnabled, partial: show)
             } catch LocalCompanion.Problem.notEnoughMemory {
                 rawReply = localModel.variant == .smarter
@@ -1322,11 +1325,38 @@ final class AppModel {
     }
 
     /// The AI's standing instructions with what it knows about you and today's numbers.
-    private func companionInstructions(for topics: [CoachTopic]) -> String {
+    private func companionInstructions(for topics: [CoachTopic], facts: String) -> String {
         CompanionAI.instructions(name: profile.name, now: Date(), calendar: calendar, topics: topics,
                                  memory: memoryInUse.summary, today: todayReport(),
                                  body: bodyLine, canLookUp: settings.webLookupEnabled,
-                                 training: topics.contains(.training) || topics.contains(.body) ? trainingReport() : "")
+                                 training: topics.contains(.training) || topics.contains(.body) ? trainingReport() : "",
+                                 facts: facts)
+    }
+
+    /// Numbers about earlier days, a workout or a reason, when the question asks for them (see `LookBack`).
+    /// A short follow-up ("and HRV?") is read together with the question before it.
+    private func lookBack(_ question: String, previous: String?) -> String? {
+        let current = summary(for: today)
+        let earlier = history(before: today, days: 30)
+        let facts = LookBack.facts(for: question, today: current, history: earlier, calendar: calendar)
+        if !facts.isEmpty { return facts }
+        guard let previous, question.split(separator: " ").count <= 4, question.contains("?") else { return nil }
+        let both = LookBack.facts(for: "\(previous) \(question)", today: current, history: earlier, calendar: calendar)
+        return both.isEmpty ? nil : both
+    }
+
+    /// What a workout did, for its own page.
+    func review(of activity: ActivitySummary) -> LookBack.Review? {
+        guard !activity.kind.isRest else { return nil }
+        // After midnight it can still belong to the evening before: a day runs from night to night.
+        let clockDay = activity.day(calendar: calendar)
+        for day in [clockDay, clockDay.adding(days: -1, calendar: calendar)] {
+            guard let summary = summary(for: day), summary.activities.contains(where: { $0.id == activity.id }) else { continue }
+            let next = day.adding(days: 1, calendar: calendar)
+            return LookBack.review(activity, day: summary, earlier: history(before: day, days: 30),
+                                   next: next <= today ? self.summary(for: next) : nil, isToday: day == today)
+        }
+        return nil
     }
 
     /// "23 years, male, 180 cm, 75 kg (BMI 23.1)".
@@ -1410,7 +1440,7 @@ final class AppModel {
         return made
     }
 
-    /// What the AI may do in the app. Both models use the same actions.
+    /// What the AI may do in the app.
     private var companionActions: CompanionAI.Actions {
         .init(
             setAlarm: { [weak self] hour, minute in

@@ -22,7 +22,7 @@ import Foundation
 /// bring back data on a band that needs a signed membership token.
 ///
 /// Approach reimplemented in Swift from the WHOOP 5 update protocol; the Dart original lives in
-/// OpenStrap's `firmware_flash.dart` (AGPL). See ACKNOWLEDGEMENTS.md. No OpenStrap code is copied.
+/// OpenStrap's `firmware_flash.dart` (AGPL). See docs/ACKNOWLEDGEMENTS.md. No OpenStrap code is copied.
 public struct FirmwareFlash: Sendable {
     /// Sends a firmware command with arguments; returns the sequence number used, or nil when the
     /// write could not go out (then nothing reached the band).

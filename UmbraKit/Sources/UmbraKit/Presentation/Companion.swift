@@ -21,14 +21,6 @@ public enum CompanionIntent: Equatable, Sendable {
     case help
     case unknown
 
-    /// A command with everything it needs, which the app can do at once without asking the AI.
-    public var isCompleteAction: Bool {
-        switch self {
-        case .setAlarm, .alarm, .setGoal, .logActivity, .deleteActivity: return true
-        default: return false
-        }
-    }
-
     /// Reads a typed or spoken sentence.
     public static func parse(_ text: String) -> CompanionIntent {
         let lower = text.lowercased()
@@ -184,6 +176,9 @@ public enum CompanionReply {
     public static let suggestions = [
         "I slept from 23:30 to 7:15",
         "Set my alarm to 7:30",
+        "How was my last workout?",
+        "How was this week compared to last week?",
+        "Why is my recovery like this?",
         "Combine my last workouts",
         "How did I sleep?",
         "What's my recovery?",

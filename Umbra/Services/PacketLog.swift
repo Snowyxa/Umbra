@@ -60,7 +60,6 @@ final class LogWriter: @unchecked Sendable {
     private let maximumBytes: Int
     private let queue = DispatchQueue(label: "app.umbra.packetlog", qos: .utility)
     private var buffer = Data()
-    private var lastWrite = Date()
     private var scheduled = false
 
     init(url: URL, maximumBytes: Int) {

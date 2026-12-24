@@ -169,7 +169,7 @@ struct CompanionView: View {
     private var hasText: Bool { !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
     private var isLong: Bool { CoachText.isLong(draft) }
 
-    /// One box. Short text: the buttons sit next to it. Long text: it gets the full width and the buttons go underneath.
+    /// One calm box. Short text: the buttons sit next to it. Long text: it gets the full width, with the buttons underneath.
     /// The same field in both, so the keyboard stays up when it changes.
     private var inputRow: some View {
         let layout = isLong ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6)) : AnyLayout(HStackLayout(alignment: .bottom, spacing: 4))
@@ -177,21 +177,23 @@ struct CompanionView: View {
             TextField("Ask or tell Umbra…", text: $draft, axis: .vertical)
                 .font(.umbraWide(15, .medium))
                 .foregroundStyle(Theme.paper)
-                .lineSpacing(3)
-                .lineLimit(1...8)
+                .lineSpacing(1)
+                // More than five lines scroll inside the box, so the chat stays in view.
+                .lineLimit(1...5)
                 .focused($typing)
                 .submitLabel(.send)
                 .onSubmit { send(draft) }
-                .padding(.leading, 12)
-                .padding(.trailing, isLong ? 12 : 0)
-                .padding(.vertical, 10)
+                .padding(.leading, 8)
+                .padding(.trailing, isLong ? 8 : 0)
+                .padding(.top, isLong ? 6 : 8)
+                .padding(.bottom, isLong ? 0 : 8)
                 .accessibilityIdentifier("companionInput")
 
             inputButtons
         }
-        .padding(6)
-        .background(Theme.card, in: RoundedRectangle(cornerRadius: 26, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 26, style: .continuous).stroke(Theme.hairline, lineWidth: 1))
+        .padding(8)
+        // The send button's circle follows the corner: 18 + 8 around it.
+        .background(Theme.cardRaised, in: RoundedRectangle(cornerRadius: 26, style: .continuous))
         .padding(.horizontal, 20)
         .padding(.bottom, 10)
         .animation(.snappy, value: isLong)
@@ -199,22 +201,25 @@ struct CompanionView: View {
     }
 
     private var inputButtons: some View {
-        HStack(spacing: 6) {
-            if hasText {
+        HStack(spacing: 4) {
+            if isLong {
                 Button {
                     cleared = draft
                     draft = ""
                 } label: {
-                    Image(systemName: "xmark")
-                        .font(.system(size: 14, weight: .semibold))
-                        .foregroundStyle(Theme.mist)
-                        .frame(width: 40, height: 40)
-                        .contentShape(Rectangle())
+                    HStack(spacing: 6) {
+                        Image(systemName: "xmark").font(.system(size: 11, weight: .bold))
+                        Text("Clear").font(.umbraWide(13, .semibold))
+                    }
+                    .foregroundStyle(Theme.paper)
+                    .padding(.horizontal, 14)
+                    .frame(height: 36)
+                    .background(Theme.paper.opacity(0.12), in: Capsule())
                 }
                 .accessibilityLabel("Clear text")
                 .accessibilityIdentifier("companionClear")
+                Spacer()
             }
-            if isLong { Spacer() }
 
             // Always there, so you can add more to what's in the field.
             Button {
@@ -222,10 +227,10 @@ struct CompanionView: View {
                 Task { await dictation.start() }
             } label: {
                 Image(systemName: "mic.fill")
-                    .font(.system(size: 16, weight: .semibold))
+                    .font(.system(size: 16, weight: .medium))
                     .foregroundStyle(Theme.paper)
-                    .frame(width: 40, height: 40)
-                    .background(Theme.cardRaised, in: Circle())
+                    .frame(width: 36, height: 36)
+                    .contentShape(Rectangle())
             }
             .accessibilityLabel("Talk")
             .accessibilityIdentifier("companionMic")
@@ -233,9 +238,9 @@ struct CompanionView: View {
             if hasText {
                 Button { send(draft) } label: {
                     Image(systemName: "arrow.up")
-                        .font(.system(size: 16, weight: .bold))
+                        .font(.system(size: 15, weight: .bold))
                         .foregroundStyle(Theme.ink)
-                        .frame(width: 40, height: 40)
+                        .frame(width: 36, height: 36)
                         .background(model.isThinking ? Theme.mist : Theme.accent, in: Circle())
                 }
                 .disabled(model.isThinking)

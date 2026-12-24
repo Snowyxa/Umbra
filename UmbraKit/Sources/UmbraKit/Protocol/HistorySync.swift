@@ -13,7 +13,7 @@ import Foundation
 /// and Umbra keeps working on live data, exactly as before. Every connection tries again,
 /// so an unlocked band starts syncing by itself.
 ///
-/// Layouts follow WhoopBLE (MIT), see ACKNOWLEDGEMENTS.md. Payload sizes in this file
+/// Layouts follow WhoopBLE (MIT), see docs/ACKNOWLEDGEMENTS.md. Payload sizes in this file
 /// do not include the CRC32 trailer (WhoopBLE's do, so theirs are 4 bytes bigger).
 public struct HistorySync: Sendable {
     /// Sends a command with arguments; returns the sequence number used, or nil when the band isn't ready.

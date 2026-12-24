@@ -26,7 +26,13 @@ final class CoachUITests: UmbraUITestCase {
         element("chip-Set my alarm to 7:30").tap()
         XCTAssertTrue(appears(text(containing: "alarm is set for")))
 
+        // Looking back: worked out by Umbra, also without the AI.
         let input = element("companionInput")
+        input.tap()
+        input.typeText("When was my recovery lowest?")
+        element("companionSend").tap()
+        XCTAssertTrue(appears(text(containing: "Lowest recovery")))
+
         input.tap()
         input.typeText("A long message that doesn't fit on one line, to see how the text box looks with a lot of words in it")
         screenshot("10-companion-long-text")

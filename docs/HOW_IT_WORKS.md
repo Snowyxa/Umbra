@@ -71,6 +71,14 @@ A day runs from one night to the next, like WHOOP's.
   table are also saved by themselves in Files → Umbra → Day files.
 - **Backups:** Keychain lifeboat (survives reinstall) and automatic full backups in Files → Umbra → Backups.
 
+## How the Coach looks back
+
+- Umbra itself works out the numbers for a question about earlier days, a workout or "why" (`LookBack`). The AI gets
+  them with the question and only puts them into words.
+- It looks at the last 30 days. "This week" is the last 7 days against the 7 before. Strain, steps, stress and calories
+  leave today out, because today isn't finished.
+- "Why" lists what differs from your normal. That makes it a likely reason, not proof.
+
 ## What the Coach may change
 
 - Clear orders (combine, undo, on or off, theme, open a page) are carried out by the app itself, without the AI.

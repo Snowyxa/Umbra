@@ -239,7 +239,6 @@ public enum StretchLibrary {
 
     /// Routines to browse (warm-ups are offered with the session they belong to).
     public static var browsable: [StretchRoutine] { routines.filter { !$0.id.hasPrefix("warmup") } }
-    public static var warmUps: [StretchRoutine] { routines.filter { $0.id.hasPrefix("warmup") } }
 
     /// Routines that work a body part or match words ("tight hips", "shoulder", "sleep").
     public static func find(_ text: String) -> [StretchRoutine] {

@@ -139,39 +139,6 @@ struct ULetterPath: Shape {
     }
 }
 
-/// The U logo, drawn only between `from` and `to` along the letter (0 = top of the left arm, 1 = top of the right arm).
-/// A faint copy of the whole letter sits underneath, like an empty loading bar.
-struct ULetterProgress: View {
-    var from: CGFloat = 0
-    var to: CGFloat
-    var showsTrack = true
-    /// Which colouring of the mark to draw (the Profile and splash follow the chosen app icon).
-    var image = Theme.logoMark()
-
-    var body: some View {
-        GeometryReader { geometry in
-            let side = min(geometry.size.width, geometry.size.height)
-            ZStack {
-                if showsTrack {
-                    Image(uiImage: image)
-                        .resizable()
-                        .scaledToFit()
-                        .opacity(0.12)
-                }
-                Image(uiImage: image)
-                    .resizable()
-                    .scaledToFit()
-                    .mask(
-                        ULetterPath()
-                            .trim(from: from, to: to)
-                            .stroke(style: StrokeStyle(lineWidth: side * 0.3, lineCap: .round, lineJoin: .round))
-                    )
-            }
-            .frame(width: geometry.size.width, height: geometry.size.height)
-        }
-    }
-}
-
 // MARK: - Startup
 
 /// Startup animation: the blade draws itself quickly from the short tip to the tall tip, with a
@@ -402,29 +369,6 @@ final class SplashBladeView: UIView {
         sweep.duration = 0.7
         sweep.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
         shineBand.play(sweep, at: drawEnd)
-    }
-}
-
-// MARK: - Loading
-
-/// Loading indicator: the blade fills in from tip to tip, then empties in the same direction, and repeats.
-struct UmbraLoader: View {
-    var size: CGFloat = 44
-    private let cycle = 2.4
-
-    var body: some View {
-        TimelineView(.animation) { context in
-            let time = context.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: cycle) / cycle
-            let filling = time < 0.5
-            let phase = CGFloat(Self.ease(filling ? time * 2 : (time - 0.5) * 2))
-            ULetterProgress(from: filling ? 0 : phase, to: filling ? phase : 1)
-                .frame(width: size, height: size)
-        }
-        .accessibilityLabel("Loading")
-    }
-
-    static func ease(_ t: Double) -> Double {
-        t < 0.5 ? 2 * t * t : 1 - pow(-2 * t + 2, 2) / 2
     }
 }
 

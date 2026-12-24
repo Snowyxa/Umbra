@@ -60,23 +60,6 @@ final class HeartRateVariabilityTests: XCTestCase {
 }
 
 final class ZoneAndStrainTests: XCTestCase {
-    func testZoneBoundaries() {
-        let max = 200.0
-        XCTAssertEqual(HeartRateZones.zone(heartRate: 99, maxHeartRate: max), 0)
-        XCTAssertEqual(HeartRateZones.zone(heartRate: 100, maxHeartRate: max), 1)
-        XCTAssertEqual(HeartRateZones.zone(heartRate: 120, maxHeartRate: max), 2)
-        XCTAssertEqual(HeartRateZones.zone(heartRate: 140, maxHeartRate: max), 3)
-        XCTAssertEqual(HeartRateZones.zone(heartRate: 160, maxHeartRate: max), 4)
-        XCTAssertEqual(HeartRateZones.zone(heartRate: 180, maxHeartRate: max), 5)
-        XCTAssertEqual(HeartRateZones.zone(heartRate: 230, maxHeartRate: max), 5)
-        XCTAssertEqual(HeartRateZones.zone(heartRate: 150, maxHeartRate: 0), 0)
-    }
-
-    func testMinutesPerZone() {
-        let minutes = HeartRateZones.minutesPerZone(heartRates: [90, 110, 110, 185, 0], sampleMinutes: 0.5, maxHeartRate: 200)
-        XCTAssertEqual(minutes, [0.5, 1.0, 0, 0, 0, 0.5])
-    }
-
     func testTRIMPForMenAndWomen() {
         XCTAssertEqual(Strain.trimp(heartRate: 150, restingHeartRate: 60, maxHeartRate: 190, minutes: 1, sex: .male), 1.674004879, accuracy: 1e-8)
         XCTAssertEqual(Strain.trimp(heartRate: 150, restingHeartRate: 60, maxHeartRate: 190, minutes: 1, sex: .female), 1.891946468, accuracy: 1e-8)
@@ -166,20 +149,10 @@ final class StressCaloriesVO2Tests: XCTestCase {
         XCTAssertEqual(StressMonitor.level(for: 2.0), .high)
     }
 
-    func testMifflinStJeor() {
-        XCTAssertEqual(Calories.restingPerDay(weightKg: 75, heightCm: 180, age: 23, sex: .male), 1765, accuracy: 1e-9)
-        XCTAssertEqual(Calories.restingPerDay(weightKg: 60, heightCm: 165, age: 23, sex: .female), 1355.25, accuracy: 1e-9)
-    }
-
     func testKeytel() {
         XCTAssertEqual(Calories.activePerMinute(heartRate: 140, weightKg: 75, age: 23, sex: .male), 12.614292543, accuracy: 1e-8)
         XCTAssertEqual(Calories.activePerMinute(heartRate: 140, weightKg: 60, age: 23, sex: .female), 8.683030593, accuracy: 1e-8)
         XCTAssertEqual(Calories.activePerMinute(heartRate: 20, weightKg: 75, age: 23, sex: .male), 0)
-    }
-
-    func testDailyTotalMixesRestingAndActiveMinutes() {
-        let total = Calories.total(minuteHeartRates: [60, 80, 140], weightKg: 75, heightCm: 180, age: 23, sex: .male)
-        XCTAssertEqual(total, 15.065681432, accuracy: 1e-8)
     }
 
     func testUthVO2Max() {

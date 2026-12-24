@@ -9,17 +9,6 @@ public enum IngredientUnit: String, Codable, CaseIterable, Hashable, Sendable {
     // Counts and loose amounts
     case pinch, clove, can, slice, handful, piece, bunch, dash
 
-    /// What kind of quantity this is.
-    public enum Dimension: Sendable { case weight, volume, count }
-
-    public var dimension: Dimension {
-        switch self {
-        case .gram, .kilogram, .ounce, .pound: return .weight
-        case .milliliter, .liter, .teaspoon, .tablespoon, .cup, .fluidOunce: return .volume
-        default: return .count
-        }
-    }
-
     /// Short label for amounts, e.g. "g", "tbsp", "cup".
     public func label(plural: Bool) -> String {
         switch self {

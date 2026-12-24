@@ -23,4 +23,4 @@ Only describe what works on `main`.
 - Logic goes in `UmbraKit` or `RecipeKit` with a test. Screens only draw.
 - A day runs from night to night (`DayWindow`, `DayTurn`). "Today" is `model.today`, never the date of `Date()`.
 - Never commit health data, exports, logs or backups: the repo is public.
-- Code copied from others needs a license that allows it and a line in `ACKNOWLEDGEMENTS.md`.
+- Code copied from others needs a license that allows it and a line in `docs/ACKNOWLEDGEMENTS.md`.

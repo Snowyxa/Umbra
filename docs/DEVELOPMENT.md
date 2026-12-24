@@ -5,9 +5,12 @@
 - `UmbraKit/`: all the logic (band messages, formulas, raw archive). Every file is tested.
 - `Umbra/`: the screens, Bluetooth and storage.
 - `RecipeKit/`: the Kitchen logic. Tested too.
-- `UmbraShare/`: the Share extension (one more app slot).
+- `UmbraShare/`: the Share extension (one more app slot). `Shared/`: what it shares with the app.
+- `UmbraUITests/`: the walks through the real app.
 - `design/`: logo, band drawing and the Python check of every formula.
-- `docs/`: this file and how the numbers are made.
+- `docs/`: this file, how the numbers are made, name and logo rules, and whose work Umbra builds on.
+- `scripts/`: small helpers for CI. `tutorial/`: the README video for 1.0.
+- `project.yml`: the Xcode project, made by XcodeGen. `project-uitests.yml`: the same without the AI engine.
 
 ## CI/CD: from push to phone
 

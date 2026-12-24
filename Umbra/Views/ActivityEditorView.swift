@@ -28,6 +28,8 @@ struct ActivityEditorView: View {
     @State private var pickingKind = false
     @State private var confirmDelete = false
     @State private var loaded = false
+    /// Worked out once: it reads a month of days.
+    @State private var review: LookBack.Review?
 
     private var original: ActivitySummary? {
         if case .existing(let activity) = target { return activity }
@@ -115,6 +117,21 @@ struct ActivityEditorView: View {
                             StatLine(title: "Strain", value: Format.oneDecimal(original.strain))
                             StatLine(title: "Active calories", value: "\(Int(original.calories)) kcal")
                         }
+                        if let review {
+                            SectionTitle(text: "WHAT IT DID").padding(.top, 36)
+                            VStack(alignment: .leading, spacing: 10) {
+                                ForEach(review.lines, id: \.self) { line in
+                                    Text(line).foregroundStyle(Theme.paper)
+                                }
+                                Text(review.tip).foregroundStyle(Theme.accent)
+                            }
+                            .font(.umbraWide(14, .medium))
+                            .lineSpacing(3)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .padding(.top, 10)
+                            .accessibilityElement(children: .combine)
+                            .accessibilityIdentifier("workoutReview")
+                        }
                     }
 
                     if original != nil {
@@ -175,6 +192,7 @@ struct ActivityEditorView: View {
             kind = activity.kind
             start = activity.start
             end = activity.end
+            review = model.review(of: activity)
         case .new(let day):
             // Default: the last hour today (from midnight at the latest), or 18:00–19:00 on an earlier day.
             let now = Date()

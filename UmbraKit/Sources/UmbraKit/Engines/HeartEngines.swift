@@ -97,32 +97,6 @@ public enum Sex: String, Codable, Sendable, CaseIterable {
     case female
 }
 
-/// Heart-rate zones as a share of max heart rate.
-public enum HeartRateZones {
-    /// 0 = below zone 1 (under 50%), then zones 1–5 in 10% steps.
-    public static func zone(heartRate: Double, maxHeartRate: Double) -> Int {
-        guard maxHeartRate > 0 else { return 0 }
-        let share = heartRate / maxHeartRate
-        switch share {
-        case ..<0.5: return 0
-        case ..<0.6: return 1
-        case ..<0.7: return 2
-        case ..<0.8: return 3
-        case ..<0.9: return 4
-        default: return 5
-        }
-    }
-
-    /// Minutes spent in each zone, index 0…5.
-    public static func minutesPerZone(heartRates: [Double], sampleMinutes: Double, maxHeartRate: Double) -> [Double] {
-        var minutes = [Double](repeating: 0, count: 6)
-        for heartRate in heartRates where heartRate > 0 {
-            minutes[zone(heartRate: heartRate, maxHeartRate: maxHeartRate)] += sampleMinutes
-        }
-        return minutes
-    }
-}
-
 /// Strain 0–21: how hard your heart worked today.
 public enum Strain {
     public static let maximum = 21.0
@@ -242,12 +216,6 @@ public enum StressMonitor {
 }
 
 public enum Calories {
-    /// Resting burn per day (Mifflin-St Jeor), in kcal.
-    public static func restingPerDay(weightKg: Double, heightCm: Double, age: Int, sex: Sex) -> Double {
-        let base = 10 * weightKg + 6.25 * heightCm - 5 * Double(age)
-        return sex == .male ? base + 5 : base - 161
-    }
-
     /// Active burn per minute from heart rate (Keytel), in kcal.
     public static func activePerMinute(heartRate: Double, weightKg: Double, age: Int, sex: Sex) -> Double {
         let kilojoules: Double
@@ -258,22 +226,6 @@ public enum Calories {
             kilojoules = -20.4022 + 0.4472 * heartRate - 0.1263 * weightKg + 0.074 * Double(age)
         }
         return max(0, kilojoules / 4.184)
-    }
-
-    /// Total for one-per-minute heart rates. Below `activeThreshold` bpm, uses resting burn.
-    public static func total(
-        minuteHeartRates: [Double],
-        weightKg: Double,
-        heightCm: Double,
-        age: Int,
-        sex: Sex,
-        activeThreshold: Double = 90
-    ) -> Double {
-        let restingPerMinute = restingPerDay(weightKg: weightKg, heightCm: heightCm, age: age, sex: sex) / 1440
-        return minuteHeartRates.reduce(0) { sum, heartRate in
-            guard heartRate >= activeThreshold else { return sum + restingPerMinute }
-            return sum + max(restingPerMinute, activePerMinute(heartRate: heartRate, weightKg: weightKg, age: age, sex: sex))
-        }
     }
 }
 
