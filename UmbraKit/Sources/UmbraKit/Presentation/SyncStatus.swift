@@ -122,6 +122,16 @@ public enum VortexStyle: String, Codable, CaseIterable, Sendable {
     public var title: String { self == .galaxy ? "Vortex" : "Stellarator" }
 }
 
+/// How Umbra's cat looks in the round Coach button.
+public enum CoachButtonStyle: String, Codable, CaseIterable, Sendable {
+    /// Her face fills the circle.
+    case closeUp
+    /// All of her, sitting in the middle.
+    case wholeCat
+
+    public var title: String { self == .closeUp ? "Close-up" : "Whole cat" }
+}
+
 public struct AppSettings: Codable, Equatable, Sendable {
     public var showDemoData = true
     public var alarmIsOn = true
@@ -150,6 +160,8 @@ public struct AppSettings: Codable, Equatable, Sendable {
     public var memoryEnabled = true
     /// The Coach may look things up on Wikipedia (only the search words are sent).
     public var webLookupEnabled = true
+    /// The cat in the Coach button. Your own picture always fills the button.
+    public var coachButtonStyle: CoachButtonStyle = .closeUp
     /// The colours of the whole app.
     public var theme: AppTheme = .umbra
     /// Themes you made, and which one is on (nil = `theme`). Read them through `look`.
@@ -187,6 +199,7 @@ public struct AppSettings: Codable, Equatable, Sendable {
         shoeGuideEnabled = try container.decodeIfPresent(Bool.self, forKey: .shoeGuideEnabled) ?? defaults.shoeGuideEnabled
         memoryEnabled = try container.decodeIfPresent(Bool.self, forKey: .memoryEnabled) ?? defaults.memoryEnabled
         webLookupEnabled = try container.decodeIfPresent(Bool.self, forKey: .webLookupEnabled) ?? defaults.webLookupEnabled
+        coachButtonStyle = (try? container.decodeIfPresent(CoachButtonStyle.self, forKey: .coachButtonStyle)) ?? defaults.coachButtonStyle
         // An unknown theme (from a newer version) becomes the default instead of losing every setting.
         theme = (try? container.decodeIfPresent(AppTheme.self, forKey: .theme)) ?? defaults.theme
         customThemes = (try? container.decodeIfPresent([CustomTheme].self, forKey: .customThemes)) ?? defaults.customThemes

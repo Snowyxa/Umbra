@@ -1,4 +1,5 @@
 import Foundation
+import os
 import UmbraKit
 #if canImport(MLXLLM)
 import MLX
@@ -9,65 +10,117 @@ import MLXLMCommon
 /// so it can change things in the app: alarm, sleep goal, activities.
 @MainActor
 final class LocalCompanion {
+    /// Why there is no answer. Both are normal, not crashes.
+    enum Problem: Error { case notEnoughMemory }
+
+    /// An earlier message in this chat.
+    struct Line {
+        let fromUser: Bool
+        let text: String
+    }
+
     private let actions: CompanionAI.Actions
-    private var session: ChatSession?
     private weak var model: LocalModel?
+
+    /// After this many rounds of tools the answer has to be there: small models can keep calling tools forever.
+    private static let mostToolRounds = 3
+    /// Below this the answer stops where it is, before iOS closes the app.
+    private static let lowestFreeBytes: UInt64 = 100_000_000
 
     init(model: LocalModel, actions: CompanionAI.Actions) {
         self.model = model
         self.actions = actions
     }
 
-    var isAvailable: Bool { model?.isReady == true }
-
-    func reset() { session = nil }
-
     /// Answers, calling `partial` with the text so far while it's being written.
-    func respond(to text: String, instructions: String, partial: @MainActor (String) -> Void) async throws -> String {
-        guard let container = model?.container else { throw CancellationError() }
-        let session = self.session ?? makeSession(container, instructions: instructions)
-        self.session = session
+    ///
+    /// Every answer starts with a clean memory: the instructions, the last few messages and the question.
+    /// Keeping one long conversation made the engine add all instructions and tools again for every message
+    /// and every tool, until iOS closed the app.
+    func respond(to text: String, instructions: @MainActor ([CoachTopic]) -> String, history: [Line], topics: [CoachTopic], canLookUp: Bool,
+                 partial: @MainActor (String) -> Void) async throws -> String {
+        guard let model, let container = model.container else { throw CancellationError() }
+        Memory.clearCache()
+        let budget = CoachBudget(freeBytes: Int(os_proc_available_memory()), bytesPerToken: model.variant.bytesPerToken)
+        // Little memory left: bring fewer subjects (the least likely one goes first) before giving up.
+        var topics = topics
+        var rules = instructions(topics)
+        func fixedTokens() -> Int { CoachBudget.fixedTokens(instructions: rules, question: text, topics: topics) }
+        while topics.count > 1, budget.messagesThatFit(fixedTokens: fixedTokens(), history: []) == nil {
+            topics.removeLast()
+            rules = instructions(topics)
+        }
+        let fixed = fixedTokens()
+        guard let fits = budget.messagesThatFit(fixedTokens: fixed, history: history.map(\.text)) else {
+            AppLog.error("Not enough memory to answer: about \(fixed) tokens to read, room for \(budget.contextTokens), free \(AppLog.freeMemory)", "ai")
+            throw Problem.notEnoughMemory
+        }
+        let earlier = history.suffix(fits).map { $0.fromUser ? Chat.Message.user($0.text) : Chat.Message.assistant($0.text) }
 
-        AppLog.info("Answering (\(text.count) characters), free memory \(AppLog.freeMemory)", "ai")
-        AppLog.busy("Umbra AI answering a message")
-        defer { AppLog.notBusy() }
+        AppLog.info("Answering with \(model.variant.displayName): about \(fixed) tokens, \(fits) earlier messages, room for \(budget.contextTokens), free memory \(AppLog.freeMemory)", "ai")
+        AppLog.busy(AppLog.answering)
+        defer {
+            AppLog.notBusy()
+            Memory.clearCache()
+        }
+        let session = ChatSession(
+            container,
+            instructions: rules,
+            history: earlier,
+            // maxKVSize is a hard limit on what one answer can keep in memory. Reading the question in small
+            // steps (128) keeps the peak low.
+            generateParameters: GenerateParameters(maxTokens: CoachBudget.answerTokens, maxKVSize: budget.contextTokens,
+                                                   temperature: 0.3, prefillStepSize: 128),
+            // Answer straight away: no long "thinking" before the reply.
+            additionalContext: ["enable_thinking": false],
+            tools: Self.tools(for: topics, canLookUp: canLookUp)
+        )
+        let actions = self.actions
         let started = Date()
         var reply = ""
         do {
             // withError turns MLX errors into Swift errors instead of closing the app.
             try await withError {
-                for try await chunk in session.streamResponse(to: text) {
-                    reply += chunk
-                    let shown = Self.clean(reply)
-                    if !shown.isEmpty { await partial(shown) }
+                var next = text
+                var role = Chat.Message.Role.user
+                for round in 0...Self.mostToolRounds {
+                    var calls: [ToolCall] = []
+                    var isLow = false
+                    for try await item in session.streamDetails(to: next, role: role, images: [], videos: []) {
+                        switch item {
+                        case .chunk(let chunk):
+                            reply += chunk
+                            let shown = Self.clean(reply)
+                            if !shown.isEmpty { await partial(shown) }
+                        case .toolCall(let call):
+                            calls.append(call)
+                        case .info(let info):
+                            AppLog.info("Round \(round + 1): read \(info.promptTokenCount) tokens, wrote \(info.generationTokenCount), free memory \(AppLog.freeMemory)", "ai")
+                        }
+                        let free = UInt64(os_proc_available_memory())
+                        if free > 0, free < Self.lowestFreeBytes {
+                            AppLog.error("Stopped early: only \(AppLog.freeMemory) free", "ai")
+                            isLow = true
+                            break
+                        }
+                    }
+                    // The model has read these now. Leaving them in would add them again every round.
+                    session.instructions = nil
+                    session.tools = nil
+                    if calls.isEmpty || isLow || Task.isCancelled || round == Self.mostToolRounds { break }
+                    var results: [String] = []
+                    for call in calls.prefix(4) { results.append(await Self.run(call, actions: actions)) }
+                    next = String(results.joined(separator: "\n").prefix(CoachBudget.toolResultTokens * 3))
+                    role = .tool
+                    if !reply.isEmpty { reply += "\n" }
                 }
             }
         } catch {
-            // A broken conversation can't continue: start fresh next time.
-            self.session = nil
-            Memory.clearCache()
             AppLog.error("Answer failed after \(reply.count) characters: \(error.localizedDescription)", "ai")
             throw error
         }
         AppLog.info(String(format: "Answered in %.1f s (%d characters), free memory %@", Date().timeIntervalSince(started), reply.count, AppLog.freeMemory), "ai")
         return Self.clean(reply)
-    }
-
-    private func makeSession(_ container: ModelContainer, instructions: String) -> ChatSession {
-        let actions = self.actions
-        return ChatSession(
-            container,
-            instructions: instructions,
-            // maxKVSize caps how much of the chat the model keeps in memory, so long chats can't
-            // grow until iOS closes the app.
-            generateParameters: GenerateParameters(maxTokens: 400, maxKVSize: 4096, temperature: 0.3),
-            // Answer straight away: no long "thinking" before the reply.
-            additionalContext: ["enable_thinking": false],
-            tools: Self.tools,
-            toolDispatch: { call in
-                await Self.run(call, actions: actions)
-            }
-        )
     }
 
     /// Removes any leftover thinking tags the model might print.
@@ -87,52 +140,73 @@ final class LocalCompanion {
 
     private static let kinds = "sleep, nap, tennis, padel, weightlifting, running, walking, biking, cycling, swimming, hiking, football, basketball, yoga, stretching, activity"
 
-    private static var tools: [ToolSpec] {
-        [
-            Tool<Empty, String>(name: "setAlarm", description: "Set the band's wake-up alarm and turn it on.",
-                                parameters: [.required("hour", type: .int, description: "Hour, 0-23"),
-                                             .required("minute", type: .int, description: "Minute, 0-59")]) { _ in "" }.schema,
-            Tool<Empty, String>(name: "setAlarmOn", description: "Turn the wake-up alarm on or off.",
-                                parameters: [.required("on", type: .bool, description: "true for on, false for off")]) { _ in "" }.schema,
-            Tool<Empty, String>(name: "setSleepGoal", description: "Set tomorrow's sleep goal.",
-                                parameters: [.required("goal", type: .string, description: "peak, perform or getBy")]) { _ in "" }.schema,
-            Tool<Empty, String>(name: "logActivity", description: "Log a workout, sport, nap or sleep the user did. Call it as soon as they mention one, even without times.",
-                                parameters: [.required("kind", type: .string, description: "One of: \(kinds)"),
-                                             .optional("start", type: .string, description: "Start time HH:mm, only if the user said it"),
-                                             .optional("end", type: .string, description: "End time HH:mm, only if the user said it"),
-                                             .optional("minutes", type: .int, description: "Length in minutes, only if the user said it")]) { _ in "" }.schema,
-            Tool<Empty, String>(name: "editActivity", description: "Change the start and end time of the most recent activity of a kind.",
-                                parameters: [.required("kind", type: .string, description: "One of: \(kinds), or any"),
-                                             .required("start", type: .string, description: "New start, 24-hour HH:mm"),
-                                             .required("end", type: .string, description: "New end, 24-hour HH:mm")]) { _ in "" }.schema,
-            Tool<Empty, String>(name: "deleteActivity", description: "Delete the most recent activity of a kind.",
-                                parameters: [.required("kind", type: .string, description: "One of: \(kinds), or any")]) { _ in "" }.schema,
+    /// The tools for what the message is about. Today's numbers and training are already in the instructions,
+    /// so there is no tool for those.
+    private static func tools(for topics: [CoachTopic], canLookUp: Bool) -> [ToolSpec] {
+        var list: [ToolSpec] = [
             Tool<Empty, String>(name: "rememberFact", description: "Remember something lasting the user told you about themselves.",
                                 parameters: [.required("category", type: .string, description: "goals, training, schedule, body, sleep, coaching or life"),
-                                             .required("fact", type: .string, description: "The fact in one short sentence, e.g. 'Plays tennis on weekends'")]) { _ in "" }.schema,
-            Tool<Empty, String>(name: "suggestExercises", description: "Exercises for an ache or a training goal, from Umbra's library.",
-                                parameters: [.required("topic", type: .string, description: "Body part or goal: \(ExerciseLibrary.topics)")]) { _ in "" }.schema,
-            Tool<Empty, String>(name: "updateBody", description: "Save the user's weight and/or height.",
-                                parameters: [.optional("weightKg", type: .double, description: "Weight in kg"),
-                                             .optional("heightCm", type: .double, description: "Height in cm")]) { _ in "" }.schema,
-            Tool<Empty, String>(name: "lookUp", description: "Look a fact up online (Wikipedia).",
-                                parameters: [.required("query", type: .string, description: "A few search words")]) { _ in "" }.schema,
-            Tool<Empty, String>(name: "getToday", description: "Today's numbers: recovery, sleep, strain, HRV, resting heart rate, activities, alarm.",
-                                parameters: []) { _ in "" }.schema,
-            Tool<Empty, String>(name: "getTraining", description: "Today's training adjusted to recovery, the usual week, what's done and the stretch streak.",
-                                parameters: []) { _ in "" }.schema,
-            Tool<Empty, String>(name: "planDay", description: "Set what the user does on a weekday in their usual week.",
-                                parameters: [.required("day", type: .string, description: "Weekday name, today or tomorrow"),
-                                             .required("sessions", type: .string, description: "Comma list: gym lower, gym upper, gym full, prehab, tennis 120, volleyball 90, stretch hips, rest")]) { _ in "" }.schema,
-            Tool<Empty, String>(name: "findTraining", description: "Athletic exercises and stretch routines from Umbra's library for a goal, sport or body part.",
-                                parameters: [.required("topic", type: .string, description: "e.g. jump higher, faster serve, speed, strength, tennis elbow, tight hips, shoulder")]) { _ in "" }.schema,
-            Tool<Empty, String>(name: "logInjury", description: "Save where it hurts and how much. Training is adjusted around it.",
-                                parameters: [.required("area", type: .string, description: "knee, wrist, elbow, shoulder, neck, lower back, hip, groin, hamstring, calf or ankle"),
-                                             .required("pain", type: .int, description: "0 to 10, as the user said it"),
-                                             .optional("side", type: .string, description: "left, right or both")]) { _ in "" }.schema,
-            Tool<Empty, String>(name: "bodyCheck", description: "Open the guided check that helps find the cause of pain.",
-                                parameters: [.required("area", type: .string, description: "knee, wrist, elbow, shoulder, ankle or lower back")]) { _ in "" }.schema
+                                             .required("fact", type: .string, description: "The fact in one short sentence, e.g. 'Plays tennis on weekends'")]) { _ in "" }.schema
         ]
+        if canLookUp {
+            list.append(
+                Tool<Empty, String>(name: "lookUp", description: "Look a fact up online (Wikipedia).",
+                                    parameters: [.required("query", type: .string, description: "A few search words")]) { _ in "" }.schema
+            )
+        }
+        for topic in topics { list += tools(about: topic) }
+        return list
+    }
+
+    private static func tools(about topic: CoachTopic) -> [ToolSpec] {
+        switch topic {
+        case .log:
+            return [
+                Tool<Empty, String>(name: "logActivity", description: "Log a workout, sport, nap or sleep the user did. Call it as soon as they mention one, even without times.",
+                                    parameters: [.required("kind", type: .string, description: "One of: \(kinds)"),
+                                                 .optional("start", type: .string, description: "Start time HH:mm, only if the user said it"),
+                                                 .optional("end", type: .string, description: "End time HH:mm, only if the user said it"),
+                                                 .optional("minutes", type: .int, description: "Length in minutes, only if the user said it")]) { _ in "" }.schema,
+                Tool<Empty, String>(name: "editActivity", description: "Change the start and end time of the most recent activity of a kind.",
+                                    parameters: [.required("kind", type: .string, description: "One of: \(kinds), or any"),
+                                                 .required("start", type: .string, description: "New start, 24-hour HH:mm"),
+                                                 .required("end", type: .string, description: "New end, 24-hour HH:mm")]) { _ in "" }.schema,
+                Tool<Empty, String>(name: "deleteActivity", description: "Delete the most recent activity of a kind.",
+                                    parameters: [.required("kind", type: .string, description: "One of: \(kinds), or any")]) { _ in "" }.schema
+            ]
+        case .sleep:
+            return [
+                Tool<Empty, String>(name: "setAlarm", description: "Set the band's wake-up alarm and turn it on.",
+                                    parameters: [.required("hour", type: .int, description: "Hour, 0-23"),
+                                                 .required("minute", type: .int, description: "Minute, 0-59")]) { _ in "" }.schema,
+                Tool<Empty, String>(name: "setAlarmOn", description: "Turn the wake-up alarm on or off.",
+                                    parameters: [.required("on", type: .bool, description: "true for on, false for off")]) { _ in "" }.schema,
+                Tool<Empty, String>(name: "setSleepGoal", description: "Set tomorrow's sleep goal.",
+                                    parameters: [.required("goal", type: .string, description: "peak, perform or getBy")]) { _ in "" }.schema
+            ]
+        case .training:
+            return [
+                Tool<Empty, String>(name: "planDay", description: "Set what the user does on a weekday in their usual week.",
+                                    parameters: [.required("day", type: .string, description: "Weekday name, today or tomorrow"),
+                                                 .required("sessions", type: .string, description: "Comma list: gym lower, gym upper, gym full, prehab, tennis 120, volleyball 90, stretch hips, rest")]) { _ in "" }.schema,
+                Tool<Empty, String>(name: "findTraining", description: "Athletic exercises and stretch routines from Umbra's library for a goal, sport or body part.",
+                                    parameters: [.required("topic", type: .string, description: "e.g. jump higher, faster serve, speed, strength, tennis elbow, tight hips, shoulder")]) { _ in "" }.schema
+            ]
+        case .body:
+            return [
+                Tool<Empty, String>(name: "logInjury", description: "Save where it hurts and how much. Training is adjusted around it.",
+                                    parameters: [.required("area", type: .string, description: "knee, wrist, elbow, shoulder, neck, lower back, hip, groin, hamstring, calf or ankle"),
+                                                 .required("pain", type: .int, description: "0 to 10, as the user said it"),
+                                                 .optional("side", type: .string, description: "left, right or both")]) { _ in "" }.schema,
+                Tool<Empty, String>(name: "bodyCheck", description: "Open the guided check that helps find the cause of pain.",
+                                    parameters: [.required("area", type: .string, description: "knee, wrist, elbow, shoulder, ankle or lower back")]) { _ in "" }.schema,
+                Tool<Empty, String>(name: "suggestExercises", description: "Exercises for an ache or a training goal, from Umbra's library.",
+                                    parameters: [.required("topic", type: .string, description: "Body part or goal: \(ExerciseLibrary.topics)")]) { _ in "" }.schema,
+                Tool<Empty, String>(name: "updateBody", description: "Save the user's weight and/or height.",
+                                    parameters: [.optional("weightKg", type: .double, description: "Weight in kg"),
+                                                 .optional("heightCm", type: .double, description: "Height in cm")]) { _ in "" }.schema
+            ]
+        }
     }
 
     private struct Empty: Codable {}
@@ -228,8 +302,12 @@ final class LocalCompanion {
 @MainActor
 final class LocalCompanion {
     init(model: LocalModel, actions: CompanionAI.Actions) {}
-    func reset() {}
-    func respond(to text: String, instructions: String, partial: @MainActor (String) -> Void) async throws -> String {
+    enum Problem: Error { case notEnoughMemory }
+    struct Line {
+        let fromUser: Bool
+        let text: String
+    }
+    func respond(to text: String, instructions: @MainActor ([CoachTopic]) -> String, history: [Line], topics: [CoachTopic], canLookUp: Bool, partial: @MainActor (String) -> Void) async throws -> String {
         throw CancellationError()
     }
 }

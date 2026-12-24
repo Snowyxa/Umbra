@@ -20,6 +20,19 @@ BETTER
 • Height, fat and muscle moved from Profile to the Body page, next to your weight.
 • Band: pairing, alarm vibration and firmware are behind one Advanced row.
 
+## A Coach that keeps answering
+
+BETA: ask the Coach a few questions and tell me if it still closes. If it does, send the error log (Profile → Troubleshooting).
+
+NEW
+• The Coach button shows the cat's face close up. Rather see all of her? Profile → Settings → Coach → Coach button.
+• The Coach shows which AI model you're using, with dots for how smart it is. Tap it to switch.
+
+FIXED
+• Umbra could close while the Coach was thinking, because it used too much memory. It now reads only what your question needs.
+• If there really isn't enough memory, the Coach tells you instead of closing Umbra.
+• The whole cat now sits in the middle of the button. Her tail stays close to her side.
+
 ## Clear countdowns while Umbra learns you
 
 BETA: tell me if you still see two different counts for the same thing.

@@ -17,6 +17,10 @@ enum AppLog {
     private static let queue = DispatchQueue(label: "umbra.log")
     private static let logger = Logger(subsystem: "app.umbra.personal", category: "app")
     private static var started = false
+    /// The busy marker while the Coach answers.
+    static let answering = "Umbra AI answering a message"
+    /// True when Umbra closed in the middle of an answer last time.
+    private(set) static var closedWhileAnswering = false
 
     static var folder: URL {
         let url = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
@@ -45,6 +49,7 @@ enum AppLog {
 
         if let busy = try? String(contentsOf: busyURL, encoding: .utf8) {
             write("⚠️ LAST TIME UMBRA CLOSED WHILE: \(busy). No crash was caught, so iOS most likely stopped it (usually for using too much memory).")
+            closedWhileAnswering = busy.hasPrefix(answering)
             try? FileManager.default.removeItem(at: busyURL)
         } else if let open = try? String(contentsOf: openURL, encoding: .utf8) {
             write("⚠️ Last time Umbra closed while it was open on screen (since \(open)).")

@@ -1009,6 +1009,8 @@ final class AppModel {
     /// True while the on-device model is working on an answer.
     private(set) var isThinking = false
     @ObservationIgnored private var localInstance: LocalCompanion?
+    /// The answer being made, so it can be stopped.
+    @ObservationIgnored private var answerTask: Task<Void, Never>?
     /// Umbra's own on-device model (downloaded only after the user agrees).
     let localModel = LocalModel(isUITesting: AppModel.isUITesting)
 
@@ -1027,7 +1029,7 @@ final class AppModel {
         case .ready: return "Umbra AI · on your iPhone"
         case .downloading(let fraction): return "Downloading Umbra AI · \(Int(fraction * 100))%"
         case .loading: return "Starting Umbra AI…"
-        case .failed: return "Umbra AI · download failed"
+        case .failed: return "Umbra AI couldn't start"
         case .notInstalled: return localModel.isInstalled ? "Umbra AI · on your iPhone" : "Umbra AI not downloaded"
         }
     }
@@ -1057,6 +1059,8 @@ final class AppModel {
     /// The app went to the background: free the model as soon as any answer is finished.
     func appWentToBackground() {
         band.isQuiet = true
+        // iOS closes an app that keeps using the graphics chip in the background, and the AI runs on it.
+        answerTask?.cancel()
         scheduleAISleep(after: .zero)
         raw.flush()
         saveDayFiles()
@@ -1120,14 +1124,25 @@ final class AppModel {
     func startChatIfNeeded() {
         guard chat.isEmpty else { return }
         chat.append(ChatMessage(fromUser: false, text: CompanionReply.greeting(name: profile.name)))
+        if usesAI, AppLog.closedWhileAnswering, !toldAboutClosing {
+            toldAboutClosing = true
+            let tip = localModel.variant == .smarter ? "tap the model's name at the top and pick Standard, or " : ""
+            chat.append(ChatMessage(fromUser: false, text: "Umbra closed while I was answering last time. If it happens again, \(tip)send the error log (Profile → Troubleshooting)."))
+        }
+    }
+
+    @ObservationIgnored private var toldAboutClosing = false
+
+    /// Asks the Coach. The answer stops by itself when Umbra goes to the background.
+    func send(_ text: String) {
+        guard !isThinking else { return }
+        answerTask = Task { await ask(text) }
     }
 
     func clearChat() {
-        lastToldTab = nil
         chat.removeAll()
         pendingActivity = nil
         pendingQuestion = nil
-        localInstance?.reset()
         startChatIfNeeded()
     }
 
@@ -1136,6 +1151,9 @@ final class AppModel {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty, !isThinking else { return }
         startChatIfNeeded()
+        // What was said before, without the small cards. Long answers are cut: the start says enough.
+        let earlier = chat.filter { $0.card == nil && !$0.text.isEmpty }.suffix(6)
+            .map { LocalCompanion.Line(fromUser: $0.fromUser, text: String($0.text.prefix(400))) }
         chat.append(ChatMessage(fromUser: true, text: trimmed))
 
         // Without an AI model, the built-in parser answers. With one, the model does everything itself
@@ -1161,7 +1179,6 @@ final class AppModel {
             isStreaming = false
             aiStatus = nil
         }
-        let instructions = companionInstructions
         followUp = nil
         draftTouched = false
         let draftBefore = pendingActivity
@@ -1169,6 +1186,7 @@ final class AppModel {
         let draftAtStart = pendingActivity
         // The message added to an open draft, or starts a new one.
         let aboutDraft = (draftBefore != nil && draftAtStart != draftBefore) || ActivityDialog.wantsToLog(trimmed)
+        let topics = CoachTopic.find(in: trimmed, previous: earlier.last(where: \.fromUser)?.text ?? "", isLogging: draftAtStart != nil)
         var index: Int?
         let show: @MainActor (String) -> Void = { [weak self] raw in
             // Show the answer word by word while it's being written.
@@ -1192,7 +1210,12 @@ final class AppModel {
         }
         if localModel.isReady {
             do {
-                rawReply = try await localAI.respond(to: withScreen(trimmed), instructions: instructions, partial: show)
+                rawReply = try await localAI.respond(to: withScreen(trimmed), instructions: companionInstructions, history: earlier,
+                                                      topics: topics, canLookUp: settings.webLookupEnabled, partial: show)
+            } catch LocalCompanion.Problem.notEnoughMemory {
+                rawReply = localModel.variant == .smarter
+                    ? "There isn't enough free memory for the Smarter model right now. Tap its name at the top and pick Standard, or close some apps and ask again."
+                    : "There isn't enough free memory to answer right now. Close some apps and ask again."
             } catch {
                 rawReply = "Something went wrong while I was thinking. I've written it to the error log (Profile → Troubleshooting). Try again?"
             }
@@ -1200,6 +1223,11 @@ final class AppModel {
             rawReply = message
         } else {
             rawReply = nil
+        }
+        if Task.isCancelled {
+            // Umbra went to the background. What was already written stays.
+            if index == nil { chat.append(ChatMessage(fromUser: false, text: "I stopped because Umbra was closed or in the background. Ask me again?")) }
+            return
         }
         var reply = rawReply.map(Self.withoutToolNotes)
         // Safety net: the user is logging something but the model didn't touch the draft.
@@ -1287,10 +1315,11 @@ final class AppModel {
     }
 
     /// The AI's standing instructions with what it knows about you and today's numbers.
-    private var companionInstructions: String {
-        CompanionAI.instructions(name: profile.name, now: Date(), calendar: calendar,
+    private func companionInstructions(for topics: [CoachTopic]) -> String {
+        CompanionAI.instructions(name: profile.name, now: Date(), calendar: calendar, topics: topics,
                                  memory: memoryInUse.summary, today: todayReport(),
-                                 body: bodyLine, canLookUp: settings.webLookupEnabled, training: trainingReport())
+                                 body: bodyLine, canLookUp: settings.webLookupEnabled,
+                                 training: topics.contains(.training) || topics.contains(.body) ? trainingReport() : "")
     }
 
     /// "23 years, male, 180 cm, 75 kg (BMI 23.1)".
@@ -1319,18 +1348,15 @@ final class AppModel {
     /// Goes up by one each time you tap the tab you're already on: that tab goes back to its start
     /// (closes Profile, the Health Monitor…), like tapping a tab in most iPhone apps.
     var tabReselected: [RootView.Tab: Int] = [:]
-    @ObservationIgnored private var lastToldTab: RootView.Tab?
 
     func askFromElsewhere(_ question: String) {
         coachOpen = true
-        Task { await ask(question) }
+        send(question)
     }
 
-    /// The message as the model sees it: with what's on screen, the first time after you switch tabs.
+    /// The message as the model sees it: with what's on screen.
     private func withScreen(_ text: String) -> String {
-        guard visibleTab != lastToldTab else { return text }
-        lastToldTab = visibleTab
-        return "[The user opened you from the \(visibleTab.rawValue) screen. On it: \(screenSummary)]\n\(text)"
+        "[The user opened you from the \(visibleTab.rawValue) screen. On it: \(screenSummary)]\n\(text)"
     }
 
     /// Opens Home on a day (from a chat card).

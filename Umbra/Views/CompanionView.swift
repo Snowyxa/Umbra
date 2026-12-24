@@ -24,16 +24,7 @@ struct CompanionView: View {
                     .font(.umbraWide(14))
                     .tracking(1.6)
                     .foregroundStyle(Theme.paper)
-                HStack(spacing: 6) {
-                    Circle()
-                        .fill(model.usesAI ? Theme.connected : Theme.mist)
-                        .frame(width: 6, height: 6)
-                    Text(model.companionStatus)
-                        .font(.caption2)
-                        .foregroundStyle(Theme.mist)
-                }
-                .accessibilityElement(children: .combine)
-                .accessibilityIdentifier("companionStatus")
+                CoachModelLabel()
             }
             .frame(maxWidth: .infinity)
             .overlay(alignment: .topLeading) {
@@ -194,7 +185,7 @@ struct CompanionView: View {
         let message = text
         draft = ""
         typing = false
-        Task { await model.ask(message) }
+        model.send(message)
     }
 
     private func toggleRecording() {
@@ -205,6 +196,76 @@ struct CompanionView: View {
             typing = false
             Task { await speech.start() }
         }
+    }
+}
+
+/// One small line under COACH: which model answers and how smart it is. Tap it to switch.
+/// While the model is starting, downloading or broken, it says that instead.
+private struct CoachModelLabel: View {
+    @Environment(AppModel.self) private var model
+
+    private var variant: LocalModel.Variant { model.localModel.variant }
+    /// Downloaded and fine: awake, or asleep to save battery.
+    private var showsModel: Bool {
+        guard model.usesAI else { return false }
+        return model.localModel.state == .ready || model.localModel.state == .notInstalled
+    }
+    /// With one model to choose from there is nothing to switch. Not during an answer: switching deletes the model in use.
+    private var canSwitch: Bool {
+        guard model.usesAI, !model.isThinking else { return false }
+        return LocalModel.canRunSmarter || variant == .smarter
+    }
+
+    var body: some View {
+        if canSwitch {
+            Menu {
+                Section("Runs on your iPhone. Switching downloads the other one.") {
+                    ForEach(LocalModel.Variant.allCases) { option in
+                        Button { model.switchModel(to: option) } label: {
+                            if option == variant {
+                                Label("\(option.title) · \(option.displayName)", systemImage: "checkmark")
+                            } else {
+                                Text("\(option.title) · \(option.displayName)")
+                            }
+                            Text(option == variant ? option.summary : "\(option.summary) · \(option.downloadSize) download")
+                        }
+                    }
+                }
+            } label: { line }
+            .accessibilityIdentifier("coachModel")
+        } else {
+            line
+        }
+    }
+
+    private var line: some View {
+        HStack(spacing: 6) {
+            if showsModel {
+                HStack(spacing: 3) {
+                    ForEach(1...LocalModel.Variant.mostSmart, id: \.self) { level in
+                        Circle()
+                            .fill(level <= variant.smartness ? Theme.accent : Theme.mist.opacity(0.35))
+                            .frame(width: 6, height: 6)
+                    }
+                }
+                Text("\(variant.title) · \(variant.displayName)")
+            } else {
+                Circle()
+                    .fill(model.usesAI ? Theme.connected : Theme.mist)
+                    .frame(width: 6, height: 6)
+                Text(model.companionStatus)
+            }
+            if canSwitch {
+                Image(systemName: "chevron.down").font(.system(size: 8, weight: .bold))
+            }
+        }
+        .font(.caption2)
+        .foregroundStyle(Theme.mist)
+        .padding(.vertical, 4)
+        .contentShape(Rectangle())
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(showsModel ? "Model: \(variant.title), \(variant.displayName). Smartness \(variant.smartness) of \(LocalModel.Variant.mostSmart)" : model.companionStatus)
+        .accessibilityIdentifier("companionStatus")
     }
 }
 
