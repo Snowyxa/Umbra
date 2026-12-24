@@ -265,6 +265,24 @@ struct ProfileView: View {
                                 ProfileSection(title: "COACH") {
                                     AvatarSettingRow()
                                     RowDivider()
+                                    if !model.avatar.isCustom {
+                                        ProfileRow(title: "Coach button") {
+                                            Menu {
+                                                ForEach(CoachButtonStyle.allCases, id: \.self) { style in
+                                                    Button(style.title) { model.settings.coachButtonStyle = style }
+                                                }
+                                            } label: {
+                                                HStack(spacing: 4) {
+                                                    Text(model.settings.coachButtonStyle.title)
+                                                    Image(systemName: "chevron.up.chevron.down").font(.system(size: 11))
+                                                }
+                                                .font(.umbraWide(15, .medium))
+                                                .foregroundStyle(Theme.accent)
+                                            }
+                                            .accessibilityIdentifier("coachButtonPicker")
+                                        }
+                                        RowDivider()
+                                    }
                                     NavigationLink {
                                         MemoryView().toolbar(.hidden, for: .navigationBar)
                                     } label: {

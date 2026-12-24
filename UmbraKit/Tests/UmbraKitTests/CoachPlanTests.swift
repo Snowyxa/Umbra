@@ -44,4 +44,14 @@ final class CoachPlanTests: XCTestCase {
         XCTAssertEqual(budget.messagesThatFit(fixedTokens: 1100, history: [long]), 0)
         XCTAssertNil(budget.messagesThatFit(fixedTokens: 1200, history: []), "Better no answer than a closed app")
     }
+
+    func testCoachButtonStyleIsKeptAndSafe() throws {
+        XCTAssertEqual(AppSettings().coachButtonStyle, .closeUp)
+        var settings = AppSettings()
+        settings.coachButtonStyle = .wholeCat
+        XCTAssertEqual(try JSONDecoder().decode(AppSettings.self, from: JSONEncoder().encode(settings)).coachButtonStyle, .wholeCat)
+        for old in ["{}", #"{"coachButtonStyle":"from the future"}"#] {
+            XCTAssertEqual(try JSONDecoder().decode(AppSettings.self, from: Data(old.utf8)).coachButtonStyle, .closeUp)
+        }
+    }
 }
