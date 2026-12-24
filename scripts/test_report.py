@@ -62,6 +62,9 @@ if len(sys.argv) > 2:
     lines += slow_steps(sys.argv[2])
 text = "\n".join(lines)
 print(text)
+# Also as notes on the run, so the reason shows without opening the log.
+for name, _, _, why in failed:
+    print(f"::error title={name}::" + " / ".join(why)[:900].replace("\n", " "))
 if os.environ.get("GITHUB_STEP_SUMMARY"):
     with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as f:
         f.write(text + "\n")

@@ -9,7 +9,7 @@
 #
 # Macs: the one walk goes straight to an Intel Mac. It's slow but comes at once; the fast ones often never came.
 # All walks together first ask for a fast one (Apple silicon). When GitHub has none it cancels after
-# 15 minutes; retry.yml then asks again, and from the second try on they use an Intel Mac too.
+# 15 minutes; retry.yml then asks again, and from the second try on they use an Intel Mac too. try/ branches start there.
 #
 # The same logic tests also run on a Mac every Monday; running them twice on every push only cost time.
 # So a version that fails a test never reaches your phone.
@@ -99,7 +99,7 @@ jobs:
     name: Screen tests
     needs: plan
     if: needs.plan.outputs.screens != 'none'
-    runs-on: ${{ needs.plan.outputs.screens == 'all' && github.run_attempt == 1 && 'macos-26' || 'macos-26-intel' }}
+    runs-on: ${{ needs.plan.outputs.screens == 'all' && github.run_attempt == 1 && !startsWith(github.ref, 'refs/heads/try/') && 'macos-26' || 'macos-26-intel' }}
     timeout-minutes: 80
     # One machine on purpose. Building the app takes longer than half of the tests, and a second machine
     # had to build it again and often waited 15 minutes in GitHub's queue.
