@@ -41,10 +41,10 @@ struct StretchingSection: View {
                         ForEach(StretchLibrary.browsable) { routine in
                             NavigationLink(value: TrainingView.Route.routine(routine.id)) {
                                 VStack(alignment: .leading, spacing: 10) {
-                                    Image(systemName: routine.symbol)
-                                        .font(.system(size: 24, weight: .light))
-                                        .foregroundStyle(Theme.paper.opacity(0.85))
-                                        .frame(height: 30)
+                                    if let first = routine.stretches.first {
+                                        FigureView(first)
+                                            .frame(width: 104, height: 104)
+                                    }
                                     Text(routine.title)
                                         .font(.umbraWide(13, .semibold))
                                         .foregroundStyle(Theme.paper)

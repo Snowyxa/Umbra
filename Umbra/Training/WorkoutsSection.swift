@@ -1,8 +1,8 @@
 import SwiftUI
 import UmbraKit
 
-/// Training → Workouts: a logbook. How hard today can be → one button to log → your week.
-/// Guided gym, your usual week and the setup are one tap away in GymAndPlanView.
+/// Training → Workouts: how hard today can be → one button to log → the guided gym workouts → your week → your plan.
+/// Everything is on this page, so nothing hides in a menu behind a menu.
 struct WorkoutsSection: View {
     @Environment(AppModel.self) private var model
     @State private var sport: PlannedSession?
@@ -15,8 +15,9 @@ struct WorkoutsSection: View {
             VStack(alignment: .leading, spacing: 40) {
                 today(day)
                 logButton
+                GymBlock()
                 WeekBlock(weeksAgo: 0, showsBars: true) { editing = .existing($0) }
-                more
+                PlanBlock()
             }
             .padding(.horizontal, 20)
             .padding(.top, 32)
@@ -115,18 +116,6 @@ struct WorkoutsSection: View {
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier("logWorkout")
-    }
-
-    // MARK: Gym, one tap away
-
-    private var more: some View {
-        VStack(spacing: 0) {
-            NavigationLink(value: TrainingView.Route.gym) {
-                TrainingRow(symbol: "dumbbell", title: "Gym", detail: "Guided workouts and your plan", done: false)
-            }
-            .accessibilityIdentifier("gymAndPlan")
-        }
-        .buttonStyle(.plain)
     }
 }
 

@@ -47,7 +47,8 @@ struct WorkoutView: View {
                         }
                         ForEach(moves) { move in
                             let movement = move.movement
-                            MovementRow(movement: movement, note: move.note, done: Binding(
+                            // The first one is open, so you see right away how it goes.
+                            MovementRow(movement: movement, note: move.note, startsOpen: move.id == moves.first?.id, done: Binding(
                                 get: { doneSets[movement.id] ?? 0 },
                                 set: { value in
                                     if startedAt == nil { startedAt = Date() }
@@ -130,7 +131,6 @@ private struct FeelingRow: View {
                 }
             }
         }
-        .padding(.leading, 42)
         .padding(.bottom, 14)
     }
 
@@ -145,7 +145,7 @@ private struct FeelingRow: View {
     }
 }
 
-/// One exercise: name and dose; tap for how and why; tap the dots as you finish each set.
+/// One exercise: its figure, name and dose; tap to see it move, with how and why; tap the dots as you finish each set.
 struct MovementRow: View {
     let movement: Movement
     /// Why it's here when it isn't the usual move ("Instead of box jump").
@@ -153,23 +153,25 @@ struct MovementRow: View {
     @Binding var done: Int
     /// The set dots, only during a workout.
     var showsSets = true
-    @State private var open = false
+    @State private var open: Bool
 
-    init(movement: Movement, note: String? = nil, done: Binding<Int> = .constant(0), showsSets: Bool = true) {
+    init(movement: Movement, note: String? = nil, startsOpen: Bool = false, done: Binding<Int> = .constant(0), showsSets: Bool = true) {
         self.movement = movement
         self.note = note
         _done = done
         self.showsSets = showsSets
+        _open = State(initialValue: startsOpen)
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             Button { withAnimation(.snappy) { open.toggle() } } label: {
                 HStack(spacing: 14) {
-                    Image(systemName: movement.category.symbol)
-                        .font(.system(size: 16))
-                        .foregroundStyle(Theme.accent)
-                        .frame(width: 28)
+                    if !open {
+                        FigureView(movement)
+                            .frame(width: 64, height: 64)
+                            .transition(.opacity)
+                    }
                     VStack(alignment: .leading, spacing: 2) {
                         Text(movement.name)
                             .font(.umbraWide(15, .semibold))
@@ -193,10 +195,14 @@ struct MovementRow: View {
 
             if open {
                 VStack(alignment: .leading, spacing: 8) {
+                    FigureView(movement, moves: true)
+                        .frame(maxWidth: .infinity)
+                        .frame(height: 240)
+                        .padding(.vertical, 6)
+                    info("WORKS", movement.areas.map(\.title).joined(separator: " · "))
                     info("HOW", movement.how)
                     info("WHY", movement.why)
                 }
-                .padding(.leading, 42)
                 .transition(.opacity)
             }
 
@@ -218,7 +224,7 @@ struct MovementRow: View {
                     .accessibilityLabel("Set \(set + 1)\(set < done ? ", done" : "")")
                 }
             }
-            .padding(.leading, 42)
+            .padding(.leading, open ? 0 : 78)
             }
         }
         .padding(.vertical, 14)
@@ -246,7 +252,7 @@ struct MovementLibraryView: View {
         VStack(spacing: 0) {
             BackBar(title: "EXERCISES") { dismiss() }
             ScrollView {
-                VStack(alignment: .leading, spacing: 28) {
+                LazyVStack(alignment: .leading, spacing: 28) {
                     Text("Power first while you're fresh, then strength, then tendons and joints. Built for tennis and volleyball: jumping, landing, rotation and overhead hitting.")
                         .font(.umbraWide(14, .medium))
                         .foregroundStyle(Theme.mist)

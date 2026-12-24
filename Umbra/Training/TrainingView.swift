@@ -1,11 +1,12 @@
 import SwiftUI
 import UmbraKit
 
-/// The Training tab: Workouts and Stretching behind one switch, and Injuries if you switched that on.
+/// The Training tab: Workouts and Stretching side by side, and Injuries if you switched that on.
+/// Swipe sideways or tap a name.
 struct TrainingView: View {
     enum Section: String, CaseIterable { case workouts = "Workouts", stretching = "Stretching", injuries = "Injuries" }
 
-    @State private var section: Section = .workouts
+    @State private var section: Section? = .workouts
     @Environment(AppModel.self) private var model
 
     private var sections: [Section] { Section.allCases.filter { $0 != .injuries || model.settings.injuriesEnabled } }
@@ -20,11 +21,7 @@ struct TrainingView: View {
                     .padding(.top, 14)
                     .padding(.bottom, 20)
                 SectionSwitch(sections: sections, selection: $section)
-                switch section {
-                case .workouts: WorkoutsSection()
-                case .stretching: StretchingSection()
-                case .injuries: InjuriesSection()
-                }
+                pages
             }
             .background(Theme.ink.ignoresSafeArea())
             .toolbar(.hidden, for: .navigationBar)
@@ -46,10 +43,6 @@ struct TrainingView: View {
                         RoutineDetailView(routine: model.dailyBend)
                     case .logbook:
                         LogbookView()
-                    case .gym:
-                        GymAndPlanView()
-                    case .gymSetup:
-                        GymSetupView()
                     case .week:
                         WeekPlanView()
                     case .setup:
@@ -63,15 +56,38 @@ struct TrainingView: View {
         }
     }
 
+    /// Each page scrolls up and down by itself; sideways goes to the next one.
+    private var pages: some View {
+        ScrollView(.horizontal) {
+            LazyHStack(spacing: 0) {
+                ForEach(sections, id: \.self) { section in
+                    Group {
+                        switch section {
+                        case .workouts: WorkoutsSection()
+                        case .stretching: StretchingSection()
+                        case .injuries: InjuriesSection()
+                        }
+                    }
+                    .containerRelativeFrame(.horizontal)
+                }
+            }
+            .scrollTargetLayout()
+        }
+        .scrollTargetBehavior(.paging)
+        .scrollPosition(id: $section)
+        .scrollIndicators(.hidden)
+        .ignoresSafeArea(.container, edges: .bottom)
+    }
+
     enum Route: Hashable {
-        case workout(String), routine(String), exercises, stretches, daily, logbook, gym, gymSetup, week, setup, shoes
+        case workout(String), routine(String), exercises, stretches, daily, logbook, week, setup, shoes
     }
 }
 
 /// The page names over a thin line; the blue part slides to the one you're on.
 private struct SectionSwitch: View {
     let sections: [TrainingView.Section]
-    @Binding var selection: TrainingView.Section
+    @Binding var selection: TrainingView.Section?
     @Namespace private var underline
 
     var body: some View {
@@ -103,6 +119,8 @@ private struct SectionSwitch: View {
             }
         }
         .padding(.horizontal, 20)
+        // A swipe changes the page without a tap: the line follows it too.
+        .animation(.snappy(duration: 0.25), value: selection)
     }
 }
 

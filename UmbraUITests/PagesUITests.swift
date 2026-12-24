@@ -67,6 +67,17 @@ final class PagesUITests: UmbraUITestCase {
         tapScrolling("logbook", expect: "back")
         open("back", expect: "logWorkout")
 
+        // A gym workout is one tap away, with its first exercise shown.
+        tapScrolling("workout-full-athletic", expect: "finishWorkout")
+        screenshot("16d-gym-workout")
+        open("back", expect: "logWorkout")
+
+        // Swipe to Stretching and back, or tap its name.
+        app.swipeLeft()
+        XCTAssertTrue(appears(element("dailyBend")), "Swiping opens Stretching")
+        XCTAssertTrue(element("section-stretching").isSelected)
+        app.swipeRight()
+        XCTAssertTrue(appears(element("logWorkout")), "Swiping back opens Workouts")
         open("section-stretching", expect: "dailyBend")
         screenshot("16c-stretching")
 
@@ -106,10 +117,7 @@ final class PagesUITests: UmbraUITestCase {
         XCTAssertTrue(waitForGone(element("saveCheck")))
 
         element("section-workouts").tap()
-        tapScrolling("gymAndPlan")
-        open("gymSetup", expect: "trainingSetup")
-        element("trainingSetup").tap()
-        XCTAssertTrue(appears(element("chip-Lower abs")))
+        tapScrolling("trainingSetup", expect: "chip-Lower abs")
         screenshot("21c-made-for-you")
     }
 }

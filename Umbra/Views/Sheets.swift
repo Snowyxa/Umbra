@@ -383,7 +383,7 @@ struct ProfileView: View {
                                             .tint(Theme.accent)
                                             .accessibilityIdentifier("shoeGuideToggle")
                                     }
-                                    Text("What to look for in a shoe, for your feet and your sport. Shows in Training → Gym, behind the icon at the top.")
+                                    Text("What to look for in a shoe, for your feet and your sport. Shows in Training, at the bottom of Workouts.")
                                         .font(.footnote)
                                         .foregroundStyle(Theme.mist)
                                         .padding(.bottom, 6)

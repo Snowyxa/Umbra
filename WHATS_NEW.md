@@ -3,6 +3,18 @@
 The newest part is shown in SideStore with the update. Write it for the person using the app:
 short, what changed for them, no code words.
 
+## Every exercise moves
+
+NEW
+• Every exercise and stretch has its own moving figure. The body parts it works light up.
+• Swipe sideways in Training to go from Workouts to Stretching.
+
+BETTER
+• Training has fewer menus. The gym workouts are on the page itself, as pictures: tap one and you're in it.
+• The first exercise of a workout is open right away, so you see how it goes.
+• The stretch player shows the stretch moving, also for your other side.
+• Your usual week and "Made for you" are at the bottom of Workouts.
+
 ## One workout stays one workout
 
 NEW

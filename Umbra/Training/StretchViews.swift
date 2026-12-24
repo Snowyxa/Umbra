@@ -14,9 +14,12 @@ struct RoutineDetailView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 22) {
                     VStack(alignment: .leading, spacing: 8) {
-                        Image(systemName: routine.symbol)
-                            .font(.system(size: 40, weight: .light))
-                            .foregroundStyle(Theme.accent)
+                        if let first = routine.stretches.first {
+                            FigureView(first, moves: true)
+                                .frame(maxWidth: .infinity)
+                                .frame(height: 190)
+                                .padding(.bottom, 8)
+                        }
                         Text(routine.title)
                             .font(.umbraWide(26))
                             .foregroundStyle(Theme.paper)
@@ -56,7 +59,7 @@ struct RoutineDetailView: View {
     }
 }
 
-/// One stretch in a list; tap to read how, why and the caution.
+/// One stretch in a list; tap to see it move and read how, why and the caution.
 struct StretchRow: View {
     let stretch: Stretch
     @State private var open = false
@@ -65,10 +68,11 @@ struct StretchRow: View {
         Button { withAnimation(.snappy) { open.toggle() } } label: {
             VStack(alignment: .leading, spacing: 10) {
                 HStack(spacing: 14) {
-                    Image(systemName: stretch.symbol)
-                        .font(.system(size: 22, weight: .light))
-                        .foregroundStyle(Theme.paper)
-                        .frame(width: 32)
+                    if !open {
+                        FigureView(stretch)
+                            .frame(width: 64, height: 64)
+                            .transition(.opacity)
+                    }
                     VStack(alignment: .leading, spacing: 2) {
                         Text(stretch.name)
                             .font(.umbraWide(15, .semibold))
@@ -83,9 +87,13 @@ struct StretchRow: View {
                         .foregroundStyle(Theme.mist.opacity(0.6))
                 }
                 if open {
-                    StretchInfo(stretch: stretch)
-                        .padding(.leading, 46)
-                        .transition(.opacity)
+                    VStack(alignment: .leading, spacing: 14) {
+                        FigureView(stretch, moves: true)
+                            .frame(maxWidth: .infinity)
+                            .frame(height: 220)
+                        StretchInfo(stretch: stretch)
+                    }
+                    .transition(.opacity)
                 }
             }
             .padding(.vertical, 12)
@@ -217,18 +225,17 @@ struct StretchPlayerView: View {
                     .trim(from: 0, to: holding ? 1 - state.progress : state.progress)
                     .stroke(holding ? Theme.accent : Theme.mist, style: StrokeStyle(lineWidth: 6, lineCap: .round))
                     .rotationEffect(.degrees(-90))
-                VStack(spacing: 6) {
-                    Image(systemName: step.stretch.symbol)
-                        .font(.system(size: 84, weight: .ultraLight))
-                        .foregroundStyle(Theme.paper)
-                        .scaleEffect(x: step.side == .right ? -1 : 1, y: 1)
+                VStack(spacing: 4) {
+                    FigureView(step.stretch, moves: true, mirrored: step.side == .right)
+                        .frame(width: 168, height: 168)
+                        .id(index)
                     Text("\(Int(state.remaining.rounded(.up)))")
                         .font(.umbraNumber(34))
                         .foregroundStyle(Theme.paper)
                         .monospacedDigit()
                 }
             }
-            .frame(width: 250, height: 250)
+            .frame(width: 270, height: 270)
             .padding(.vertical, 22)
 
             Text(step.stretch.name)
@@ -392,7 +399,7 @@ struct StretchLibraryView: View {
         VStack(spacing: 0) {
             BackBar(title: "STRETCHES") { dismiss() }
             ScrollView {
-                VStack(alignment: .leading, spacing: 28) {
+                LazyVStack(alignment: .leading, spacing: 28) {
                     ForEach(BodyArea.allCases, id: \.self) { area in
                         let stretches = StretchLibrary.all.filter { $0.areas.first == area }
                         if !stretches.isEmpty {

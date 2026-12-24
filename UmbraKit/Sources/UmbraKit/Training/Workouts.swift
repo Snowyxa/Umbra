@@ -8,16 +8,6 @@ public struct Movement: Identifiable, Equatable, Sendable {
         case prehab = "Injury-proofing"
         case core = "Core"
         case tendon = "Tendons and joints"
-
-        public var symbol: String {
-            switch self {
-            case .power: return "bolt"
-            case .strength: return "dumbbell"
-            case .prehab: return "cross.case"
-            case .core: return "circle.grid.cross"
-            case .tendon: return "link"
-            }
-        }
     }
 
     public let id: String
@@ -51,6 +41,12 @@ public struct Workout: Identifiable, Equatable, Sendable {
     public let coolDownID: String
 
     public var movements: [Movement] { movementIDs.compactMap(TrainingLibrary.movement) }
+
+    /// The move in its picture: the one you recognize the workout by.
+    public var cover: Movement? {
+        let recognizable = ["split-squat", "landmine-press", "lateral-bound", "dip", "wall-sit"]
+        return movements.first { recognizable.contains($0.id) } ?? movements.first
+    }
 }
 
 /// The athletic gym program: power first, then strength, then injury-proofing.
