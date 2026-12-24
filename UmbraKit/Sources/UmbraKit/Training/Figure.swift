@@ -135,7 +135,7 @@ public struct Figure: Equatable, Sendable {
         round.append(Step(from: last, to: last, seconds: hold ?? rest))
         round += (1...last).reversed().map { Step(from: $0, to: $0 - 1, seconds: poses[$0].seconds) }
         round.append(Step(from: 0, to: 0, seconds: rest))
-        return steps
+        return round
     }
 
     // MARK: Joints
