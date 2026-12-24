@@ -14,6 +14,12 @@ final class CoachUITests: UmbraUITestCase {
         screenshot("13-umbra-ai-offer")
     }
 
+    /// What's in the text box and the last bubbles, for the message of a failure.
+    private func chatNow() -> String {
+        let bubbles = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'bubble-'")).allElementsBoundByIndex
+        return "Box: \(element("companionInput").value ?? "nothing"). Chat: " + bubbles.suffix(3).map(\.label).joined(separator: " | ")
+    }
+
     /// Opened from another tab: logs an activity, sets the alarm, remembers a fact, and the app really changed.
     func testCoachChangesTheApp() {
         open("tab-training", expect: "trainingHeadline")
@@ -36,6 +42,7 @@ final class CoachUITests: UmbraUITestCase {
         input.tap()
         input.typeText("A long message that doesn't fit on one line, to see how the text box looks with a lot of words in it")
         screenshot("10-companion-long-text")
+        XCTAssertTrue(appears(element("companionClear")), "A long text can be cleared. " + chatNow())
         element("companionClear").tap()
         XCTAssertTrue(waitForGone(element("companionClear")))
         XCTAssertTrue(appears(element("companionRestore")), "A cleared text can come back")
@@ -43,7 +50,7 @@ final class CoachUITests: UmbraUITestCase {
         input.tap()
         input.typeText("Remember that I play tennis on weekends")
         element("companionSend").tap()
-        XCTAssertTrue(appears(text(containing: "Got it")))
+        XCTAssertTrue(appears(text(containing: "Got it")), chatNow())
         screenshot("10-companion")
 
         // The Coach switches something off and puts it back.

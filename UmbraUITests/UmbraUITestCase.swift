@@ -81,6 +81,8 @@ class UmbraUITestCase: XCTestCase {
         let top: CGFloat = 170, bottom = screen.maxY - 130
         var frame = target.frame
         func isClear() -> Bool { frame.minY > top && frame.maxY < bottom }
+        // Where it was after every drag, so a failure says whether the page moved at all.
+        var path = [frame]
         for _ in 0..<maxDrags where !isClear() {
             // Drag exactly as far as needed, at most half a screen. Holding still at the end stops the page
             // dead: a tap on a page that still slides only stops the sliding, and the row never opens.
@@ -91,8 +93,10 @@ class UmbraUITestCase: XCTestCase {
             start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -distance)),
                         withVelocity: .fast, thenHoldForDuration: 0.1)
             frame = target.frame
+            path.append(frame)
         }
-        XCTAssertTrue(isClear(), "\(identifier) is on screen and clear of the tab bar")
+        XCTAssertTrue(isClear(), "\(identifier) is on screen and clear of the tab bar (between \(top) and \(bottom)). Top and height after each drag: "
+            + path.map { "\(Int($0.minY))+\(Int($0.height))" }.joined(separator: ", "))
         target.tap()
         if let result { XCTAssertTrue(opened(result, by: target), "\(identifier) opens \(result)") }
     }
