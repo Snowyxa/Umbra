@@ -16,7 +16,7 @@ PLAN = json.load(open(os.path.join(HERE, "tutorial.json"), encoding="utf-8"))
 W, H, FPS = 1920, 1080, 30
 PHONE_W, PHONE_H, PHONE_X, PHONE_Y, CORNER = 452, 982, 1260, 49, 62
 INK, PAPER, GREY, BLUE = (10, 15, 20), (240, 244, 247), (150, 162, 172), (120, 214, 250)
-LEAD = 0.9      # seconds shown before a shot's mark, so you see the tap that opened it
+LEAD = 0.3      # seconds shown before a shot's mark: the simulator needs a moment to open a page anyway
 MIX = 0.25      # crossfade between two shots
 TAP_DOT = 0.45, 0.05  # the dot shows from .. until, around the moment the tap was logged
 MAX_GIF_MB = 8
@@ -205,7 +205,8 @@ def draw_dot(path):
 
 def make_gif(video, starts, out, work):
     """A short silent preview: the best 2 seconds of every scene. Made smaller until it loads quickly."""
-    chosen = "+".join(f"between(t,{s + 1.0:.2f},{s + 3.0:.2f})" for s in starts)
+    chosen = "+".join(f"between(t,{s + 1.4:.2f},{s + 3.4:.2f})" for s in starts[:-1])
+    chosen += f"+between(t,{starts[-1] + 3.5:.2f},{starts[-1] + 9.5:.2f})"  # the last one is the flying cat
     for width, rate in ((880, 12), (760, 10), (640, 8)):
         ffmpeg("-i", video, "-filter_complex",
                f"select='{chosen}',setpts=N/{FPS}/TB,fps={rate},scale={width}:-2:flags=lanczos,split[a][b];"
@@ -218,8 +219,9 @@ def pictures(folder, shots, out):
     """Screenshots for the README, from the film. Three seconds in: everything has stopped moving by then."""
     os.makedirs(out, exist_ok=True)
     for name in PLAN["pictures"]:
-        ffmpeg("-ss", f"{shots[name] + 3:.3f}", "-i", os.path.join(folder, "film.mp4"), "-frames:v", 1,
-               "-vf", "scale=600:-2:flags=lanczos", os.path.join(out, name + ".png"))
+        # The film only has a frame when something moved, so first even it out, then cut.
+        ffmpeg("-i", os.path.join(folder, "film.mp4"), "-vf",
+               f"fps={FPS},trim=start={shots[name] + 3:.3f},scale=600:-2:flags=lanczos", "-frames:v", 1, os.path.join(out, name + ".png"))
 
 
 def main():

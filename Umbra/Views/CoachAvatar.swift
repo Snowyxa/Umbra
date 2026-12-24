@@ -274,7 +274,7 @@ struct FlyingCat: View {
         .accessibilityHidden(true)
     }
 
-    private var isStill: Bool { reduceMotion || AppModel.isUITesting && !ProcessInfo.processInfo.arguments.contains("-FlyingCat") }
+    private var isStill: Bool { reduceMotion || AppModel.isUITesting && !AppModel.isTour }
     /// The flying cat's drawings have room around them for her tail; your own picture fills its square.
     private var size: CGFloat { model.avatar.isCustom ? 46 : 64 }
 

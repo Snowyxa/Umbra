@@ -164,20 +164,21 @@ public enum LookBack {
             let recent = window(0, skipToday: skip).compactMap(metric.value)
             let before = window(length, skipToday: skip).compactMap(metric.value)
             guard recent.count >= 3, let now = Statistics.mean(recent) else { continue }
-            var line = "Average \(metric.name), last \(length) days: \(metric.text(now))"
+            var line = "\(metric.name.prefix(1).uppercased())\(metric.name.dropFirst()): \(metric.text(now))"
             if before.count >= 3, let then = Statistics.mean(before) {
-                line += "; the \(length) days before: \(metric.text(then))"
+                line += ", was \(metric.text(then))"
                 let share = then == 0 ? 0 : (now - then) / then
                 line += abs(share) < 0.03 ? " (about the same)" : share > 0 ? " (higher now)" : " (lower now)"
             } else {
-                line += "; not enough days before that to compare"
+                line += ", not enough days before that to compare"
             }
             lines.append(line + ".")
         }
         guard !lines.isEmpty else { return ["Not enough days yet to compare."] }
+        lines.insert("Averages of the last \(length) days, against the \(length) days before:", at: 0)
         if named.isEmpty {
             func count(_ days: [DaySummary]) -> Int { days.flatMap(\.activities).filter { !$0.kind.isRest }.count }
-            lines.append("Workouts: \(count(window(0, skipToday: false))) in the last \(length) days, \(count(window(length, skipToday: false))) in the \(length) before.")
+            lines.append("Workouts: \(count(window(0, skipToday: false))), was \(count(window(length, skipToday: false))).")
         }
         return lines
     }

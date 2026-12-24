@@ -39,16 +39,16 @@ final class LookBackTests: XCTestCase {
     func testThisWeekAgainstLastWeek() {
         // 9–15 December: 25, 70 × 5, 60. 2–8 December: 50 × 6, 70.
         let answer = facts("How was my recovery this week compared to last week?")
-        XCTAssertEqual(answer, "Average recovery, last 7 days: 62%; the 7 days before: 53% (higher now).")
+        XCTAssertEqual(answer, "Averages of the last 7 days, against the 7 days before:\nRecovery: 62%, was 53% (higher now).")
         let all = facts("How was this week compared to last week?")
-        XCTAssertTrue(all.contains("Average sleep"))
+        XCTAssertTrue(all.contains("Sleep: "))
         // The 12th against the 4th and 8th.
-        XCTAssertTrue(all.contains("Workouts: 1 in the last 7 days, 2 in the 7 before."), all)
+        XCTAssertTrue(all.contains("Workouts: 1, was 2."), all)
     }
 
     func testUnfinishedTodayIsLeftOutOfStrain() {
         let today = DaySummary(day: key(15), dayStrain: 0.5)
-        XCTAssertTrue(facts("strain this week", today: today).contains("last 7 days: 10.0; the 7 days before: 10.0 (about the same)"))
+        XCTAssertTrue(facts("strain this week", today: today).contains("Strain: 10.0, was 10.0 (about the same)"))
         XCTAssertFalse(facts("What day had the lowest strain?", today: today).contains("0.5"))
     }
 

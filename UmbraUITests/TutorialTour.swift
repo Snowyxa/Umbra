@@ -14,8 +14,8 @@ final class TutorialTour: UmbraUITestCase {
     }
 
     private func start() {
-        // -UITests: demo data. -SplashTest: animations stay on. -FlyingCat: she flies, which normal tests don't want.
-        app.launchArguments = ["-UITests", "-SplashTest", "-FlyingCat"]
+        // -UITests: demo data. -SplashTest: animations stay on. -Tour: a full month of it, and the cat flies.
+        app.launchArguments = ["-UITests", "-SplashTest", "-Tour"]
         app.launch()
         XCTAssertTrue(waitForGone(element("splash"), timeout: 60), "The splash ends")
         let ready = NSPredicate(format: "hittable == true")
@@ -68,7 +68,7 @@ final class TutorialTour: UmbraUITestCase {
         slideIntoView("chip-How was this week compared to last week?")
         tap("chip-How was this week compared to last week?")
         shot("coach-reply")
-        XCTAssertTrue(text(containing: "Average recovery").waitForExistence(timeout: 15), "The Coach looks back")
+        XCTAssertTrue(text(containing: "Averages of").waitForExistence(timeout: 15), "The Coach looks back")
         XCTAssertTrue(closeCoach())
 
         // Profile, with the cat. Last: she never stops flying, and the robot can't tap on a moving screen.
