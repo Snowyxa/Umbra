@@ -47,8 +47,8 @@ public enum DayBuilder {
         }
     }
 
-    /// Earlier nights after which recovery is no longer called an early estimate.
-    public static let recoveryCalibrationDays = 4
+    /// Stress compares with this many earlier days, like WHOOP.
+    public static let stressBaselineDays = 14
     /// Minutes of data needed before strain or calories are shown.
     public static let minimumMinutes = 30
     /// Share of heart-rate reserve below which a minute adds no day strain.
@@ -152,6 +152,10 @@ public enum DayBuilder {
         let earlierNights = input.history.filter { $0.hrv != nil && $0.restingHeartRate != nil && !$0.isDemo }.count
         let recovery = recoveryScore(hrv: hrv, restingHR: restingHR, sleepPerformance: performance, history: input.history)
 
+        // Drawn on a clock from 00:00 to 24:00, so by the clock.
+        let awake = awakeWindows(input.minutes.filter { $0.time >= dayStart && $0.time < dayEnd }, activities: input.activities)
+        let earlierStress = input.history.filter { !$0.isDemo }.sorted { $0.day > $1.day }.prefix(stressBaselineDays).compactMap(\.stressBaseline)
+
         return DaySummary(
             day: input.day,
             recovery: recovery,
@@ -166,15 +170,16 @@ public enum DayBuilder {
             calories: calories,
             vo2Max: vo2Max,
             skinTemperature: skinTemperature,
-            // Drawn on a clock from 00:00 to 24:00, so by the clock.
-            stress: stress(input.minutes.filter { $0.time >= dayStart && $0.time < dayEnd }, activities: input.activities, calendar: calendar),
+            stress: stress(awake, earlier: Array(earlierStress), calendar: calendar),
             activities: activities,
             sleep: sleepDetail,
             zoneMinutes: dayMinutes.count >= minimumMinutes ? HeartZones.minutes(heartRates: dayMinutes.map(\.bpm), maxHeartRate: maxHR) : nil,
             isDemo: false,
             awakeRestingHeartRate: awakeResting,
             awakeHRV: awakeHRV,
-            recoveryNights: recovery == nil ? nil : min(earlierNights, HRVReadiness.baselineNights)
+            recoveryNights: recovery == nil ? nil : min(earlierNights, HRVReadiness.baselineNights),
+            nights: earlierNights + (hrv != nil && restingHR != nil ? 1 : 0),
+            stressBaseline: Baseline(values: awake.map { $0.bpm })
         )
     }
 
@@ -203,29 +208,35 @@ public enum DayBuilder {
         return score.rounded()
     }
 
-    /// Stress every 15 minutes while awake and not working out: heart rate (and HRV when the band sends
-    /// beat gaps) compared with the rest of your waking day.
-    static func stress(_ minutes: [MinuteHeartRate], activities: [ActivitySummary], calendar: Calendar) -> [StressPoint] {
+    /// Average heart rate per 15 minutes while awake and not working out, oldest first.
+    static func awakeWindows(_ minutes: [MinuteHeartRate], activities: [ActivitySummary]) -> [(start: Date, bpm: Double)] {
         let busy = activities.map { ($0.start, $0.end) }
         let awake = minutes.filter { minute in !busy.contains { minute.time >= $0.0 && minute.time < $0.1 } }
-        guard awake.count >= 30 else { return [] }
+        let windows = Dictionary(grouping: awake) { Int($0.time.timeIntervalSinceReferenceDate / 900) }
+        return windows.values.filter { $0.count >= 5 }.compactMap { window -> (start: Date, bpm: Double)? in
+            guard let start = window.map(\.time).min(), let mean = Statistics.mean(window.map(\.bpm)) else { return nil }
+            return (start, mean)
+        }.sorted { $0.start < $1.start }
+    }
 
-        var windows: [Int: [Double]] = [:]
-        var windowStart: [Int: Date] = [:]
-        for minute in awake {
-            let key = Int(minute.time.timeIntervalSinceReferenceDate / 900)
-            windows[key, default: []].append(minute.bpm)
-            if windowStart[key] == nil { windowStart[key] = minute.time }
-        }
-        let means = windows.filter { $0.value.count >= 5 }.mapValues { Statistics.mean($0)! }
-        guard let hrBase = Baseline(values: Array(means.values)) else { return [] }
+    /// Stress per 15 awake minutes: heart rate against your normal awake heart rate of the days before.
+    /// With fewer than 3 earlier days it can only compare the day with itself. That always averages 1.0, however
+    /// stressful the day was, so the screens call it calibrating until then.
+    static func stress(_ windows: [(start: Date, bpm: Double)], earlier: [Baseline], calendar: Calendar) -> [StressPoint] {
+        guard let normal = earlier.count >= Calibration.stressNights - 1 ? pooled(earlier) : Baseline(values: windows.map { $0.bpm }) else { return [] }
         let flatHRV = Baseline(mean: 0, standardDeviation: 0)
-
-        return means.keys.sorted().compactMap { key in
-            guard let mean = means[key], let start = windowStart[key],
-                  let score = StressMonitor.score(heartRate: mean, hrv: 0, heartRateBaseline: hrBase, hrvBaseline: flatHRV, isMoving: false) else { return nil }
-            let parts = calendar.dateComponents([.hour, .minute], from: start)
+        return windows.compactMap { window in
+            guard let score = StressMonitor.score(heartRate: window.bpm, hrv: 0, heartRateBaseline: normal, hrvBaseline: flatHRV, isMoving: false) else { return nil }
+            let parts = calendar.dateComponents([.hour, .minute], from: window.start)
             return StressPoint(minuteOfDay: (parts.hour ?? 0) * 60 + (parts.minute ?? 0) / 15 * 15, value: (score * 10).rounded() / 10)
         }
+    }
+
+    /// Several days as one normal: the wobble inside the days plus the wobble between them.
+    static func pooled(_ days: [Baseline]) -> Baseline? {
+        guard let mean = Statistics.mean(days.map(\.mean)),
+              let inside = Statistics.mean(days.map { $0.standardDeviation * $0.standardDeviation }),
+              let between = Statistics.mean(days.map { ($0.mean - mean) * ($0.mean - mean) }) else { return nil }
+        return Baseline(mean: mean, standardDeviation: (inside + between).squareRoot())
     }
 }

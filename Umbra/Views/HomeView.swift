@@ -134,7 +134,8 @@ struct HomeView: View {
                         day: model.selectedDay,
                         calendar: model.calendar,
                         nowMinute: model.navigator.isShowingToday ? model.minuteOfToday : nil,
-                        uses24Hour: AppModel.uses24HourClock
+                        uses24Hour: AppModel.uses24HourClock,
+                        calibration: summary?.calibration(Calibration.stressNights)
                     )
                 }
                 .buttonStyle(.plain)

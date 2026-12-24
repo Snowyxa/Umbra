@@ -373,7 +373,7 @@ struct DashboardMetricView: View {
         case .hrZones13: return "Easy to moderate effort (50–80% of your heart rate reserve), added up over the last 7 days. This is where most endurance is built."
         case .hrZones45: return "Hard effort (80% of your reserve and up), added up over the last 7 days."
         case .strengthTime: return "Time logged as weightlifting."
-        case .vo2Max: return "Estimated from your calm awake heart rate and your maximum. A guide to aerobic fitness, not a lab test."
+        case .vo2Max: return "Estimated from your calm awake heart rate and your maximum. It shows after 14 nights, when it's steady enough. A guide to aerobic fitness, not a lab test."
         case .calories: return "Calories burned over the whole day: resting energy plus activity."
         case .breathing: return "Breaths per minute during sleep, from your heart-rate rhythm. Usually very steady; a rise of 1 or more can be an early sign of getting ill."
         case .dayStrain: return "How much your heart worked today, on WHOOP's 0–21 scale."

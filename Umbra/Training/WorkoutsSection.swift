@@ -122,7 +122,7 @@ struct WorkoutsSection: View {
     private var more: some View {
         VStack(spacing: 0) {
             NavigationLink(value: TrainingView.Route.cardio) {
-                TrainingRow(symbol: "lungs", title: "VO₂ max", detail: model.cardioPlan.value.map { "\($0) · how to raise it" } ?? "How to raise it", done: false)
+                TrainingRow(symbol: "lungs", title: "VO₂ max", detail: model.cardioPlan.value.map { "\($0) · how to raise it" } ?? "Calibrating: \(model.cardioPlan.calibration.text) · how to raise it", done: false)
             }
             .accessibilityIdentifier("vo2max")
             RowDivider()

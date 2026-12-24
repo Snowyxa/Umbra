@@ -717,7 +717,7 @@ private struct StressDetailContent: View {
                     ("Readings", "\(points.count)")
                 ])
             }
-            Text("Stress compares your heart rate and HRV while you're not moving with your own normal. 0–1 is low, 1–2 medium, 2–3 high. Workouts and sleep don't count.")
+            Text("Stress compares your awake heart rate with your own normal of the last 14 days. It needs 4 nights to learn that. 0–1 is low, 1–2 medium, 2–3 high. Workouts and sleep don't count.")
                 .font(.footnote)
                 .foregroundStyle(Theme.mist)
         }

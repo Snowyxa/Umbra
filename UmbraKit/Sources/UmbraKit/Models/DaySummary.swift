@@ -36,6 +36,10 @@ public struct DaySummary: Equatable, Sendable, Codable {
     public var awakeHRV: Double?
     /// Earlier nights recovery was compared with. A few = an early estimate.
     public var recoveryNights: Int?
+    /// Nights measured so far, this one included (see `Calibration`). nil = not counted.
+    public var nights: Int?
+    /// Your awake heart rate this day (per 15 minutes), so later days can compare their stress with it.
+    public var stressBaseline: Baseline?
 
     public init(
         day: DayKey,
@@ -59,8 +63,12 @@ public struct DaySummary: Equatable, Sendable, Codable {
         isDemo: Bool = false,
         awakeRestingHeartRate: Double? = nil,
         awakeHRV: Double? = nil,
-        recoveryNights: Int? = nil
+        recoveryNights: Int? = nil,
+        nights: Int? = nil,
+        stressBaseline: Baseline? = nil
     ) {
+        self.nights = nights
+        self.stressBaseline = stressBaseline
         self.recoveryNights = recoveryNights
         self.awakeRestingHeartRate = awakeRestingHeartRate
         self.awakeHRV = awakeHRV
@@ -85,7 +93,10 @@ public struct DaySummary: Equatable, Sendable, Codable {
         self.isDemo = isDemo
     }
 
-    public var recoveryZone: RecoveryZone? { recovery.map(RecoveryZone.init(score:)) }
+    /// Green, yellow or red. nil (grey) while recovery is still calibrating, like WHOOP's first days.
+    public var recoveryZone: RecoveryZone? {
+        calibration(Calibration.recoveryNights).isDone ? recovery.map(RecoveryZone.init(score:)) : nil
+    }
 
     /// Resting heart rate to show: from sleep, or else from the calmest awake minutes.
     public var shownRestingHeartRate: Double? { restingHeartRate ?? awakeRestingHeartRate }

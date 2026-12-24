@@ -44,16 +44,28 @@ final class HealthStateTests: XCTestCase {
     }
 
     func testCalibratesForTheFirstWeek() {
-        let state = HealthState.make(liveHeartRate: nil, today: day(8), history: steadyWeek, nightsRecorded: 3, minuteNow: 600, uses24Hour: true)
-        XCTAssertEqual(state.monitorSummary, "Calibrating")
-        XCTAssertTrue(state.metrics.allSatisfy { $0.status == .calibrating && $0.value == Format.missing })
-        XCTAssertEqual(state.monitor.nightsLeft, 4)
-        XCTAssertEqual(state.monitor.progress, 3.0 / 7.0, accuracy: 0.0001)
-        XCTAssertEqual(state.umbraAge.nightsLeft, 18)
+        let state = HealthState.make(liveHeartRate: nil, today: day(4, spo2: nil),
+                                     history: [day(1, spo2: nil), day(2, spo2: nil), day(3, spo2: nil)],
+                                     umbraAgeNights: 4, minuteNow: 600, uses24Hour: true)
+        XCTAssertEqual(state.monitorSummary, "4 of 7 nights")
+        XCTAssertEqual(state.monitor.nightsLeft, 3)
+        XCTAssertEqual(state.monitor.leftText, "3 more nights")
+        XCTAssertEqual(state.umbraAge.text, "4 of 21 nights")
+        // Last night's numbers show, each with the same count.
+        XCTAssertEqual(state.metrics.map(\.value), ["14.6", Format.missing, "52", "70", "34.0"])
+        XCTAssertEqual(state.metrics[0].range, "4 of 7 nights")
+        XCTAssertEqual(state.metrics[0].status, .calibrating)
+        XCTAssertEqual(state.metrics[1].status, .unavailable, "Never read: it doesn't promise a night")
+    }
+
+    func testSevenNightsUnlockTheMonitorAndADayWithoutSleepDoesNotCount() {
+        XCTAssertTrue(HealthState.make(liveHeartRate: nil, today: day(7), history: Array(steadyWeek.prefix(6)), minuteNow: 600, uses24Hour: true).monitor.isDone)
+        let awake = HealthState.make(liveHeartRate: nil, today: day(7, rhr: nil), history: Array(steadyWeek.prefix(6)), minuteNow: 600, uses24Hour: true)
+        XCTAssertEqual(awake.monitor.text, "6 of 7 nights")
     }
 
     func testANormalNightIsWithinRange() {
-        let state = HealthState.make(liveHeartRate: 61, today: day(8), history: steadyWeek, nightsRecorded: 8, minuteNow: 600, uses24Hour: true)
+        let state = HealthState.make(liveHeartRate: 61, today: day(8), history: steadyWeek, minuteNow: 600, uses24Hour: true)
         XCTAssertEqual(state.metrics.map(\.title), ["RESP", "SPO₂", "RHR", "HRV", "TEMP"])
         XCTAssertTrue(state.metrics.allSatisfy { $0.status == .inRange })
         XCTAssertEqual(state.monitorSummary, "5/5 within range")
@@ -62,7 +74,7 @@ final class HealthStateTests: XCTestCase {
     }
 
     func testAnUnusualValueIsFlagged() {
-        let state = HealthState.make(liveHeartRate: nil, today: day(8, resp: 18.0, rhr: 45), history: steadyWeek, nightsRecorded: 8, minuteNow: 600, uses24Hour: true)
+        let state = HealthState.make(liveHeartRate: nil, today: day(8, resp: 18.0, rhr: 45), history: steadyWeek, minuteNow: 600, uses24Hour: true)
         XCTAssertEqual(state.metrics[0].status, .high)
         XCTAssertEqual(state.metrics[0].value, "18.0")
         XCTAssertEqual(state.metrics[2].status, .low)
@@ -71,33 +83,33 @@ final class HealthStateTests: XCTestCase {
     }
 
     func testSkinTemperatureIsShownAsADifferenceFromBaseline() {
-        let small = HealthState.make(liveHeartRate: nil, today: day(8, temp: 34.2), history: steadyWeek, nightsRecorded: 8, minuteNow: 600, uses24Hour: true)
+        let small = HealthState.make(liveHeartRate: nil, today: day(8, temp: 34.2), history: steadyWeek, minuteNow: 600, uses24Hour: true)
         XCTAssertEqual(small.metrics[4].value, "+0.2")
         XCTAssertEqual(small.metrics[4].status, .inRange)
         XCTAssertEqual(small.metrics[4].range, "From your baseline 34.0°C")
 
-        let fever = HealthState.make(liveHeartRate: nil, today: day(8, temp: 34.6), history: steadyWeek, nightsRecorded: 8, minuteNow: 600, uses24Hour: true)
+        let fever = HealthState.make(liveHeartRate: nil, today: day(8, temp: 34.6), history: steadyWeek, minuteNow: 600, uses24Hour: true)
         XCTAssertEqual(fever.metrics[4].value, "+0.6")
         XCTAssertEqual(fever.metrics[4].status, .high)
 
-        let cool = HealthState.make(liveHeartRate: nil, today: day(8, temp: 33.9), history: steadyWeek, nightsRecorded: 8, minuteNow: 600, uses24Hour: true)
+        let cool = HealthState.make(liveHeartRate: nil, today: day(8, temp: 33.9), history: steadyWeek, minuteNow: 600, uses24Hour: true)
         XCTAssertEqual(cool.metrics[4].value, "-0.1")
     }
 
-    func testAMissingNumberStaysCalibrating() {
-        let state = HealthState.make(liveHeartRate: nil, today: day(8, spo2: nil), history: steadyWeek, nightsRecorded: 8, minuteNow: 600, uses24Hour: true)
-        XCTAssertEqual(state.metrics[1].status, .calibrating)
+    func testAMissingNumberSaysSo() {
+        let state = HealthState.make(liveHeartRate: nil, today: day(8, spo2: nil), history: steadyWeek, minuteNow: 600, uses24Hour: true)
+        XCTAssertEqual(state.metrics[1].status, .noReading)
         XCTAssertEqual(state.monitorSummary, "4/4 within range")
     }
 
     func testStressShowsTheLatestReadingUpToNow() {
         let points = [StressPoint(minuteOfDay: 600, value: 0.5), StressPoint(minuteOfDay: 1200, value: 1.6), StressPoint(minuteOfDay: 1300, value: 2.5)]
-        let state = HealthState.make(liveHeartRate: nil, today: day(8, stress: points), history: steadyWeek, nightsRecorded: 8, minuteNow: 1250, uses24Hour: true)
+        let state = HealthState.make(liveHeartRate: nil, today: day(8, stress: points), history: steadyWeek, minuteNow: 1250, uses24Hour: true)
         XCTAssertEqual(state.stress.value, "1.6")
         XCTAssertEqual(state.stress.level, "Medium")
         XCTAssertEqual(state.stress.time, "20:00")
 
-        let twelve = HealthState.make(liveHeartRate: nil, today: day(8, stress: points), history: steadyWeek, nightsRecorded: 8, minuteNow: 1250, uses24Hour: false)
+        let twelve = HealthState.make(liveHeartRate: nil, today: day(8, stress: points), history: steadyWeek, minuteNow: 1250, uses24Hour: false)
         XCTAssertEqual(twelve.stress.time, "8:00 PM")
     }
 

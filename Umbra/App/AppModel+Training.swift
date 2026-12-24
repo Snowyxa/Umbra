@@ -31,7 +31,8 @@ extension AppModel {
             todayZones: recent.first { $0.day == today }?.zoneMinutes,
             yesterdayZones: recent.first { $0.day == yesterday }?.zoneMinutes,
             recovery: summary(for: today)?.recovery,
-            sportTomorrow: weekPlan.sessions(on: todayWeekday % 7 + 1).first { $0.kind == .tennis || $0.kind == .volleyball }?.title
+            sportTomorrow: weekPlan.sessions(on: todayWeekday % 7 + 1).first { $0.kind == .tennis || $0.kind == .volleyball }?.title,
+            calibration: recent.first?.calibration(Calibration.vo2MaxNights) ?? Calibration(nightsRecorded: 0, nightsNeeded: Calibration.vo2MaxNights)
         )
     }
 

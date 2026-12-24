@@ -953,23 +953,26 @@ final class AppModel {
 
     // MARK: - Health tab
 
-    /// Umbra Age from your recorded days (last 180). Nil until 21 days are recorded.
-    var umbraAge: UmbraAge.Result? {
+    /// Umbra Age from your recorded days (last 180). Nil until 21 nights are recorded.
+    var umbraAge: UmbraAge.Result? { umbraAgeNow.result }
+
+    /// The age, and how many nights there are for it.
+    private var umbraAgeNow: (result: UmbraAge.Result?, nights: Int) {
         // Cheap to read: worked out again at most every 10 minutes, or when days are added.
         let key = "\(today)-\(recordedDays.count)-\(Int(Date().timeIntervalSince1970 / 600))"
-        if let cached = umbraAgeCache, cached.key == key { return cached.result }
-        let result = computeUmbraAge()
-        umbraAgeCache = (key, result)
-        return result
+        if let cached = umbraAgeCache, cached.key == key { return (cached.result, cached.nights) }
+        let now = computeUmbraAge()
+        umbraAgeCache = (key, now.result, now.nights)
+        return now
     }
 
-    @ObservationIgnored private var umbraAgeCache: (key: String, result: UmbraAge.Result?)?
+    @ObservationIgnored private var umbraAgeCache: (key: String, result: UmbraAge.Result?, nights: Int)?
 
-    private func computeUmbraAge() -> UmbraAge.Result? {
+    private func computeUmbraAge() -> (result: UmbraAge.Result?, nights: Int) {
         let days = recordedDays.filter { $0 <= today }.sorted().suffix(UmbraAge.windowDays).compactMap { summary(for: $0) }
         let now = Date()
-        return UmbraAge.calculate(days: days, age: Double(profile.age(on: now, calendar: calendar)),
-                                  sex: profile.sex, now: now, calendar: calendar)
+        return (UmbraAge.calculate(days: days, age: Double(profile.age(on: now, calendar: calendar)),
+                                   sex: profile.sex, now: now, calendar: calendar), UmbraAge.nights(in: days))
     }
 
     var healthState: HealthState {
@@ -980,8 +983,8 @@ final class AppModel {
             liveHeartRate: band.isLive ? band.latestHeartRate : nil,
             today: summary(for: today),
             history: history,
-            // Demo days count as a fully calibrated month; real nights count from the band.
-            nightsRecorded: recordedDays.isEmpty && Self.isUITesting ? 28 : recordedDays.count,
+            // Demo days count as a fully calibrated month.
+            umbraAgeNights: recordedDays.isEmpty && Self.isUITesting ? 28 : umbraAgeNow.nights,
             minuteNow: minuteOfToday ?? 1440,
             uses24Hour: Self.uses24HourClock
         )

@@ -37,6 +37,11 @@ struct CardioView: View {
                 .font(.umbraNumber(64))
                 .foregroundStyle(Theme.paper)
                 .accessibilityIdentifier("vo2Value")
+            if !plan.calibration.isDone {
+                Text("Calibrating: \(plan.calibration.text)")
+                    .font(.umbraWide(15, .semibold))
+                    .foregroundStyle(Theme.accent)
+            }
             line("The middle for your age is \(plan.average).")
             line("How much oxygen your body can use when you go all out. Higher means you tire later. Yours is an estimate from your heart rate, so watch the direction, not the exact number.")
         }

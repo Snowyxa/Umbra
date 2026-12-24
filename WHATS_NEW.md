@@ -3,6 +3,20 @@
 The newest part is shown in SideStore with the update. Write it for the person using the app:
 short, what changed for them, no code words.
 
+## Clear countdowns while Umbra learns you
+
+BETA: tell me if you still see two different counts for the same thing.
+
+FIXED
+• Umbra counted nights in different ways on different pages. Now it's the same everywhere: "4 of 7 nights". Only nights with real sleep data count.
+• The Health Monitor said "after first night" when last night was already in. It now shows last night's numbers at once, and whether they're normal for you after 7 nights.
+• Blood oxygen says it isn't available yet, instead of calibrating forever.
+• Stress compared each day only with itself, so every day averaged the same. It now compares with your last 14 days.
+
+BETTER
+• Every number waits as long as WHOOP does: recovery and stress 4 nights, Health Monitor 7, VO₂ max 14, Umbra Age 21. Umbra Age keeps learning until 90.
+• VO₂ max is hidden until its 14 nights are in. Recovery is grey while it calibrates.
+
 ## Raise your VO₂ max
 
 BETA: tell me if you fell asleep when Umbra says you did.

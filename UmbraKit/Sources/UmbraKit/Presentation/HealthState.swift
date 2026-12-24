@@ -8,6 +8,13 @@ public struct HealthState: Equatable, Sendable {
         case inRange
         case high
         case low
+        /// Your normal is known, but last night has no value.
+        case noReading
+        /// Umbra can't read this from the band (blood oxygen).
+        case unavailable
+
+        /// There's a verdict.
+        public var isKnown: Bool { self == .inRange || self == .high || self == .low }
     }
 
     public struct Metric: Equatable, Sendable, Identifiable {
@@ -25,14 +32,7 @@ public struct HealthState: Equatable, Sendable {
         public var id: String { title }
     }
 
-    public struct Calibration: Equatable, Sendable {
-        public var nightsRecorded: Int
-        public var nightsNeeded: Int
-        /// 0…1
-        public var progress: Double { nightsNeeded == 0 ? 1 : min(1, Double(nightsRecorded) / Double(nightsNeeded)) }
-        public var isDone: Bool { nightsRecorded >= nightsNeeded }
-        public var nightsLeft: Int { max(0, nightsNeeded - nightsRecorded) }
-    }
+    public typealias Calibration = UmbraKit.Calibration
 
     public struct Stress: Equatable, Sendable {
         /// "1.2"
@@ -41,14 +41,11 @@ public struct HealthState: Equatable, Sendable {
         public var level: String
         /// 0…3, for the colour
         public var score: Double?
-        /// "20:48"
+        /// "20:48", or "2 of 4 nights" while calibrating
         public var time: String
+        public var isCalibrating = false
     }
 
-    /// Nights before the Health Monitor shows your ranges (user's request: a week).
-    public static let monitorNights = 7
-    /// Days before Umbra Age (the long-term picture) is ready.
-    public static let umbraAgeDays = 21
     /// A value more than this many standard deviations from your normal is flagged.
     public static let flagDeviations = 2.0
 
@@ -57,7 +54,7 @@ public struct HealthState: Equatable, Sendable {
     public var monitor: Calibration
     public var umbraAge: Calibration
     public var metrics: [Metric]
-    /// "5/5 within range", or "Calibrating"
+    /// "5/5 within range", "4 of 7 nights" while calibrating, or "No reading last night"
     public var monitorSummary: String
     public var stress: Stress
     public var isDemo: Bool
@@ -65,24 +62,26 @@ public struct HealthState: Equatable, Sendable {
     /// - Parameters:
     ///   - today: today's summary (the most recent night).
     ///   - history: earlier days, used as your normal. Any order.
-    ///   - nightsRecorded: nights the band has recorded so far.
+    ///   - umbraAgeNights: nights recorded in the long run (the history here is only a month).
     ///   - minuteNow: minutes since midnight, so today's stress stops at "now".
     public static func make(
         liveHeartRate: Int?,
         today: DaySummary?,
         history: [DaySummary],
-        nightsRecorded: Int,
+        umbraAgeNights: Int = 0,
         minuteNow: Int,
         uses24Hour: Bool
     ) -> HealthState {
-        let monitor = Calibration(nightsRecorded: nightsRecorded, nightsNeeded: monitorNights)
-        let umbraAge = Calibration(nightsRecorded: nightsRecorded, nightsNeeded: umbraAgeDays)
+        // Nights with a resting heart rate, last night included.
+        let nights = ([today].compactMap { $0 } + history).filter { $0.restingHeartRate != nil }.count
+        let monitor = Calibration(nightsRecorded: nights, nightsNeeded: Calibration.monitorNights)
+        let umbraAge = Calibration(nightsRecorded: umbraAgeNights, nightsNeeded: Calibration.umbraAgeNights)
 
         let specs: [(String, String, String, (DaySummary) -> Double?, Int, Bool)] = [
             ("RESP", "Respiratory rate", "rpm", { $0.respiratoryRate }, 1, false),
             ("SPO₂", "Blood oxygen", "%", { $0.bloodOxygen }, 1, false),
-            ("RHR", "Resting heart rate", "bpm", { $0.shownRestingHeartRate }, 0, false),
-            ("HRV", "Heart rate variability", "ms", { $0.shownHRV }, 0, false),
+            ("RHR", "Resting heart rate", "bpm", { $0.restingHeartRate }, 0, false),
+            ("HRV", "Heart rate variability", "ms", { $0.hrv }, 0, false),
             ("TEMP", "Skin temperature", "°C", { $0.skinTemperature }, 1, true)
         ]
 
@@ -92,18 +91,17 @@ public struct HealthState: Equatable, Sendable {
                 today: today.flatMap(read),
                 history: history.compactMap(read),
                 decimals: decimals,
-                showAsDifference: isDifference,
-                calibrated: monitor.isDone
+                showAsDifference: isDifference
             )
         }
 
         let summary: String
         if !monitor.isDone {
-            summary = "Calibrating"
+            summary = monitor.text
         } else {
-            let known = metrics.filter { $0.status != .calibrating }
+            let known = metrics.filter(\.status.isKnown)
             let fine = known.filter { $0.status == .inRange }.count
-            summary = known.isEmpty ? "Calibrating" : "\(fine)/\(known.count) within range"
+            summary = known.isEmpty ? "No reading last night" : "\(fine)/\(known.count) within range"
         }
 
         return HealthState(
@@ -113,7 +111,8 @@ public struct HealthState: Equatable, Sendable {
             umbraAge: umbraAge,
             metrics: metrics,
             monitorSummary: summary,
-            stress: stress(today?.stress ?? [], minuteNow: minuteNow, uses24Hour: uses24Hour),
+            stress: stress(today?.stress ?? [], minuteNow: minuteNow, uses24Hour: uses24Hour,
+                           calibration: today?.calibration(Calibration.stressNights)),
             isDemo: today?.isDemo ?? false
         )
     }
@@ -121,15 +120,25 @@ public struct HealthState: Equatable, Sendable {
     static func metric(
         title: String, name: String, unit: String,
         today: Double?, history: [Double],
-        decimals: Int, showAsDifference: Bool, calibrated: Bool
+        decimals: Int, showAsDifference: Bool
     ) -> Metric {
         func text(_ value: Double, signed: Bool = false) -> String {
             let number = String(format: "%.\(decimals)f", value)
             return signed && value >= 0 ? "+" + number : number
         }
 
-        guard calibrated, let today, let mean = Statistics.mean(history), history.count >= 3 else {
-            return Metric(title: title, name: name, value: Format.missing, unit: unit, range: "Calibrating", status: .calibrating)
+        // Counted per number: a night can miss one of them.
+        let calibration = Calibration(nightsRecorded: history.count + (today == nil ? 0 : 1), nightsNeeded: Calibration.monitorNights)
+        if calibration.nightsRecorded == 0, title == "SPO₂" {
+            return Metric(title: title, name: name, value: Format.missing, unit: unit, range: "Not available yet", status: .unavailable)
+        }
+        guard calibration.isDone, let mean = Statistics.mean(history) else {
+            // Last night's number is already real. Only what's normal for you isn't known yet.
+            return Metric(title: title, name: name, value: today.map { text($0) } ?? Format.missing, unit: unit,
+                          range: calibration.text, status: .calibrating)
+        }
+        guard let today else {
+            return Metric(title: title, name: name, value: Format.missing, unit: unit, range: "No reading last night", status: .noReading)
         }
 
         // Your normal: average ± 2 standard deviations, never narrower than a small floor
@@ -167,7 +176,10 @@ public struct HealthState: Equatable, Sendable {
         }
     }
 
-    static func stress(_ points: [StressPoint], minuteNow: Int, uses24Hour: Bool) -> Stress {
+    static func stress(_ points: [StressPoint], minuteNow: Int, uses24Hour: Bool, calibration: Calibration? = nil) -> Stress {
+        if let calibration, !calibration.isDone {
+            return Stress(value: Format.missing, level: "Calibrating", score: nil, time: calibration.text, isCalibrating: true)
+        }
         guard let latest = points.filter({ $0.minuteOfDay <= minuteNow }).max(by: { $0.minuteOfDay < $1.minuteOfDay }) else {
             return Stress(value: Format.missing, level: "No reading yet", score: nil, time: "")
         }

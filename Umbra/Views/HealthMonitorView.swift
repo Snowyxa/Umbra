@@ -41,7 +41,7 @@ struct HealthMonitorView: View {
                     BandMemoryRow()
                     Text(state.monitor.isDone
                          ? "Tiles show last night against your usual range. Outside it isn't a diagnosis, just worth noticing."
-                         : "Tiles fill in after your first night. Your usual ranges take \(HealthState.monitorNights) nights.")
+                         : "\(state.monitor.text) recorded. These numbers are from last night. Whether they're normal for you shows after \(state.monitor.leftText).")
                         .font(.footnote)
                         .foregroundStyle(Theme.mist)
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -284,7 +284,7 @@ private struct MetricTile: View {
 
     private var chipText: String {
         switch metric.status {
-        case .calibrating: return metric.value == Format.missing ? "after first night" : "calibrating"
+        case .calibrating, .noReading, .unavailable: return metric.range.lowercased()
         case .inRange: return metric.range.replacingOccurrences(of: "Usually ", with: "within ")
         case .high: return "higher than usual"
         case .low: return "lower than usual"
@@ -294,6 +294,7 @@ private struct MetricTile: View {
     private var chipIcon: String {
         switch metric.status {
         case .calibrating: return "hourglass"
+        case .noReading, .unavailable: return "minus"
         case .inRange: return "checkmark"
         case .high: return "arrow.up"
         case .low: return "arrow.down"
@@ -302,7 +303,7 @@ private struct MetricTile: View {
 
     private var chipColor: Color {
         switch metric.status {
-        case .calibrating: return Theme.mist
+        case .calibrating, .noReading, .unavailable: return Theme.mist
         case .inRange: return Theme.connected
         case .high, .low: return Theme.amber
         }

@@ -17,6 +17,18 @@
 
 **Not decoded yet:** blood oxygen. The bytes are already being saved (see below).
 
+## How many nights each number needs
+
+A night counts once resting heart rate and HRV were measured in it. The waiting times are WHOOP's.
+
+| Number | Nights | Until then |
+|---|---|---|
+| Recovery | 4 | Shown in grey from the second night |
+| Stress | 4 | Hidden; after that it compares with your last 14 days |
+| Health Monitor | 7 | Last night's values, without a verdict |
+| VO₂ max, HRV trend | 14 | Hidden |
+| Umbra Age | 21 | Hidden; keeps learning until 90 |
+
 ## Raising VO₂ max
 
 Training → VO₂ max uses one session: 4 × 4 minutes at 90–95% of your max heart rate, 3 easy minutes in between.

@@ -27,7 +27,6 @@ import Foundation
 ///
 /// Not medical advice: it's a population average applied to you, from estimated inputs.
 public enum UmbraAge {
-    public static let minimumDays = 21
     public static let windowDays = 180
     /// Gompertz: hazard ratio per year of age.
     public static let hazardPerYear = 1.09
@@ -47,9 +46,14 @@ public enum UmbraAge {
         public var age: Double
         public var chronologicalAge: Double
         public var factors: [Factor]
+        /// Nights it's based on. Until 90 it can still move a lot.
+        public var nights: Int
         /// Umbra Age minus your real age.
         public var difference: Double { age - chronologicalAge }
     }
+
+    /// Nights with sleep recorded.
+    public static func nights(in days: [DaySummary]) -> Int { days.filter { !$0.isDemo && $0.sleep != nil }.count }
 
     public static func years(fromHazardRatio ratio: Double) -> Double {
         guard ratio > 0 else { return 0 }
@@ -62,7 +66,8 @@ public enum UmbraAge {
     public static func calculate(days: [DaySummary], age: Double, sex: Sex, now: Date, calendar: Calendar) -> Result? {
         let cutoff = calendar.date(byAdding: .day, value: -windowDays, to: now) ?? now
         let recent = days.filter { !$0.isDemo && $0.day.startDate(in: calendar) >= cutoff }
-        guard recent.count >= minimumDays else { return nil }
+        let nights = Self.nights(in: recent)
+        guard nights >= Calibration.umbraAgeNights else { return nil }
 
         var factors: [Factor] = []
 
@@ -119,7 +124,7 @@ public enum UmbraAge {
 
         guard !factors.isEmpty else { return nil }
         let total = factors.reduce(0) { $0 + $1.years }
-        return Result(age: age + max(-10, min(10, total)), chronologicalAge: age, factors: factors)
+        return Result(age: age + max(-10, min(10, total)), chronologicalAge: age, factors: factors, nights: nights)
     }
 
     // MARK: - Dose-response curves (relative to the reference person, except activity)

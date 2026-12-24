@@ -164,7 +164,7 @@ final class PersonalHeartTests: XCTestCase {
         }
         let first = try build([])
         XCTAssertNil(first.recovery)
-        XCTAssertEqual(DashboardState.make(from: first, locale: TestSupport.english).recoveryNote, "First night saved. Recovery starts after your next one")
+        XCTAssertEqual(DashboardState.make(from: first, locale: TestSupport.english).recoveryNote, "Recovery is calibrating: 1 of 4 nights. It starts after your next one")
 
         func earlier(_ count: Int) -> [DaySummary] {
             (1...count).map {
@@ -174,8 +174,10 @@ final class PersonalHeartTests: XCTestCase {
         let second = try build(earlier(1))
         XCTAssertEqual(try XCTUnwrap(second.recovery), 50, accuracy: 15, "The same night twice is an average day")
         XCTAssertEqual(second.recoveryNights, 1)
-        XCTAssertEqual(DashboardState.make(from: second, locale: TestSupport.english).recoveryNote, "Early recovery estimate: 1 of 4 nights learned")
-        XCTAssertNil(DashboardState.make(from: try build(earlier(4)), locale: TestSupport.english).recoveryNote)
+        XCTAssertEqual(DashboardState.make(from: second, locale: TestSupport.english).recoveryNote, "Recovery is calibrating: 2 of 4 nights")
+        XCTAssertNil(second.recoveryZone, "Grey until it knows you")
+        XCTAssertNotNil(try build(earlier(3)).recoveryZone, "The fourth night")
+        XCTAssertNil(DashboardState.make(from: try build(earlier(3)), locale: TestSupport.english).recoveryNote)
     }
 
     func testHoursOfSleepLeaveOutTimeAwake() throws {

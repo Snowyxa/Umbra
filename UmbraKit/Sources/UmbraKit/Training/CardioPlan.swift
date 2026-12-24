@@ -15,8 +15,9 @@ public struct CardioPlan: Equatable, Sendable {
         public var heartRate: ClosedRange<Int>
     }
 
-    /// Middle of the last 7 days (one odd day doesn't move it). nil until there is one.
+    /// Middle of the last 7 days (one odd day doesn't move it). nil until there are enough nights.
     public var value: Int?
+    public var calibration: Calibration
     /// The middle value for your age and sex (FRIEND registry, measured in a lab).
     public var average: Int
     public var steps: [Step]
@@ -39,7 +40,8 @@ public struct CardioPlan: Equatable, Sendable {
     ///   - todayZones, yesterdayZones: to keep two hard days apart.
     ///   - sportTomorrow: the name of the sport planned for tomorrow, if any.
     public static func make(recentValues: [Double], age: Int, sex: Sex, maxHeartRate: Double, weekZones: [[Int]],
-                            todayZones: [Int]?, yesterdayZones: [Int]?, recovery: Double?, sportTomorrow: String?) -> CardioPlan {
+                            todayZones: [Int]?, yesterdayZones: [Int]?, recovery: Double?, sportTomorrow: String?,
+                            calibration: Calibration = Calibration(nightsRecorded: 14, nightsNeeded: 14)) -> CardioPlan {
         func bpm(_ share: Double) -> Int { Int((share * maxHeartRate).rounded()) }
         func minutes(_ zones: [Int]?, _ wanted: ClosedRange<Int>) -> Int {
             guard let zones, zones.count == 5 else { return 0 }
@@ -67,7 +69,8 @@ public struct CardioPlan: Equatable, Sendable {
             today = recovery.map { "Recovery is \(Int($0))%. A good day for this." } ?? "No recovery score yet. Fine if you feel fresh."
         }
 
-        return CardioPlan(value: Statistics.percentile(recentValues, 0.5).map { Int($0.rounded()) },
+        return CardioPlan(value: calibration.isDone ? Statistics.percentile(recentValues, 0.5).map { Int($0.rounded()) } : nil,
+                          calibration: calibration,
                           average: Int(UmbraAge.referenceVO2Max(age: Double(age), sex: sex).rounded()),
                           steps: steps,
                           hardMinutes: weekZones.reduce(0) { $0 + minutes($1, 5...5) },

@@ -57,18 +57,19 @@ struct MonitorTiles: View {
     }
 
     private var healthTile: some View {
-        let known = state.metrics.filter { $0.status != .calibrating }
+        let known = state.metrics.filter(\.status.isKnown)
         let fine = known.filter { $0.status == .inRange }.count
-        let calibrating = !state.monitor.isDone || known.isEmpty
-        let allFine = !calibrating && fine == known.count
-        let color = calibrating ? Theme.mist : (allFine ? Theme.connected : Theme.amber)
+        let calibrating = !state.monitor.isDone
+        let empty = !calibrating && known.isEmpty
+        let allFine = !calibrating && !empty && fine == known.count
+        let color = calibrating || empty ? Theme.mist : (allFine ? Theme.connected : Theme.amber)
         return tile("HEALTH MONITOR", badge: {
-            Image(systemName: calibrating ? "hourglass" : (allFine ? "checkmark" : "exclamationmark"))
+            Image(systemName: calibrating ? "hourglass" : empty ? "minus" : (allFine ? "checkmark" : "exclamationmark"))
                 .font(.system(size: 13, weight: .bold))
                 .foregroundStyle(color)
-        }, headline: calibrating ? "CALIBRATING" : (allFine ? "WITHIN RANGE" : "OUT OF RANGE"),
+        }, headline: calibrating ? "CALIBRATING" : empty ? "NO READING" : (allFine ? "WITHIN RANGE" : "OUT OF RANGE"),
            color: color,
-           detail: calibrating ? "\(state.monitor.nightsLeft) nights left" : "\(fine)/\(known.count) Metrics")
+           detail: calibrating ? state.monitor.text : empty ? "Last night" : "\(fine)/\(known.count) Metrics")
         .accessibilityElement(children: .combine)
         .accessibilityLabel("Health monitor, \(state.monitorSummary)")
     }
@@ -80,8 +81,8 @@ struct MonitorTiles: View {
             Text(state.stress.value)
                 .font(.umbraNumber(15))
                 .foregroundStyle(color)
-        }, headline: score == nil ? "NO DATA" : state.stress.level.uppercased(), color: color,
-           detail: score == nil ? "Not measured yet" : state.stress.time)
+        }, headline: score == nil && !state.stress.isCalibrating ? "NO DATA" : state.stress.level.uppercased(), color: color,
+           detail: score == nil && !state.stress.isCalibrating ? "Not measured yet" : state.stress.time)
         .accessibilityElement(children: .combine)
         .accessibilityLabel("Stress monitor, \(state.stress.value), \(state.stress.level)")
     }

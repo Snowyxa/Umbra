@@ -35,13 +35,13 @@ public struct DashboardState: Equatable, Sendable {
 
     static func recoveryNote(_ summary: DaySummary) -> String? {
         guard !summary.isDemo else { return nil }
+        let calibration = summary.calibration(Calibration.recoveryNights)
         if summary.recovery != nil {
-            guard let nights = summary.recoveryNights, nights < DayBuilder.recoveryCalibrationDays else { return nil }
-            return "Early recovery estimate: \(nights) of \(DayBuilder.recoveryCalibrationDays) nights learned"
+            return calibration.isDone ? nil : "Recovery is calibrating: \(calibration.text)"
         }
         if summary.sleepHours == nil { return "Recovery needs a night's sleep with the band" }
         if summary.hrv == nil || summary.restingHeartRate == nil { return "No recovery: too few heartbeats recorded last night" }
-        return "First night saved. Recovery starts after your next one"
+        return "Recovery is calibrating: \(calibration.text). It starts after your next one"
     }
 
     public static func make(from summary: DaySummary?, locale: Locale) -> DashboardState {
@@ -71,7 +71,7 @@ public struct DashboardState: Equatable, Sendable {
             Stat(title: "Breathing", value: Format.oneDecimal(summary.respiratoryRate), unit: "rpm"),
             Stat(title: "Steps", value: Format.integer(summary.steps.map { Double($0) }, locale: locale), unit: ""),
             Stat(title: "Calories", value: Format.integer(summary.calories, locale: locale), unit: "kcal"),
-            Stat(title: "VO₂ max", value: summary.vo2Max.map { "\(Int($0.rounded()))" } ?? Format.missing, unit: "")
+            Stat(title: "VO₂ max", value: summary.shownVO2Max.map { "\(Int($0.rounded()))" } ?? Format.missing, unit: "")
         ]
 
         let sleepLine: String

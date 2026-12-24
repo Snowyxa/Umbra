@@ -11,7 +11,13 @@ struct GymAndPlanView: View {
             BackBar(title: "GYM AND PLAN") { dismiss() }
             ScrollView {
                 VStack(alignment: .leading, spacing: 40) {
-                    if let trend = model.hrvTrend { HRVTrendLine(trend: trend) }
+                    if let trend = model.hrvTrend {
+                        HRVTrendLine(trend: trend)
+                    } else if let calibration = model.summary(for: model.today)?.calibration(Calibration.hrvTrendNights), !calibration.isDone {
+                        Text("HRV trend is calibrating: \(calibration.text)")
+                            .font(.umbraWide(13, .medium))
+                            .foregroundStyle(Theme.mist)
+                    }
                     gym
                     setup
                 }

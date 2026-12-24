@@ -136,7 +136,7 @@ private struct HeartVortex: View {
                     Text(result.map { String(format: "%.1f", $0.age) } ?? "Calculating")
                         .font(result == nil ? Font.umbraWide(24, .semibold) : Font.umbraNumber(44))
                         .foregroundStyle(Theme.paper)
-                    Text(result.map { Self.differenceText($0.difference) } ?? "\(age.nightsRecorded) of \(age.nightsNeeded) days")
+                    Text(result.map { Self.differenceText($0.difference) } ?? age.text)
                         .font(.footnote)
                         .foregroundStyle(Theme.mist)
                         .contentTransition(.numericText())
@@ -152,7 +152,7 @@ private struct HeartVortex: View {
         }
         .padding(.vertical, 8)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(result.map { "Umbra Age \(String(format: "%.1f", $0.age)), \(Self.differenceText($0.difference))" } ?? "Umbra Age: calculating, \(age.nightsRecorded) of \(age.nightsNeeded) days")
+        .accessibilityLabel(result.map { "Umbra Age \(String(format: "%.1f", $0.age)), \(Self.differenceText($0.difference))" } ?? "Umbra Age: calculating, \(age.text)")
         .accessibilityIdentifier("heartRateCard")
     }
 
@@ -312,7 +312,7 @@ private struct CalibrationCard: View {
                         .font(.umbraWide(13))
                         .tracking(1.6)
                         .foregroundStyle(Theme.accent)
-                    Text("\(calibration.nightsLeft) more \(calibration.nightsLeft == 1 ? "day" : "days") to learn your normal and unlock Umbra Age.")
+                    Text("\(calibration.text). Umbra Age shows after \(calibration.leftText).")
                         .font(.umbraWide(15, .medium))
                         .foregroundStyle(Theme.paper)
                         .fixedSize(horizontal: false, vertical: true)
@@ -452,7 +452,7 @@ private struct HealthMonitorCard: View {
                 }
             } else {
                 VStack(alignment: .leading, spacing: 10) {
-                    Text("Wear your band to sleep for \(state.monitor.nightsLeft) more \(state.monitor.nightsLeft == 1 ? "night" : "nights") to unlock.")
+                    Text("Calibrating: \(state.monitor.text). What's normal for you shows after \(state.monitor.leftText).")
                         .font(.umbraWide(14, .medium))
                         .foregroundStyle(Theme.mist)
                     ProgressBar(fraction: state.monitor.progress, color: Theme.accent)
@@ -477,7 +477,7 @@ enum MetricLook {
 
     static func color(_ status: HealthState.MetricStatus) -> Color {
         switch status {
-        case .calibrating: return Theme.mist
+        case .calibrating, .noReading, .unavailable: return Theme.mist
         case .inRange: return Theme.paper
         case .high, .low: return Theme.amber
         }
@@ -486,6 +486,8 @@ enum MetricLook {
     static func word(_ status: HealthState.MetricStatus) -> String {
         switch status {
         case .calibrating: return "Calibrating"
+        case .noReading: return "No reading"
+        case .unavailable: return "Not available"
         case .inRange: return "Within range"
         case .high: return "Higher than usual"
         case .low: return "Lower than usual"
@@ -519,7 +521,7 @@ private struct StressMonitorCard: View {
                 }
                 Spacer()
             }
-            Text("0 to 3, from your heart rate and HRV through the day.")
+            Text("0 to 3, from your heart rate against your last 14 days.")
                 .font(.footnote)
                 .foregroundStyle(Theme.mist)
         }
@@ -603,6 +605,13 @@ private struct UmbraAgeCard: View {
                 .padding(.vertical, 12)
                 .accessibilityElement(children: .combine)
                 RowDivider()
+            }
+            if result.nights < Calibration.umbraAgeFullNights {
+                Text("Still learning: \(result.nights) of \(Calibration.umbraAgeFullNights) nights. Until then it can move a lot.")
+                    .font(.umbraWide(13, .medium))
+                    .foregroundStyle(Theme.mist)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.top, 12)
             }
             Text("Your last 180 days against large studies of how habits change life expectancy. An estimate, not medical advice.")
                 .font(.footnote)

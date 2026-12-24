@@ -253,6 +253,8 @@ struct StressCard: View {
     /// Minute of the day it is now, for today; nil for past days (the chart runs to midnight).
     let nowMinute: Int?
     let uses24Hour: Bool
+    /// The first days can only be compared with themselves: then it shows how many nights are in.
+    let calibration: Calibration?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -265,7 +267,11 @@ struct StressCard: View {
             }
 
             HStack(alignment: .firstTextBaseline) {
-                if let latest = points.last {
+                if let calibration, !calibration.isDone {
+                    Text("Calibrating: \(calibration.text)")
+                        .font(.umbraWide(13, .medium))
+                        .foregroundStyle(Theme.mist)
+                } else if let latest = points.last {
                     Text("Last updated \(clock(latest.minuteOfDay))")
                         .font(.umbraWide(13, .medium))
                         .foregroundStyle(Theme.mist)

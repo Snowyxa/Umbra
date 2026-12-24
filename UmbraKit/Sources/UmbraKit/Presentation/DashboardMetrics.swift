@@ -130,7 +130,7 @@ public enum DashboardMetric: String, Codable, CaseIterable, Sendable, Identifiab
         case .strengthTime:
             let minutes = summary.activities.filter { $0.kind == .weightlifting }.map(\.durationMinutes).reduce(0, +)
             return Double(minutes)
-        case .vo2Max: return summary.vo2Max
+        case .vo2Max: return summary.shownVO2Max
         case .calories: return summary.calories
         case .breathing: return summary.respiratoryRate
         case .dayStrain: return summary.dayStrain
@@ -213,8 +213,10 @@ public struct DashboardRow: Equatable, Sendable, Identifiable {
                 isGood = metric.higherIsBetter.map { $0 == (difference > 0) }
             }
         }
+        // Still learning: how far it is takes the place of your usual value.
+        let learning = metric == .vo2Max ? today?.calibration(Calibration.vo2MaxNights) : nil
         return DashboardRow(metric: metric, value: metric.format(current, locale: locale),
-                            average: metric.format(usual, locale: locale), trend: trend, change: change, isGood: isGood)
+                            average: learning.flatMap { $0.isDone ? nil : $0.text } ?? metric.format(usual, locale: locale), trend: trend, change: change, isGood: isGood)
     }
 
     private static func weekTotal(_ metric: DashboardMetric, _ days: some Collection<DaySummary>) -> Double? {
