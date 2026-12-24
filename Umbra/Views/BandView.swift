@@ -221,7 +221,7 @@ private struct StatusSection: View {
                         .lineLimit(1)
                         .minimumScaleFactor(0.8)
                         .foregroundStyle(Theme.paper)
-                    Text("TO COMPATIBLE APPS & DEVICES")
+                    Text(broadcast.wrappedValue ? "ON: USES MORE BAND BATTERY" : "TO COMPATIBLE APPS & DEVICES")
                         .font(.system(size: 9, weight: .semibold))
                         .tracking(0.8)
                         .lineLimit(1)
@@ -485,7 +485,9 @@ private struct BandInfoPage: View {
                     RowDivider()
                     InfoLine(title: "Serial", value: info["serial"])
 
-                    Text("A full charge lasts about 14 days.")
+                    Text(model.band.batteryPace.daysPerCharge.map {
+                        "At this pace a full charge lasts about \(Int($0.rounded())) days. WHOOP says 14."
+                    } ?? "WHOOP says a full charge lasts 14 days. After about a day of wearing it, you see here how long yours lasts.")
                         .font(.footnote)
                         .foregroundStyle(Theme.mist)
                         .padding(.top, 16)

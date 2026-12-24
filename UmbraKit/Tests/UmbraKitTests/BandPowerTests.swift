@@ -20,10 +20,17 @@ final class BandPowerTests: XCTestCase {
         XCTAssertTrue(needed(storedAgo: 3600), "The band stopped recording")
     }
 
-    func testDownloadEveryHalfHour() {
+    func testDownloadRhythm() {
+        func due(_ minutes: Double, battery: Double? = 80, charging: Bool = false) -> Bool {
+            BandPower.isDownloadDue(lastStart: now.addingTimeInterval(-minutes * 60), now: now, batteryPercent: battery, isCharging: charging)
+        }
         XCTAssertTrue(BandPower.isDownloadDue(lastStart: nil, now: now))
-        XCTAssertFalse(BandPower.isDownloadDue(lastStart: now.addingTimeInterval(-29 * 60), now: now))
-        XCTAssertTrue(BandPower.isDownloadDue(lastStart: now.addingTimeInterval(-30 * 60), now: now))
+        XCTAssertFalse(due(14))
+        XCTAssertTrue(due(15))
+        XCTAssertTrue(due(15, battery: nil))
+        XCTAssertFalse(due(44, battery: 20), "A nearly empty band is left alone longer")
+        XCTAssertTrue(due(45, battery: 20))
+        XCTAssertTrue(due(15, battery: 20, charging: true))
     }
 
     func testOldChargerEventsAreRecognised() {

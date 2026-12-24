@@ -23,7 +23,9 @@ struct UmbraApp: App {
         // Before anything loads: a fresh install puts your data back from the Keychain.
         BackupService.restoreIfFreshInstall()
         _restoredFrom = State(initialValue: BackupService.takeRestoredDate())
-        _model = State(initialValue: AppModel())
+        let model = AppModel()
+        _model = State(initialValue: model)
+        BackgroundRefresh.model = model
     }
 
     /// Files made for the share sheet hold health data: they don't stay behind after sharing.
@@ -101,8 +103,12 @@ struct UmbraApp: App {
                         model.appWentToBackground()
                         model.readings.flush()
                         BackupService.backUpIfDue()
+                        BackgroundRefresh.schedule()
                     }
                 }
+        }
+        .backgroundTask(.appRefresh(BackgroundRefresh.identifier)) {
+            await BackgroundRefresh.run()
         }
     }
 }

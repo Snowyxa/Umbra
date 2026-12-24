@@ -3,6 +3,17 @@
 The newest part is shown in SideStore with the update. Write it for the person using the app:
 short, what changed for them, no code words.
 
+## Your band lasts longer
+
+NEW
+• See how long a full charge of your band really lasts: open your band's page and tap (i). It needs about a day to measure.
+
+BETTER
+• Umbra now follows the rhythm of WHOOP's own app: live while you look, and every 15 minutes in the background. That spares your band's battery.
+• Opening Umbra no longer turns the dot orange for a small gap. It catches up quietly.
+• With 20% battery or less, your band is left alone a bit longer.
+• The broadcast switch tells you that it uses more of the band's battery.
+
 ## Syncing that finishes
 
 FIXED
@@ -10,7 +21,7 @@ FIXED
 • Old charger messages from the band's memory no longer change the battery on screen.
 
 BETTER
-• Easier on your band's battery: with Umbra in the background, the band stops sending every heartbeat. Umbra collects everything from its memory about every half hour.
+• Easier on your band's battery: with Umbra in the background, the band stops sending every heartbeat. Umbra collects everything from its memory.
 • The dot turns green as soon as your data is up to date, also while the last bit is still coming in.
 • Charging looks calmer: the battery turns green and slowly breathes. The little lightning bolt is gone.
 • If a download breaks off, the (i) page of your band tells you why.

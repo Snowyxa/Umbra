@@ -128,6 +128,7 @@ final class BandManager: NSObject {
     private var central: CBCentralManager?
     private var band: CBPeripheral?
     private var commandCharacteristic: CBCharacteristic?
+    @ObservationIgnored private var heartRateCharacteristic: CBCharacteristic?
     private var assemblers: [CBUUID: FrameAssembler] = [:]
     private var sequencer = CommandSequencer()
     @ObservationIgnored private var history = HistorySync()
@@ -141,14 +142,18 @@ final class BandManager: NSObject {
     /// The battery level was read on the current connection (an older reading says nothing now).
     @ObservationIgnored private var batteryReadThisLink = false
     private static let firmwareUnresolvedKey = "umbra.firmwareUnresolvedBands"
-    /// While connected, look for new history this often (the band also records when the phone is away).
-    private static let historyInterval: Duration = .seconds(BandPower.downloadInterval)
+    /// While connected, this often Umbra looks whether it's time for new history (see `BandPower`).
+    private static let historyCheckInterval: Duration = .seconds(5 * 60)
     private static let historyAccessKey = "umbra.historyAccess"
 
     private static let restoreIdentifier = "app.umbra.band-central"
     private static let savedBandKey = "umbra.savedBandIdentifier"
     private static let lastSyncKey = "umbra.lastSync"
     private static let batteryKey = "umbra.lastBattery"
+    private static let batteryPaceKey = "umbra.batteryPace"
+    /// How long a charge lasts, measured on this band.
+    private(set) var batteryPace = UserDefaults.standard.data(forKey: "umbra.batteryPace")
+        .flatMap { try? JSONDecoder().decode(BatteryPace.self, from: $0) } ?? BatteryPace()
     @ObservationIgnored private var lastSyncSaved = Date.distantPast
     @ObservationIgnored private var lastHistoryEnd: Date?
     @ObservationIgnored private var historyRetries = 0
@@ -228,6 +233,8 @@ final class BandManager: NSObject {
         guard let percent = status.batteryPercent,
               percent != before.batteryPercent || status.isCharging != before.isCharging else { return }
         UserDefaults.standard.set(percent, forKey: Self.batteryKey)
+        batteryPace.add(percent: percent, isCharging: status.isCharging, at: Date())
+        UserDefaults.standard.set(try? JSONEncoder().encode(batteryPace), forKey: Self.batteryPaceKey)
         onBattery?(percent, status.isCharging)
     }
 
@@ -236,7 +243,7 @@ final class BandManager: NSObject {
         guard !isUnpaired, central != nil else { return }
         switch status.connection {
         case .connected:
-            if streamWasOff || (lastHistoryEnd.map { Date().timeIntervalSince($0) > SyncStatus.freshWindow } ?? true) { startHistory() }
+            if streamWasOff || (lastHistoryEnd.map { Date().timeIntervalSince($0) > BandPower.openInterval } ?? true) { startHistory() }
         case .disconnected, .searching:
             beginSettling()
             reconnect()
@@ -327,6 +334,9 @@ final class BandManager: NSObject {
         let old = band
         band = nil
         commandCharacteristic = nil
+        heartRateCharacteristic = nil
+        batteryPace = BatteryPace()
+        UserDefaults.standard.removeObject(forKey: Self.batteryPaceKey)
         if let central {
             central.stopScan()
             if let old { central.cancelPeripheralConnection(old) }
@@ -482,12 +492,14 @@ final class BandManager: NSObject {
         guard needed != streamIsOn,
               sendCommand(.toggleRealtimeHR, needed ? WhoopFrame.defaultCommandArguments : [0x00]) != nil else { return }
         streamIsOn = needed
+        // The band sends every heartbeat on the standard heart rate channel too. Both have to stop.
+        if let band, let heartRateCharacteristic { band.setNotifyValue(needed, for: heartRateCharacteristic) }
         if !needed { streamWasOff = true }
         log.note("live heart rate \(needed ? "on" : "off")")
     }
 
     /// A download that broke off is tried again after 30 s, 1, 2, 4 and 8 minutes, instead of
-    /// waiting (orange) for the half-hourly check.
+    /// waiting (orange) for the next regular check.
     private func retryHistorySoon() {
         guard status.connection == .connected, !flashOwnsLink, historyRetries < 5 else { return }
         let delay = 30 * (1 << historyRetries)
@@ -725,10 +737,7 @@ final class BandManager: NSObject {
         assemblers[characteristic] = assembler
 
         // In the background timers stand still; the band's own small messages wake Umbra up instead.
-        if isQuiet, isReady, !streamIsOn, !history.isRunning,
-           BandPower.isDownloadDue(lastStart: lastHistoryStart, now: Date()) {
-            startHistory()
-        }
+        if isQuiet, isReady { downloadIfDue() }
 
         for frame in frames {
             receiveFirmware(frame)
@@ -802,20 +811,38 @@ final class BandManager: NSObject {
             send { DeviceInformation.broadcastFrame(enabled: true, sequence: $0) }
         }
         onReady?()
-        // Every connection checks the band's memory again, and again every 30 minutes while connected.
+        // Every connection checks the band's memory again, and again every 15 minutes while connected.
         startHistory()
         startHistoryTimer()
     }
 
-    /// Looks for new history every 30 minutes while connected.
+    private func downloadIfDue() {
+        guard !history.isRunning, BandPower.isDownloadDue(lastStart: lastHistoryStart, now: Date(), batteryPercent: status.batteryPercent,
+                                                          isCharging: status.isCharging) else { return }
+        startHistory()
+    }
+
+    /// iOS gives Umbra a moment in the background (at most half a minute): fetch what's new, if it's time.
+    func backgroundRefresh() async {
+        // iOS may just have started Umbra: the band needs a few seconds to come back.
+        for _ in 0..<50 where !isReady && !Task.isCancelled {
+            try? await Task.sleep(for: .milliseconds(200))
+        }
+        guard isReady else { return }
+        downloadIfDue()
+        for _ in 0..<75 where isDownloadingHistory && !Task.isCancelled {
+            try? await Task.sleep(for: .milliseconds(200))
+        }
+    }
+
+    /// Looks for new history while connected.
     private func startHistoryTimer() {
         historyTimer?.cancel()
         historyTimer = Task { [weak self] in
             while !Task.isCancelled {
-                try? await Task.sleep(for: Self.historyInterval)
+                try? await Task.sleep(for: Self.historyCheckInterval)
                 guard !Task.isCancelled, let self else { return }
-                // Opening Umbra or a wake-up in the background may just have done it.
-                if self.lastHistoryStart.map({ Date().timeIntervalSince($0) > 60 }) ?? true { self.startHistory() }
+                self.downloadIfDue()
             }
         }
     }
@@ -890,6 +917,7 @@ extension BandManager: CBCentralManagerDelegate {
             recentGaps.removeAll()
             liveSource = nil
             commandCharacteristic = nil
+            heartRateCharacteristic = nil
             isReady = false
             batteryReadThisLink = false
             if firmware.isActive {
@@ -921,6 +949,7 @@ extension BandManager: CBPeripheralDelegate {
             if let error { log.note("characteristics error: \(error.localizedDescription)") }
             for characteristic in service.characteristics ?? [] {
                 let uuid = characteristic.uuid
+                if uuid == heartRateMeasurement { heartRateCharacteristic = characteristic }
                 if uuid == heartRateMeasurement || notifyingWhoopCharacteristics.contains(uuid) {
                     peripheral.setNotifyValue(true, for: characteristic)
                 } else if uuid == batteryLevel {

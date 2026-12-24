@@ -89,6 +89,9 @@ targets:
           - UIInterfaceOrientationPortrait
         UIBackgroundModes:
           - bluetooth-central
+          - fetch
+        BGTaskSchedulerPermittedIdentifiers:
+          - app.umbra.refresh
         NSBluetoothAlwaysUsageDescription: Umbra connects to your band to read heart rate, battery and sleep data.
         NSLocationWhenInUseUsageDescription: Umbra uses your location to work out today's sundown time. It never leaves your phone.
         NSMotionUsageDescription: Umbra counts your steps with the iPhone, for calories on days the band isn't connected.

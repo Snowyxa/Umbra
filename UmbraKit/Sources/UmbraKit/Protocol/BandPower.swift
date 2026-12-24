@@ -4,12 +4,18 @@ import Foundation
 ///
 /// The band keeps everything in its own memory, so it doesn't have to send every heartbeat while
 /// nobody is looking. With Umbra in the background the live stream goes off and the memory is
-/// fetched in one go every half hour. Nothing is lost: the band frees memory only after Umbra saved it.
+/// fetched in one go, in the rhythm of WHOOP's own app: every 15 minutes, and when you open it.
+/// Nothing is lost: the band frees memory only after Umbra saved it.
 public enum BandPower {
     /// How often the band's memory is fetched.
-    public static let downloadInterval: TimeInterval = 30 * 60
+    public static let downloadInterval: TimeInterval = 15 * 60
+    /// The same with a nearly empty band.
+    public static let lowBatteryInterval: TimeInterval = 45 * 60
+    static let lowBattery = 20.0
+    /// Opening Umbra fetches what's new, unless that was just done.
+    public static let openInterval: TimeInterval = 90
     /// Memory this recent proves that the band is really recording.
-    static let provenWindow: TimeInterval = 10 * 60
+    static let provenWindow: TimeInterval = 20 * 60
 
     /// Whether the band has to send live heart rate.
     /// - Parameters:
@@ -24,7 +30,8 @@ public enum BandPower {
     }
 
     /// In the background iOS pauses timers. Small messages from the band wake Umbra up, and then this decides.
-    public static func isDownloadDue(lastStart: Date?, now: Date) -> Bool {
-        lastStart.map { now.timeIntervalSince($0) >= downloadInterval } ?? true
+    public static func isDownloadDue(lastStart: Date?, now: Date, batteryPercent: Double? = nil, isCharging: Bool = false) -> Bool {
+        let isLow = !isCharging && (batteryPercent ?? 100) <= lowBattery
+        return lastStart.map { now.timeIntervalSince($0) >= (isLow ? lowBatteryInterval : downloadInterval) } ?? true
     }
 }
