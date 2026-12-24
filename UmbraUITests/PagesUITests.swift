@@ -85,8 +85,7 @@ final class PagesUITests: UmbraUITestCase {
         XCTAssertTrue(appears(text(containing: "Train around it")))
         screenshot("21-injuries")
 
-        tapScrolling("findCause")
-        XCTAssertTrue(appears(element("noDangerSigns")))
+        tapScrolling("findCause", expect: "noDangerSigns")
         element("noDangerSigns").tap()
         for title in ["Point with one finger", "Slow one-leg squat", "During sport", "Ten small hops"] {
             XCTAssertTrue(appears(text(containing: title)), title)

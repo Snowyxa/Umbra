@@ -41,9 +41,8 @@ final class CoachUITests: UmbraUITestCase {
         XCTAssertTrue(alarm.label.contains("7:30"), alarm.label)
 
         open("profileButton", expect: "closeProfile")
-        tapScrolling("settingsCoach")
-        XCTAssertTrue(appears(element("memoryRow")))
-        tapScrolling("memoryRow")
+        tapScrolling("settingsCoach", expect: "memoryRow")
+        tapScrolling("memoryRow", expect: "memoryToggle")
         XCTAssertTrue(appears(text(containing: "I play tennis on weekends")), "The fact shows in What Umbra knows")
     }
 }

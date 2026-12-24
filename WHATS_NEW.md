@@ -3,6 +3,17 @@
 The newest part is shown in SideStore with the update. Write it for the person using the app:
 short, what changed for them, no code words.
 
+## A new day when you wake up
+
+BETA: tell me if tomorrow morning shows your new night right away.
+
+FIXED
+• Umbra stayed on yesterday while you were already awake: lying still in bed looked like sleep. Now opening Umbra after your night starts the new day at once, with your new sleep, and strain and activities start again.
+• No night found? From 09:00 the new day starts anyway when you open Umbra. Your sleep fills in as soon as the band has sent it.
+
+NEW
+• Still on yesterday? Tap the › next to TODAY to start the new day yourself.
+
 ## A fast start and the cat back in her circle
 
 BETA: tell me if it opens fast again.

@@ -28,7 +28,7 @@
 3. You see **how ready you are today**, and what to do with it.
 
 <!-- Keep this list in step with WHATS_NEW.md. scripts/check_readme.sh checks the line below. -->
-<!-- covers: A fast start and the cat back in her circle -->
+<!-- covers: A new day when you wake up -->
 ## What's in it
 
 | | |

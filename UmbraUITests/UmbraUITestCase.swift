@@ -71,7 +71,8 @@ class UmbraUITestCase: XCTestCase {
     /// Scrolls until the element sits clear of the floating tab bar, then taps it.
     /// The bar floats over every page (Profile too), so a row behind it looks tappable but the tap
     /// lands on a tab instead. That's what broke testProfileOpens once the Profile logo grew.
-    func tapScrolling(_ identifier: String, maxDrags: Int = 14) {
+    /// With `expect` it also waits for what should open, and taps once more when a slow Mac lost the tap.
+    func tapScrolling(_ identifier: String, expect result: String? = nil, maxDrags: Int = 14) {
         let target = element(identifier)
         XCTAssertTrue(appears(target), "\(identifier) exists")
         let window = app.windows.firstMatch
@@ -93,6 +94,7 @@ class UmbraUITestCase: XCTestCase {
         }
         XCTAssertTrue(isClear(), "\(identifier) is on screen and clear of the tab bar")
         target.tap()
+        if let result { XCTAssertTrue(opened(result, by: target), "\(identifier) opens \(result)") }
     }
 
     /// Taps something and waits for what should appear. Fails with both names, so the log says what broke.
@@ -100,7 +102,15 @@ class UmbraUITestCase: XCTestCase {
         let target = element(identifier)
         XCTAssertTrue(appears(target), "\(identifier) exists", file: file, line: line)
         target.tap()
-        XCTAssertTrue(appears(element(result)), "\(identifier) opens \(result)", file: file, line: line)
+        XCTAssertTrue(opened(result, by: target), "\(identifier) opens \(result)", file: file, line: line)
+    }
+
+    /// Waits for what a tap should open. A slow Mac sometimes loses a tap, so it taps once more when
+    /// nothing came and the button is still there to tap.
+    private func opened(_ result: String, by target: XCUIElement) -> Bool {
+        if appears(element(result)) { return true }
+        if target.exists, target.isHittable { target.tap() }
+        return appears(element(result))
     }
 
     /// Taps a close button and waits until its page is gone.

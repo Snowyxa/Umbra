@@ -62,7 +62,7 @@ struct HomeView: View {
                     initials: model.profile.initials,
                     streak: model.currentStreak,
                     title: model.dayTitle(),
-                    canGoForward: model.navigator.canGoForward,
+                    canGoForward: model.canGoForward,
                     battery: BatteryIndicator(percent: model.band.status.batteryPercent, isCharging: model.band.status.isCharging),
                     isConnected: model.band.link != .disconnected,
                     dot: model.syncStatus.dot,

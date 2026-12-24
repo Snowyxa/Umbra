@@ -1,12 +1,15 @@
 # Umbra's CI/CD.
 #
-# Macs: the screen tests first ask for a fast one (Apple silicon). On busy days GitHub has none and
-# cancels after 15 minutes; retry.yml then asks again, and from the second try on they use an Intel Mac.
-# That one comes quickly but is slow (53 minutes on Dec 23), so it's only the backup.
+#   logic (Linux)    ──┐
+#   screens (1 walk) ──┼──► publish to SideStore   (only on main, only when everything above is green)
+#   build app        ──┘
 #
-#   logic (Linux) ──┐
-#   screens (UI)  ──┼──► publish to SideStore   (only on main, only when everything above is green)
-#   build app     ──┘
+# Screen tests are slow, so a push only runs one walk that opens every tab (SmokeUITests). All walks run at
+# night when something changed, every Monday, on pull requests and by hand (Actions → CI → Run workflow).
+#
+# Macs: the one walk goes straight to an Intel Mac. It's slow but comes at once; the fast ones often never came.
+# All walks together first ask for a fast one (Apple silicon). When GitHub has none it cancels after
+# 15 minutes; retry.yml then asks again, and from the second try on they use an Intel Mac too.
 #
 # The same logic tests also run on a Mac every Monday; running them twice on every push only cost time.
 # So a version that fails a test never reaches your phone.
@@ -22,6 +25,8 @@ on:
   # Mondays 04:17 in Belgium: catches breakage from a new Xcode or iOS, also in a quiet week.
   schedule:
     - cron: "17 3 * * 1"
+    # Every night 02:43 in Belgium: all screen tests, when the last day brought something new.
+    - cron: "43 1 * * *"
 
 # Read-only unless a job says otherwise. Only "publish" may write.
 permissions:
@@ -33,6 +38,30 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  plan:
+    name: Which screen tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      screens: ${{ steps.pick.outputs.screens }}
+    steps:
+      # A push: one walk. At night: all of them, or none when nothing changed. Everything else: all.
+      - id: pick
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          EVENT: ${{ github.event_name }}
+          CRON: ${{ github.event.schedule }}
+        run: |
+          SCREENS=all
+          if [ "$EVENT" = push ]; then SCREENS=one; fi
+          if [ "$CRON" = "43 1 * * *" ]; then
+            NEW=$(gh api "repos/$GH_REPO/commits?per_page=1&since=$(date -u -d '24 hours ago' +%Y-%m-%dT%H:%M:%SZ)" --jq length)
+            if [ "$NEW" -eq 0 ]; then SCREENS=none; fi
+          fi
+          echo "Screen tests: $SCREENS"
+          echo "screens=$SCREENS" >> "$GITHUB_OUTPUT"
+
   logic-linux:
     name: Logic tests (Linux)
     runs-on: ubuntu-latest
@@ -55,7 +84,7 @@ jobs:
 
   logic-apple:
     name: Logic tests (Apple)
-    if: github.event_name == 'schedule'
+    if: github.event.schedule == '17 3 * * 1'
     runs-on: macos-15-intel
     timeout-minutes: 15
     steps:
@@ -66,7 +95,9 @@ jobs:
 
   screens:
     name: Screen tests
-    runs-on: ${{ github.run_attempt == 1 && 'macos-26' || 'macos-26-intel' }}
+    needs: plan
+    if: needs.plan.outputs.screens != 'none'
+    runs-on: ${{ needs.plan.outputs.screens == 'all' && github.run_attempt == 1 && 'macos-26' || 'macos-26-intel' }}
     timeout-minutes: 80
     # One machine on purpose. Building the app takes longer than half of the tests, and a second machine
     # had to build it again and often waited 15 minutes in GitHub's queue.
@@ -96,11 +127,13 @@ jobs:
             || { grep -E "error:" build.log | sort -u | head -50; exit 1; }
           grep -A25 "Build Timing Summary" build.log | grep seconds | head -12
       - name: Test
+        env:
+          TESTS: ${{ needs.plan.outputs.screens == 'one' && '-only-testing:UmbraUITests/SmokeUITests' || '-skip-testing:UmbraUITests/TutorialTour' }}
         run: |
           xcrun simctl bootstatus "$SIMULATOR"
           xcodebuild test-without-building -project Umbra.xcodeproj -scheme Umbra \
             -destination "id=$SIMULATOR" -derivedDataPath build -resultBundlePath UITests.xcresult \
-            -skip-testing:UmbraUITests/TutorialTour -retry-tests-on-failure -test-iterations 2 \
+            "$TESTS" -retry-tests-on-failure -test-iterations 2 \
             -test-timeouts-enabled YES -default-test-execution-time-allowance 600 -maximum-test-execution-time-allowance 600 \
             > ui.log 2>&1 || echo "xcodebuild reported a problem; the report below says what"
           python3 scripts/test_report.py UITests.xcresult ui.log

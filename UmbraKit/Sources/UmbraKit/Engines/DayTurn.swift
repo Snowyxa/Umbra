@@ -63,6 +63,8 @@ public enum DayTurn {
     public static let shortSleepMinutes = 180
     /// With no night found (band off, or not synced), the page turns at noon, or two hours after you usually wake up.
     public static let latestWithoutNight = 12.0
+    /// With Umbra open in front of you, you're awake: from this hour on the page turns, night found or not.
+    public static let openWithoutNight = 9.0
     /// Never later than this, whatever the band says.
     public static let latestHour = 18.0
     /// Training finished before this hour can still belong to the evening before.
@@ -77,19 +79,33 @@ public enum DayTurn {
         return clockDay.startDate(in: calendar).addingTimeInterval(-60)
     }
 
+    /// All sleep that ends on this day, in minutes. A night with a long wake-up in it comes in pieces.
+    public static func sleptMinutes(in activities: [ActivitySummary], endingOn day: DayKey, calendar: Calendar) -> Int {
+        activities.filter { $0.kind == .sleep && $0.day(calendar: calendar) == day }.reduce(0) { $0 + $1.durationMinutes }
+    }
+
     /// The day to show as "today".
     /// - Parameters:
     ///   - night: the sleep that ends today by the clock, if one was found (it may still be going on).
     ///   - lastReading: the newest heart rate after that sleep began. Shows whether you're really up, or
     ///     whether the band just hasn't sent the rest of the night yet.
+    ///   - isOpen: Umbra is on screen, so you're awake. Lying still in bed looks like sleep to the band, and
+    ///     that used to keep yesterday on screen for up to two hours.
+    ///   - sleptMinutes: all sleep that ends today (see `sleptMinutes(in:endingOn:calendar:)`).
     ///   - previousHasData: with nothing recorded yesterday there's nothing to keep on screen.
     public static func today(now: Date, night: ActivitySummary?, lastReading: Date?, previousHasData: Bool,
-                             habits: SleepHabits?, calendar: Calendar) -> DayKey {
+                             habits: SleepHabits?, isOpen: Bool = false, sleptMinutes: Int = 0, calendar: Calendar) -> DayKey {
         let clockDay = DayKey(now, calendar: calendar)
         guard previousHasData else { return clockDay }
         let yesterday = clockDay.adding(days: -1, calendar: calendar)
         let hours = now.timeIntervalSince(clockDay.startDate(in: calendar)) / 3600
         if hours >= latestHour { return clockDay }
+
+        if isOpen {
+            // The rest of the night still fills in when you fall asleep again, or when the band sends more.
+            if max(sleptMinutes, night?.durationMinutes ?? 0) >= shortSleepMinutes { return clockDay }
+            if hours >= openWithoutNight { return clockDay }
+        }
 
         if let night, night.end <= now {
             // You typed it in yourself, so you're up.

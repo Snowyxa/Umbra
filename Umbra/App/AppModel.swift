@@ -159,6 +159,8 @@ final class AppModel {
         static let trainingLog = "umbra.trainingLog"
         static let weighIns = "umbra.weighIns"
         static let care = "umbra.trainingCare"
+        /// The last day whose page was turned to.
+        static let startedDay = "umbra.startedDay"
         /// Set once the one-time fresh start for the older band firmware (50.41) has run.
         static let firmwareFreshStart = "umbra.freshStart.fw5041"
     }
@@ -333,10 +335,18 @@ final class AppModel {
 
     /// Moves on to the new day once last night is in, not at midnight (see `DayTurn`).
     private func turnDay(now: Date) {
+        showToday(currentDay(now: now))
+    }
+
+    private func showToday(_ new: DayKey) {
         let old = today
-        let new = currentDay(now: now)
         dayIsKnown = true
         navigator.updateToday(new)
+        // Remembered, so a restart (or iOS waking Umbra in the background) never turns the page back.
+        if !Self.isUITesting, new == DayKey(Date(), calendar: calendar),
+           UserDefaults.standard.string(forKey: Keys.startedDay) != new.description {
+            UserDefaults.standard.set(new.description, forKey: Keys.startedDay)
+        }
         guard new != old else { return }
         // Where these days end depends on which one is still open.
         for day in [old, new] {
@@ -348,8 +358,10 @@ final class AppModel {
     private func currentDay(now: Date) -> DayKey {
         let clockDay = DayKey(now, calendar: calendar)
         // Once the page has turned it stays turned.
-        guard !Self.isUITesting, !dayIsKnown || today < clockDay else { return clockDay }
-        let night = DayWindow.mainSleep(in: builtSummary(for: clockDay)?.activities ?? [], endingOn: clockDay, calendar: calendar)
+        guard !Self.isUITesting, !dayIsKnown || today < clockDay,
+              UserDefaults.standard.string(forKey: Keys.startedDay) != clockDay.description else { return clockDay }
+        let found = builtSummary(for: clockDay)?.activities ?? []
+        let night = DayWindow.mainSleep(in: found, endingOn: clockDay, calendar: calendar)
         let nights = (1...SleepHabits.nightsUsed).compactMap { builtSummary(for: clockDay.adding(days: -$0, calendar: calendar)) }
         return DayTurn.today(
             now: now,
@@ -357,6 +369,9 @@ final class AppModel {
             lastReading: night.flatMap { readings.readings(from: $0.start, to: now).last?.time },
             previousHasData: recordedDays.contains(clockDay.adding(days: -1, calendar: calendar)),
             habits: SleepHabits.learn(nights, calendar: calendar),
+            // Umbra on screen means you're awake, however still you lie.
+            isOpen: UIApplication.shared.applicationState != .background,
+            sleptMinutes: DayTurn.sleptMinutes(in: found, endingOn: clockDay, calendar: calendar),
             calendar: calendar
         )
     }
@@ -374,7 +389,16 @@ final class AppModel {
     }
 
     func goBack() { navigator.goBack(calendar: calendar) }
-    func goForward() { navigator.goForward(calendar: calendar) }
+    /// The clock is a day ahead of the page: › starts the new day by hand.
+    private var canStartNewDay: Bool { today < DayKey(Date(), calendar: calendar) }
+    var canGoForward: Bool { navigator.canGoForward || canStartNewDay }
+    func goForward() {
+        if navigator.canGoForward {
+            navigator.goForward(calendar: calendar)
+        } else if canStartNewDay {
+            showToday(DayKey(Date(), calendar: calendar))
+        }
+    }
     func select(_ day: DayKey) { navigator.select(day) }
 
     func dayTitle() -> String {

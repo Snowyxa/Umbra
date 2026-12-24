@@ -64,6 +64,47 @@ final class DayTurnTests: XCTestCase {
         XCTAssertEqual(today(at(23, 18), night: night, lastReading: at(23, 17, 59)), wednesday, "Never stuck")
     }
 
+    // MARK: With Umbra open
+
+    func open(_ now: Date, night: ActivitySummary? = nil, lastReading: Date? = nil, slept: Int = 0, habits: SleepHabits? = nil) -> DayKey {
+        DayTurn.today(now: now, night: night, lastReading: lastReading, previousHasData: true, habits: habits,
+                      isOpen: true, sleptMinutes: slept, calendar: calendar)
+    }
+
+    func testOpeningUmbraInBedShowsTheNewDay() {
+        // Awake but lying still: the band's sleep runs right up to now.
+        let night = activity(.sleep, at(23, 3), at(23, 10, 50))
+        XCTAssertEqual(today(at(23, 10, 50), night: night, lastReading: at(23, 10, 50)), tuesday, "In the background it waits")
+        XCTAssertEqual(open(at(23, 10, 50), night: night, lastReading: at(23, 10, 50)), wednesday)
+        // The minute that is still being recorded ends a little after now.
+        XCTAssertEqual(open(at(23, 10, 49), night: night, lastReading: at(23, 10, 49)), wednesday)
+    }
+
+    func testOpeningUmbraBeforeTheWholeNightIsInShowsTheNewDay() {
+        let partOfIt = activity(.sleep, at(23, 0), at(23, 4))
+        XCTAssertEqual(open(at(23, 8), night: partOfIt, lastReading: at(23, 4)), wednesday)
+    }
+
+    func testOpeningUmbraInTheMorningWithoutANight() {
+        let late = SleepHabits(bed: 10 * 60, wake: 18 * 60)
+        XCTAssertEqual(open(at(23, 8, 59)), tuesday)
+        XCTAssertEqual(open(at(23, 9)), wednesday)
+        XCTAssertEqual(open(at(23, 9), habits: late), wednesday, "Also for a late sleeper: the screen is on, so you're up")
+    }
+
+    func testOpeningUmbraBeforeBedOrInAShortBreakKeepsTheEvening() {
+        XCTAssertEqual(open(at(23, 0, 30)), tuesday)
+        XCTAssertEqual(open(at(23, 2, 5), night: activity(.sleep, at(22, 23, 30), at(23, 2)), lastReading: at(23, 2, 5)), tuesday)
+    }
+
+    func testANightInPiecesCountsAsOne() {
+        let pieces = [activity(.sleep, at(23, 0), at(23, 2)), activity(.sleep, at(23, 4), at(23, 6)),
+                      activity(.nap, at(23, 7), at(23, 7, 40)), activity(.sleep, at(22, 1), at(22, 8))]
+        let slept = DayTurn.sleptMinutes(in: pieces, endingOn: wednesday, calendar: calendar)
+        XCTAssertEqual(slept, 240, "Only the sleep that ends today")
+        XCTAssertEqual(open(at(23, 6, 5), night: pieces[0], lastReading: at(23, 6, 5), slept: slept), wednesday)
+    }
+
     func testNothingRecordedYesterdayFollowsTheClock() {
         XCTAssertEqual(today(at(23, 0, 1), previous: false), wednesday)
     }

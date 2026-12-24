@@ -22,9 +22,12 @@
 A day runs from one night to the next, like WHOOP's.
 
 - **After midnight** yesterday stays on screen, and what you do still counts for it.
-- **Once you've slept and been up for 15 minutes**, Umbra moves to the new day, with your sleep and recovery in it.
+- **When you open Umbra after 3 hours of sleep or more**, the new day starts at once. If you fall asleep again, the
+  rest of your night is added to it. WHOOP also starts a day only once it has your sleep.
+- **While Umbra is closed**, it waits until you've been up for 15 minutes. Then it moves to the new day, with your sleep and recovery in it.
   After a short sleep (under 3 hours) it waits 90 minutes, in case you fall asleep again.
-- **No night found?** It moves on at noon, or 2 hours after your usual wake time if that's later. At 18:00 at the latest.
+- **No night found?** When you open Umbra from 09:00 on, it moves on anyway. While it's closed, it moves on at noon, or 2 hours after your usual wake time if that's later. At 18:00 at the latest.
+- **By hand:** the › next to TODAY starts the new day when the page is still on yesterday.
 - Strain, heart-rate zones and activities are counted from night to night. Steps, resting calories and the stress
   chart follow the clock.
 - The Training tab follows the day on screen. A session you finish before 06:00, while the evening before is still

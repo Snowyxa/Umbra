@@ -17,9 +17,11 @@ SideStore, so a version that fails a test never reaches your phone.
 | Check | What it proves |
 |---|---|
 | Logic tests (Linux; every Monday also on a Mac) | Every formula, message and decision, also with thousands of random broken Bluetooth packets |
-| Screen tests (iPhone simulator) | The screens open, connect and save. 12 walks through the app |
+| Screen test (iPhone simulator) | Umbra starts and every tab opens. One walk (`SmokeUITests`) |
 | Build Umbra.ipa | The real app, AI engine included |
 
+- **All screen tests:** the 12 deeper walks (open, connect, save) run at night when something changed, every Monday and
+  by hand (Actions → CI → Run workflow). They don't hold up an update, so look at a red night before the next one.
 - **Results:** GitHub → Actions → the run. Failures are listed first, with the reason and the slowest steps.
 - **"Cancelled" without starting:** GitHub had no free Mac. `retry.yml` asks again, up to 5 times,
   and then uses a slower Intel Mac for the screen tests.
