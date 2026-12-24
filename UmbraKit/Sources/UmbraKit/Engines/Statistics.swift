@@ -19,8 +19,9 @@ public struct Baseline: Equatable, Sendable, Codable {
     }
 
     /// How many "normal wobbles" a value is away from the average. 0 when there is no wobble.
+    /// Adding up equal values can leave a wobble of 0.00000000000001: that's rounding, not a difference.
     public func zScore(_ value: Double) -> Double {
-        guard standardDeviation > 0 else { return 0 }
+        guard standardDeviation > 1e-9 else { return 0 }
         return (value - mean) / standardDeviation
     }
 }
