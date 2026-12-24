@@ -72,7 +72,7 @@ final class InsightsTests: XCTestCase {
     }
 
     private func dayWithSleep(_ day: Int, bed: (Int, Int), wake: (Int, Int)) -> DaySummary {
-        let bedtime = date(day - 1, bed.0, bed.1)
+        let bedtime = date(bed.0 >= 12 ? day - 1 : day, bed.0, bed.1)
         let wakeTime = date(day, wake.0, wake.1)
         let minutes = Int(wakeTime.timeIntervalSince(bedtime) / 60)
         return DaySummary(day: key(day), sleep: SleepDetail(bedtime: bedtime, wakeTime: wakeTime, inBedMinutes: minutes,
@@ -86,7 +86,7 @@ final class InsightsTests: XCTestCase {
         let messy = [dayWithSleep(16, bed: (22, 0), wake: (6, 0)), dayWithSleep(15, bed: (1, 0), wake: (9, 30)),
                      dayWithSleep(14, bed: (23, 30), wake: (7, 0)), dayWithSleep(13, bed: (0, 30), wake: (8, 45))]
         let score = Insights.sleepConsistency(messy, calendar: calendar)!
-        XCTAssertLessThan(score, 60)
+        XCTAssertEqual(score, 64)
     }
 
     func testConsistencyHandlesMidnight() {
@@ -94,6 +94,18 @@ final class InsightsTests: XCTestCase {
         let nights = [dayWithSleep(16, bed: (23, 45), wake: (7, 0)), dayWithSleep(15, bed: (0, 15), wake: (7, 0)),
                       dayWithSleep(14, bed: (23, 45), wake: (7, 0))]
         XCTAssertGreaterThan(Insights.sleepConsistency(nights, calendar: calendar)!, 80)
+    }
+
+    func testConsistencyHandlesWakingAroundNoon() {
+        // 11:40, 12:15 and 11:55: half an hour apart. Counted from noon this was a day apart, and the score 0%.
+        let nights = [dayWithSleep(16, bed: (3, 40), wake: (11, 40)), dayWithSleep(15, bed: (4, 0), wake: (12, 15)),
+                      dayWithSleep(14, bed: (3, 50), wake: (11, 55))]
+        XCTAssertGreaterThan(Insights.sleepConsistency(nights, calendar: calendar)!, 90)
+    }
+
+    func testWeekDebtLeavesOutTheDebtAlreadyInTheNeed() {
+        let day = DaySummary(day: key(16), sleepHours: 7, sleepNeedHours: 9, sleepNeed: SleepNeed(baseline: 8, debt: 1))
+        XCTAssertEqual(Insights.sleepDebt([day]), 1)
     }
 
     // MARK: Notes

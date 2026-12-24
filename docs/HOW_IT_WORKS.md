@@ -11,9 +11,15 @@
 | Recovery | HRV, resting HR, sleep vs your 30-night normal | |
 | Strain 0–21 | Banister TRIMP, log scale | Banister 1991 |
 | Sleep + stages | Heart rate, its steadiness, and a still wrist. The night starts at the first 30+ minutes without a stir. It ends at the last real wake-up: 10+ minutes awake, then less than 15 still | van Hees 2015, Webster 1982 |
+| Sleep needed | Usual need + 5 min per strain point over 10 + missed sleep (half fades each day, 2 h at most) | WHOOP's parts, Umbra's sizes |
+| Sleep consistency | Last 4 nights, every two compared: time both asleep ÷ time at least one asleep | WHOOP's idea, Umbra's formula |
+| Sleep performance | Hours ÷ needed, minus up to 10% for efficiency under 90% and up to 10% for consistency under 80% | WHOOP's parts without sleep stress, Umbra's weights |
 | Calories | Cunningham / ten Haaf rest, Keytel / Swain active | |
 | VO₂ max | 15.3 × max HR ÷ calm awake HR. Keeps the last number until there's enough awake time | Uth 2004 |
 | Umbra Age | Sleep, regularity, VO₂ max, zones, steps, strength → years | Yin 2017, Windred 2024, Kodama 2009, Arem 2015, Banach 2023, Momma 2022 |
+
+**Stage totals are a rough guess.** Umbra cuts deep and REM off at a fixed share of the night, so the totals always land near
+55% light, 23% deep and 22% REM. The timing says more. Fixing it needs nights with a known answer to compare with.
 
 **Not decoded yet:** blood oxygen. The bytes are already being saved (see below).
 

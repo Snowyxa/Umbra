@@ -182,11 +182,18 @@ public enum SleepAnalysis {
 /// these: heart rate, its local spread (standard deviation over a few minutes) and a "clock" for
 /// how far into the night you are. Adding them took 4-stage accuracy from 57% (motion alone)
 /// to 79%. Without motion or a trained model this is a rule-based estimate, not a lab result.
+///
+/// Known limit: every minute is compared with the rest of the same night, and deep and REM are cut off at a fixed
+/// share of it. So WHEN a stage happens says something, but the totals always land near 55% light, 23% deep and
+/// 22% REM. Fixing that needs nights with a known answer (WHOOP's own stages, or a sleep lab's).
 public enum SleepStages {
     public enum Stage: String, Sendable, Codable { case awake, light, deep, rem }
 
     /// Minutes either side for the local spread.
     public static let spreadRadius = 5
+    /// Minutes either side the stage scores are averaged over. Stages last many minutes, a heartbeat's wobble doesn't.
+    /// Without this, real deep and REM periods broke into pieces under 3 minutes, which then counted as light.
+    public static let smoothRadius = 5
     /// No REM in the first hour after falling asleep (the first REM period starts ~70–90 min in).
     public static let noREMMinutes = 60
 
@@ -211,8 +218,11 @@ public enum SleepStages {
             let hr = hrBase.zScore(heartRates[index])
             let jumpy = spreadBase.zScore(spread[index])
             deepScore[index] = -hr - jumpy + (0.5 - clock)
-            remScore[index] = jumpy + 0.5 * hr + (clock - 0.5) - (index - first < noREMMinutes ? 3 : 0)
+            remScore[index] = jumpy + 0.5 * hr + (clock - 0.5)
         }
+        deepScore = smoothed(deepScore, over: sleeping)
+        remScore = smoothed(remScore, over: sleeping)
+        for index in sleeping where index - first < noREMMinutes { remScore[index, default: 0] -= 3 }
 
         // A minute is deep or REM only when it clearly looks like it (absolute bar) and is among
         // the night's most typical minutes for that stage (so one odd night isn't all deep).
@@ -224,6 +234,16 @@ public enum SleepStages {
         for index in sleeping where stages[index] == .light && (remScore[index] ?? 0) >= remBar { stages[index] = .rem }
 
         return tidy(stages, asleep: asleep)
+    }
+
+    /// Each asleep minute's score, averaged with the asleep minutes around it.
+    static func smoothed(_ scores: [Int: Double], over sleeping: [Int]) -> [Int: Double] {
+        var result: [Int: Double] = [:]
+        for index in sleeping {
+            let near = (index - smoothRadius...index + smoothRadius).compactMap { scores[$0] }
+            result[index] = near.reduce(0, +) / Double(max(1, near.count))
+        }
+        return result
     }
 
     /// Majority vote over 5 minutes, then stage bouts under 3 minutes become light sleep.

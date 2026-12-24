@@ -185,10 +185,6 @@ private struct SleepDetailContent: View {
                 ContributorRow(symbol: "calendar", title: "Sleep consistency",
                                percent: Insights.sleepConsistency(all, calendar: model.calendar))
                 ContributorRow(symbol: "bed.double", title: "Sleep efficiency", percent: summary?.sleep?.efficiency)
-                ContributorRow(symbol: "waveform.path.ecg", title: "Restorative sleep",
-                               percent: summary?.sleep.flatMap { sleep in
-                                   SleepStageBreakdown.restorativeMinutes(sleep).map { Double($0) / Double(max(1, sleep.asleepMinutes)) * 100 / 0.45 }
-                               }.map { min(100, $0) })
             }
 
             VStack(alignment: .leading, spacing: 4) {
@@ -248,22 +244,27 @@ private struct SleepDetailContent: View {
 
                 MetricGrid(items: [
                     ("In bed", clock(sleep.bedtime) + "–" + clock(sleep.wakeTime)),
-                    ("Efficiency", "\(Int(sleep.efficiency))%"),
                     ("Fell asleep in", "\(sleep.latencyMinutes) min"),
                     ("Wake-ups", "\(sleep.disturbances)"),
-                    ("Time in bed", Format.hoursMinutes(Double(sleep.inBedMinutes) / 60)),
-                    ("Consistency", Insights.sleepConsistency(all, calendar: model.calendar).map { "\(Int($0))%" } ?? "—")
+                    ("Deep + REM", Format.hoursMinutes(SleepStageBreakdown.restorativeMinutes(sleep).map { Double($0) / 60 }))
                 ])
             }
 
-            if let debt = Insights.sleepDebt(all) {
-                InfoLine(title: "Sleep debt this week", value: debt < 0.1 ? "None" : Insights.duration(debt),
-                         note: "Hours you slept less than you needed over the last 7 nights. Half of it is added to tonight's need.")
+            if let need = summary?.sleepNeed {
+                VStack(alignment: .leading, spacing: 12) {
+                    Text("WHY YOU NEEDED \(Format.hoursMinutes(need.total))").umbraLabelStyle()
+                    MetricGrid(items: [
+                        ("Your usual", Format.hoursMinutes(need.baseline)),
+                        ("Hard day", "+" + Format.hoursMinutes(need.strain)),
+                        ("Missed sleep", "+" + Format.hoursMinutes(need.debt))
+                    ])
+                }
+                .accessibilityIdentifier("sleepNeed")
             }
 
             WeekChart(title: "HOURS OF SLEEP", days: all, color: Theme.moon) { $0.sleepHours }
 
-            Text("Heart rate and wrist motion show when you settled and woke up. Light, SWS (deep) and REM are estimated from how fast and how steady your heart is and how far into the night you are (Walch 2019, Altini 2021), so treat them as a guide, not a sleep lab.")
+            Text("Heart rate and wrist motion show when you settled and woke up. Light, SWS (deep) and REM are estimated from how fast and how steady your heart is and how far into the night you are (Walch 2019, Altini 2021), so treat them as a guide, not a sleep lab. When you were in each stage says more than the totals: those always land close to the same shares.")
                 .font(.footnote)
                 .foregroundStyle(Theme.mist)
         }

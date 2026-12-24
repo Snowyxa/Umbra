@@ -380,7 +380,7 @@ struct DashboardMetricView: View {
         case .recovery: return "How ready your body is, from HRV, resting heart rate, sleep and breathing against your own 30-day normal."
         case .sleepHours: return "Time actually asleep, not counting time awake in bed."
         case .restorativeSleep: return "Deep plus REM sleep: the stages where the body repairs and the brain sorts the day."
-        case .sleepPerformance: return "Hours slept against the hours your body needed."
+        case .sleepPerformance: return "Hours slept against the hours you needed, minus up to 10% each for a restless night and for irregular bedtimes."
         case .sleepEfficiency: return "Share of time in bed that you were asleep."
         case .sleepNeeded: return "Your baseline need plus extra for yesterday's strain and recent sleep debt."
         case .timeInBed: return "From lying down to getting up."

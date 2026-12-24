@@ -40,27 +40,17 @@ public enum Insights {
     public static func sleepDebt(_ days: [DaySummary], nights: Int = 7) -> Double? {
         let recent = days.sorted { $0.day > $1.day }.prefix(nights)
         let gaps = recent.compactMap { day -> Double? in
-            guard let slept = day.sleepHours, let need = day.sleepNeedHours else { return nil }
+            // Without the debt already in the need, or the same missed hour would count twice.
+            guard let slept = day.sleepHours, let need = day.sleepNeedHours.map({ $0 - (day.sleepNeed?.debt ?? 0) }) else { return nil }
             return max(0, need - slept)
         }
         guard !gaps.isEmpty else { return nil }
         return (gaps.reduce(0, +) * 10).rounded() / 10
     }
 
-    /// How regular your bed and wake times were over the last four nights, 0–100.
-    /// 100 is the same times every night; an hour of spread on both loses about 50 points.
-    public static func sleepConsistency(_ days: [DaySummary], calendar: Calendar, nights: Int = 4) -> Double? {
-        let details = days.sorted { $0.day > $1.day }.prefix(nights).compactMap(\.sleep)
-        guard details.count >= 3 else { return nil }
-        func minutesFromNoon(_ date: Date) -> Double {
-            let parts = calendar.dateComponents([.hour, .minute], from: date)
-            // Count from noon so 23:30 and 00:30 are close, not 23 hours apart.
-            return Double(((parts.hour ?? 0) + 12) % 24 * 60 + (parts.minute ?? 0))
-        }
-        guard let bedSpread = Statistics.standardDeviation(details.map { minutesFromNoon($0.bedtime) }),
-              let wakeSpread = Statistics.standardDeviation(details.map { minutesFromNoon($0.wakeTime) }) else { return nil }
-        let spread = (bedSpread + wakeSpread) / 2
-        return Statistics.clamp(100 - spread * 50 / 60, 0, 100).rounded()
+    /// How regular your bed and wake times were over the last four nights, 0–100 (see `SleepConsistency`).
+    public static func sleepConsistency(_ days: [DaySummary], calendar: Calendar) -> Double? {
+        SleepConsistency.score(days, calendar: calendar)
     }
 
     // MARK: The daily notes

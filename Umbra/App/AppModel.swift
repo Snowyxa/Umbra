@@ -835,29 +835,22 @@ final class AppModel {
                 timeZone: calendar.timeZone
             )
         }
-        let need = SleepPlanner.sleepNeed(.init(
-            baselineHours: settings.baselineSleepHours,
-            dayStrain: summary(for: today)?.dayStrain ?? 0,
-            typicalStrain: 10
-        ))
         return SleepCardState.make(
             sundown: sundown,
             alarm: nextAlarm,
             alarmIsOn: settings.alarmIsOn,
-            needHours: need,
+            needHours: sleepNeedTonight,
             goal: settings.sleepGoal,
             timeZone: calendar.timeZone,
             uses24Hour: Self.uses24HourClock
         )
     }
 
-    /// Hours of sleep needed tonight (baseline, plus extra for a hard day).
+    /// Hours of sleep needed tonight: baseline, plus extra for a hard day and for sleep you still owe.
     var sleepNeedTonight: Double {
-        SleepPlanner.sleepNeed(.init(
-            baselineHours: settings.baselineSleepHours,
-            dayStrain: summary(for: today)?.dayStrain ?? 0,
-            typicalStrain: 10
-        ))
+        let tomorrow = today.adding(days: 1, calendar: calendar)
+        return SleepNeed.forNight(wakingOn: tomorrow, baseline: settings.baselineSleepHours,
+                                  history: history(before: tomorrow, days: SleepNeed.debtNights), calendar: calendar).total
     }
 
     var sleepPlan: SleepPlanState {

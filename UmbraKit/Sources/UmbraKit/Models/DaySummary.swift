@@ -40,6 +40,8 @@ public struct DaySummary: Equatable, Sendable, Codable {
     public var nights: Int?
     /// Your awake heart rate this day (per 15 minutes), so later days can compare their stress with it.
     public var stressBaseline: Baseline?
+    /// What `sleepNeedHours` is made of.
+    public var sleepNeed: SleepNeed?
 
     public init(
         day: DayKey,
@@ -65,10 +67,12 @@ public struct DaySummary: Equatable, Sendable, Codable {
         awakeHRV: Double? = nil,
         recoveryNights: Int? = nil,
         nights: Int? = nil,
-        stressBaseline: Baseline? = nil
+        stressBaseline: Baseline? = nil,
+        sleepNeed: SleepNeed? = nil
     ) {
         self.nights = nights
         self.stressBaseline = stressBaseline
+        self.sleepNeed = sleepNeed
         self.recoveryNights = recoveryNights
         self.awakeRestingHeartRate = awakeRestingHeartRate
         self.awakeHRV = awakeHRV

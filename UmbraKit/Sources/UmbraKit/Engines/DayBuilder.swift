@@ -143,11 +143,14 @@ public enum DayBuilder {
             dayStrain = (Strain.score(load: load) * 10).rounded() / 10
         }
 
-        // Sleep need: your baseline plus a little for yesterday's strain.
-        let yesterday = input.day.adding(days: -1, calendar: calendar)
-        let yesterdayStrain = input.history.first { $0.day == yesterday }?.dayStrain ?? 0
-        let need = SleepPlanner.sleepNeed(.init(baselineHours: input.baselineSleepHours, dayStrain: yesterdayStrain, typicalStrain: 10))
-        let performance = sleepHours.map { min(100, ($0 / need * 100).rounded()) }
+        // Sleep need: your baseline, plus a little for yesterday's strain and for sleep you still owe.
+        let need = SleepNeed.forNight(wakingOn: input.day, baseline: input.baselineSleepHours, history: input.history, calendar: calendar)
+        let consistency = sleepDetail.flatMap { night in
+            SleepConsistency.score([DaySummary(day: input.day, sleep: night)] + input.history.filter { !$0.isDemo && $0.day < input.day }, calendar: calendar)
+        }
+        let performance = sleepHours.map {
+            SleepScore.performance(sleptHours: $0, needHours: need.total, efficiency: sleepDetail?.efficiency, consistency: consistency)
+        }
 
         let earlierNights = input.history.filter { $0.hrv != nil && $0.restingHeartRate != nil && !$0.isDemo }.count
         let recovery = recoveryScore(hrv: hrv, restingHR: restingHR, sleepPerformance: performance, history: input.history)
@@ -162,7 +165,7 @@ public enum DayBuilder {
             dayStrain: dayStrain,
             sleepPerformance: performance,
             sleepHours: sleepHours,
-            sleepNeedHours: need,
+            sleepNeedHours: need.total,
             hrv: hrv,
             restingHeartRate: restingHR,
             respiratoryRate: breathing,
@@ -179,7 +182,8 @@ public enum DayBuilder {
             awakeHRV: awakeHRV,
             recoveryNights: recovery == nil ? nil : min(earlierNights, HRVReadiness.baselineNights),
             nights: earlierNights + (hrv != nil && restingHR != nil ? 1 : 0),
-            stressBaseline: Baseline(values: awake.map { $0.bpm })
+            stressBaseline: Baseline(values: awake.map { $0.bpm }),
+            sleepNeed: need
         )
     }
 
