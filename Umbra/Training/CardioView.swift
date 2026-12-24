@@ -1,7 +1,7 @@
 import SwiftUI
 import UmbraKit
 
-/// Training → VO₂ max: where you are, one session that raises it, and whether today suits it.
+/// Health → VO₂ max: where you are, one session that raises it, and whether today suits it.
 struct CardioView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss

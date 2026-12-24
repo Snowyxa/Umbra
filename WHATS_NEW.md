@@ -3,9 +3,9 @@
 The newest part is shown in SideStore with the update. Write it for the person using the app:
 short, what changed for them, no code words.
 
-## Sleep that adds up
+## Better sleep, less clutter
 
-BETA: this is round one of better sleep. Tell me if your score or needed hours feel off.
+BETA: this is round one of better sleep. Your past sleep scores change too. Tell me if they feel off.
 
 FIXED
 • Sleep consistency could say 0% when you woke up around noon. It now compares when you were really asleep over your last four nights.
@@ -14,7 +14,11 @@ FIXED
 BETTER
 • Sleep performance is more than hours now. A restless night and irregular bedtimes each take off up to 10%.
 • The Sleep page shows why you needed that much: your usual, a hard day, missed sleep.
-• Deep and REM show up as longer blocks instead of small pieces.
+• Light, deep and REM are really worked out per night now. Before, every night came out near 55% light.
+• Training: tap your week to open the logbook. VO₂ max moved to Health.
+• Gym: only the workouts. Your week, setup and all exercises are behind the icon at the top.
+• Height, fat and muscle moved from Profile to the Body page, next to your weight.
+• Band: pairing, alarm vibration and firmware are behind one Advanced row.
 
 ## Clear countdowns while Umbra learns you
 

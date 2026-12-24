@@ -18,8 +18,9 @@
 | VO₂ max | 15.3 × max HR ÷ calm awake HR. Keeps the last number until there's enough awake time | Uth 2004 |
 | Umbra Age | Sleep, regularity, VO₂ max, zones, steps, strength → years | Yin 2017, Windred 2024, Kodama 2009, Arem 2015, Banach 2023, Momma 2022 |
 
-**Stage totals are a rough guess.** Umbra cuts deep and REM off at a fixed share of the night, so the totals always land near
-55% light, 23% deep and 22% REM. The timing says more. Fixing it needs nights with a known answer to compare with.
+**Stages are an estimate.** Each minute is compared with that night and up to 14 nights before it, so a night with less REM
+shows less REM. The two bars (deep 1.1, REM 1.0) were set on simulated nights and four real ones. They haven't been
+checked against a sleep lab.
 
 **Not decoded yet:** blood oxygen. The bytes are already being saved (see below).
 
@@ -37,7 +38,7 @@ A night counts once resting heart rate and HRV were measured in it. The waiting 
 
 ## Raising VO₂ max
 
-Training → VO₂ max uses one session: 4 × 4 minutes at 90–95% of your max heart rate, 3 easy minutes in between.
+Health → VO₂ max uses one session: 4 × 4 minutes at 90–95% of your max heart rate, 3 easy minutes in between.
 Helgerud 2007 and Hov 2023 found it works better than calm training or short sprints. The average for your age is from
 the FRIEND registry, the 12-minute run is Cooper's.
 

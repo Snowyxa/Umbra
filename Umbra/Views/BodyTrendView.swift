@@ -131,6 +131,8 @@ struct BodyTrendView: View {
                 .buttonStyle(.plain)
                 .accessibilityIdentifier("logWeight")
 
+                BodyNumbers()
+
                 if !model.weighIns.isEmpty { log }
 
                 DisclosureGroup(isExpanded: $showMore) {

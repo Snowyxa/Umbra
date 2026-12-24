@@ -117,22 +117,12 @@ struct WorkoutsSection: View {
         .accessibilityIdentifier("logWorkout")
     }
 
-    // MARK: The rest, one tap away
+    // MARK: Gym, one tap away
 
     private var more: some View {
         VStack(spacing: 0) {
-            NavigationLink(value: TrainingView.Route.cardio) {
-                TrainingRow(symbol: "lungs", title: "VO₂ max", detail: model.cardioPlan.value.map { "\($0) · how to raise it" } ?? "Calibrating: \(model.cardioPlan.calibration.text) · how to raise it", done: false)
-            }
-            .accessibilityIdentifier("vo2max")
-            RowDivider()
-            NavigationLink(value: TrainingView.Route.logbook) {
-                TrainingRow(symbol: "book.closed", title: "Logbook", detail: "Earlier weeks", done: false)
-            }
-            .accessibilityIdentifier("logbook")
-            RowDivider()
             NavigationLink(value: TrainingView.Route.gym) {
-                TrainingRow(symbol: "dumbbell", title: "Gym and plan", detail: "Guided workouts, your usual week, exercises", done: false)
+                TrainingRow(symbol: "dumbbell", title: "Gym", detail: "Guided workouts and your plan", done: false)
             }
             .accessibilityIdentifier("gymAndPlan")
         }

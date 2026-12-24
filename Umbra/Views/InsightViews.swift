@@ -264,7 +264,7 @@ private struct SleepDetailContent: View {
 
             WeekChart(title: "HOURS OF SLEEP", days: all, color: Theme.moon) { $0.sleepHours }
 
-            Text("Heart rate and wrist motion show when you settled and woke up. Light, SWS (deep) and REM are estimated from how fast and how steady your heart is and how far into the night you are (Walch 2019, Altini 2021), so treat them as a guide, not a sleep lab. When you were in each stage says more than the totals: those always land close to the same shares.")
+            Text("Heart rate and wrist motion show when you settled and woke up. Light, SWS (deep) and REM are estimated from how fast and how steady your heart is and how far into the night you are (Walch 2019, Altini 2021), and how that compares with your earlier nights, so treat them as a guide, not a sleep lab.")
                 .font(.footnote)
                 .foregroundStyle(Theme.mist)
         }

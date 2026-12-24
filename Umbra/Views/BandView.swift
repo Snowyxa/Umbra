@@ -2,20 +2,14 @@ import SwiftUI
 import UmbraKit
 
 /// Device settings, laid out like WHOOP's: close button, title and info button on top;
-/// connection, band name and last sync; Status and Advanced tabs.
-/// Status keeps it calm: the band, its battery and the broadcast switch. Everything else is in Advanced.
+/// connection, band name and last sync; then the band, its battery and the broadcast switch.
+/// Everything you rarely need is behind the Advanced row.
 struct BandView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
-    @State private var tab: Tab = .status
     @State private var isRenaming = false
     @State private var draftName = ""
     @State private var showInfo = false
-
-    enum Tab: String, CaseIterable {
-        case status = "Status"
-        case advanced = "Advanced"
-    }
 
     var body: some View {
         let status = model.band.status
@@ -98,14 +92,7 @@ struct BandView: View {
             .padding(.horizontal, 24)
             .padding(.top, 28)
 
-            TabSwitcher(selection: $tab)
-                .padding(.horizontal, 24)
-                .padding(.top, 28)
-
-            switch tab {
-            case .status: StatusTab()
-            case .advanced: AdvancedTab()
-            }
+            StatusSection()
         }
         .background(Theme.ink.ignoresSafeArea())
         .alert("Name your band", isPresented: $isRenaming) {
@@ -174,40 +161,10 @@ struct BatteryBar: View {
     }
 }
 
-/// Two text tabs with a thin underline under the selected one.
-private struct TabSwitcher: View {
-    @Binding var selection: BandView.Tab
-
-    var body: some View {
-        VStack(spacing: 0) {
-            HStack(spacing: 28) {
-                ForEach(BandView.Tab.allCases, id: \.self) { tab in
-                    Button {
-                        withAnimation(.snappy) { selection = tab }
-                    } label: {
-                        VStack(spacing: 8) {
-                            Text(tab.rawValue.uppercased())
-                                .font(.umbraWide(12))
-                                .tracking(1.2)
-                                .foregroundStyle(selection == tab ? Theme.paper : Theme.mist)
-                            Rectangle()
-                                .fill(selection == tab ? Theme.accent : Color.clear)
-                                .frame(height: 2)
-                        }
-                        .fixedSize()
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityIdentifier("tab-\(tab.rawValue)")
-                }
-                Spacer()
-            }
-        }
-    }
-}
-
 /// Just the band, its battery and the broadcast switch, like WHOOP.
-private struct StatusTab: View {
+private struct StatusSection: View {
     @Environment(AppModel.self) private var model
+    @State private var showAdvanced = false
 
     var body: some View {
         let status = model.band.status
@@ -284,19 +241,31 @@ private struct StatusTab: View {
             .padding(.vertical, 14)
             .background(Theme.card, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
             .padding(.horizontal, 24)
-            .padding(.bottom, 28)
+
+            Button { showAdvanced = true } label: {
+                TrainingRow(symbol: "wrench.and.screwdriver", title: "Advanced", detail: "Pairing, alarm vibration, firmware", done: false)
+            }
+            .buttonStyle(.plain)
+            .padding(.horizontal, 24)
+            .padding(.top, 8)
+            .padding(.bottom, 20)
+            .accessibilityIdentifier("bandAdvanced")
         }
+        .fullScreenCover(isPresented: $showAdvanced) { AdvancedPage() }
     }
 }
 
-/// Advanced, like WHOOP's: device ID and firmware up top, then big action cards with a line under each.
-private struct AdvancedTab: View {
+/// The Advanced page: device ID and firmware up top, then big action cards with a line under each.
+private struct AdvancedPage: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.dismiss) private var dismiss
     @State private var confirmUnpair = false
     @State private var showFirmware = false
 
     var body: some View {
         let info = model.band.deviceInfo
+        VStack(spacing: 0) {
+        BackBar(title: "ADVANCED") { dismiss() }
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 HStack(alignment: .top, spacing: 0) {
@@ -344,6 +313,8 @@ private struct AdvancedTab: View {
             .padding(.bottom, 32)
         }
         .scrollIndicators(.hidden)
+        }
+        .background(Theme.ink.ignoresSafeArea())
         .confirmationDialog("Unpair your band?", isPresented: $confirmUnpair, titleVisibility: .visible) {
             Button("Unpair", role: .destructive) { model.band.unpair() }
             Button("Cancel", role: .cancel) {}

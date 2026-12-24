@@ -7,6 +7,7 @@ struct HealthView: View {
     @State private var showMonitor = false
     @State private var detail: MetricDetail?
     @State private var showBody = false
+    @State private var showCardio = false
 
     var body: some View {
         let state = model.healthState
@@ -58,6 +59,16 @@ struct HealthView: View {
                     .buttonStyle(.plain)
                     .accessibilityIdentifier("trendsCard")
 
+                    // A plain row: the number, and behind it how to raise it.
+                    Button { showCardio = true } label: {
+                        TrainingRow(symbol: "lungs", title: "VO₂ max",
+                                    detail: model.cardioPlan.value.map { "\($0) · how to raise it" }
+                                        ?? "Calibrating: \(model.cardioPlan.calibration.text) · how to raise it",
+                                    done: false)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("vo2max")
+
                     Button { showBody = true } label: { BodyTrendCard() }
                         .buttonStyle(.plain)
                         .accessibilityIdentifier("bodyCard")
@@ -77,9 +88,15 @@ struct HealthView: View {
             .scrollIndicators(.hidden)
             .background(Theme.ink.ignoresSafeArea())
             .toolbar(.hidden, for: .navigationBar)
-            .onChange(of: model.tabReselected[.health]) { showMonitor = false }
+            .onChange(of: model.tabReselected[.health]) {
+                showMonitor = false
+                showCardio = false
+            }
             .navigationDestination(isPresented: $showMonitor) {
                 HealthMonitorView()
+            }
+            .navigationDestination(isPresented: $showCardio) {
+                CardioView().toolbar(.hidden, for: .navigationBar)
             }
             .fullScreenCover(item: $detail) { metric in
                 MetricDetailView(metric: metric)

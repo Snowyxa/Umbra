@@ -24,6 +24,8 @@ public struct SleepDetail: Equatable, Sendable, Codable {
     /// The night as stage blocks from bedtime to wake time, for the WHOOP-style sleep graph.
     /// nil for nights saved by older versions or nights too patchy to stage.
     public var hypnogram: [SleepSegment]?
+    /// This night's heart-rate levels, for the stages of later nights.
+    public var levels: SleepStages.Levels?
 
     /// Share of time in bed actually asleep, 0–100.
     public var efficiency: Double {
@@ -34,7 +36,7 @@ public struct SleepDetail: Equatable, Sendable, Codable {
     public init(bedtime: Date, wakeTime: Date, inBedMinutes: Int, asleepMinutes: Int,
                 latencyMinutes: Int, awakeMinutes: Int, disturbances: Int,
                 lightMinutes: Int? = nil, deepMinutes: Int? = nil, remMinutes: Int? = nil,
-                hypnogram: [SleepSegment]? = nil) {
+                hypnogram: [SleepSegment]? = nil, levels: SleepStages.Levels? = nil) {
         self.bedtime = bedtime
         self.wakeTime = wakeTime
         self.inBedMinutes = inBedMinutes
@@ -46,6 +48,7 @@ public struct SleepDetail: Equatable, Sendable, Codable {
         self.deepMinutes = deepMinutes
         self.remMinutes = remMinutes
         self.hypnogram = hypnogram
+        self.levels = levels
     }
 }
 
@@ -84,7 +87,8 @@ public struct SleepSegment: Equatable, Sendable, Codable {
 public enum SleepAnalysis {
     /// Reads a night from the minutes between `start` and `end`.
     /// With too few recorded minutes it still gives bedtime and duration, counting all of it as sleep.
-    public static func analyze(minutes: [MinuteHeartRate], start: Date, end: Date) -> SleepDetail {
+    /// `earlier`: the levels of your nights before it, to tell the stages apart.
+    public static func analyze(minutes: [MinuteHeartRate], start: Date, end: Date, earlier: [SleepStages.Levels] = []) -> SleepDetail {
         let inBed = max(0, Int(end.timeIntervalSince(start) / 60))
         let night = minutes.filter { $0.time >= start && $0.time < end }.sorted { $0.time < $1.time }
         let plain = SleepDetail(bedtime: start, wakeTime: end, inBedMinutes: inBed, asleepMinutes: inBed,
@@ -137,7 +141,7 @@ public enum SleepAnalysis {
         let asleepMask = night.indices.map { night[$0].time >= asleepFrom && calm[$0] && !moving[$0] }
         var light: Int?, deep: Int?, rem: Int?
         var hypnogram: [SleepSegment]?
-        if let stages = SleepStages.classify(heartRates: night.map(\.bpm), asleep: asleepMask) {
+        if let stages = SleepStages.classify(heartRates: night.map(\.bpm), asleep: asleepMask, earlier: earlier) {
             // Minute by minute from bedtime: settling in is awake; a minute the band missed takes
             // the stage of the minute before it.
             var timeline = [SleepStages.Stage?](repeating: nil, count: inBed)
@@ -163,7 +167,8 @@ public enum SleepAnalysis {
         }
         return SleepDetail(bedtime: start, wakeTime: end, inBedMinutes: inBed, asleepMinutes: asleep,
                            latencyMinutes: latency, awakeMinutes: awake, disturbances: disturbances,
-                           lightMinutes: light, deepMinutes: deep, remMinutes: rem, hypnogram: hypnogram)
+                           lightMinutes: light, deepMinutes: deep, remMinutes: rem, hypnogram: hypnogram,
+                           levels: SleepStages.levels(heartRates: night.map(\.bpm), asleep: asleepMask))
     }
 
     static func rollingMedian(_ values: [Double], radius: Int) -> [Double] {
@@ -183,9 +188,10 @@ public enum SleepAnalysis {
 /// how far into the night you are. Adding them took 4-stage accuracy from 57% (motion alone)
 /// to 79%. Without motion or a trained model this is a rule-based estimate, not a lab result.
 ///
-/// Known limit: every minute is compared with the rest of the same night, and deep and REM are cut off at a fixed
-/// share of it. So WHEN a stage happens says something, but the totals always land near 55% light, 23% deep and
-/// 22% REM. Fixing that needs nights with a known answer (WHOOP's own stages, or a sleep lab's).
+/// Every minute is compared with this night and your nights before it (`Levels`), with one fixed bar for deep and one
+/// for REM. So a night with less REM shows less REM. Before, deep and REM were a fixed share of each night, and every
+/// night came out near 55% light. The two bars were set on simulated nights and four real ones, so that an average
+/// night looks normal (about half light). They haven't been checked against a sleep lab or WHOOP.
 public enum SleepStages {
     public enum Stage: String, Sendable, Codable { case awake, light, deep, rem }
 
@@ -194,29 +200,39 @@ public enum SleepStages {
     /// Minutes either side the stage scores are averaged over. Stages last many minutes, a heartbeat's wobble doesn't.
     /// Without this, real deep and REM periods broke into pieces under 3 minutes, which then counted as light.
     public static let smoothRadius = 5
+    /// How clearly a minute has to look like deep or REM sleep (see above).
+    static let deepBar = 1.1
+    static let remBar = 1.0
+    /// Earlier nights to compare with.
+    public static let nightsCompared = 14
+
+    /// What your heart did in one night asleep. Kept with the night, so later nights can be compared with it.
+    public struct Levels: Equatable, Sendable, Codable {
+        /// Heart rate, counted from the night's own middle: a slow night isn't all deep sleep.
+        public var heartRate: Baseline
+        /// How much it wobbles over a few minutes, as a logarithm (it runs from 0.3 to 8 bpm).
+        public var spread: Baseline
+    }
+
     /// No REM in the first hour after falling asleep (the first REM period starts ~70–90 min in).
     public static let noREMMinutes = 60
 
     /// One stage per minute, or nil with under two hours of sleep.
-    public static func classify(heartRates: [Double], asleep: [Bool]) -> [Stage]? {
+    public static func classify(heartRates: [Double], asleep: [Bool], earlier: [Levels] = []) -> [Stage]? {
         guard heartRates.count == asleep.count else { return nil }
         let sleeping = asleep.indices.filter { asleep[$0] }
         guard sleeping.count >= 120, let first = sleeping.first, let last = sleeping.last, last > first else { return nil }
 
-        // Features for each asleep minute.
-        let spread: [Double] = heartRates.indices.map { index in
-            let window = Array(heartRates[max(0, index - spreadRadius)...min(heartRates.count - 1, index + spreadRadius)])
-            return Statistics.standardDeviation(window) ?? 0
-        }
-        guard let hrBase = Baseline(values: sleeping.map { heartRates[$0] }),
-              let spreadBase = Baseline(values: sleeping.map { spread[$0] }) else { return nil }
+        guard let night = features(heartRates, sleeping: sleeping),
+              let hrBase = DayBuilder.pooled(([night.levels] + earlier).map(\.heartRate)),
+              let spreadBase = DayBuilder.pooled(([night.levels] + earlier).map(\.spread)) else { return nil }
 
         var deepScore: [Int: Double] = [:]
         var remScore: [Int: Double] = [:]
         for index in sleeping {
             let clock = Double(index - first) / Double(last - first)   // 0 = fell asleep … 1 = woke up
-            let hr = hrBase.zScore(heartRates[index])
-            let jumpy = spreadBase.zScore(spread[index])
+            let hr = hrBase.zScore(heartRates[index] - night.middle)
+            let jumpy = spreadBase.zScore(night.spread[index])
             deepScore[index] = -hr - jumpy + (0.5 - clock)
             remScore[index] = jumpy + 0.5 * hr + (clock - 0.5)
         }
@@ -224,16 +240,29 @@ public enum SleepStages {
         remScore = smoothed(remScore, over: sleeping)
         for index in sleeping where index - first < noREMMinutes { remScore[index, default: 0] -= 3 }
 
-        // A minute is deep or REM only when it clearly looks like it (absolute bar) and is among
-        // the night's most typical minutes for that stage (so one odd night isn't all deep).
-        let deepBar = max(0.8, Statistics.percentile(Array(deepScore.values), 0.75) ?? 0.8)
         var stages = [Stage](repeating: .awake, count: heartRates.count)
-        for index in sleeping { stages[index] = (deepScore[index] ?? 0) >= deepBar ? .deep : .light }
-        let lightScores = sleeping.filter { stages[$0] == .light }.compactMap { remScore[$0] }
-        let remBar = max(0.6, Statistics.percentile(lightScores, 0.7) ?? 0.6)
-        for index in sleeping where stages[index] == .light && (remScore[index] ?? 0) >= remBar { stages[index] = .rem }
-
+        for index in sleeping {
+            stages[index] = (deepScore[index] ?? 0) >= deepBar ? .deep : (remScore[index] ?? 0) >= remBar ? .rem : .light
+        }
         return tidy(stages, asleep: asleep)
+    }
+
+    /// This night's own levels, to keep for later nights. nil with under two hours of sleep.
+    public static func levels(heartRates: [Double], asleep: [Bool]) -> Levels? {
+        let sleeping = asleep.indices.filter { asleep[$0] }
+        guard heartRates.count == asleep.count, sleeping.count >= 120 else { return nil }
+        return features(heartRates, sleeping: sleeping)?.levels
+    }
+
+    private static func features(_ heartRates: [Double], sleeping: [Int]) -> (middle: Double, spread: [Double], levels: Levels)? {
+        let spread: [Double] = heartRates.indices.map { index in
+            let window = Array(heartRates[max(0, index - spreadRadius)...min(heartRates.count - 1, index + spreadRadius)])
+            return log(max(0.2, Statistics.standardDeviation(window) ?? 0))
+        }
+        guard let middle = Statistics.percentile(sleeping.map { heartRates[$0] }, 0.5),
+              let rate = Baseline(values: sleeping.map { heartRates[$0] - middle }),
+              let wobble = Baseline(values: sleeping.map { spread[$0] }) else { return nil }
+        return (middle, spread, Levels(heartRate: rate, spread: wobble))
     }
 
     /// Each asleep minute's score, averaged with the asleep minutes around it.

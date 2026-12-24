@@ -103,7 +103,7 @@ struct FirmwareFlashView: View {
         case .committing:
             installing
         case .committed:
-            finished(title: "Image installed", detail: "The band accepted the image and is checksumming it. It may reboot. Check the firmware version on the Advanced tab once it reconnects.", good: true)
+            finished(title: "Image installed", detail: "The band accepted the image and is checksumming it. It may reboot. Check the firmware version on the Advanced page once it reconnects.", good: true)
         case .commitUnknown:
             unresolved
         }
@@ -204,7 +204,7 @@ struct FirmwareFlashView: View {
                 Image(systemName: "questionmark.circle.fill").foregroundStyle(Theme.amber)
                 Text("Install result unknown").font(.umbraWide(16, .semibold)).foregroundStyle(Theme.paper)
             }
-            Text("The install was sent, but Umbra doesn't know if it worked (the band went quiet or disconnected). It may be rebooting to apply the image. Wait for it to reconnect, then check the firmware version on the Advanced tab. Umbra won't start another flash, or download history, until you confirm you've checked.")
+            Text("The install was sent, but Umbra doesn't know if it worked (the band went quiet or disconnected). It may be rebooting to apply the image. Wait for it to reconnect, then check the firmware version on the Advanced page. Umbra won't start another flash, or download history, until you confirm you've checked.")
                 .font(.umbraWide(14)).foregroundStyle(Theme.mist)
                 .fixedSize(horizontal: false, vertical: true)
             Button { model.band.acknowledgeFirmwareUnresolved(); picked = nil } label: {

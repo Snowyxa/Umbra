@@ -8,6 +8,8 @@ final class ProfileAndBandUITests: UmbraUITestCase {
 
         // A value opens its wheel. One notch only: the test runner turns a wheel step by step, and turning
         // the 570-step body-fat wheel is what made this test run out of time.
+        tapScrolling("profileBody", expect: "bodyNumbers")
+        tapScrolling("bodyNumbers")
         tapScrolling("row-Height")
         let wheel = app.pickerWheels.firstMatch
         XCTAssertTrue(appears(wheel))
@@ -17,6 +19,7 @@ final class ProfileAndBandUITests: UmbraUITestCase {
         XCTAssertTrue(waitForGone(wheel))
         XCTAssertTrue(element("row-Height").label.contains("\(start + 1)"), element("row-Height").label)
         XCTAssertTrue(element("restingBurn").exists)
+        close("closeBody")
 
         tapScrolling("settingsNotifications")
         XCTAssertTrue(appears(element("notice-umbraClosed")))
@@ -59,9 +62,6 @@ final class ProfileAndBandUITests: UmbraUITestCase {
         open("bandInfoButton", expect: "closeInfo")
         close("closeInfo")
 
-        open("tab-Advanced", expect: "row-Firmware")
-        XCTAssertTrue(element("card-PAIR A BAND").exists)
-
         // Rename the band.
         element("bandName").tap()
         let field = app.alerts.textFields.firstMatch
@@ -72,12 +72,16 @@ final class ProfileAndBandUITests: UmbraUITestCase {
         let renamed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label CONTAINS[c] 'one'"), object: element("bandName"))
         XCTAssertEqual(XCTWaiter.wait(for: [renamed], timeout: 15), .completed, element("bandName").label)
 
+        open("bandAdvanced", expect: "row-Firmware")
+        XCTAssertTrue(element("card-PAIR A BAND").exists)
+
         let strong = element("alarmStrength-strong")
         for _ in 0..<4 where !strong.isHittable { app.swipeUp() }
         strong.tap()
         XCTAssertTrue(strong.isSelected, "Strong is picked")
         XCTAssertFalse(element("testAlarm").isEnabled, "No band in the simulator, so nothing to test")
         screenshot("07d-alarm-vibration")
+        open("back", expect: "closeBand")
         close("closeBand")
     }
 

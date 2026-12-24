@@ -81,8 +81,10 @@ public enum DayBuilder {
         var skinTemperature: Double?
         if let sleep = mainSleep {
             let nightBody = input.body.filter { $0.time >= sleep.start && $0.time < sleep.end }
+            let earlierLevels = input.history.filter { !$0.isDemo && $0.day < input.day }.sorted { $0.day > $1.day }
+                .compactMap { $0.sleep?.levels }.prefix(SleepStages.nightsCompared)
             sleepDetail = SleepAnalysis.analyze(minutes: MinuteHeartRate.withMotion(input.minutes, body: nightBody),
-                                                start: sleep.start, end: sleep.end)
+                                                start: sleep.start, end: sleep.end, earlier: Array(earlierLevels))
             skinTemperature = MotionSleep.skinTemperature(nightBody, from: sleep.start, to: sleep.end)
             let sleepMinutes = input.minutes.filter { $0.time >= sleep.start && $0.time < sleep.end }.map(\.bpm)
             restingHR = RestingHeartRate.fromSleep(minuteHeartRates: sleepMinutes).map { ($0 * 10).rounded() / 10 }

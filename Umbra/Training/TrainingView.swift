@@ -48,8 +48,8 @@ struct TrainingView: View {
                         LogbookView()
                     case .gym:
                         GymAndPlanView()
-                    case .cardio:
-                        CardioView()
+                    case .gymSetup:
+                        GymSetupView()
                     case .week:
                         WeekPlanView()
                     case .setup:
@@ -64,7 +64,7 @@ struct TrainingView: View {
     }
 
     enum Route: Hashable {
-        case workout(String), routine(String), exercises, stretches, daily, logbook, gym, cardio, week, setup, shoes
+        case workout(String), routine(String), exercises, stretches, daily, logbook, gym, gymSetup, week, setup, shoes
     }
 }
 

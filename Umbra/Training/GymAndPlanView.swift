@@ -8,7 +8,18 @@ struct GymAndPlanView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            BackBar(title: "GYM AND PLAN") { dismiss() }
+            BackBar(title: "GYM") { dismiss() }
+                .overlay(alignment: .trailing) {
+                    NavigationLink(value: TrainingView.Route.gymSetup) {
+                        Image(systemName: "slider.horizontal.3")
+                            .font(.system(size: 18, weight: .medium))
+                            .foregroundStyle(Theme.accent)
+                            .frame(width: 44, height: 44)
+                    }
+                    .padding(.trailing, 12)
+                    .accessibilityLabel("Plan and setup")
+                    .accessibilityIdentifier("gymSetup")
+                }
             ScrollView {
                 VStack(alignment: .leading, spacing: 40) {
                     if let trend = model.hrvTrend {
@@ -19,7 +30,6 @@ struct GymAndPlanView: View {
                             .foregroundStyle(Theme.mist)
                     }
                     gym
-                    setup
                 }
                 .padding(.horizontal, 20)
                 .padding(.top, 16)
@@ -48,11 +58,29 @@ struct GymAndPlanView: View {
         }
     }
 
-    // MARK: Set up once
+}
 
-    private var setup: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            TrainingTitle("YOUR SETUP")
+/// Behind the icon on the Gym page: what you set once, and the list of exercises.
+struct GymSetupView: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        VStack(spacing: 0) {
+            BackBar(title: "PLAN AND SETUP") { dismiss() }
+            ScrollView {
+                rows
+                    .padding(.horizontal, 20)
+                    .padding(.top, 16)
+                    .padding(.bottom, 120)
+            }
+            .scrollIndicators(.hidden)
+        }
+        .background(Theme.ink.ignoresSafeArea())
+    }
+
+    private var rows: some View {
+        VStack(alignment: .leading, spacing: 0) {
             NavigationLink(value: TrainingView.Route.week) {
                 TrainingRow(symbol: "calendar", title: "Usual week",
                             detail: model.weekPlan.isEmpty ? "Optional: Umbra then plans each day around it" : tomorrow, done: false)

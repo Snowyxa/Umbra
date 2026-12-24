@@ -15,16 +15,22 @@ struct WeekBlock: View {
         // An earlier week without workouts isn't worth a line.
         if weeksAgo == 0 || !week.workouts.isEmpty {
             VStack(alignment: .leading, spacing: 20) {
-                HStack(alignment: .firstTextBaseline) {
-                    Text(TrainedWeek.title(weeksAgo: weeksAgo, monday: model.monday(weeksAgo: weeksAgo), calendar: model.calendar))
-                        .font(.umbraWide(17, .semibold))
-                        .foregroundStyle(Theme.paper)
-                    Spacer()
-                    Text(week.text)
-                        .font(.umbraWide(13, .medium))
-                        .foregroundStyle(Theme.mist)
+                // On the Workouts page the week itself opens the logbook with the weeks before it.
+                if showsBars {
+                    NavigationLink(value: TrainingView.Route.logbook) {
+                        VStack(spacing: 20) {
+                            header(week)
+                            bars(week)
+                        }
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityElement(children: .combine)
+                    .accessibilityHint("Opens your logbook")
+                    .accessibilityIdentifier("logbook")
+                } else {
+                    header(week)
                 }
-                if showsBars { bars(week) }
                 VStack(spacing: 0) {
                     ForEach(week.workouts) { workout in
                         Button { open(workout) } label: {
@@ -35,6 +41,23 @@ struct WeekBlock: View {
                         if workout.id != week.workouts.last?.id { RowDivider() }
                     }
                 }
+            }
+        }
+    }
+
+    private func header(_ week: TrainedWeek) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            Text(TrainedWeek.title(weeksAgo: weeksAgo, monday: model.monday(weeksAgo: weeksAgo), calendar: model.calendar))
+                .font(.umbraWide(17, .semibold))
+                .foregroundStyle(Theme.paper)
+            Spacer()
+            Text(week.text)
+                .font(.umbraWide(13, .medium))
+                .foregroundStyle(Theme.mist)
+            if showsBars {
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundStyle(Theme.mist.opacity(0.6))
             }
         }
     }

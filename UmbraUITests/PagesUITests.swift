@@ -36,6 +36,10 @@ final class PagesUITests: UmbraUITestCase {
         XCTAssertTrue(appears(element("trendRange")))
         close("closeDetail")
 
+        tapScrolling("vo2max", expect: "vo2Value")
+        screenshot("16g-vo2-max")
+        open("back", expect: "vo2max")
+
         // Weight over time, and logging a new weigh-in.
         tapScrolling("bodyCard")
         XCTAssertTrue(appears(element("bodyChart")))
@@ -59,9 +63,9 @@ final class PagesUITests: UmbraUITestCase {
         XCTAssertTrue(waitForGone(element("saveWorkout")), "Saved")
         XCTAssertTrue(appears(element("logged-weightlifting")), "The workout is in this week's list")
 
-        tapScrolling("vo2max", expect: "vo2Value")
-        screenshot("16g-vo2-max")
-        open("back", expect: "vo2max")
+        // The week opens the logbook.
+        tapScrolling("logbook", expect: "back")
+        open("back", expect: "logWorkout")
 
         open("section-stretching", expect: "dailyBend")
         screenshot("16c-stretching")
@@ -103,7 +107,8 @@ final class PagesUITests: UmbraUITestCase {
 
         element("section-workouts").tap()
         tapScrolling("gymAndPlan")
-        tapScrolling("trainingSetup")
+        open("gymSetup", expect: "trainingSetup")
+        element("trainingSetup").tap()
         XCTAssertTrue(appears(element("chip-Lower abs")))
         screenshot("21c-made-for-you")
     }

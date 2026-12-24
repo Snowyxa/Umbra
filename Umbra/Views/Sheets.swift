@@ -114,6 +114,7 @@ struct ProfileView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
     @State private var appeared = false
+    @State private var showBody = false
     /// One flight shared by the shadow (behind the logo) and its speech bubble (above it).
     @State private var shadowSeed = UInt64.random(in: 0...UInt64.max)
     @State private var shadowStart = Date()
@@ -122,29 +123,6 @@ struct ProfileView: View {
 
     var body: some View {
         @Bindable var model = model
-        let height = Binding<Int>(
-            get: { Int(model.profile.heightCm.rounded()) },
-            set: { model.profile.heightCm = Double($0) }
-        )
-        let weight = Binding<Double>(
-            get: { (model.profile.weightKg * 10).rounded() / 10 },
-            set: { model.profile.weightKg = $0 }
-        )
-        let part: (WritableKeyPath<BodyComposition, Double?>) -> Binding<Double?> = { key in
-            Binding(
-                get: { (model.profile.bodyComposition?[keyPath: key] ?? nil).map { ($0 * 10).rounded() / 10 } },
-                set: { value in
-                    var body = model.profile.bodyComposition ?? BodyComposition()
-                    body[keyPath: key] = value
-                    model.profile.bodyComposition = body.isEmpty ? nil : body
-                }
-            )
-        }
-        let tenths: (ClosedRange<Double>) -> [Double?] = { range in
-            [nil] + Array(stride(from: Int(range.lowerBound * 10), through: Int(range.upperBound * 10), by: 1)).map { Double($0) / 10 }
-        }
-        let percent: (Double?) -> String = { value in value.map { String(format: "%.1f %%", $0) } ?? "Not set" }
-
         VStack(spacing: 0) {
             ZStack {
                 Text("PROFILE")
@@ -218,45 +196,20 @@ struct ProfileView: View {
                         WheelRow(title: "Born in", selection: $model.profile.birthYear, options: Array(1940...2015)) { String($0) }
                         RowDivider()
                         WheelRow(title: "Sex", selection: $model.profile.sex, options: Sex.allCases) { $0 == .male ? "Male" : "Female" }
-                    }
-
-                    ProfileSection(title: "YOUR BODY") {
-                        WheelRow(title: "Height", selection: height, options: Array(140...220)) { "\($0) cm" }
                         RowDivider()
-                        WheelRow(title: "Weight", selection: weight,
-                                 options: Array(stride(from: 400, through: 1500, by: 1)).map { Double($0) / 10 }) { String(format: "%.1f kg", $0) }
-                        RowDivider()
-                        WheelRow(title: "Body fat", selection: part(\.fatPercent), options: tenths(BodyComposition.fatRange), label: percent)
-                        RowDivider()
-                        WheelRow(title: "Muscle", selection: part(\.musclePercent), options: tenths(BodyComposition.muscleRange), label: percent)
-                        RowDivider()
-                        WheelRow(title: "Bone", selection: part(\.bonePercent), options: tenths(BodyComposition.boneRange), label: percent)
-                        if let body = model.profile.bodyComposition, !body.isEmpty {
-                            CompositionBar(weightKg: model.profile.weightKg, composition: body)
-                                .padding(.vertical, 12)
-                        }
-                        RowDivider()
-                        ProfileRow(title: "Resting burn") {
-                            Text("\(Int(model.restingBurn.kcal)) kcal a day")
-                                .font(.umbraWide(15, .medium))
+                        Button { showBody = true } label: {
+                            ProfileRow(title: "Body") {
+                                HStack(spacing: 6) {
+                                    Text("\(Int(model.profile.heightCm.rounded())) cm · \(String(format: "%.1f", model.profile.weightKg)) kg")
+                                        .font(.umbraWide(15, .medium))
+                                    Image(systemName: "chevron.right").font(.system(size: 11, weight: .semibold)).opacity(0.6)
+                                }
                                 .foregroundStyle(Theme.mist)
-                                .accessibilityIdentifier("restingBurn")
+                            }
+                            .contentShape(Rectangle())
                         }
-                        RowDivider()
-                        ProfileRow(title: "Max heart rate") {
-                            Text("\(Int(model.profile.maxHeartRate(on: Date(), calendar: model.calendar))) bpm")
-                                .font(.umbraWide(15, .medium))
-                                .foregroundStyle(Theme.mist)
-                        }
-                        Text(model.profile.bodyComposition?.fatPercent == nil
-                             ? "Add your body fat % from the gym scale for more precise calories: muscle burns more than fat, so two people with the same weight can burn very differently."
-                             : (model.profile.bodyComposition?.isValid == false
-                                ? "Those numbers add up to more than 100%. Check them: calories use your weight for now."
-                                : "Calories use your fat-free mass (Cunningham), so your muscle counts. Scales aren't perfect, but the same scale shows your trend well."))
-                            .font(.footnote)
-                            .foregroundStyle(Theme.mist)
-                            .fixedSize(horizontal: false, vertical: true)
-                            .padding(.bottom, 6)
+                        .buttonStyle(.plain)
+                        .accessibilityIdentifier("profileBody")
                     }
 
                     ProfileSection(title: "SETTINGS") {
@@ -412,7 +365,7 @@ struct ProfileView: View {
                                             .tint(Theme.accent)
                                             .accessibilityIdentifier("shoeGuideToggle")
                                     }
-                                    Text("What to look for in a shoe, for your feet and your sport. Shows in Training, under Gym and plan.")
+                                    Text("What to look for in a shoe, for your feet and your sport. Shows in Training → Gym, behind the icon at the top.")
                                         .font(.footnote)
                                         .foregroundStyle(Theme.mist)
                                         .padding(.bottom, 6)
@@ -499,6 +452,7 @@ struct ProfileView: View {
             }
             .scrollIndicators(.hidden)
         }
+        .fullScreenCover(isPresented: $showBody) { BodyTrendView() }
         .background(Theme.ink.ignoresSafeArea())
         .toolbar(.hidden, for: .navigationBar)
         .onAppear {
@@ -578,7 +532,7 @@ private struct SettingsPage<Content: View>: View {
 }
 
 /// A small heading with its rows underneath. No boxes.
-private struct ProfileSection<Content: View>: View {
+struct ProfileSection<Content: View>: View {
     let title: String
     @ViewBuilder let content: () -> Content
 
@@ -634,7 +588,7 @@ struct ProfileRow<Trailing: View>: View {
 }
 
 /// A row that slides up a small wheel picker when tapped.
-private struct WheelRow<Value: Hashable>: View {
+struct WheelRow<Value: Hashable>: View {
     let title: String
     @Binding var selection: Value
     let options: [Value]
@@ -927,7 +881,7 @@ struct ShareSheet: UIViewControllerRepresentable {
 
 
 /// What the body is made of, as one bar: fat, muscle, bone and the rest (organs, water).
-private struct CompositionBar: View {
+struct CompositionBar: View {
     let weightKg: Double
     let composition: BodyComposition
 

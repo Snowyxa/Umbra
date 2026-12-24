@@ -50,6 +50,24 @@ final class AccuracyUpgradeTests: XCTestCase {
         XCTAssertGreaterThan(Double(rem.filter { $0 >= 250 }.count) / Double(rem.count), 0.85, "REM is mostly late")
     }
 
+    /// The same person, one normal night and one with a single short REM stretch: the second has to show less REM.
+    func testANightWithLessREMShowsLessREM() throws {
+        let asleep = Array(repeating: true, count: 420)
+        var little = night
+        for minute in 320..<410 where !(320..<332).contains(minute) { little[minute] = 56 + (minute % 2 == 0 ? -1 : 1) }
+        let normal = try XCTUnwrap(SleepStages.levels(heartRates: night, asleep: asleep))
+        func rem(_ heartRates: [Double]) throws -> Int {
+            try XCTUnwrap(SleepStages.classify(heartRates: heartRates, asleep: asleep, earlier: [normal, normal, normal])).filter { $0 == .rem }.count
+        }
+        XCTAssertGreaterThan(try rem(night), 40)
+        XCTAssertLessThan(try rem(little), try rem(night) / 2)
+    }
+
+    func testAFlatNightIsAllLight() throws {
+        let stages = try XCTUnwrap(SleepStages.classify(heartRates: Array(repeating: 50, count: 300), asleep: Array(repeating: true, count: 300)))
+        XCTAssertTrue(stages.allSatisfy { $0 == .light })
+    }
+
     func testShortNightsGetNoStages() {
         XCTAssertNil(SleepStages.classify(heartRates: Array(repeating: 55, count: 90), asleep: Array(repeating: true, count: 90)))
     }
