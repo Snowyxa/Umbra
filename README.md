@@ -1,92 +1,70 @@
 <p align="center">
-  <img src="design/app-icon-preview.png" alt="Umbra logo" width="120"><br>
+  <img src="design/app-icon-preview.png" alt="Umbra logo" width="110"><br>
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="design/wordmark.png">
-    <img src="design/wordmark-dark.png" alt="umbra" width="260">
+    <img src="design/wordmark-dark.png" alt="umbra" width="240">
   </picture>
 </p>
 
 <p align="center">
-  <b>Your health, on your phone, and nowhere else.</b><br>
-  An iPhone app for the WHOOP 5.0 band. No subscription, no account.
+  <b>Your WHOOP 5.0 band, without the subscription.</b><br>
+  An iPhone app that keeps your health data on your phone.
 </p>
 
-<!-- tutorial:start (at the release the video takes the place of these pictures, see tutorial/) -->
 <p align="center">
-  <img src="docs/images/home.png" alt="Home" width="24%">
-  <img src="docs/images/health.png" alt="Health" width="24%">
-  <img src="docs/images/training.png" alt="Training" width="24%">
-  <img src="docs/images/kitchen.png" alt="Kitchen" width="24%">
+  <img src="docs/images/home.png" alt="Home" width="30%">
+  <img src="docs/images/sleep.png" alt="Sleep" width="30%">
+  <img src="docs/images/health.png" alt="Health" width="30%">
 </p>
-<p align="center"><sub>Demo data.</sub></p>
-<!-- tutorial:end -->
+<p align="center">
+  <img src="docs/images/training.png" alt="Training" width="30%">
+  <img src="docs/images/coach.png" alt="Coach" width="30%">
+  <img src="docs/images/kitchen.png" alt="Kitchen" width="30%">
+</p>
 
-## How it works
-
-1. The **band** measures your heartbeat and movement.
-2. **Umbra** reads that over Bluetooth and works out your sleep, recovery and strain.
-3. You see **how ready you are today**, and what to do with it.
-
-<!-- Keep this list in step with WHATS_NEW.md. scripts/check_readme.sh checks the line below. -->
+<!-- scripts/check_readme.sh checks the line below. -->
 <!-- covers: The cat can fly -->
-## What's in it
+## What it does
 
-| | |
-|---|---|
-| **Home** | Sleep, recovery and strain in three rings. Your day runs from night to night, not from midnight. |
-| **Health** | Live heart rate, stress, HRV, breathing, weight, VO₂ max with a plan to raise it, and Umbra Age. |
-| **Training** | Workouts: a simple logbook, plus gym sessions that adapt to your recovery. Stretching: guided routines, one tap to start. Every exercise has a moving figure. Injuries: what to skip and what's still fine (off until you switch it on). |
-| **Kitchen** | Save recipes from Instagram, TikTok and YouTube, with an optional shopping list. You can switch it off. |
-| **Coach** | An AI that knows your numbers, looks back at earlier days, explains your workouts, changes things in Umbra when you ask, and runs on the phone itself. |
-| **Alarm** | The band wakes you by vibrating. Your phone rings 2 minutes later as a backup. |
-| **Themes** | Five looks, or make your own. |
+- **Home:** your sleep, recovery and strain
+- **Health:** heart rate, stress, HRV and more
+- **Training:** workouts and stretching that fit your day
+- **Coach:** an AI on your phone that knows your numbers
+- **Kitchen:** your saved recipes
+- **Alarm:** your band wakes you by vibrating
 
-Umbra also learns your habits: when you sleep, and which sport you're doing.
+## A quick look
+
+<p align="center">
+  <a href="https://github.com/Snowyxa/Umbra/blob/tutorial-media/tutorial.mp4"><img src="https://raw.githubusercontent.com/Snowyxa/Umbra/tutorial-media/tutorial.gif" alt="A short walk through Umbra" width="800"></a>
+</p>
+<p align="center"><a href="https://github.com/Snowyxa/Umbra/blob/tutorial-media/tutorial.mp4"><b>▶ Play the video</b></a> · demo data, no sound</p>
 
 ## Install
 
-You need an iPhone, a WHOOP 5.0 band and [SideStore](https://sidestore.io).
+You need an iPhone (iOS 17 or newer), a WHOOP 5.0 band and [SideStore](https://sidestore.io).
 
 1. In SideStore, open **Sources** and tap **+**.
 2. Paste this address:
    ```
    https://github.com/Snowyxa/Umbra/releases/download/latest/altstore-source.json
    ```
-3. Open the Umbra source and tap **Get**.
+3. Open Umbra and tap **Get**.
 
-New versions show up in SideStore under **My Apps**.
+**Before you start**
 
-**Good to know**
-
-- Don't use the WHOOP app at the same time. Whichever app reads the band's memory first gets the data.
-- The band must run firmware that shares its memory (tested: 50.41.1.0). On newer, locked firmware you only get
-  data while the phone is connected.
+- Don't use the WHOOP app at the same time.
+- Umbra is a **beta**. It's tested with band firmware 50.41.1.0. Newer firmware may only send data while your phone is near.
 
 ## Your data
 
-- Your health data is stored on your phone. Umbra has no server and no account.
-- Backups are made automatically. Find them in the **Files** app, under Umbra.
-- You can export everything, any time.
+No account and no Umbra server. Umbra only goes online to download the Coach, read a recipe link, or let the Coach look
+something up (you can switch that off). Speech goes to Apple if your iPhone can't turn it into text itself.
 
-## Not there yet
+## More
 
-Umbra is in **beta**, so numbers can still change. Blood oxygen isn't measured yet.
+[How the numbers are made](docs/HOW_IT_WORKS.md) · [What's new](WHATS_NEW.md) · [For developers](docs/DEVELOPMENT.md) · [Thanks to](docs/ACKNOWLEDGEMENTS.md)
 
-## Read more
-
-- [How the numbers are made](docs/HOW_IT_WORKS.md): formulas, sources, syncing and storage
-- [Building and changing Umbra](docs/DEVELOPMENT.md): code layout, tests, releases and security
-- [What's new](WHATS_NEW.md)
-
-## License
-
-The **code** is free to use, change and share under the [MIT license](LICENSE). Keep the copyright notice in.
-
-The **Umbra name, logo and artwork** are not included. Make your own version, but give it
-[its own name and look](docs/BRANDING.md).
-
-Built with the help of [other people's open work](docs/ACKNOWLEDGEMENTS.md).
-
----
+The code is [MIT](LICENSE). The name, logo and artwork [are not](docs/BRANDING.md).
 
 <sub>A personal project. Not made by, connected to or approved by WHOOP. Not medical advice.</sub>

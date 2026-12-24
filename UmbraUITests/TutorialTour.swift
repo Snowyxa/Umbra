@@ -65,6 +65,7 @@ final class TutorialTour: UmbraUITestCase {
         tap("coachBubble")
         shot("coach")
         see("companionInput")
+        slideIntoView("chip-How was this week compared to last week?")
         tap("chip-How was this week compared to last week?")
         shot("coach-reply")
         XCTAssertTrue(text(containing: "Average recovery").waitForExistence(timeout: 15), "The Coach looks back")
@@ -102,6 +103,20 @@ final class TutorialTour: UmbraUITestCase {
 
     private func see(_ identifier: String) {
         XCTAssertTrue(element(identifier).waitForExistence(timeout: 15), "\(identifier) is on screen")
+    }
+
+    /// The example questions sit in a row that is wider than the screen: slide it until this one shows.
+    private func slideIntoView(_ identifier: String) {
+        let target = element(identifier)
+        let window = app.windows.firstMatch
+        let width = window.frame.width
+        for _ in 0..<6 {
+            let spot = target.frame
+            if spot.minX >= 0, spot.maxX <= width { return }
+            let distance = min(width * 0.7, spot.minX - 30)
+            let start = window.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: width * 0.88, dy: spot.midY))
+            start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: -distance, dy: 0)), withVelocity: .slow, thenHoldForDuration: 0.2)
+        }
     }
 
     /// One slow swipe.

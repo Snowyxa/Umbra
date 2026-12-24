@@ -4,7 +4,7 @@ A robot taps through the app with demo data and films it. The film gets titles a
 
 ## Make a new one
 
-Push a branch called `try/video-1` (any name after `try/video`). About half an hour later the new video and
+Push a branch called `video/1` (any name after `video/`). About half an hour later the new video and
 screenshots are on the branch `tutorial-media`, and the README shows the video by itself.
 
 Or by hand: GitHub → **Actions** → **Tutorial video** → **Run workflow**:

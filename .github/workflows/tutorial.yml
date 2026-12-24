@@ -2,9 +2,9 @@
 name: Tutorial video
 
 on:
-  # A push to a branch like try/video-1 films, and publishes the video and the pictures.
+  # A push to a branch like video/1 films, and publishes the video and the pictures.
   push:
-    branches: ["try/video*"]
+    branches: ["video/**"]
   workflow_dispatch:
     inputs:
       step:
