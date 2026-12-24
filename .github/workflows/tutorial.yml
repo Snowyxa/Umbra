@@ -71,6 +71,10 @@ jobs:
         run: |
           test "$(stat -f %z film/film.mp4)" -gt 100000 || { echo "The film is empty"; exit 1; }
           python3 tutorial/make_video.py film --check | tee -a "$GITHUB_STEP_SUMMARY"
+          # Real time from the start of the film to the end of the tour, next to how long the film is.
+          DONE=$(grep -oE 'TOUR\|done\|[0-9.]+' film/tour.log | tail -1 | cut -d'|' -f3)
+          LENGTH=$(mdls -raw -name kMDItemDurationSeconds film/film.mp4 || true)
+          echo "::notice::Tour ended $(python3 -c "print(round($DONE - float(open('film/start.txt').read()), 1))") s after the start, the film is $LENGTH s"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: github.event_name == 'push' || inputs.step == 'preview'
         with: { name: tutorial-film, path: film, retention-days: 2 }

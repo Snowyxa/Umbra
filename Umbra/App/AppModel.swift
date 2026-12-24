@@ -192,6 +192,7 @@ final class AppModel {
             settings.injuriesEnabled = true
             settings.bodyChecksEnabled = true
             settings.shoeGuideEnabled = true
+            if Self.isTour { storedProfile.birthYear = 1992 }
         } else {
             SharedContainer.kitchenEnabled = settings.kitchenEnabled
             SharedContainer.shareColors = Self.shareColors(settings.look.palette)

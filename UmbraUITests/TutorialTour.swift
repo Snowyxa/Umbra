@@ -75,7 +75,9 @@ final class TutorialTour: UmbraUITestCase {
         tap("tab-home")
         tap("profileButton")
         shot("profile")
-        Thread.sleep(forTimeInterval: 8)
+        // Longer than the scene: the film's clock can run ahead of the real one.
+        Thread.sleep(forTimeInterval: 25)
+        XCTAssertEqual(app.state, .runningForeground, "Umbra is still open while the cat flies")
         print("TOUR|done|\(Date().timeIntervalSince1970)")
     }
 
