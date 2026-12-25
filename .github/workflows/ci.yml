@@ -79,9 +79,10 @@ jobs:
           swift test --package-path RecipeKit > recipekit.log 2>&1 &
           RECIPES=$!
           FAILED=0
-          swift test --package-path UmbraKit || FAILED=1
+          swift test --package-path UmbraKit > umbrakit.log 2>&1 || FAILED=1
           wait "$RECIPES" || FAILED=1
-          cat recipekit.log
+          cat umbrakit.log recipekit.log
+          [ "$FAILED" = 0 ] || sh scripts/show_errors.sh umbrakit.log recipekit.log
           exit "$FAILED"
 
   logic-apple:
@@ -126,7 +127,7 @@ jobs:
             -destination "id=$SIMULATOR" -derivedDataPath build \
             COMPILER_INDEX_STORE_ENABLE=NO CODE_SIGNING_ALLOWED=NO ONLY_ACTIVE_ARCH=YES DEBUG_INFORMATION_FORMAT=dwarf \
             -showBuildTimingSummary > build.log 2>&1 \
-            || { grep -E "error:" build.log | sort -u | head -50; exit 1; }
+            || { sh scripts/show_errors.sh build.log; exit 1; }
           grep -A25 "Build Timing Summary" build.log | grep seconds | head -12
       - name: Test
         env:
@@ -197,7 +198,7 @@ jobs:
             -skipMacroValidation -skipPackagePluginValidation -onlyUsePackageVersionsFromResolvedFile \
             COMPILER_INDEX_STORE_ENABLE=NO CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
             MARKETING_VERSION="0.1.${{ github.run_number }}" CURRENT_PROJECT_VERSION="${{ github.run_number }}" \
-            > build.log 2>&1 || { grep -E "error:" build.log | sort -u | head -50; exit 1; }
+            > build.log 2>&1 || { sh scripts/show_errors.sh build.log; exit 1; }
       - name: Check the AI engine is in
         # The test build leaves it out; the app you install must have it.
         run: grep -qa MLXLLM build/Build/Products/Release-iphoneos/Umbra.app/Umbra
