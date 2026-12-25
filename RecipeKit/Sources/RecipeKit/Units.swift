@@ -141,23 +141,6 @@ public enum UnitConverter {
         let rounded = (value / step).rounded() * step
         return rounded == 0 ? step : rounded
     }
-
-    /// Rewrites oven temperatures in a step, e.g. "180°C" to "355°F" for the US system and the other way for metric.
-    public static func convertTemperatures(in text: String, to system: UnitSystem) -> String {
-        guard system != .original else { return text }
-        let pattern = system == .us ? #"(\d{2,3})\s*°\s*C\b"# : #"(\d{2,3})\s*°\s*F\b"#
-        guard let regex = try? NSRegularExpression(pattern: pattern, options: [.caseInsensitive]) else { return text }
-        let ns = text as NSString
-        var result = text
-        for match in regex.matches(in: text, range: NSRange(location: 0, length: ns.length)).reversed() {
-            guard let value = Double(ns.substring(with: match.range(at: 1))) else { continue }
-            let converted = system == .us ? value * 9 / 5 + 32 : (value - 32) * 5 / 9
-            let rounded = Int((converted / 5).rounded() * 5)
-            let replacement = "\(rounded)°" + (system == .us ? "F" : "C")
-            if let range = Range(match.range, in: result) { result.replaceSubrange(range, with: replacement) }
-        }
-        return result
-    }
 }
 
 /// Turns numbers into kitchen-friendly text: 1.5 → "1½", 0.333 → "⅓", 250 → "250".

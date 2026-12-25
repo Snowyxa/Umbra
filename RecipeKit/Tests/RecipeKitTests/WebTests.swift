@@ -43,8 +43,6 @@ final class LinkResolverTests: XCTestCase {
         XCTAssertEqual(LinkResolver.resolve("https://www.youtube.com/watch?v=dQw4abcdEFG&t=10s")?.id, "dQw4abcdEFG")
         XCTAssertEqual(LinkResolver.resolve("https://youtube.com/shorts/Short123abc?feature=share")?.id, "Short123abc")
         XCTAssertEqual(LinkResolver.resolve("https://youtu.be/Be12345abcd?si=xyz")?.id, "Be12345abcd")
-        XCTAssertEqual(LinkResolver.resolve("https://youtu.be/Be12345abcd")?.thumbnailURL?.absoluteString,
-                       "https://i.ytimg.com/vi/Be12345abcd/hqdefault.jpg")
     }
 
     func testFacebookAndWeb() {

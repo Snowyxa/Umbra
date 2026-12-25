@@ -25,8 +25,4 @@ struct SavedDayStore: Sendable {
             }
         }
     }
-
-    func erase() {
-        Self.queue.async { try? FileManager.default.removeItem(at: file) }
-    }
 }

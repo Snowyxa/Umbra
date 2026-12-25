@@ -150,8 +150,8 @@ public struct AppSettings: Codable, Equatable, Sendable {
     public var kitchenEnabled = true
     /// The shopping list in Kitchen. An extra: off until you switch it on. Off hides it; the list stays.
     public var shoppingEnabled = false
-    /// The EN | NL button on recipes, for Dutch shop names of ingredients. Off hides the button.
-    public var dutchNamesEnabled = true
+    /// The EN | NL button on recipes, for Dutch shop names of ingredients. An extra: off until you switch it on.
+    public var dutchNamesEnabled = false
     /// The Injuries page in Training, and everything that trains around a logged injury. An extra: off until you
     /// switch it on. Off pauses it; the injury log stays.
     public var injuriesEnabled = false

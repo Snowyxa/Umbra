@@ -86,7 +86,7 @@ struct BodyCheckView: View {
     private var stop: some View {
         VStack(alignment: .leading, spacing: 20) {
             Image(systemName: "stethoscope").font(.system(size: 40, weight: .light)).foregroundStyle(Theme.amber)
-            title("Have this looked at first", "What you ticked needs a doctor, not an exercise. Call your GP today. Outside hours in Belgium: 1733. In an emergency: 112.")
+            title("Have this looked at first", "What you ticked needs a doctor, not an exercise. Call your GP today. In an emergency, call your local emergency number (112 in Europe).")
             main("Close", id: "closeStop") { dismiss() }
         }
     }

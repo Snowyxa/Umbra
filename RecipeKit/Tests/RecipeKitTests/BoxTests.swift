@@ -120,13 +120,6 @@ final class MealAndBuilderTests: XCTestCase {
         XCTAssertTrue(MealEntry.entries(entries, on: date(17, 12), calendar: calendar).isEmpty)
     }
 
-    func testMealNames() {
-        XCTAssertEqual(MealEntry(recipeID: nil, title: "a", imageFile: nil, eatenAt: date(16, 8), servings: 1).mealName(calendar: calendar), "Breakfast")
-        XCTAssertEqual(MealEntry(recipeID: nil, title: "a", imageFile: nil, eatenAt: date(16, 13), servings: 1).mealName(calendar: calendar), "Lunch")
-        XCTAssertEqual(MealEntry(recipeID: nil, title: "a", imageFile: nil, eatenAt: date(16, 19), servings: 1).mealName(calendar: calendar), "Dinner")
-        XCTAssertEqual(MealEntry(recipeID: nil, title: "a", imageFile: nil, eatenAt: date(16, 16), servings: 1).mealName(calendar: calendar), "Snack")
-    }
-
     func testBuilderFillsEverything() {
         let draft = CaptionParser.parse("""
         Chicken katsu curry

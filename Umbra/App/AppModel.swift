@@ -63,6 +63,8 @@ final class AppModel {
     func finishSetup(_ answers: UserProfile) {
         profile = answers
         recordWeighIn()
+        // Nobody asked to be woken yet. A band that's already paired keeps the alarm it has.
+        if band.savedIdentifier == nil { settings.alarmIsOn = false }
         needsSetup = false
         start()
         location.refresh()
@@ -188,20 +190,9 @@ final class AppModel {
         static let journal = "umbra.journal"
         /// The last day whose page was turned to.
         static let startedDay = "umbra.startedDay"
-        /// Set once the one-time fresh start for the older band firmware (50.41) has run.
-        static let firmwareFreshStart = "umbra.freshStart.fw5041"
     }
 
     init() {
-        // One-time fresh start now the band runs firmware that hands over its memory: recorded heart rate,
-        // tracked days, auto-detected activities and the band-memory state start clean. Your profile, body
-        // numbers, settings, recipes, training plan and Coach memory stay.
-        let freshStart = !Self.isUITesting && !UserDefaults.standard.bool(forKey: Keys.firmwareFreshStart)
-        if freshStart {
-            for key in [Keys.trackedDays, Keys.activityLog, "umbra.historyAccess", "umbra.lastSync"] {
-                UserDefaults.standard.removeObject(forKey: key)
-            }
-        }
         let log = PacketLog()
         packetLog = log
         band = BandManager(log: log)
@@ -221,6 +212,7 @@ final class AppModel {
             settings.injuriesEnabled = true
             settings.bodyChecksEnabled = true
             settings.shoeGuideEnabled = true
+            settings.dutchNamesEnabled = true
         } else {
             SharedContainer.kitchenEnabled = settings.kitchenEnabled
             SharedContainer.shareColors = Self.shareColors(settings.look.palette)
@@ -240,15 +232,6 @@ final class AppModel {
         storedCare = Self.isUITesting ? TrainingCare() : (Self.load(TrainingCare.self, key: Keys.care) ?? TrainingCare())
         storedJournal = Self.isUITesting ? Journal() : (Self.load(Journal.self, key: Keys.journal) ?? Journal())
         if Self.isUITesting { readings.eraseAll() }
-        if freshStart {
-            readings.eraseAll()
-            raw.eraseAll()
-            body.eraseAll()
-            savedDays.erase()
-            log.clear()
-            UserDefaults.standard.set(true, forKey: Keys.firmwareFreshStart)
-            AppLog.info("Fresh start for firmware 50.41: recorded data cleared", "app")
-        }
         recordedDays = readings.recordedDays()
 
         if !Self.isUITesting { band.raw = raw }
@@ -1433,7 +1416,7 @@ final class AppModel {
             if let bone = body.bonePercent { parts.append(String(format: "bone %.1f%%", bone)) }
             line += ", scale says " + parts.joined(separator: ", ")
         }
-        line += ". Resting burn about \(Int(restingBurn.kcal)) kcal a day. Goal: athletic and strong (tennis, volleyball, gym)."
+        line += ". Resting burn about \(Int(restingBurn.kcal)) kcal a day."
         return line
     }
 

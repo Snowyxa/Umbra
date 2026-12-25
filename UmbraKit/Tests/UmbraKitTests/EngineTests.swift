@@ -98,31 +98,24 @@ final class ZoneAndStrainTests: XCTestCase {
 }
 
 final class RecoveryTests: XCTestCase {
-    let baselines = Recovery.Baselines(
-        hrv: Baseline(mean: 70, standardDeviation: 10),
-        restingHeartRate: Baseline(mean: 55, standardDeviation: 3),
-        sleepPerformance: Baseline(mean: 85, standardDeviation: 8),
-        respiratoryRate: Baseline(mean: 15, standardDeviation: 0.5)
-    )
-
     func testANormalDayIsFiftyPercent() {
-        let today = Recovery.Inputs(hrv: 70, restingHeartRate: 55, sleepPerformance: 85, respiratoryRate: 15)
-        XCTAssertEqual(Recovery.score(today, baselines: baselines), 50, accuracy: 1e-9)
+        let today = RecoverySignals(hrv: 0, restingHeartRate: 0, sleep: 0)
+        XCTAssertEqual(Recovery.score(today), 50, accuracy: 1e-9)
     }
 
     func testHigherHRVRaisesRecovery() {
-        let today = Recovery.Inputs(hrv: 80, restingHeartRate: 55, sleepPerformance: 85, respiratoryRate: 15)
-        XCTAssertEqual(Recovery.score(today, baselines: baselines), 67.260701707, accuracy: 1e-8)
+        let today = RecoverySignals(hrv: 1, restingHeartRate: 0, sleep: 0)
+        XCTAssertEqual(Recovery.score(today), 67.260701707, accuracy: 1e-8)
     }
 
     func testABadNightLowersRecovery() {
-        let today = Recovery.Inputs(hrv: 60, restingHeartRate: 58, sleepPerformance: 77, respiratoryRate: 15.5)
-        XCTAssertEqual(Recovery.score(today, baselines: baselines), 23.147521650, accuracy: 1e-8)
+        let today = RecoverySignals(hrv: -1, restingHeartRate: -1, sleep: -1, breathing: -1)
+        XCTAssertEqual(Recovery.score(today), 23.147521650, accuracy: 1e-8)
     }
 
     func testRecoveryStaysBetweenZeroAndHundred() {
-        let extreme = Recovery.Inputs(hrv: 500, restingHeartRate: 20, sleepPerformance: 100, respiratoryRate: 5)
-        let score = Recovery.score(extreme, baselines: baselines)
+        let extreme = RecoverySignals(hrv: 43, restingHeartRate: 12, sleep: 2, breathing: 3)
+        let score = Recovery.score(extreme)
         XCTAssertLessThanOrEqual(score, 100)
         XCTAssertGreaterThan(score, 99)
     }

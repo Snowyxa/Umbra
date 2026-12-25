@@ -33,7 +33,7 @@ All of it looks at the last 30 days, so it follows you when you change.
 | | Starts as | Then | Needs | Limits |
 |---|---|---|---|---|
 | Sleep need | 8 h | The usual length of nights with HRV up and resting HR down | 14 nights, full at 30 | 7 – 9.5 h |
-| Strain target | Set by recovery alone | Moves with the strain you woke up well from | 10 days | −4 to +3 |
+| Strain target | Set by recovery alone | Moves with the strain you woke up well from | 10 days | −4 to +3, never up on a red day |
 | Recovery mix | HRV 60, resting HR 20, sleep 15, breathing 5, temperature 5 | Each moves with how well it matched your check-in | 14 check-ins | Half to 1.5× |
 | Habits | Nothing | Recovery with the habit against without it | 5 mornings each, 3 points apart | |
 

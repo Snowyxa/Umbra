@@ -34,6 +34,8 @@ final class LearningTests: XCTestCase {
         // Bad mornings after: nothing to learn a capacity from.
         XCTAssertEqual(StrainCapacity.shift((0..<22).map { DaySummary(day: key($0), recovery: 30, dayStrain: 16) }), 0)
         XCTAssertEqual(Insights.strainTarget(recovery: 80, shift: 2), 16...20)
+        XCTAssertEqual(Insights.strainTarget(recovery: 20, shift: 2), 5...10, "A red day stays easy")
+        XCTAssertEqual(Insights.strainTarget(recovery: 20, shift: -2), 3...8)
     }
 
     /// HRV goes up and down with the feeling, sleep the other way round.

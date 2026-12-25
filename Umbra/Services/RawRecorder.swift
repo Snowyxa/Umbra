@@ -88,18 +88,6 @@ final class RawRecorder: @unchecked Sendable {
         }
     }
 
-    /// Deletes all raw data (fresh start).
-    func eraseAll() {
-        queue.sync {
-            try? handle?.close()
-            handle = nil
-            openStem = nil
-            buffer.removeAll()
-            try? FileManager.default.removeItem(at: folder)
-            try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        }
-    }
-
     // MARK: - On the queue
 
     private static func read(_ file: URL) -> Data? {

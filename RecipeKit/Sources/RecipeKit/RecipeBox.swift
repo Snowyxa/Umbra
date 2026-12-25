@@ -69,17 +69,6 @@ public struct MealEntry: Codable, Equatable, Identifiable, Hashable, Sendable {
     public static func entries(_ entries: [MealEntry], on day: Date, calendar: Calendar) -> [MealEntry] {
         entries.filter { calendar.isDate($0.eatenAt, inSameDayAs: day) }.sorted { $0.eatenAt < $1.eatenAt }
     }
-
-    /// "Breakfast", "Lunch", "Dinner" or "Snack" from the time it was eaten.
-    public func mealName(calendar: Calendar) -> String {
-        let hour = calendar.component(.hour, from: eatenAt)
-        switch hour {
-        case 5..<11: return "Breakfast"
-        case 11..<15: return "Lunch"
-        case 17..<22: return "Dinner"
-        default: return "Snack"
-        }
-    }
 }
 
 /// Makes a saved recipe from a parsed draft and where it came from.

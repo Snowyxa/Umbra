@@ -27,12 +27,6 @@ public struct SharedLink: Equatable, Hashable, Sendable {
         components?.queryItems = [URLQueryItem(name: "url", value: url.absoluteString)]
         return components?.url
     }
-
-    /// For YouTube: the video's thumbnail.
-    public var thumbnailURL: URL? {
-        guard platform == .youtube, let id else { return nil }
-        return URL(string: "https://i.ytimg.com/vi/\(id)/hqdefault.jpg")
-    }
 }
 
 /// Finds the link in shared text and works out what it is.

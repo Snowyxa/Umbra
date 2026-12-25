@@ -237,12 +237,6 @@ final class AmountAndUnitTests: XCTestCase {
         let flour = IngredientParser.parse("500g flour")!
         XCTAssertEqual(flour.display(system: .us).amount, "1 lb")
     }
-
-    func testTemperatureConversion() {
-        XCTAssertEqual(UnitConverter.convertTemperatures(in: "Bake at 180°C for 20 minutes", to: .us), "Bake at 355°F for 20 minutes")
-        XCTAssertEqual(UnitConverter.convertTemperatures(in: "Preheat to 400 °F.", to: .metric), "Preheat to 205°C.")
-        XCTAssertEqual(UnitConverter.convertTemperatures(in: "Bake at 180°C", to: .original), "Bake at 180°C")
-    }
 }
 
 final class ScalingTests: XCTestCase {
@@ -278,12 +272,9 @@ final class ScalingTests: XCTestCase {
         XCTAssertEqual(recipe.ingredients.count, 4)
     }
 
-    func testTotalMinutesAndCreatorLabel() {
-        var recipe = Recipe(title: "x", creatorName: "Sam", creatorHandle: "sam.cooks", prepMinutes: 10, cookMinutes: 25)
+    func testTotalMinutes() {
+        let recipe = Recipe(title: "x", creatorName: "Sam", creatorHandle: "sam.cooks", prepMinutes: 10, cookMinutes: 25)
         XCTAssertEqual(recipe.totalMinutes, 35)
-        XCTAssertEqual(recipe.creatorLabel, "@sam.cooks")
-        recipe.creatorHandle = ""
-        XCTAssertEqual(recipe.creatorLabel, "Sam")
         XCTAssertNil(Recipe(title: "y").totalMinutes)
     }
 

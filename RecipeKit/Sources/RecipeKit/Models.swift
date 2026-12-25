@@ -196,12 +196,6 @@ public struct Recipe: Codable, Equatable, Identifiable, Hashable, Sendable {
         return (prepMinutes ?? 0) + (cookMinutes ?? 0)
     }
 
-    /// "@handle", or the creator's name when there's no handle.
-    public var creatorLabel: String {
-        if !creatorHandle.isEmpty { return "@" + creatorHandle }
-        return creatorName
-    }
-
     /// The same recipe for another number of servings, with every amount multiplied.
     public func scaled(to newServings: Int) -> Recipe {
         let target = max(1, newServings)

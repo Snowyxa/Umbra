@@ -9,17 +9,13 @@ NEW
 • Morning check-in on Home: tap how you feel and what last evening was like. That's all.
 • After a few weeks you see what goes with your recovery, such as alcohol or a late meal.
 • Profile → What Umbra learned shows what has become yours.
+• New to Umbra? It first asks your age, sex, height and weight. Before, it quietly guessed them. The alarm stays off until you set it.
 
 BETTER
 • The sleep you need starts at 8 hours and moves towards what your body shows.
 • Your strain target follows how much you bounce back from.
 • Recovery now also uses your breathing rate and skin temperature, and slowly learns which counts for you.
-
-## A first hello
-
-NEW
-• New to Umbra? It first asks when you were born, your sex, height and weight, so your numbers are really yours. Before, it quietly guessed them.
-• It also says how to get your band ready.
+• The Dutch names button on recipes is now an extra for new people: Profile → Kitchen.
 
 ## No more missing nights
 

@@ -25,16 +25,14 @@ public enum Insights {
     // MARK: Strain target
 
     /// How hard to go today, on the 0–21 strain scale, from this morning's recovery.
-    /// `shift`: your own correction (see `StrainCapacity`).
+    /// `shift`: your own correction (see `StrainCapacity`). It never raises a red day: that's for resting.
     public static func strainTarget(recovery: Double?, shift: Double = 0) -> ClosedRange<Double>? {
         guard let recovery else { return nil }
-        let standard: ClosedRange<Double>
         switch RecoveryZone(score: recovery) {
-        case .green: standard = 14...18
-        case .yellow: standard = 10...14
-        case .red: standard = 5...10
+        case .green: return (14 + shift)...(18 + shift)
+        case .yellow: return (10 + shift)...(14 + shift)
+        case .red: return (5 + min(0, shift))...(10 + min(0, shift))
         }
-        return (standard.lowerBound + shift)...(standard.upperBound + shift)
     }
 
     // MARK: Sleep

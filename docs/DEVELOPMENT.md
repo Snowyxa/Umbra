@@ -23,7 +23,7 @@ SideStore, so a version that fails a test never reaches your phone.
 | Screen test (iPhone simulator) | Umbra starts and every tab opens. One walk (`SmokeUITests`) |
 | Build Umbra.ipa | The real app, AI engine included |
 
-- **All screen tests:** the 12 deeper walks (open, connect, save) run at night when something changed, every Monday and
+- **All screen tests:** the 13 deeper walks (open, connect, save) run at night when something changed, every Monday and
   by hand (Actions → CI → Run workflow). They don't hold up an update, so look at a red night before the next one.
 - **Try branches:** push to `try/something` and every test runs, but nothing is published. For big changes, before they go to `main`.
 - **Results:** GitHub → Actions → the run. Failures are listed first, with the reason and the slowest steps.

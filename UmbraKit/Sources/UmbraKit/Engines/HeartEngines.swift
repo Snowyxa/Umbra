@@ -128,34 +128,6 @@ public enum Strain {
 
 /// Recovery 0–100%: how ready your body is today compared with your normal.
 public enum Recovery {
-    public struct Inputs: Equatable, Sendable {
-        public var hrv: Double
-        public var restingHeartRate: Double
-        public var sleepPerformance: Double
-        public var respiratoryRate: Double
-
-        public init(hrv: Double, restingHeartRate: Double, sleepPerformance: Double, respiratoryRate: Double) {
-            self.hrv = hrv
-            self.restingHeartRate = restingHeartRate
-            self.sleepPerformance = sleepPerformance
-            self.respiratoryRate = respiratoryRate
-        }
-    }
-
-    public struct Baselines: Equatable, Sendable {
-        public var hrv: Baseline
-        public var restingHeartRate: Baseline
-        public var sleepPerformance: Baseline
-        public var respiratoryRate: Baseline
-
-        public init(hrv: Baseline, restingHeartRate: Baseline, sleepPerformance: Baseline, respiratoryRate: Baseline) {
-            self.hrv = hrv
-            self.restingHeartRate = restingHeartRate
-            self.sleepPerformance = sleepPerformance
-            self.respiratoryRate = respiratoryRate
-        }
-    }
-
     /// Starting weights; tune them against your WHOOP trial data.
     public struct Weights: Equatable, Sendable {
         public var hrv = 0.6
@@ -165,17 +137,6 @@ public enum Recovery {
         public var temperature = 0.05
         public var steepness = 1.2
         public init() {}
-    }
-
-    public static func signals(_ today: Inputs, baselines: Baselines) -> RecoverySignals {
-        RecoverySignals(hrv: baselines.hrv.zScore(today.hrv),
-                        restingHeartRate: -baselines.restingHeartRate.zScore(today.restingHeartRate),
-                        sleep: baselines.sleepPerformance.zScore(today.sleepPerformance),
-                        breathing: -baselines.respiratoryRate.zScore(today.respiratoryRate))
-    }
-
-    public static func score(_ today: Inputs, baselines: Baselines, weights: Weights = Weights()) -> Double {
-        score(signals(today, baselines: baselines), weights: weights)
     }
 
     public static func score(_ signals: RecoverySignals, weights: Weights = Weights()) -> Double {

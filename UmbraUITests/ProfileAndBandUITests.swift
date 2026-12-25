@@ -114,23 +114,24 @@ final class ProfileAndBandUITests: UmbraUITestCase {
         let start = element("setupStart")
         XCTAssertTrue(appears(start), "setup screen")
         XCTAssertFalse(start.isEnabled, "nothing is filled in beforehand")
-        screenshot("setup-empty")
+        screenshot("27-setup")
         for row in ["Born in", "Sex", "Height", "Weight"] {
             open("row-\(row)", expect: "wheelSheet")
             app.buttons["Done"].firstMatch.tap()
             XCTAssertTrue(waitForGone(element("wheelSheet")), "\(row) picked")
         }
-        screenshot("setup-done")
+        screenshot("27b-setup-done")
         open("setupStart", expect: "dayTitleButton")
 
         // The morning check-in, then what Umbra learned.
         tapScrolling("feeling-Great")
         tapScrolling("habit-none", expect: "checkInDone")
+        screenshot("27c-check-in")
         tapScrolling("checkInDone", expect: "checkInClosed")
         app.swipeDown()
         app.swipeDown()
         open("profileButton", expect: "closeProfile")
         tapScrolling("learnedRow", expect: "checkInToggle")
-        screenshot("learned")
+        screenshot("27d-learned")
     }
 }
