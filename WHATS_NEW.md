@@ -3,6 +3,14 @@
 The newest part is shown in SideStore with the update. Write it for the person using the app:
 short, what changed for them, no code words.
 
+## A new glass bar at the bottom
+
+NEW
+• The bar at the bottom is now liquid glass: the page shines through it. Before iOS 26 you get a soft blur.
+• The tab you're on fills in and gets a pill around it. The names are gone, so there's more room.
+• The cat moved into the bar, in a small circle on the right. Tap her to chat with the Coach.
+• Training and Kitchen have new icons: a dumbbell and a pan.
+
 ## The cat naps on your sleep planner
 
 NEW

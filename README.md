@@ -23,7 +23,7 @@
 </p>
 
 <!-- scripts/check_readme.sh checks the line below. -->
-<!-- covers: The cat naps on your sleep planner -->
+<!-- covers: A new glass bar at the bottom -->
 ## What it does
 
 - **Home:** your sleep, recovery and strain

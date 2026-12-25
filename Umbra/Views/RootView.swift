@@ -2,7 +2,7 @@ import SwiftUI
 
 /// The tabs and the floating bar at the bottom. Kitchen only shows when it's switched on.
 /// Each tab stays alive when you switch away, so it keeps its scroll position.
-/// The Coach isn't a tab: it floats as a small bubble above every tab (like WHOOP's coach).
+/// The Coach isn't a tab: the cat at the end of the bar opens the chat over the tab you're on.
 struct RootView: View {
     enum Tab: String, CaseIterable {
         case home = "Home"
@@ -10,12 +10,13 @@ struct RootView: View {
         case training = "Training"
         case kitchen = "Kitchen"
 
-        func icon(selected: Bool) -> String {
+        /// Every icon has an outline and a filled drawing: the tab you're on is the filled one.
+        var icon: String {
             switch self {
-            case .home: return selected ? "house.fill" : "house"
-            case .health: return selected ? "heart.fill" : "heart"
-            case .training: return "figure.strengthtraining.functional"
-            case .kitchen: return "fork.knife"
+            case .home: return "house"
+            case .health: return "heart"
+            case .training: return "dumbbell"
+            case .kitchen: return "frying.pan"
             }
         }
     }
@@ -32,12 +33,10 @@ struct RootView: View {
             if model.settings.kitchenEnabled { page(.kitchen, KitchenView()) }
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            // The Coach sits next to the tab bar, so it never covers what's on the page.
-            HStack(spacing: 10) {
-                TabBar(tabs: Tab.allCases.filter { $0 != .kitchen || model.settings.kitchenEnabled }, selection: $tab) { again in
-                    model.tabReselected[again, default: 0] += 1
-                }
-                CoachBubble { model.coachOpen = true }
+            TabBar(tabs: Tab.allCases.filter { $0 != .kitchen || model.settings.kitchenEnabled }, selection: $tab) { again in
+                model.tabReselected[again, default: 0] += 1
+            } openCoach: {
+                model.coachOpen = true
             }
             .padding(.horizontal, 16)
             .padding(.bottom, 4)
@@ -72,40 +71,61 @@ struct RootView: View {
     }
 }
 
+/// One glass bar: an icon for every tab, and the Coach's cat at the end, like your profile in Instagram.
+/// No names: the tab you're on has a pill behind it and its icon fills in.
 private struct TabBar: View {
     let tabs: [RootView.Tab]
     @Binding var selection: RootView.Tab
     /// Tapped the tab that was already selected.
     let onReselect: (RootView.Tab) -> Void
+    let openCoach: () -> Void
+    @Namespace private var pill
 
     var body: some View {
         HStack(spacing: 0) {
             ForEach(tabs, id: \.self) { tab in
+                let isSelected = selection == tab
                 Button {
-                    if selection == tab { onReselect(tab) }
-                    withAnimation(.snappy(duration: 0.25)) { selection = tab }
+                    if isSelected { onReselect(tab) }
+                    withAnimation(.snappy(duration: 0.3)) { selection = tab }
                 } label: {
-                    VStack(spacing: 4) {
-                        Image(systemName: tab.icon(selected: selection == tab))
-                            .font(.system(size: 19, weight: .regular))
-                            .frame(height: 22)
-                        Text(tab.rawValue)
-                            .font(.umbraWide(11, .semibold))
-                    }
-                    .foregroundStyle(selection == tab ? Theme.paper : Theme.mist)
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 10)
-                    .contentShape(Rectangle())
+                    TabIcon(name: tab.icon, isSelected: isSelected)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .background {
+                            if isSelected {
+                                Capsule()
+                                    .fill(Theme.paper.opacity(0.18))
+                                    .matchedGeometryEffect(id: "pill", in: pill)
+                            }
+                        }
+                        .contentShape(Capsule())
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel(tab.rawValue)
-                .accessibilityAddTraits(selection == tab ? .isSelected : [])
+                .accessibilityAddTraits(isSelected ? .isSelected : [])
                 .accessibilityIdentifier("tab-\(tab.rawValue.lowercased())")
             }
+            CoachBubble(open: openCoach)
         }
-        .padding(.horizontal, 8)
-        .background(.ultraThinMaterial, in: Capsule())
-        .background(Theme.cardRaised.opacity(0.7), in: Capsule())
-        .overlay(Capsule().stroke(Theme.hairline, lineWidth: 0.5))
+        .padding(5)
+        .frame(height: 62)
+        .floatingGlass(in: Capsule())
+    }
+}
+
+/// An outline that fills up from the middle when its tab is selected.
+private struct TabIcon: View {
+    let name: String
+    let isSelected: Bool
+
+    var body: some View {
+        ZStack {
+            Image(systemName: name)
+            Image(systemName: name + ".fill")
+                .scaleEffect(isSelected ? 1 : 0.4)
+                .opacity(isSelected ? 1 : 0)
+        }
+        .font(.system(size: 22, weight: .medium))
+        .foregroundStyle(Theme.paper)
     }
 }
