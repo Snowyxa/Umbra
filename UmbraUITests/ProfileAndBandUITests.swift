@@ -129,6 +129,9 @@ final class ProfileAndBandUITests: UmbraUITestCase {
 
         // The morning check-in, then what Umbra learned.
         tapScrolling("feeling-Great")
+        // The habits below the screen only exist once you scroll to them, and how far that is depends on the
+        // text above them, which changes during the day.
+        for _ in 0..<3 where !element("habit-none").exists { app.swipeUp() }
         tapScrolling("habit-none", expect: "checkInDone")
         screenshot("27c-check-in")
         tapScrolling("checkInDone")
