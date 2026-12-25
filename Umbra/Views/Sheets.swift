@@ -138,10 +138,10 @@ struct ProfileView: View {
                         // The name in Comfortaa, the same as on the startup screen.
                         UmbraName()
                     }
-                    // Room for the cat to fly all the way round.
-                    .padding(.vertical, FlyingCat.room)
+                    // Room for the Coach's animal to fly all the way round.
+                    .padding(.vertical, FlyingAnimal.room)
                     .frame(maxWidth: .infinity)
-                    .overlay { FlyingCat(words: AppModel.catWords) }
+                    .overlay { FlyingAnimal() }
                     .accessibilityElement(children: .ignore)
                     .accessibilityLabel("Umbra")
                     // The flying room already separates the logo from what's below it.
@@ -190,16 +190,6 @@ struct ProfileView: View {
                         SettingsLink(title: "Coach", detail: model.localModel.isInstalled ? model.localModel.variant.title : "Not set up", id: "settingsCoach") {
                             SettingsPage(title: "COACH") {
                                 ProfileSection(title: "COACH") {
-                                    AvatarSettingRow()
-                                    RowDivider()
-                                    if !model.avatar.isCustom {
-                                        MenuRow(title: "Coach button", value: model.settings.coachButtonStyle.title, id: "coachButtonPicker") {
-                                            ForEach(CoachButtonStyle.allCases, id: \.self) { style in
-                                                Button(style.title) { model.settings.coachButtonStyle = style }
-                                            }
-                                        }
-                                        RowDivider()
-                                    }
                                     SettingsLink(title: "What Umbra knows", detail: model.settings.memoryEnabled ? "\(model.memory.entries.count)" : "Off", id: "memoryRow") {
                                         MemoryView()
                                     }
@@ -235,6 +225,16 @@ struct ProfileView: View {
                             SettingsPage(title: "APPEARANCE") {
                                 ProfileSection(title: "THEME") {
                                     ThemePicker()
+                                }
+
+                                ProfileSection(title: "COACH") {
+                                    CoachAnimalPicker()
+                                    RowDivider()
+                                    MenuRow(title: "Coach button", value: model.settings.coachButtonStyle.title, id: "coachButtonPicker") {
+                                        ForEach(CoachButtonStyle.allCases, id: \.self) { style in
+                                            Button(style.title) { model.settings.coachButtonStyle = style }
+                                        }
+                                    }
                                 }
 
                                 ProfileSection(title: "APP ICON") {

@@ -355,7 +355,7 @@ struct StretchPlayerView: View {
     }
 }
 
-/// Your picture jumps for joy a few times, then sits still.
+/// The Coach's animal jumps for joy a few times, then sits still.
 struct HappyAvatar: View {
     private struct Move { var y = 0.0, stretch = 1.0, turn = 0.0 }
 

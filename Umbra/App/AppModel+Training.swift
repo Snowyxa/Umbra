@@ -193,10 +193,6 @@ extension AppModel {
         }
     }
 
-    /// What the cat says while she flies around the logo: a word, no more. Hello first, then in any order.
-    static let catWords = ["Hi!"] + ["Wheee!", "Purr…", "Boop!", "Nyoom!", "Mrrp?", "Snack?", "Yay!", "Zoom!", "Meow!", "Boing!", "Hehe!",
-                                     "Naptime?", "Tadaa!", "Prrrt!", "Psst!", "Again!", "Fluffy!", "Oops!"].shuffled()
-
     // MARK: Tools
 
     func planDayTool(day: String, sessions text: String) -> String {

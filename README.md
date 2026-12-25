@@ -23,7 +23,7 @@
 </p>
 
 <!-- scripts/check_readme.sh checks the line below. -->
-<!-- covers: A new glass bar at the bottom -->
+<!-- covers: Pick your Coach: cats, a panda or a polar bear -->
 ## What it does
 
 - **Home:** your sleep, recovery and strain

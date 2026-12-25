@@ -7,7 +7,7 @@
 - `RecipeKit/`: the Kitchen logic. Tested too.
 - `UmbraShare/`: the Share extension (one more app slot). `Shared/`: what it shares with the app.
 - `UmbraUITests/`: the walks through the real app.
-- `design/`: logo, the cat and a second, separate version of the basic formulas in Python.
+- `design/`: logo, the Coach's animals and a second, separate version of the basic formulas in Python.
 - `docs/`: this file, how the numbers are made, name and logo rules, and whose work Umbra builds on.
 - `scripts/`: small helpers for CI, the exercise figures and the README video.
 - `project.yml`: the Xcode project, made by XcodeGen. `project-uitests.yml`: the same without the AI engine.

@@ -121,14 +121,14 @@ public enum VortexStyle: String, Codable, CaseIterable, Sendable {
     public var title: String { self == .galaxy ? "Vortex" : "Stellarator" }
 }
 
-/// How Umbra's cat looks in the round Coach button.
+/// How the Coach's animal looks in the round button.
 public enum CoachButtonStyle: String, Codable, CaseIterable, Sendable {
-    /// Her face fills the circle.
+    /// The face fills the circle.
     case closeUp
-    /// All of her, sitting in the middle.
+    /// The whole animal, sitting in the middle.
     case wholeCat
 
-    public var title: String { self == .closeUp ? "Close-up" : "Whole cat" }
+    public var title: String { self == .closeUp ? "Close-up" : "Whole body" }
 }
 
 /// Settings the user changes in the app. Missing keys (from older versions) fall back to defaults,
@@ -164,7 +164,9 @@ public struct AppSettings: Codable, Equatable, Sendable {
     public var memoryEnabled = true
     /// The Coach may look things up on Wikipedia (only the search words are sent).
     public var webLookupEnabled = true
-    /// The cat in the Coach button. Your own picture always fills the button.
+    /// Which animal the Coach is, everywhere in the app.
+    public var coachAnimal: CoachAnimal = .ice
+    /// The animal in the Coach button.
     public var coachButtonStyle: CoachButtonStyle = .closeUp
     /// The colours of the whole app.
     public var theme: AppTheme = .umbra
@@ -205,6 +207,7 @@ public struct AppSettings: Codable, Equatable, Sendable {
         shoeGuideEnabled = try container.decodeIfPresent(Bool.self, forKey: .shoeGuideEnabled) ?? defaults.shoeGuideEnabled
         memoryEnabled = try container.decodeIfPresent(Bool.self, forKey: .memoryEnabled) ?? defaults.memoryEnabled
         webLookupEnabled = try container.decodeIfPresent(Bool.self, forKey: .webLookupEnabled) ?? defaults.webLookupEnabled
+        coachAnimal = (try? container.decodeIfPresent(CoachAnimal.self, forKey: .coachAnimal)) ?? defaults.coachAnimal
         coachButtonStyle = (try? container.decodeIfPresent(CoachButtonStyle.self, forKey: .coachButtonStyle)) ?? defaults.coachButtonStyle
         // An unknown theme (from a newer version) becomes the default instead of losing every setting.
         theme = (try? container.decodeIfPresent(AppTheme.self, forKey: .theme)) ?? defaults.theme

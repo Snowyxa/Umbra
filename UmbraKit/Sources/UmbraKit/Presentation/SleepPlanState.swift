@@ -2,18 +2,18 @@ import Foundation
 
 /// How the Sleep Planner looks. The numbers and buttons are the same in both.
 public enum SleepPlannerStyle: String, Codable, CaseIterable, Sendable {
-    /// Umbra's own: a meter with the cat asleep on it.
+    /// Umbra's own: a meter with the Coach's animal asleep on it.
     case cat
     /// The first design: the night as one bar.
     case classic
 
-    public var title: String { self == .cat ? "Cat" : "Classic" }
+    public var title: String { self == .cat ? "Meter" : "Classic" }
 }
 
 /// Everything the Sleep Planner page shows, already turned into text.
 /// Bedtime = wake time − time in bed − time to fall asleep (see `SleepPlanner`).
 public struct SleepPlanState: Equatable, Sendable {
-    /// How the night will feel. The cat on the page shows it.
+    /// How the night will feel. The animal on the page shows it: tired, napping, or tucked in bed.
     public enum Rest: Equatable, Sendable {
         case short, good, full
     }

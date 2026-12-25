@@ -3,13 +3,22 @@
 The newest part is shown in SideStore with the update. Write it for the person using the app:
 short, what changed for them, no code words.
 
-## A new glass bar at the bottom
+## Pick your Coach: cats, a panda or a polar bear
 
 NEW
+• Eight companions: cats in Ice, Sakura, Matcha, Eclipse, Pearl and Ginger, a panda and a polar bear. Pick yours in Profile → Appearance. It talks, flies and sleeps everywhere in Umbra.
 • The bar at the bottom is now liquid glass: the page shines through it. Before iOS 26 you get a soft blur.
 • The tab you're on fills in and gets a pill around it. The names are gone, so there's more room.
-• The cat moved into the bar, in a small circle on the right. Tap her to chat with the Coach.
+• The Coach moved into the bar, in a small circle on the right. Tap it to chat.
 • Training and Kitchen have new icons: a dumbbell and a pan.
+
+BETTER
+• Sleep planner: aim for Peak and your companion is tucked in bed with a nightcap. Perform is a nap, Get by is a sleepy face.
+• The wake time is now a clear button. Tap it to change it.
+• The sleep planner uses the whole page, with the alarm at the bottom.
+
+GONE
+• Your own picture or GIF as the Coach. Your profile photo is still yours to choose.
 
 ## The cat naps on your sleep planner
 

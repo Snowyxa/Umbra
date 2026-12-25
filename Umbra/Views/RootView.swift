@@ -2,7 +2,7 @@ import SwiftUI
 
 /// The tabs and the floating bar at the bottom. Kitchen only shows when it's switched on.
 /// Each tab stays alive when you switch away, so it keeps its scroll position.
-/// The Coach isn't a tab: the cat at the end of the bar opens the chat over the tab you're on.
+/// The Coach isn't a tab: the animal at the end of the bar opens the chat over the tab you're on.
 struct RootView: View {
     enum Tab: String, CaseIterable {
         case home = "Home"
@@ -71,7 +71,7 @@ struct RootView: View {
     }
 }
 
-/// One glass bar: an icon for every tab, and the Coach's cat at the end, like your profile in Instagram.
+/// One glass bar: an icon for every tab, and the Coach's animal at the end, like your profile in Instagram.
 /// No names: the tab you're on has a pill behind it and its icon fills in.
 private struct TabBar: View {
     let tabs: [RootView.Tab]

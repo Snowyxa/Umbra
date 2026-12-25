@@ -36,6 +36,10 @@ final class ProfileAndBandUITests: UmbraUITestCase {
         element("theme-pearl").tap()
         XCTAssertTrue(element("theme-pearl").isSelected)
         screenshot("22-theme-pearl")
+        // Another animal for the Coach; it shows in the tab bar too (see 23-pearl-health).
+        tapScrolling("animal-panda")
+        XCTAssertTrue(element("animal-panda").isSelected, "The panda is picked")
+        screenshot("22b-coach-animals")
         close("closeSettingsPage")
 
         // Switching Kitchen off takes its tab away.

@@ -38,8 +38,6 @@ final class AppModel {
     @ObservationIgnored private var summaryCache: [DayKey: DaySummary?] = [:]
     /// Recipes and meals. Hidden when the Kitchen switch is off, but never deleted.
     let kitchen: KitchenModel
-    /// The Coach's avatar picture (yours, or Umbra's shadow).
-    let avatar = AvatarStore()
     /// Your own profile picture for the header button (or the default monogram).
     let profilePhoto = ProfilePhotoStore()
     @ObservationIgnored private var recordedDays: Set<DayKey> = []
@@ -214,6 +212,9 @@ final class AppModel {
             settings.shoeGuideEnabled = true
             settings.dutchNamesEnabled = true
         } else {
+            // The Coach used to be able to have a picture of your own. Nothing shows it anymore, so don't leave it behind.
+            try? FileManager.default.removeItem(at: FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+                .appendingPathComponent("coach-avatar.data"))
             SharedContainer.kitchenEnabled = settings.kitchenEnabled
             SharedContainer.shareColors = Self.shareColors(settings.look.palette)
         }
