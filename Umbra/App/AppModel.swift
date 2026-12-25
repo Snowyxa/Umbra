@@ -1430,8 +1430,6 @@ final class AppModel {
     /// Goes up by one each time you tap the tab you're already on: that tab goes back to its start
     /// (closes Profile, the Health Monitor…), like tapping a tab in most iPhone apps.
     var tabReselected: [RootView.Tab: Int] = [:]
-    /// Pages open on top of each tab. The tab bar hides while there are any (see `hidesTabBar`).
-    var openPages: [RootView.Tab: Set<UUID>] = [:]
 
     func askFromElsewhere(_ question: String) {
         coachOpen = true

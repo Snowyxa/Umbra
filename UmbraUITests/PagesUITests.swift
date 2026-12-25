@@ -65,7 +65,9 @@ final class PagesUITests: UmbraUITestCase {
 
         // The week opens the logbook.
         tapScrolling("logbook", expect: "back")
-        open("back", expect: "logWorkout")
+        element("tab-training").tap()
+        XCTAssertTrue(waitForGone(element("back")), "Tapping the tab you're on goes back to its start")
+        XCTAssertTrue(appears(element("logWorkout")))
 
         // A gym workout is one tap away, with its first exercise shown.
         tapScrolling("workout-full-athletic", expect: "finishWorkout")

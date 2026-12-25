@@ -7,12 +7,13 @@ struct TrainingView: View {
     enum Section: String, CaseIterable { case workouts = "Workouts", stretching = "Stretching", injuries = "Injuries" }
 
     @State private var section: Section? = .workouts
+    @State private var path = NavigationPath()
     @Environment(AppModel.self) private var model
 
     private var sections: [Section] { Section.allCases.filter { $0 != .injuries || model.settings.injuriesEnabled } }
 
     var body: some View {
-        NavigationStack {
+        NavigationStack(path: $path) {
             VStack(spacing: 0) {
                 Text("TRAINING")
                     .font(.umbraWide(14))
@@ -25,6 +26,7 @@ struct TrainingView: View {
             }
             .background(Theme.ink.ignoresSafeArea())
             .toolbar(.hidden, for: .navigationBar)
+            .onChange(of: model.tabReselected[.training]) { path = NavigationPath() }
             .onChange(of: model.settings.injuriesEnabled) { _, on in
                 if !on, section == .injuries { section = .workouts }
             }
@@ -52,7 +54,6 @@ struct TrainingView: View {
                     }
                 }
                 .toolbar(.hidden, for: .navigationBar)
-                .hidesTabBar()
             }
         }
     }

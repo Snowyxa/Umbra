@@ -77,8 +77,8 @@ class UmbraUITestCase: XCTestCase {
     }
 
     /// Scrolls until the element sits clear of the floating tab bar, then taps it.
-    /// The bar floats over the tabs, so a row behind it looks tappable but the tap lands on a tab instead.
-    /// Pages you open have no bar.
+    /// The bar floats over every page (Profile too), so a row behind it looks tappable but the tap
+    /// lands on a tab instead. That's what broke testProfileOpens once the Profile logo grew.
     /// With `expect` it also waits for what should open, and taps once more when a slow Mac lost the tap.
     func tapScrolling(_ identifier: String, expect result: String? = nil, maxDrags: Int = 14) {
         let target = element(identifier)
@@ -86,7 +86,7 @@ class UmbraUITestCase: XCTestCase {
         let window = app.windows.firstMatch
         let screen = window.frame
         // The tab bar and its shadow take the bottom ~130 pt; the header (with Training's switch) the top ~170 pt.
-        let top: CGFloat = 170, bottom = screen.maxY - (element("tab-home").exists ? 130 : 50)
+        let top: CGFloat = 170, bottom = screen.maxY - 130
         var frame = target.frame
         func isClear() -> Bool { frame.minY > top && frame.maxY < bottom }
         // Where it was after every drag, so a failure says whether the page moved at all.

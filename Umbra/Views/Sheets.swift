@@ -221,7 +221,7 @@ struct ProfileView: View {
                             NotificationSettings()
                         }
                         RowDivider()
-                        SettingsLink(title: "Appearance", detail: model.settings.look.title, id: "settingsAppearance", showsTabBar: true) {
+                        SettingsLink(title: "Appearance", detail: model.settings.look.title, id: "settingsAppearance") {
                             SettingsPage(title: "APPEARANCE") {
                                 ProfileSection(title: "THEME") {
                                     ThemePicker()
@@ -359,7 +359,8 @@ struct ProfileView: View {
                     }
                 }
                 .padding(.horizontal, 24)
-                .padding(.bottom, 60)
+                // Room for the floating tab bar, so the last rows can scroll clear of it.
+                .padding(.bottom, 140)
                 .opacity(appeared ? 1 : 0)
                 .offset(y: appeared ? 0 : 14)
             }
@@ -379,13 +380,11 @@ private struct SettingsLink<Destination: View>: View {
     let title: String
     let detail: String?
     let id: String
-    /// Only for the page where you change how the bar looks.
-    var showsTabBar = false
     @ViewBuilder let destination: () -> Destination
 
     var body: some View {
         NavigationLink {
-            destination().toolbar(.hidden, for: .navigationBar).hidesTabBar(!showsTabBar)
+            destination().toolbar(.hidden, for: .navigationBar)
         } label: {
             ProfileRow(title: title) {
                 HStack(spacing: 6) {
@@ -418,7 +417,7 @@ private struct SettingsPage<Content: View>: View {
                 }
                 .padding(.horizontal, 24)
                 .padding(.top, 16)
-                .padding(.bottom, 60)
+                .padding(.bottom, 140)
             }
             .scrollIndicators(.hidden)
         }

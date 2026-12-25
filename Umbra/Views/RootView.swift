@@ -3,6 +3,8 @@ import UmbraKit
 
 /// The tabs and the floating bar at the bottom. Kitchen only shows when it's switched on.
 /// Each tab stays alive when you switch away, so it keeps its scroll position.
+/// The bar follows Apple's guidelines. It stays on pages you open with a back arrow (`navigationDestination`), so you
+/// always know where you are. Pages for one task, with an X (`fullScreenCover`), cover it.
 /// The Coach isn't a tab: the animal at the end of the bar opens the chat over the tab you're on.
 struct RootView: View {
     enum Tab: String, CaseIterable {
@@ -24,6 +26,7 @@ struct RootView: View {
 
     @Environment(AppModel.self) private var model
     @State private var tab: Tab = .home
+    @State private var isTyping = false
 
     var body: some View {
         @Bindable var model = model
@@ -34,20 +37,23 @@ struct RootView: View {
             if model.settings.kitchenEnabled { page(.kitchen, KitchenView()) }
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            // A page you opened has its own back arrow and gets the whole screen.
-            VStack(spacing: 0) {
-                if !isCovered {
-                    TabBar(tabs: Tab.allCases.filter { $0 != .kitchen || model.settings.kitchenEnabled }, selection: $tab) { again in
-                        model.tabReselected[again, default: 0] += 1
-                    } openCoach: {
-                        model.coachOpen = true
-                    }
-                    .padding(.horizontal, 16)
-                    .padding(.bottom, 4)
-                    .transition(.move(edge: .bottom).combined(with: .opacity))
+            // The keyboard would push the bar up, over what you're typing in.
+            if !isTyping {
+                TabBar(tabs: Tab.allCases.filter { $0 != .kitchen || model.settings.kitchenEnabled }, selection: $tab) { again in
+                    model.tabReselected[again, default: 0] += 1
+                } openCoach: {
+                    model.coachOpen = true
                 }
+                .padding(.horizontal, 16)
+                .padding(.bottom, 4)
+                .transition(.opacity)
             }
-            .animation(.snappy(duration: 0.25), value: isCovered)
+        }
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in
+            withAnimation(.easeOut(duration: 0.2)) { isTyping = true }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in
+            withAnimation(.easeOut(duration: 0.2)) { isTyping = false }
         }
         .sheet(isPresented: $model.coachOpen) {
             CompanionView()
@@ -72,11 +78,8 @@ struct RootView: View {
         .background(Theme.ink.ignoresSafeArea())
     }
 
-    private var isCovered: Bool { model.openPages[tab]?.isEmpty == false }
-
     private func page(_ kind: Tab, _ content: some View) -> some View {
         content
-            .environment(\.homeTab, kind)
             .opacity(tab == kind ? 1 : 0)
             .allowsHitTesting(tab == kind)
     }

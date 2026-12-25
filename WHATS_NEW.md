@@ -15,7 +15,8 @@ NEW
 • Choose how see-through the bar is: Profile → Appearance → Bottom bar.
 
 BETTER
-• The bar goes away on pages you open, such as Profile or a recipe, so you see more.
+• Tap the tab you're on to go back to its start. Now in Training and Kitchen too.
+• The bar steps aside while you type.
 • Sleep planner: aim for Peak and your companion is tucked in bed with a nightcap. Perform is a nap, Get by is a sleepy face.
 • The wake time is now a clear button. Tap it to change it.
 • The sleep planner uses the whole page, with the alarm at the bottom.

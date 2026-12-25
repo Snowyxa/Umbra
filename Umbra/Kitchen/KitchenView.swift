@@ -76,8 +76,9 @@ struct KitchenView: View {
             .scrollDismissesKeyboard(.immediately)
             .background(Theme.ink.ignoresSafeArea())
             .toolbar(.hidden, for: .navigationBar)
+            .onChange(of: model.tabReselected[.kitchen]) { path = [] }
             .navigationDestination(for: Recipe.ID.self) { id in
-                RecipeView(recipeID: id).hidesTabBar()
+                RecipeView(recipeID: id)
             }
             .refreshable { await kitchen.importShared() }
         }
