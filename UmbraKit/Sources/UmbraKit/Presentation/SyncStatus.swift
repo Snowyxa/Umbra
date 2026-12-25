@@ -141,6 +141,7 @@ public struct AppSettings: Codable, Equatable, Sendable {
     public var alarmHour = 7
     public var alarmMinute = 0
     public var sleepGoal: SleepGoal = .perform
+    public var sleepPlannerStyle: SleepPlannerStyle = .cat
     public var baselineSleepHours = 8.0
     /// The morning check-in on Home. Off hides it; your answers stay.
     public var checkInEnabled = true
@@ -191,6 +192,7 @@ public struct AppSettings: Codable, Equatable, Sendable {
         alarmHour = try container.decodeIfPresent(Int.self, forKey: .alarmHour) ?? defaults.alarmHour
         alarmMinute = try container.decodeIfPresent(Int.self, forKey: .alarmMinute) ?? defaults.alarmMinute
         sleepGoal = try container.decodeIfPresent(SleepGoal.self, forKey: .sleepGoal) ?? defaults.sleepGoal
+        sleepPlannerStyle = (try? container.decodeIfPresent(SleepPlannerStyle.self, forKey: .sleepPlannerStyle)) ?? defaults.sleepPlannerStyle
         baselineSleepHours = try container.decodeIfPresent(Double.self, forKey: .baselineSleepHours) ?? defaults.baselineSleepHours
         checkInEnabled = try container.decodeIfPresent(Bool.self, forKey: .checkInEnabled) ?? defaults.checkInEnabled
         bandName = try container.decodeIfPresent(String.self, forKey: .bandName) ?? defaults.bandName

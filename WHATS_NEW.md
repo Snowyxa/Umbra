@@ -3,6 +3,18 @@
 The newest part is shown in SideStore with the update. Write it for the person using the app:
 short, what changed for them, no code words.
 
+## The cat naps on your sleep planner
+
+NEW
+• New sleep planner: a meter shows how much of the sleep you need you will get, and the cat sleeps on it. Less sleep, sleepier cat.
+• Pick Get by, Perform or Peak with one tap. Tap your wake time to change it.
+• It now says why you need more sleep tonight, such as a hard training.
+• Prefer the old look? Profile → Appearance → Sleep planner → Classic.
+
+BETTER
+• The Appearance page is shorter and tidier.
+• The morning check-in disappears when you tap Done. It comes back the next day.
+
 ## Umbra learns you
 
 NEW

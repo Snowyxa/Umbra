@@ -237,8 +237,18 @@ struct ProfileView: View {
                                     ThemePicker()
                                 }
 
-                                ProfileSection(title: "HEALTH ANIMATION") {
-                                    MenuRow(title: "Shape", value: model.settings.vortexStyle.title, id: "vortexPicker") {
+                                ProfileSection(title: "APP ICON") {
+                                    AppIconPicker()
+                                }
+
+                                ProfileSection(title: "PAGES") {
+                                    MenuRow(title: "Sleep planner", value: model.settings.sleepPlannerStyle.title, id: "plannerStylePicker") {
+                                        ForEach(SleepPlannerStyle.allCases, id: \.self) { style in
+                                            Button(style.title) { model.settings.sleepPlannerStyle = style }
+                                        }
+                                    }
+                                    RowDivider()
+                                    MenuRow(title: "Health animation", value: model.settings.vortexStyle.title, id: "vortexPicker") {
                                         ForEach(VortexStyle.allCases, id: \.self) { style in
                                             Button(style.title) { model.settings.vortexStyle = style }
                                         }
@@ -246,7 +256,7 @@ struct ProfileView: View {
                                     RowDivider()
                                     VStack(alignment: .leading, spacing: 8) {
                                         HStack {
-                                            Text("Slope")
+                                            Text("Animation slope")
                                                 .font(.umbraWide(15, .semibold))
                                                 .foregroundStyle(Theme.paper)
                                             Spacer()
@@ -260,12 +270,6 @@ struct ProfileView: View {
                                             .accessibilityIdentifier("vortexTiltSlider")
                                     }
                                     .padding(.vertical, 14)
-                                    Text("Left: tipped up towards you, like a hill in front of you. Right: flatter, more from the side. Vortex is a spiral galaxy. Stellarator is the twisted ring of a fusion reactor, with the dots flowing along its field lines.")
-                                        .settingNote()
-                                }
-
-                                ProfileSection(title: "APP ICON") {
-                                    AppIconPicker()
                                 }
                             }
                         }

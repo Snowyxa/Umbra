@@ -111,6 +111,30 @@ struct ProfileRow<Trailing: View>: View {
     }
 }
 
+/// A word you tap on and off.
+struct Chip: View {
+    let title: String
+    let isOn: Bool
+    let id: String
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Text(title)
+                .font(.umbraWide(13, .semibold))
+                .foregroundStyle(isOn ? Theme.ink : Theme.paper)
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
+                .frame(maxWidth: .infinity, minHeight: 40)
+                .background(isOn ? Theme.accent : Theme.cardRaised, in: Capsule())
+                .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(isOn ? .isSelected : [])
+        .accessibilityIdentifier(id)
+    }
+}
+
 /// A row with a switch.
 struct ToggleRow: View {
     let title: String

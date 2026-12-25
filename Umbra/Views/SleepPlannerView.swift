@@ -1,14 +1,13 @@
 import SwiftUI
 import UmbraKit
 
-/// The alarm page, laid out like WHOOP's Sleep Planner: what time to go to bed,
-/// the night drawn as a bar from bedtime to wake time, and the alarm controls at the bottom.
+/// The alarm page: when to go to bed, how much of your sleep that gives, and the alarm.
+/// The top comes in two styles (Profile → Appearance); the controls below are the same.
 /// Every change is saved right away; closing the page sends the alarm to the band.
 struct SleepPlannerView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
     @State private var pickingTime = false
-    @State private var showModeInfo = false
 
     var body: some View {
         @Bindable var model = model
@@ -21,45 +20,37 @@ struct SleepPlannerView: View {
             }
 
             ScrollView {
-                VStack(spacing: 0) {
-                    Image(uiImage: Theme.logoMark())
-                        .resizable()
-                        .scaledToFit()
-                        .frame(width: 48, height: 48)
-                        .padding(.top, 28)
-                        .accessibilityHidden(true)
-
-                    Text(plan.alarmIsOn ? plan.headline : "Turn your alarm on to plan tonight's sleep.")
-                        .font(.umbraWide(19, .semibold))
-                        .foregroundStyle(Theme.paper)
-                        .multilineTextAlignment(.center)
-                        .lineSpacing(4)
-                        .padding(.horizontal, 32)
-                        .padding(.top, 20)
-                        .accessibilityIdentifier("planHeadline")
-
-                    GoalButton(goal: plan.goal) {
-                        withAnimation(.snappy) { model.settings.sleepGoal = plan.goal.next }
+                VStack(spacing: 12) {
+                    Group {
+                        switch model.settings.sleepPlannerStyle {
+                        case .cat: CatPlan(plan: plan) { pickingTime = true }
+                        case .classic: ClassicPlan(plan: plan) { pickingTime = true }
+                        }
                     }
-                    .padding(.top, 44)
+                    .padding(.bottom, 16)
 
-                    NightBar(plan: plan)
-                        .padding(.top, 48)
-                        .padding(.horizontal, 28)
-                        .opacity(plan.alarmIsOn ? 1 : 0.35)
+                    GoalCard(plan: plan) { goal in
+                        withAnimation(.snappy) { model.settings.sleepGoal = goal }
+                    }
+                    InfoCard(title: "SLEEP NEEDED", detail: plan.needDetail) {
+                        Text(plan.sleepNeeded)
+                            .font(.umbraNumber(26))
+                            .foregroundStyle(Theme.paper)
+                    }
+                    InfoCard(title: "ALARM", detail: plan.alarmIsOn ? "Your band buzzes at \(plan.wakeTime)" : "Off") {
+                        Toggle("Alarm", isOn: $model.settings.alarmIsOn)
+                            .labelsHidden()
+                            .tint(Theme.accent)
+                            .accessibilityIdentifier("alarmToggle")
+                    }
                 }
+                .padding(.horizontal, 20)
                 .padding(.bottom, 32)
             }
             .scrollIndicators(.hidden)
-
-            AlarmPanel(
-                plan: plan,
-                isOn: $model.settings.alarmIsOn,
-                onMode: { showModeInfo = true },
-                onWakeTime: { pickingTime = true }
-            )
         }
         .background(Theme.ink.ignoresSafeArea())
+        .sensoryFeedback(.selection, trigger: model.settings.sleepGoal)
         .sheet(isPresented: $pickingTime) {
             WakeTimeSheet()
                 .presentationDetents([.height(320)])
@@ -67,129 +58,214 @@ struct SleepPlannerView: View {
                 .presentationBackground(Theme.card)
                 .presentationCornerRadius(24)
         }
-        .alert("Exact time", isPresented: $showModeInfo) {
-            Button("OK", role: .cancel) {}
-        } message: {
-            Text("Your band vibrates at exactly your wake time. A smart alarm that wakes you in light sleep comes later.")
+    }
+}
+
+// MARK: - The cat's page
+
+/// A meter of how much of your sleep you get, with the cat resting on top, and the three times below it.
+private struct CatPlan: View {
+    let plan: SleepPlanState
+    let onWakeTime: () -> Void
+
+    var body: some View {
+        VStack(spacing: 28) {
+            VStack(spacing: 0) {
+                RestingCat(rest: plan.rest)
+                    // Her paws rest on the bar.
+                    .padding(.bottom, -5)
+                    .zIndex(1)
+                SleepMeter(percent: plan.percent)
+            }
+            HStack(alignment: .top, spacing: 8) {
+                PlanTime(title: "BEDTIME", symbol: "moon", time: plan.bedtime, alignment: .leading)
+                    .accessibilityIdentifier("plannedBedtime")
+                PlanTime(title: "IN BED", time: plan.timeInBed, alignment: .center)
+                WakeTimeButton(plan: plan, action: onWakeTime)
+            }
+        }
+        .padding(.top, 24)
+    }
+}
+
+/// Half a ring, like the ones on Home, that fills from the left.
+private struct SleepMeter: View {
+    let percent: Int
+    @State private var shown = 0.0
+
+    private static let diameter: CGFloat = 300, line: CGFloat = 12
+
+    var body: some View {
+        ZStack(alignment: .top) {
+            arc(to: 1).stroke(Theme.hairline, style: stroke)
+            arc(to: shown).stroke(
+                LinearGradient(colors: [Theme.indigo, Theme.moon, Theme.accent], startPoint: .leading, endPoint: .trailing),
+                style: stroke
+            )
+            VStack(spacing: 12) {
+                Text("\(percent)%")
+                    .font(.umbraNumber(56))
+                    .foregroundStyle(Theme.paper)
+                    .contentTransition(.numericText())
+                Text("OF YOUR SLEEP NEED").umbraLabelStyle()
+            }
+            .padding(.top, 62)
+        }
+        .frame(width: Self.diameter, height: Self.diameter)
+        .padding(Self.line / 2)
+        // Only the top half has anything in it.
+        .frame(height: (Self.diameter + Self.line) / 2 + Self.line / 2, alignment: .top)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(percent)% of your sleep need")
+        .accessibilityIdentifier("sleepMeter")
+        .onAppear { fill(percent) }
+        .onChange(of: percent) { _, new in fill(new) }
+    }
+
+    private var stroke: StrokeStyle { StrokeStyle(lineWidth: Self.line, lineCap: .round) }
+
+    /// A circle starts on the right and goes round clockwise, so its second half is the top one, from left to right.
+    private func arc(to share: Double) -> some Shape { Circle().trim(from: 0.5, to: 0.5 + share / 2) }
+
+    private func fill(_ percent: Int) {
+        withAnimation(.easeOut(duration: 0.7)) { shown = Double(percent) / 100 }
+    }
+}
+
+/// Umbra's cat (or your own Coach picture): heavy eyes after a short night, fast asleep after a full one.
+private struct RestingCat: View {
+    let rest: SleepPlanState.Rest
+    @Environment(AppModel.self) private var model
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private var isStill: Bool { reduceMotion || AppModel.isUITesting }
+
+    var body: some View {
+        // Her drawings change 6 times a second, so drawing more often would be a waste.
+        TimelineView(.animation(minimumInterval: 1.0 / 6, paused: isStill)) { context in
+            if let picture = model.avatar.resting(rest) {
+                Image(uiImage: picture.frame(at: isStill ? 1 : context.date.timeIntervalSinceReferenceDate))
+                    .interpolation(model.avatar.isCustom ? .medium : .none)
+                    .resizable()
+                    .scaledToFit()
+                    .frame(width: size, height: size)
+            }
+        }
+        // The empty top of her drawings may stick out; only the z's get there.
+        .frame(height: 60, alignment: .bottom)
+        .accessibilityHidden(true)
+    }
+
+    private var size: CGFloat { model.avatar.isCustom ? 52 : 96 }
+}
+
+/// A label with a time below it.
+private struct PlanTime: View {
+    let title: String
+    var symbol: String?
+    let time: String
+    let alignment: HorizontalAlignment
+
+    var body: some View {
+        VStack(alignment: alignment, spacing: 14) {
+            HStack(spacing: 8) {
+                if alignment == .leading { icon }
+                Text(title).umbraLabelStyle()
+                if alignment == .trailing { icon }
+            }
+            .frame(height: 16)
+            Text(time)
+                // "11:11 PM" is wider than "23:11".
+                .font(.umbraNumber(time.count > 5 ? 28 : 38))
+                .foregroundStyle(Theme.paper)
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+                .frame(height: 38)
+        }
+        .frame(maxWidth: .infinity, alignment: Alignment(horizontal: alignment, vertical: .center))
+        .accessibilityElement(children: .combine)
+    }
+
+    @ViewBuilder private var icon: some View {
+        if let symbol {
+            Image(systemName: symbol)
+                .font(.system(size: 14))
+                .foregroundStyle(Theme.moon)
         }
     }
 }
 
-/// "TOMORROW I WANT TO" + a button that steps through Peak, Perform and Get by.
-private struct GoalButton: View {
-    let goal: SleepGoal
+/// The wake time. Tap it to change it.
+private struct WakeTimeButton: View {
+    let plan: SleepPlanState
     let action: () -> Void
 
     var body: some View {
-        VStack(spacing: 12) {
-            Text("TOMORROW I WANT TO")
-                .font(.umbraWide(12))
-                .tracking(1.6)
-                .foregroundStyle(Theme.mist)
-            ZStack {
-                Rectangle()
-                    .fill(Theme.hairline)
-                    .frame(height: 1)
-                Button(action: action) {
-                    Text(goal.intent.uppercased())
-                        .font(.umbraWide(14))
-                        .tracking(1.6)
-                        .foregroundStyle(Theme.paper)
-                        .padding(.horizontal, 28)
-                        .frame(height: 46)
-                        .background(Theme.ink, in: Capsule())
-                        .overlay(Capsule().stroke(Theme.paper, lineWidth: 2))
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Sleep goal \(goal.title). Tap to change")
-                .accessibilityIdentifier("goalButton")
+        Button(action: action) {
+            VStack(alignment: .trailing, spacing: 6) {
+                PlanTime(title: "WAKE UP", symbol: "sunrise", time: plan.wakeTime, alignment: .trailing)
+                Text("Tap to edit")
+                    .font(.umbraWide(12, .medium))
+                    .foregroundStyle(Theme.mist)
             }
-            Text("\(Int((goal.fraction * 100).rounded()))% of the sleep you need")
-                .font(.footnote)
-                .foregroundStyle(Theme.mist)
+            .contentShape(Rectangle())
         }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Wake up \(plan.wakeTime). Edit")
+        .accessibilityIdentifier("wakeTimeCard")
     }
 }
 
-/// Bedtime and wake time with the night between them as a striped bar.
-private struct NightBar: View {
+// MARK: - The classic page
+
+/// The first design: the plan in a sentence, and the night as a striped bar from bedtime to wake time.
+private struct ClassicPlan: View {
     let plan: SleepPlanState
+    let onWakeTime: () -> Void
+    /// So the logo is the one of the app icon you picked.
+    @AppStorage(AppIconPicker.storageKey) private var appIconID = AppIconPicker.currentID
 
     var body: some View {
-        VStack(spacing: 0) {
-            HStack(alignment: .top) {
-                TimeLabel(time: plan.bedtime, title: "SUGGESTED\nBEDTIME", alignment: .leading)
+        VStack(spacing: 32) {
+            VStack(spacing: 20) {
+                Image(uiImage: Theme.logoMark(appIconID: appIconID))
+                    .resizable()
+                    .scaledToFit()
+                    .frame(width: 52, height: 52)
+                    .accessibilityHidden(true)
+                Text(plan.headline)
+                    .font(.umbraWide(19, .semibold))
+                    .foregroundStyle(Theme.paper)
+                    .multilineTextAlignment(.center)
+                    .lineSpacing(4)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.horizontal, 12)
+            }
+            HStack(alignment: .top, spacing: 8) {
+                PlanTime(title: "BEDTIME", symbol: "moon", time: plan.bedtime, alignment: .leading)
                     .accessibilityIdentifier("plannedBedtime")
-                Spacer()
-                TimeLabel(time: plan.wakeTime, title: "YOUR\nWAKE TIME", alignment: .trailing)
+                WakeTimeButton(plan: plan, action: onWakeTime)
             }
-
-            HStack {
-                DashedLine().frame(width: 1, height: 34)
-                Spacer()
-                DashedLine().frame(width: 1, height: 34)
-            }
-            .padding(.horizontal, 2)
-            .padding(.top, 10)
-
-            Text("TIME IN BED")
-                .font(.umbraWide(11))
-                .tracking(1.4)
-                .foregroundStyle(Theme.paper)
-                .padding(.top, -24)
-
             ZStack {
                 HatchedBar()
                     .frame(height: 30)
                     .overlay(alignment: .leading) { Rectangle().fill(Theme.paper).frame(width: 3) }
                     .overlay(alignment: .trailing) { Rectangle().fill(Theme.paper).frame(width: 3) }
-                Text(plan.timeInBed)
-                    .font(.umbraNumber(22))
+                Text("\(plan.timeInBed) in bed")
+                    .font(.umbraWide(14, .semibold))
                     .foregroundStyle(Theme.paper)
                     .padding(.horizontal, 20)
                     .frame(height: 42)
                     .background(Theme.ink, in: Capsule())
                     .overlay(Capsule().stroke(Theme.paper, lineWidth: 2))
-                    .accessibilityLabel("Time in bed \(plan.timeInBed)")
             }
-            .padding(.top, 6)
         }
-    }
-}
-
-private struct TimeLabel: View {
-    let time: String
-    let title: String
-    let alignment: HorizontalAlignment
-
-    var body: some View {
-        VStack(alignment: alignment, spacing: 6) {
-            Text(time)
-                .font(.umbraNumber(38))
-                .foregroundStyle(Theme.paper)
-            Text(title)
-                .font(.umbraWide(11))
-                .tracking(1.4)
-                .foregroundStyle(Theme.mist)
-                .multilineTextAlignment(alignment == .leading ? .leading : .trailing)
-        }
-    }
-}
-
-private struct DashedLine: View {
-    var body: some View {
-        GeometryReader { proxy in
-            Path { path in
-                path.move(to: CGPoint(x: 0.5, y: 0))
-                path.addLine(to: CGPoint(x: 0.5, y: proxy.size.height))
-            }
-            .stroke(Theme.mist, style: StrokeStyle(lineWidth: 1, dash: [3, 4]))
-        }
+        .padding(.top, 24)
     }
 }
 
 /// Diagonal grey stripes, like WHOOP's time-in-bed bar.
-struct HatchedBar: View {
+private struct HatchedBar: View {
     var body: some View {
         // Read here, not inside the drawing, so a new theme redraws it.
         let back = Theme.card, stripe = Theme.mist.opacity(0.45)
@@ -207,76 +283,52 @@ struct HatchedBar: View {
     }
 }
 
-/// The panel at the bottom: alarm switch, mode and wake time.
-private struct AlarmPanel: View {
+// MARK: - Below both
+
+/// "TOMORROW I WANT TO": one tap picks how much sleep to aim for.
+private struct GoalCard: View {
     let plan: SleepPlanState
-    @Binding var isOn: Bool
-    let onMode: () -> Void
-    let onWakeTime: () -> Void
+    let choose: (SleepGoal) -> Void
 
     var body: some View {
-        VStack(spacing: 22) {
-            ZStack {
-                Text("ALARM")
-                    .font(.umbraWide(15))
-                    .tracking(1.8)
-                    .foregroundStyle(Theme.paper)
-                HStack {
-                    Image(systemName: "alarm")
-                        .font(.system(size: 24, weight: .light))
-                        .foregroundStyle(Theme.paper)
-                    Spacer()
-                    Toggle("Alarm", isOn: $isOn)
-                        .labelsHidden()
-                        .tint(Theme.accent)
-                        .accessibilityIdentifier("alarmToggle")
+        VStack(alignment: .leading, spacing: 14) {
+            Text("TOMORROW I WANT TO").umbraLabelStyle()
+            HStack(spacing: 8) {
+                // From the least sleep to the most, the way the meter fills.
+                ForEach(SleepGoal.allCases.reversed(), id: \.self) { goal in
+                    Chip(title: goal.title, isOn: plan.goal == goal, id: "goal-\(goal.rawValue)") { choose(goal) }
                 }
             }
-
-            HStack(spacing: 12) {
-                PanelCard(title: "ALARM SET TO", value: plan.alarmMode.uppercased(), action: onMode)
-                    .accessibilityIdentifier("alarmModeCard")
-                PanelCard(title: "WAKE TIME SET TO", value: plan.wakeTime, isNumber: true, action: onWakeTime)
-                    .accessibilityIdentifier("wakeTimeCard")
+            if plan.bedtimeHasPassed {
+                Text("Your bedtime has passed. This is what you still get if you go now.")
+                    .font(.umbraWide(13, .medium))
+                    .foregroundStyle(Theme.mist)
+                    .fixedSize(horizontal: false, vertical: true)
             }
-            .disabled(!isOn)
-            .opacity(isOn ? 1 : 0.4)
         }
-        .padding(.horizontal, 24)
-        .padding(.top, 26)
-        .padding(.bottom, 8)
-        .background(
-            UnevenRoundedRectangle(topLeadingRadius: 28, topTrailingRadius: 28, style: .continuous)
-                .fill(Theme.cardRaised)
-                .ignoresSafeArea(edges: .bottom)
-        )
+        .umbraCard()
     }
 }
 
-private struct PanelCard: View {
+/// A title with a line below it, and one thing on the right.
+private struct InfoCard<Trailing: View>: View {
     let title: String
-    let value: String
-    var isNumber = false
-    let action: () -> Void
+    let detail: String
+    @ViewBuilder let trailing: () -> Trailing
 
     var body: some View {
-        Button(action: action) {
-            VStack(spacing: 6) {
-                Text(title)
-                    .font(.umbraWide(11))
-                    .tracking(1.2)
+        HStack(spacing: 12) {
+            VStack(alignment: .leading, spacing: 10) {
+                Text(title).umbraLabelStyle()
+                Text(detail)
+                    .font(.umbraWide(13, .medium))
                     .foregroundStyle(Theme.mist)
-                Text(value)
-                    .font(isNumber ? .umbraNumber(20) : .umbraWide(14))
-                    .tracking(isNumber ? 0 : 1.2)
-                    .foregroundStyle(Theme.paper)
+                    .fixedSize(horizontal: false, vertical: true)
             }
-            .frame(maxWidth: .infinity)
-            .frame(height: 78)
-            .background(Theme.card, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).stroke(Theme.hairline, lineWidth: 1))
+            Spacer(minLength: 8)
+            trailing()
         }
-        .buttonStyle(.plain)
+        .umbraCard()
     }
 }
 

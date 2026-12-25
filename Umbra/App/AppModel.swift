@@ -866,24 +866,24 @@ final class AppModel {
             sundown: sundown,
             alarm: nextAlarm,
             alarmIsOn: settings.alarmIsOn,
-            needHours: sleepNeedTonight,
+            needHours: sleepNeedTonight.total,
             goal: settings.sleepGoal,
             timeZone: calendar.timeZone,
             uses24Hour: Self.uses24HourClock
         )
     }
 
-    /// Hours of sleep needed tonight: baseline, plus extra for a hard day and for sleep you still owe.
-    var sleepNeedTonight: Double {
+    /// The sleep you need tonight: baseline, plus extra for a hard day and for sleep you still owe.
+    var sleepNeedTonight: SleepNeed {
         let tomorrow = today.adding(days: 1, calendar: calendar)
         return SleepNeed.forNight(wakingOn: tomorrow, baseline: settings.baselineSleepHours,
-                                  history: history(before: tomorrow, days: PersonalSleep.fullNights), calendar: calendar).total
+                                  history: history(before: tomorrow, days: PersonalSleep.fullNights), calendar: calendar)
     }
 
     var sleepPlan: SleepPlanState {
         SleepPlanState.make(
             wakeAt: nextAlarm,
-            needHours: sleepNeedTonight,
+            need: sleepNeedTonight,
             goal: settings.sleepGoal,
             alarmIsOn: settings.alarmIsOn,
             timeZone: calendar.timeZone,

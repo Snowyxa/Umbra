@@ -146,6 +146,22 @@ final class AvatarStore {
         }
     }
 
+    /// The same, on the Sleep Planner.
+    func resting(_ rest: SleepPlanState.Rest) -> AvatarAnimation? {
+        if let animation { return animation }
+        switch rest {
+        case .short: return Self.sleepyCat
+        case .good: return Self.nappingCat
+        case .full: return Self.sleepingCat
+        }
+    }
+
+    // One sheet: 24 drawings of sitting up with heavy eyes, 24 of a nap, 24 fast asleep.
+    private static let restingCat = AvatarAnimation(sheet: UIImage(named: "SleepingCat.png"), cell: 48, perSecond: 6)
+    private static let sleepyCat = restingCat?.part(0..<24)
+    private static let nappingCat = restingCat?.part(24..<48)
+    private static let sleepingCat = restingCat?.part(48..<72)
+
     // One sheet: 12 drawings of gliding, 24 of talking in the air, 12 rolled up for a flip.
     private static let flyingCat = AvatarAnimation(sheet: UIImage(named: "FlyingCat.png"), cell: 48, perSecond: 12)
     private static let glidingCat = flyingCat?.part(0..<12)

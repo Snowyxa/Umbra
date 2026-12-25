@@ -6,30 +6,56 @@ final class SleepPlanStateTests: XCTestCase {
 
     func testPeakNeedsTheWholeNight() {
         // 8 h need ÷ 90% efficiency = 8:53 in bed, + 15 min to fall asleep = 9:08.
-        let plan = SleepPlanState.make(wakeAt: wake, needHours: 8, goal: .peak, alarmIsOn: true, timeZone: TestSupport.utc, uses24Hour: true)
+        let plan = SleepPlanState.make(wakeAt: wake, need: SleepNeed(baseline: 8), goal: .peak, alarmIsOn: true, timeZone: TestSupport.utc, uses24Hour: true)
         XCTAssertEqual(plan.timeInBed, "9:08")
         XCTAssertEqual(plan.bedtime, "21:51")
         XCTAssertEqual(plan.wakeTime, "07:00")
+        XCTAssertEqual(plan.percent, 100)
+        XCTAssertEqual(plan.rest, .full)
+        XCTAssertFalse(plan.bedtimeHasPassed)
         XCTAssertEqual(plan.headline, "Go to bed at 21:51 to get 100% of the sleep you need.")
     }
 
     func testPerformAllowsALaterBedtime() {
-        let plan = SleepPlanState.make(wakeAt: wake, needHours: 8, goal: .perform, alarmIsOn: true, timeZone: TestSupport.utc, uses24Hour: true)
+        let plan = SleepPlanState.make(wakeAt: wake, need: SleepNeed(baseline: 8), goal: .perform, alarmIsOn: true, timeZone: TestSupport.utc, uses24Hour: true)
         XCTAssertEqual(plan.timeInBed, "7:48")
         XCTAssertEqual(plan.bedtime, "23:11")
-        XCTAssertTrue(plan.headline.contains("85%"))
+        XCTAssertEqual(plan.percent, 85)
+        XCTAssertEqual(plan.rest, .good)
     }
 
     func testTwelveHourClock() {
-        let plan = SleepPlanState.make(wakeAt: wake, needHours: 8, goal: .perform, alarmIsOn: true, timeZone: TestSupport.utc, uses24Hour: false)
+        let plan = SleepPlanState.make(wakeAt: wake, need: SleepNeed(baseline: 8), goal: .perform, alarmIsOn: true, timeZone: TestSupport.utc, uses24Hour: false)
         XCTAssertEqual(plan.bedtime, "11:11 PM")
         XCTAssertEqual(plan.wakeTime, "7:00 AM")
     }
 
-    func testGoalButtonCyclesThroughAllGoals() {
-        XCTAssertEqual(SleepGoal.peak.next, .perform)
-        XCTAssertEqual(SleepGoal.perform.next, .getBy)
-        XCTAssertEqual(SleepGoal.getBy.next, .peak)
+    func testGetByIsAShortNight() {
+        let plan = SleepPlanState.make(wakeAt: wake, need: SleepNeed(baseline: 8), goal: .getBy, alarmIsOn: true, timeZone: TestSupport.utc, uses24Hour: true, now: wake.addingTimeInterval(-12 * 3600))
+        XCTAssertEqual(plan.percent, 70)
+        XCTAssertEqual(plan.rest, .short)
+    }
+
+    func testPlannerStyleStartsWithTheCatAndIsRemembered() throws {
+        func read(_ json: String) throws -> AppSettings { try JSONDecoder().decode(AppSettings.self, from: Data(json.utf8)) }
+        XCTAssertEqual(try read("{}").sleepPlannerStyle, .cat)
+        XCTAssertEqual(try read(#"{"sleepPlannerStyle":"fromLater","alarmHour":6}"#).sleepPlannerStyle, .cat)
+        var settings = AppSettings()
+        settings.sleepPlannerStyle = .classic
+        XCTAssertEqual(try JSONDecoder().decode(AppSettings.self, from: JSONEncoder().encode(settings)), settings)
+    }
+
+    func testSaysWhatTheNeedIsMadeOf() {
+        func plan(_ need: SleepNeed) -> SleepPlanState {
+            .make(wakeAt: wake, need: need, goal: .peak, alarmIsOn: true, timeZone: TestSupport.utc, uses24Hour: true)
+        }
+        XCTAssertEqual(plan(SleepNeed(baseline: 8)).needDetail, "What you usually need")
+        XCTAssertEqual(plan(SleepNeed(baseline: 8, strain: 1.0 / 3)).needDetail, "+0:20 for today's training")
+        XCTAssertEqual(plan(SleepNeed(baseline: 8, debt: 0.25)).needDetail, "+0:15 to catch up on sleep")
+        let both = plan(SleepNeed(baseline: 7.5, strain: 1.0 / 3, debt: 0.25))
+        XCTAssertEqual(both.needDetail, "+0:20 training, +0:15 to catch up")
+        XCTAssertEqual(both.sleepNeeded, "8:05")
+        XCTAssertEqual(plan(SleepNeed(baseline: 8, strain: 0.001)).needDetail, "What you usually need", "Less than a minute isn't shown")
     }
 }
 

@@ -23,7 +23,7 @@
 </p>
 
 <!-- scripts/check_readme.sh checks the line below. -->
-<!-- covers: Umbra learns you -->
+<!-- covers: The cat naps on your sleep planner -->
 ## What it does
 
 - **Home:** your sleep, recovery and strain

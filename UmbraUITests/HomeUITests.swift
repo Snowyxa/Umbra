@@ -47,14 +47,13 @@ final class HomeUITests: UmbraUITestCase {
         XCTAssertTrue(element("alarmToggle").exists)
         screenshot("08-sleep-planner")
 
-        // The goal button goes round: Peak → Perform → Get by → Peak.
-        let goal = element("goalButton")
-        let first = goal.label
-        goal.tap()
-        XCTAssertNotEqual(goal.label, first)
-        goal.tap()
-        goal.tap()
-        XCTAssertEqual(goal.label, first)
+        // One tap picks a goal. (The meter's number isn't checked: late at night it counts what's left of the night.)
+        XCTAssertTrue(element("sleepMeter").exists)
+        for goal in ["getBy", "peak", "perform"] {
+            tapScrolling("goal-\(goal)")
+            XCTAssertTrue(element("goal-\(goal)").isSelected, goal)
+            screenshot("08-sleep-planner-\(goal)")
+        }
 
         open("wakeTimeCard", expect: "wakeTimeDone")
         element("wakeTimeDone").tap()

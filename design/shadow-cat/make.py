@@ -1,6 +1,6 @@
 # Draws Umbra's shadow cat, an original character, and writes three sheets (12 drawings a second, 12 per row):
 # FlyingCat flies around the logo (Profile), SittingCat stays put (the Coach button and chat),
-# TalkingCat is what she does while the Coach answers. Run: python make.py
+# TalkingCat is what she does while the Coach answers, SleepingCat lies on the Sleep Planner's meter. Run: python make.py
 import math,os
 from PIL import Image,ImageDraw
 N=36; FPS=12; LOOP=12.0; GROUND=33
@@ -214,6 +214,25 @@ def flying(i):
     if i<12: return glide(i/12)
     if i<36: return hover((i-12)/24,wave=True,mouth=(False,'small',True,'wide',True,'small')[(i-12)//2%6],lids=1 if i in(29,30) else 0)
     return curl((i-36)/12)
+# Resting on the meter: 4 seconds, 6 drawings a second, her underside on the bottom row of the cell.
+REST=24
+def sleepy(i):
+    """Too little sleep: she sits up with heavy eyes that keep falling shut."""
+    c=cat(math.sin(2*math.pi*i/REST)*.5,lids=1 if i in(9,10,11,20) else .5,tucked=True)
+    im=Image.new('RGBA',(F,F)); im.paste(c,(F//2-17,F-1-GROUND))
+    return im
+def asleep(i,zeds):
+    """Lying down, chin on her paws, tail around her. Her side goes up and down; the z's drift away."""
+    im=Image.new('RGBA',(F,F)); w=2*math.pi*i/REST; up=.9*max(0,math.sin(w))
+    paint(im,tube(line((29,39-up/2),(38,40-up/2),8+up/2,6.6+up/2,16)),lambda a,b:'stripe' if a%6<2 and b<38 else 'body')
+    paint(im,tube(line((43,41),(27,45),2.4,1.9,24,-2.5)),stripes)
+    paint(im,tube(line((10,45.4),(24,45.4),1.9,1.9)),'light')
+    head(im,17,28,lids=1)
+    for z in range(zeds):
+        k=(i/REST+z/zeds)%1; x=round(31+12*k+math.sin(k*6)); y=round(26-18*k); fade=round(255*min(1,k*6,(1-k)*2.5))
+        for a,b in((0,0),(1,0),(2,0),(3,0),(2,1),(1,2),(0,3),(1,3),(2,3),(3,3)):
+            if x+a<F and y+b>=0: im.putpixel((x+a,y+b),C['stripe']+(fade,))
+    return im
 if __name__=='__main__':
     here=os.path.dirname(os.path.abspath(__file__)); COLS=12
     def sheet(name,cell,frames):
@@ -223,3 +242,4 @@ if __name__=='__main__':
     sheet('SittingCat',N,[sitting(i/FPS) for i in range(int(LOOP*FPS))])
     sheet('TalkingCat',N,[talking(i/FPS) for i in range(int(TALK*FPS))])
     sheet('FlyingCat',F,[flying(i) for i in range(48)])
+    sheet('SleepingCat',F,[sleepy(i) for i in range(REST)]+[asleep(i,1) for i in range(REST)]+[asleep(i,3) for i in range(REST)])

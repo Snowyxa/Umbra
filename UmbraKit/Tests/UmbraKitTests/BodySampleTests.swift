@@ -106,12 +106,14 @@ final class AlarmAndPlannerTests: XCTestCase {
     func testPassedBedtimeSaysNowAndWhatIsStillPossible() {
         let now = Date(timeIntervalSince1970: 1_798_000_000)
         let wake = now.addingTimeInterval(4 * 3600 + 15 * 60)   // 4 h 15 min left
-        let plan = SleepPlanState.make(wakeAt: wake, needHours: 8, goal: .peak, alarmIsOn: true,
+        let plan = SleepPlanState.make(wakeAt: wake, need: SleepNeed(baseline: 8), goal: .peak, alarmIsOn: true,
                                        timeZone: TimeZone(identifier: "UTC")!, uses24Hour: true, now: now)
         XCTAssertEqual(plan.bedtime, "Now")
         // (4.25 h − 15 min to fall asleep) × 90 % efficiency = 3.6 h of 8 h = 45 %.
-        XCTAssertTrue(plan.headline.contains("45%"), plan.headline)
-        let early = SleepPlanState.make(wakeAt: now.addingTimeInterval(12 * 3600), needHours: 8, goal: .peak, alarmIsOn: true,
+        XCTAssertEqual(plan.percent, 45)
+        XCTAssertTrue(plan.bedtimeHasPassed)
+        XCTAssertEqual(plan.rest, .short)
+        let early = SleepPlanState.make(wakeAt: now.addingTimeInterval(12 * 3600), need: SleepNeed(baseline: 8), goal: .peak, alarmIsOn: true,
                                         timeZone: TimeZone(identifier: "UTC")!, uses24Hour: true, now: now)
         XCTAssertNotEqual(early.bedtime, "Now")
     }
