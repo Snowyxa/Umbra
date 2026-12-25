@@ -27,6 +27,10 @@ final class KitchenModel {
     @ObservationIgnored private var improving = false
     /// Recipes getting Dutch names right now, so the recipe page can show it's busy.
     private(set) var namingInDutch: Set<Recipe.ID> = []
+    /// The Dutch names switch. When it's off, nothing is translated ahead of time: the AI would do that for nobody.
+    @ObservationIgnored var wantsDutchNames = false
+    /// The AI had a go at a name this session. It gives the same answer again, so it isn't asked at every opening.
+    @ObservationIgnored private var nameTried: Set<Recipe.ID> = []
     /// Tried this session already (so a recipe the AI can't do isn't retried in a loop).
     @ObservationIgnored private var dutchTried: Set<Recipe.ID> = []
 
@@ -166,13 +170,14 @@ final class KitchenModel {
         update(changed)
         // New ingredient lines need new Dutch names.
         dutchTried.remove(recipe.id)
-        await addDutchNames(recipe.id)
+        if wantsDutchNames { await addDutchNames(recipe.id) }
     }
 
     /// New recipes are saved instantly with the built-in parser. When the on-device AI is there,
     /// it reads each one once more in the background. Without AI, only empty recipes get a second try.
+    /// Not in Low Power Mode: the AI costs a lot of battery, and it can wait.
     func improveRecipes() async {
-        guard !improving else { return }
+        guard !improving, !PowerSaver.shared.isOn else { return }
         improving = true
         defer { improving = false }
         let key = "umbra.kitchen.reread"
@@ -187,7 +192,8 @@ final class KitchenModel {
             UserDefaults.standard.set(Array(done), forKey: key)
         }
         // Names that say nothing ("You NEED to try this") become the dish.
-        for recipe in recipes where RecipeNamer.needsName(recipe) {
+        for recipe in recipes where RecipeNamer.needsName(recipe) && !nameTried.contains(recipe.id) {
+            nameTried.insert(recipe.id)
             let made = await RecipeAI.name(for: recipe)
             let better = made ?? RecipeNamer.best(title: recipe.title, caption: recipe.caption, ingredients: recipe.ingredients)
             guard better != recipe.title, var latest = self.recipe(id: recipe.id) else { continue }
@@ -195,6 +201,7 @@ final class KitchenModel {
             update(latest)
         }
         // Then Dutch shop names for every recipe that doesn't have them yet.
+        guard wantsDutchNames else { return }
         for recipe in recipes where recipe.needsDutchNames { await addDutchNames(recipe.id) }
     }
 

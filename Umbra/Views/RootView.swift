@@ -4,7 +4,7 @@ import UmbraKit
 /// The tabs and the floating bar at the bottom. Kitchen only shows when it's switched on.
 /// Each tab stays alive when you switch away, so it keeps its scroll position.
 /// The bar follows Apple's guidelines. It stays on pages you open with a back arrow (`navigationDestination`), so you
-/// always know where you are. Pages for one task, with an X (`fullScreenCover`), cover it.
+/// always know where you are. If you want, it slides away while you scroll down (`hidesBarOnScroll`). Pages for one task, with an X (`fullScreenCover`), cover it.
 /// The Coach isn't a tab: the animal at the end of the bar opens the chat over the tab you're on.
 struct RootView: View {
     enum Tab: String, CaseIterable {
@@ -46,6 +46,7 @@ struct RootView: View {
                 }
                 .padding(.horizontal, 16)
                 .padding(.bottom, 4)
+                .modifier(SlidesAway())
                 .transition(.opacity)
             }
         }
@@ -65,6 +66,7 @@ struct RootView: View {
         .fullScreenCover(item: $model.openCheck) { BodyCheckView(check: $0) }
         .onChange(of: tab, initial: true) { _, now in
             model.visibleTab = now
+            model.barIsHidden = false
         }
         .onChange(of: model.requestedTab) { _, requested in
             if let requested {
@@ -82,6 +84,61 @@ struct RootView: View {
         content
             .opacity(tab == kind ? 1 : 0)
             .allowsHitTesting(tab == kind)
+    }
+}
+
+/// The bar's place stays, so the page doesn't jump when the bar goes.
+private struct SlidesAway: ViewModifier {
+    @Environment(AppModel.self) private var model
+    /// With VoiceOver the bar always stays: you can't see that a scroll brings it back.
+    @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
+
+    func body(content: Content) -> some View {
+        let away = model.barIsHidden && model.settings.barHidesOnScroll && !voiceOver
+        content
+            .offset(y: away ? 120 : 0)
+            .opacity(away ? 0 : 1)
+            .allowsHitTesting(!away)
+            .accessibilityHidden(away)
+            .animation(.snappy(duration: 0.3), value: away)
+    }
+}
+
+extension View {
+    /// For a page with the bar under it: scrolling down slides the bar away, if you switched that on.
+    /// Leaving or opening a page always brings it back.
+    func hidesBarOnScroll() -> some View { modifier(HidesBarOnScroll()) }
+}
+
+private struct HidesBarOnScroll: ViewModifier {
+    @Environment(AppModel.self) private var model
+    @State private var scroll = BarScroll()
+
+    private struct Place: Equatable { var offset, end: Double }
+
+    @ViewBuilder
+    func body(content: Content) -> some View {
+        if #available(iOS 18.0, *) {
+            content
+                .onScrollGeometryChange(for: Place.self) { page in
+                    let top = page.contentInsets.top
+                    return Place(offset: (page.contentOffset.y + top).rounded(),
+                                 end: (page.contentSize.height + top + page.contentInsets.bottom - page.containerSize.height).rounded())
+                } action: { _, now in
+                    guard model.settings.barHidesOnScroll else { return }
+                    scroll.moved(to: now.offset, end: now.end)
+                    if model.barIsHidden != scroll.isHidden { model.barIsHidden = scroll.isHidden }
+                }
+                .onAppear(perform: showBar)
+                .onDisappear(perform: showBar)
+        } else {
+            content
+        }
+    }
+
+    private func showBar() {
+        scroll = BarScroll()
+        model.barIsHidden = false
     }
 }
 

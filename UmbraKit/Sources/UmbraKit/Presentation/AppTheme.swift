@@ -1,7 +1,7 @@
 import Foundation
 
 /// The looks you can pick in Settings → Appearance. The first one is Umbra's own.
-/// A new theme = one case here plus its palette and its `LogoMark-theme-<id>` (design/brand.py). The tests check
+/// A new theme = one case here plus its palette and an icon in `AppIconCatalog` (design/brand.py). The tests check
 /// that everything stays readable.
 public enum AppTheme: String, Codable, CaseIterable, Identifiable, Sendable {
     case umbra
@@ -22,12 +22,6 @@ public enum AppTheme: String, Codable, CaseIterable, Identifiable, Sendable {
         case .eclipse: return "Pure black with a rim of pale gold."
         case .pearl: return "Light and mellow: warm beige with deep sea blue."
         }
-    }
-
-    /// The see-through logo. Umbra's own look keeps following the app icon you picked.
-    public func logoAsset(appIconID: String? = nil) -> String {
-        guard self == .umbra else { return "LogoMark-theme-\(rawValue)" }
-        return "LogoMark-\(appIconID ?? AppIconCatalog.all[0].id)"
     }
 
     public var palette: ThemePalette {

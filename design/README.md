@@ -10,11 +10,12 @@ and round like the blade, close-set. The same font file the app uses on the star
 - **The blade** is darkness that holds an edge of light: the shadow at the bottom is rest and
   recovery, the light rising up the tall tip is effort and getting stronger.
 
-Main colours (Ice): ink `#0B1218`, ice white `#EAF8FF`, ice blue `#7FE0FF`.
-The app icon also comes in Navy, Silver and Original (Settings > App icon).
+Main colours in the app (Ice): ink `#0B1218`, ice white `#EAF8FF`, ice blue `#7FE0FF`.
+The main app icon is Navy. The others: Ice, Original, Sakura, Matcha, Silver, Gold (Eclipse) and Pearl
+(Profile > Appearance). Picking a theme puts its icon on.
 
 ## Making the files
 
 `python3 design/brand.py` (needs `pip install cairosvg pillow`) writes every logo file from
-`source/`: the four app icons and their previews, LogoMark, the wordmark, the SVGs here and
+`source/`: the eight app icons and their previews, LogoMark, the wordmark, the SVGs here and
 `app-icon-preview.png` (the icon SideStore shows). The SVGs hold the letters as paths, so no font is needed.

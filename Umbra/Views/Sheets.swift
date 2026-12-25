@@ -117,8 +117,6 @@ struct ProfileView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var appeared = false
     @State private var showBody = false
-    /// Set by the app icon picker, so the logo here follows the icon.
-    @AppStorage(AppIconPicker.storageKey) private var appIconID = AppIconPicker.currentID
 
     var body: some View {
         @Bindable var model = model
@@ -129,11 +127,11 @@ struct ProfileView: View {
                 VStack(spacing: 40) {
                     VStack(spacing: 14) {
                         // The mark in the colours of the app icon you picked.
-                        Image(uiImage: Theme.logoMark(appIconID: appIconID))
+                        Image(uiImage: Theme.logoMark)
                             .resizable()
                             .scaledToFit()
                             .frame(width: 118, height: 118)
-                            .logoShine(image: Theme.logoMark(appIconID: appIconID), size: 118)
+                            .logoShine(image: Theme.logoMark, size: 118)
                             .scaleEffect(appeared ? 1 : 0.85)
                         // The name in Comfortaa, the same as on the startup screen.
                         UmbraName()
@@ -238,6 +236,13 @@ struct ProfileView: View {
                                     .padding(.vertical, 12)
                                     Text("How see-through the bar is. Look at the bar below while you choose.")
                                         .settingNote()
+                                    // Following a scroll needs iOS 18.
+                                    if #available(iOS 18.0, *) {
+                                        RowDivider()
+                                        ToggleRow(title: "Hide while scrolling", isOn: $model.settings.barHidesOnScroll, id: "barHidesToggle")
+                                        Text("Scroll down and the bar slides away. Scroll up a little and it's back.")
+                                            .settingNote()
+                                    }
                                 }
 
                                 ProfileSection(title: "COACH") {
@@ -252,6 +257,8 @@ struct ProfileView: View {
 
                                 ProfileSection(title: "APP ICON") {
                                     AppIconPicker()
+                                    Text("Pick a theme and the icon changes with it. You can still choose another one here.")
+                                        .settingNote()
                                 }
 
                                 ProfileSection(title: "PAGES") {
@@ -365,6 +372,7 @@ struct ProfileView: View {
                 .offset(y: appeared ? 0 : 14)
             }
             .scrollIndicators(.hidden)
+            .hidesBarOnScroll()
         }
         .fullScreenCover(isPresented: $showBody) { BodyTrendView() }
         .background(Theme.ink.ignoresSafeArea())
@@ -420,6 +428,7 @@ private struct SettingsPage<Content: View>: View {
                 .padding(.bottom, 140)
             }
             .scrollIndicators(.hidden)
+            .hidesBarOnScroll()
         }
         .background(Theme.ink.ignoresSafeArea())
     }

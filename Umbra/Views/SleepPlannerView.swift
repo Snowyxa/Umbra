@@ -234,13 +234,11 @@ private struct WakeTimeButton: View {
 private struct ClassicPlan: View {
     let plan: SleepPlanState
     let onWakeTime: () -> Void
-    /// So the logo is the one of the app icon you picked.
-    @AppStorage(AppIconPicker.storageKey) private var appIconID = AppIconPicker.currentID
 
     var body: some View {
         VStack(spacing: 32) {
             VStack(spacing: 20) {
-                Image(uiImage: Theme.logoMark(appIconID: appIconID))
+                Image(uiImage: Theme.logoMark)
                     .resizable()
                     .scaledToFit()
                     .frame(width: 52, height: 52)

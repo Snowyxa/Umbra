@@ -3,6 +3,22 @@
 The newest part is shown in SideStore with the update. Write it for the person using the app:
 short, what changed for them, no code words.
 
+## Icons that match your theme, easier on both batteries
+
+NEW
+• Every theme has its own app icon: Navy and Ice for Umbra, Sakura, Matcha, Silver and Gold for Eclipse, and Pearl.
+• Pick a theme and the icon changes with it. iOS tells you when it does. You can still choose another icon yourself.
+• Navy is now the standard icon.
+• The bar at the bottom can slide away while you scroll down. Switch it on in Profile → Appearance → Bottom bar (iOS 18 and newer).
+• Copy the directions of a recipe: hold the text, drag over as many steps as you want, and copy.
+
+BETTER
+• Your iPhone: leaving Umbra costs less. It no longer writes yesterday's whole file again each time, only when something changed.
+• Your iPhone: the moving dots on Health and the turning band stop when another page covers them.
+• Your iPhone: in Low Power Mode the animations calm down, and the AI waits with tidying up recipes.
+• Your iPhone: recipes only get Dutch names ahead of time when you use the Dutch names button.
+• Your band: after you've had Umbra open for a while, it stops sending live heart rate sooner when you leave.
+
 ## Pick your Coach: cats, a panda or a polar bear
 
 NEW

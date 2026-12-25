@@ -73,6 +73,7 @@ struct KitchenView: View {
                 .padding(.bottom, 24)
             }
             .scrollIndicators(.hidden)
+            .hidesBarOnScroll()
             .scrollDismissesKeyboard(.immediately)
             .background(Theme.ink.ignoresSafeArea())
             .toolbar(.hidden, for: .navigationBar)

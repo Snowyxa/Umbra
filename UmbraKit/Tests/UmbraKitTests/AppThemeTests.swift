@@ -96,17 +96,10 @@ final class AppThemeTests: XCTestCase {
         XCTAssertEqual(try JSONDecoder().decode(AppSettings.self, from: Data("{}".utf8)).theme, .umbra)
     }
 
-    func testLogoFollowsTheThemeAndItsPictureExists() {
-        XCTAssertEqual(AppTheme.umbra.logoAsset(appIconID: "navy"), "LogoMark-navy")
-        XCTAssertEqual(AppTheme.umbra.logoAsset(), "LogoMark-ice")
-        XCTAssertEqual(AppTheme.sakura.logoAsset(appIconID: "navy"), "LogoMark-theme-sakura")
-        let assets = URL(fileURLWithPath: #filePath)
-            .deletingLastPathComponent().deletingLastPathComponent()
-            .deletingLastPathComponent().deletingLastPathComponent()
-            .appendingPathComponent("Umbra/Resources/Assets.xcassets")
-        for theme in AppTheme.allCases {
-            let file = assets.appendingPathComponent("\(theme.logoAsset()).imageset/Contents.json")
-            XCTAssertTrue(FileManager.default.fileExists(atPath: file.path), theme.logoAsset())
-        }
+    func testBarHidesOnScrollIsOffUntilYouSwitchItOn() throws {
+        XCTAssertFalse(try JSONDecoder().decode(AppSettings.self, from: Data("{}".utf8)).barHidesOnScroll)
+        var settings = AppSettings()
+        settings.barHidesOnScroll = true
+        XCTAssertTrue(try JSONDecoder().decode(AppSettings.self, from: JSONEncoder().encode(settings)).barHidesOnScroll)
     }
 }

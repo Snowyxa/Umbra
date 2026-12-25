@@ -83,7 +83,8 @@ A day runs from one night to the next, like WHOOP's.
 - **Export:** Profile → Data and help → Share last 24 hours or last 7 days. One file with every minute and
   what Umbra made of it, to check and tune the numbers.
 - **App stats:** Share app stats, 30 days. The dashboard numbers as a table (CSV). Yesterday's day file and this
-  table are also saved by themselves in Files → Umbra → Day files.
+  table are also saved by themselves in Files → Umbra → Day files. Yesterday's file is only written again when
+  something in it changed.
 - **Backups:** Keychain lifeboat (survives reinstall) and automatic full backups in Files → Umbra → Backups.
 
 ## How the Coach looks back
@@ -119,6 +120,7 @@ Advanced → **Alarm vibration**.
 - **Umbra open:** the band sends live heart rate. **In the background:** the live stream is off to spare the band's
   battery (both channels: WHOOP's own and the standard one). Its memory is downloaded about every 15 minutes, on every
   connection and when you open Umbra. With 20% battery or less: every 45 minutes.
+- Leaving Umbra after a long time reads the memory once more first when needed, so the live stream can go off right away.
 - That's the rhythm of WHOOP's own app. In the background the band's small messages wake Umbra up; iOS adds a moment
   now and then (Background App Refresh).
 - **Battery on the (i) page:** how long a full charge lasts, from the drop since the last charge (`BatteryPace`).
@@ -127,6 +129,8 @@ Advanced → **Alarm vibration**.
 - The band frees a piece of memory only after Umbra saved it. A piece with missing packets is asked again. If exactly
   the same packets are missing three times, and more than half arrived,
   Umbra keeps what it got and moves on (`HistorySync`).
+- **The iPhone's battery:** moving pictures stand still when a page covers them. In Low Power Mode decoration moves
+  less (`PowerSaver`) and the on-device AI doesn't tidy up recipes. In the background steps are read every 6 hours at most.
 - **The band's clock** can be lost after an empty battery. The band then stops saving, or saves with impossible dates.
   On every connection Umbra reads the clock, sets it when it's more than a minute off, and reads it again (`BandClock`).
   Records with impossible dates stay on the band until its clock is right. After that they're skipped, so newer

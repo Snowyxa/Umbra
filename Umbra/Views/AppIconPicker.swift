@@ -2,22 +2,54 @@ import SwiftUI
 import UIKit
 import UmbraKit
 
-/// Settings row of app icons to pick from. Tapping one swaps the Home Screen icon
-/// (iOS shows its own short "icon changed" alert). The list lives in `AppIconCatalog`.
-struct AppIconPicker: View {
-    static let storageKey = "appIconID"
-    /// What iOS says the icon is right now.
-    static var currentID: String { AppIconCatalog.option(forAlternateName: UIApplication.shared.alternateIconName).id }
+/// The icon on your Home Screen. iOS remembers which one it is; this asks iOS and changes it.
+@MainActor
+@Observable
+final class AppIconStore {
+    static let shared = AppIconStore()
+    private(set) var current = AppIconCatalog.option(forAlternateName: UIApplication.shared.alternateIconName)
+    @ObservationIgnored private var following: Task<Void, Never>?
 
-    @State private var current = AppIconCatalog.option(forAlternateName: UIApplication.shared.alternateIconName)
-    @AppStorage(AppIconPicker.storageKey) private var storedID = AppIconPicker.currentID
+    /// False when iOS refused. iOS shows its own short "icon changed" message.
+    @discardableResult
+    func set(_ option: AppIconOption) async -> Bool {
+        guard option != current else { return true }
+        guard UIApplication.shared.supportsAlternateIcons else { return false }
+        do {
+            try await UIApplication.shared.setAlternateIconName(option.alternateName)
+            current = option
+            return true
+        } catch {
+            return false
+        }
+    }
+
+    /// You picked a theme: its icon comes along. Waits a moment, so trying a few themes gives one message, not five.
+    func follow(_ theme: AppTheme) {
+        following?.cancel()
+        following = Task {
+            try? await Task.sleep(for: .seconds(1.2))
+            guard !Task.isCancelled else { return }
+            await set(AppIconCatalog.option(for: theme, current: current))
+        }
+    }
+
+    /// You picked an icon yourself: that one wins from a theme you tapped just before.
+    func stopFollowing() { following?.cancel() }
+}
+
+/// Settings row of app icons to pick from, the ones that go with your theme first. The list lives in `AppIconCatalog`.
+struct AppIconPicker: View {
+    @Environment(AppModel.self) private var model
     @State private var failed = false
+
+    private var current: AppIconOption { AppIconStore.shared.current }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 14) {
-                    ForEach(AppIconCatalog.all) { option in
+                    ForEach(AppIconCatalog.sorted(for: model.settings.look.builtIn)) { option in
                         Button { choose(option) } label: { tile(option) }
                             .buttonStyle(.plain)
                             .accessibilityLabel(option.title)
@@ -36,7 +68,7 @@ struct AppIconPicker: View {
                 .foregroundStyle(Theme.mist)
         }
         .padding(.vertical, 8)
-        .onAppear { storedID = current.id }
+        .animation(.snappy, value: current)
     }
 
     private func tile(_ option: AppIconOption) -> some View {
@@ -53,12 +85,7 @@ struct AppIconPicker: View {
     }
 
     private func choose(_ option: AppIconOption) {
-        guard option != current, UIApplication.shared.supportsAlternateIcons else { return }
-        UIApplication.shared.setAlternateIconName(option.alternateName) { error in
-            DispatchQueue.main.async {
-                failed = error != nil
-                if error == nil { withAnimation(.snappy) { current = option; storedID = option.id } }
-            }
-        }
+        AppIconStore.shared.stopFollowing()
+        Task { failed = await !AppIconStore.shared.set(option) }
     }
 }

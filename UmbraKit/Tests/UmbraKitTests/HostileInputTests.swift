@@ -51,7 +51,6 @@ final class HostileInputTests: XCTestCase {
             _ = assembler.feed(junk)
             _ = HeartRateMeasurement.parse(junk)
             _ = BatteryDecoder.decodeStandardLevel(junk)
-            _ = AlarmProtocol.schedule(fromResponseBody: junk)
             _ = DeviceInformation.text(junk)
             _ = try? WhoopFrame.decode(junk)
         }

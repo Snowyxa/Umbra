@@ -227,28 +227,9 @@ final class AlarmProtocolTests: XCTestCase {
         XCTAssertNil(AlarmProtocol.setFrame(wakeAt: Date(timeIntervalSince1970: -5), sequence: 1))
     }
 
-    func testReadClearAndStopFrames() {
-        XCTAssertEqual(AlarmProtocol.readFrame(sequence: 1).payload, [0x23, 1, 0x43, 4, 1, 0, 0, 0])
+    func testClearAndStopFrames() {
         XCTAssertEqual(AlarmProtocol.clearFrame(sequence: 2).payload, [0x23, 2, 0x45, 2, 1, 0, 0, 0])
         XCTAssertEqual(AlarmProtocol.stopFrame(sequence: 3).payload, [0x23, 3, 0x7A, 1])
-    }
-
-    func testReadsAScheduledAlarm() {
-        let body = [4, 1] + LittleEndian.bytes(UInt32(1_766_000_000)) + [UInt8](repeating: 0, count: 15)
-        XCTAssertEqual(AlarmProtocol.schedule(fromResponseBody: body), .scheduled(Date(timeIntervalSince1970: 1_766_000_000)))
-        XCTAssertEqual(AlarmProtocol.schedule(fromResponseBody: body + [0, 0]), .scheduled(Date(timeIntervalSince1970: 1_766_000_000)))
-    }
-
-    func testEmptyAlarmIsUnknown() {
-        let body = [4, 1] + [UInt8](repeating: 0, count: 19)
-        XCTAssertEqual(AlarmProtocol.schedule(fromResponseBody: body), .unknown)
-    }
-
-    func testRejectsMalformedAlarmBodies() {
-        let good = [4, 1] + LittleEndian.bytes(UInt32(5)) + [UInt8](repeating: 0, count: 15)
-        XCTAssertNil(AlarmProtocol.schedule(fromResponseBody: Array(good.dropLast())))
-        XCTAssertNil(AlarmProtocol.schedule(fromResponseBody: [3] + good.dropFirst()))
-        XCTAssertNil(AlarmProtocol.schedule(fromResponseBody: good + [0, 7]))
     }
 
     func testSequencerWrapsAroundAndSkipsZero() {

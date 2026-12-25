@@ -17,6 +17,6 @@ targets:
       - target: UmbraShare
     settings:
       base:
-        # No test changes the app icon, and drawing four sets of them took minutes.
+        # No test changes the app icon, and drawing all the sets of them took minutes.
         ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES: ""
         ASSETCATALOG_COMPILER_INCLUDE_ALL_APPICON_ASSETS: NO

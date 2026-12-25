@@ -27,7 +27,11 @@ final class KitchenUITests: UmbraUITestCase {
         element("ingredientLanguage").tap()
         XCTAssertTrue(appears(text(containing: "300g rijst")), "rice shows as rijst in Dutch")
         screenshot("12b-recipe-dutch")
-        open("tab-directions", expect: "step-1")
+        // All steps are one text, so you can select and copy across them.
+        open("tab-directions", expect: "directions")
+        let steps = app.textViews["directions"].value as? String ?? ""
+        XCTAssertTrue(steps.contains("1\t") && steps.contains("2\t"), steps)
+        screenshot("12d-directions")
 
         // The third tab puts it on the shopping list, with Dutch shop names.
         open("tab-shopping", expect: "addToShopping")

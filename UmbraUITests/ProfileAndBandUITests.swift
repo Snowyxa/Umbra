@@ -42,6 +42,17 @@ final class ProfileAndBandUITests: UmbraUITestCase {
             XCTAssertTrue(element("barGlass-\(look)").isSelected, look)
             screenshot("22c-bar-\(look)")
         }
+        // The bar slides away on the way down and comes back on the way up.
+        tapScrolling("barHidesToggle")
+        let hides = element("barHidesToggle")
+        if !holds("value == '1'", for: hides, timeout: 3) { hides.coordinate(withNormalizedOffset: CGVector(dx: 0.8, dy: 0.5)).tap() }
+        XCTAssertTrue(holds("value == '1'", for: hides, timeout: 3))
+        app.swipeUp()
+        XCTAssertTrue(waitForGone(element("tab-home")), "Scrolling down hides the bar")
+        app.swipeDown()
+        XCTAssertTrue(appears(element("tab-home")), "Scrolling up brings it back")
+        tapScrolling("barHidesToggle")
+        if !holds("value == '0'", for: hides, timeout: 3) { hides.coordinate(withNormalizedOffset: CGVector(dx: 0.8, dy: 0.5)).tap() }
         // Another animal for the Coach; it shows in the tab bar too (see 23-pearl-health).
         tapScrolling("animal-panda")
         XCTAssertTrue(element("animal-panda").isSelected, "The panda is picked")

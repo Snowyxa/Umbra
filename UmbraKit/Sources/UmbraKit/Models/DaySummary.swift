@@ -282,14 +282,12 @@ public struct BandStatus: Equatable, Sendable {
     public var connection: Connection
     public var batteryPercent: Double?
     public var isCharging: Bool
-    public var liveHeartRate: Int?
     public var lastSync: Date?
 
-    public init(connection: Connection = .disconnected, batteryPercent: Double? = nil, isCharging: Bool = false, liveHeartRate: Int? = nil, lastSync: Date? = nil) {
+    public init(connection: Connection = .disconnected, batteryPercent: Double? = nil, isCharging: Bool = false, lastSync: Date? = nil) {
         self.connection = connection
         self.batteryPercent = batteryPercent
         self.isCharging = isCharging
-        self.liveHeartRate = liveHeartRate
         self.lastSync = lastSync
     }
 

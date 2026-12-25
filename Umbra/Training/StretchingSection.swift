@@ -74,6 +74,7 @@ struct StretchingSection: View {
             .padding(.bottom, 120)
         }
         .scrollIndicators(.hidden)
+        .hidesBarOnScroll()
     }
 
     private func headline(_ bend: BendMeter.Reading) -> String {

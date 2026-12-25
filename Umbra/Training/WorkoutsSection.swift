@@ -24,6 +24,7 @@ struct WorkoutsSection: View {
             .padding(.bottom, 120)
         }
         .scrollIndicators(.hidden)
+        .hidesBarOnScroll()
         .sheet(isPresented: $logging) {
             LogWorkoutSheet(kinds: model.workoutKinds)
                 .presentationDetents([.fraction(0.72), .large])

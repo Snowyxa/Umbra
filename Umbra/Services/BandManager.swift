@@ -6,7 +6,7 @@ import UmbraKit
 
 /// Talks to the WHOOP 5.0 band over Bluetooth.
 ///
-/// Iteration 1 reads: live heart rate (+ beat gaps), battery and band events.
+/// Reads live heart rate (+ beat gaps), battery, band events and the band's own memory.
 /// It keeps reconnecting by itself, also while Umbra is in the background.
 @MainActor
 @Observable
@@ -45,6 +45,9 @@ final class BandManager: NSObject {
             if isQuiet {
                 recentLive.removeAll()
                 recentGaps.removeAll()
+                // Still sending: the memory wasn't read lately. Reading it now lets the live stream go off right after,
+                // instead of at the next regular download (up to 45 minutes with a nearly empty band).
+                if streamIsOn, historyAccess != .liveOnly { startHistory() }
             } else if let latestSync, latestSync != status.lastSync {
                 status.lastSync = latestSync
             }

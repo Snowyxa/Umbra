@@ -11,6 +11,10 @@ struct HealthView: View {
 
     var body: some View {
         let state = model.healthState
+        // Only while this page can really be seen: not on another tab, and not under a page or the Coach.
+        // Still in UI tests: a never-ending animation makes every tap wait for the screen to settle.
+        let moves = !AppModel.isUITesting && model.visibleTab == .health && !model.coachOpen
+            && !showMonitor && !showCardio && !showBody && detail == nil
 
         NavigationStack {
             ScrollView {
@@ -21,12 +25,12 @@ struct HealthView: View {
                         .foregroundStyle(Theme.paper)
                         .padding(.top, 14)
 
-                    HeartVortex(state: state)
+                    HeartVortex(state: state, moves: moves)
 
                     if let result = model.umbraAge {
                         UmbraAgeCard(result: result)
                     } else if !state.umbraAge.isDone {
-                        CalibrationCard(calibration: state.umbraAge)
+                        CalibrationCard(calibration: state.umbraAge, moves: moves)
                     }
 
                     Button { showMonitor = true } label: {
@@ -84,6 +88,7 @@ struct HealthView: View {
                 .padding(.bottom, 24)
             }
             .scrollIndicators(.hidden)
+            .hidesBarOnScroll()
             .background(Theme.ink.ignoresSafeArea())
             .toolbar(.hidden, for: .navigationBar)
             .onChange(of: model.tabReselected[.health]) {
@@ -104,12 +109,6 @@ struct HealthView: View {
     }
 }
 
-private extension AppModel {
-    /// The Health tab can be seen, so its animations may run. Still in UI tests: a never-ending animation makes
-    /// every tap wait for the screen to settle.
-    var animatesHealth: Bool { !Self.isUITesting && visibleTab == .health && !coachOpen }
-}
-
 /// The page's eye-catcher: a 3D cloud of dots around Umbra Age, like WHOOP's Healthspan.
 /// Two shapes (Profile → Appearance): a spiral galaxy sloped towards you, or a stellarator,
 /// the twisted ring of a fusion reactor, with dots flowing along its field lines.
@@ -117,6 +116,7 @@ private extension AppModel {
 /// The motion is one steady, smooth flow (no beat pulse); heart rate lives in the Health Monitor.
 private struct HeartVortex: View {
     let state: HealthState
+    let moves: Bool
     @Environment(AppModel.self) private var model
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// Scrolled out of sight it stands still: drawing 60 times a second for nobody costs battery.
@@ -136,7 +136,7 @@ private struct HeartVortex: View {
         let tilt = model.settings.vortexTilt * .pi / 180
         VStack(spacing: 14) {
             ZStack {
-                TimelineView(.animation(minimumInterval: 1.0 / 60, paused: reduceMotion || !isOnScreen || !model.animatesHealth)) { timeline in
+                TimelineView(.animation(minimumInterval: PowerSaver.interval(perSecond: 60), paused: reduceMotion || !isOnScreen || !moves)) { timeline in
                     Canvas { context, size in
                         let time = timeline.date.timeIntervalSinceReferenceDate
                         switch style {
@@ -325,11 +325,12 @@ private struct SplitMix {
 /// Calibrating: a softly glowing ring that fills as Umbra learns you, and one pixel per night.
 private struct CalibrationCard: View {
     let calibration: HealthState.Calibration
+    let moves: Bool
 
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
             HStack(spacing: 18) {
-                CalibrationRing(progress: calibration.progress)
+                CalibrationRing(progress: calibration.progress, moves: moves)
                     .frame(width: 76, height: 76)
                 VStack(alignment: .leading, spacing: 6) {
                     Text("CALIBRATING")
@@ -342,7 +343,7 @@ private struct CalibrationCard: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
-            PixelNights(recorded: calibration.nightsRecorded, needed: calibration.nightsNeeded)
+            PixelNights(recorded: calibration.nightsRecorded, needed: calibration.nightsNeeded, moves: moves)
         }
         .umbraCard()
         .accessibilityElement(children: .combine)
@@ -353,11 +354,11 @@ private struct CalibrationCard: View {
 /// The ring: a dim track, the filled part in blue, a light that slowly circles and a breathing glow.
 private struct CalibrationRing: View {
     let progress: Double
-    @Environment(AppModel.self) private var model
+    let moves: Bool
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        TimelineView(.animation(minimumInterval: 1.0 / 20, paused: reduceMotion || !model.animatesHealth)) { timeline in
+        TimelineView(.animation(minimumInterval: PowerSaver.interval(perSecond: 20), paused: reduceMotion || !moves)) { timeline in
             let t = timeline.date.timeIntervalSinceReferenceDate
             let breathe = 0.5 + 0.5 * sin(t * 1.4)
             ZStack {
@@ -389,11 +390,11 @@ private struct CalibrationRing: View {
 private struct PixelNights: View {
     let recorded: Int
     let needed: Int
-    @Environment(AppModel.self) private var model
+    let moves: Bool
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        TimelineView(reduceMotion || !model.animatesHealth ? .periodic(from: .distantPast, by: 3600) : .periodic(from: .now, by: 0.5)) { timeline in
+        TimelineView(reduceMotion || !moves ? .periodic(from: .distantPast, by: 3600) : .periodic(from: .now, by: 0.5)) { timeline in
             let blinkOn = Int(timeline.date.timeIntervalSinceReferenceDate * 2) % 2 == 0
             HStack(spacing: 4) {
                 ForEach(0..<max(needed, 1), id: \.self) { index in

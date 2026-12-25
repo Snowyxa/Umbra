@@ -187,7 +187,7 @@ struct FlyingAnimal: View {
         GeometryReader { geometry in
             // 60 frames a second only while you can see it: not when the page is scrolled down. Still in UI tests.
             let isScrolledAway = geometry.frame(in: .global).maxY <= 0
-            TimelineView(.animation(minimumInterval: 1.0 / 60, paused: isStill || isScrolledAway)) { context in
+            TimelineView(.animation(minimumInterval: PowerSaver.interval(perSecond: 60), paused: isStill || isScrolledAway)) { context in
                 let time = isStill ? 0 : max(0, context.date.timeIntervalSince(started))
                 let pose = currentFlight(for: geometry.size).pose(at: time)
                 ZStack {

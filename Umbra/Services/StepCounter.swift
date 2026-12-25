@@ -10,6 +10,9 @@ final class StepCounter {
     /// Called once per refresh with the days whose count changed.
     var onChange: ((Set<DayKey>) -> Void)?
     private var isRefreshing = false
+    private var lastRefresh = Date.distantPast
+    /// With nobody looking, the band's data still comes in every 15 minutes. Steps can wait: the iPhone keeps a week of them.
+    private static let quietInterval: TimeInterval = 6 * 3600
 
     private static let key = "umbra.steps"
     private static let keepDays = 90
@@ -28,9 +31,11 @@ final class StepCounter {
     }
 
     /// Reads today and the last 6 days.
-    func refresh(calendar: Calendar, now: Date = Date()) {
-        guard !isRefreshing, Self.isAvailable, CMPedometer.authorizationStatus() != .denied else { return }
+    func refresh(calendar: Calendar, isQuiet: Bool, now: Date = Date()) {
+        guard !isRefreshing, !isQuiet || now.timeIntervalSince(lastRefresh) > Self.quietInterval,
+              Self.isAvailable, CMPedometer.authorizationStatus() != .denied else { return }
         isRefreshing = true
+        lastRefresh = now
         Task { @MainActor in
             var changed = Set<DayKey>()
             let today = calendar.startOfDay(for: now)

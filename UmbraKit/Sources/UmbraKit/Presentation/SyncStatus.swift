@@ -176,6 +176,8 @@ public struct AppSettings: Codable, Equatable, Sendable {
     /// The animal in the Coach button.
     public var coachButtonStyle: CoachButtonStyle = .closeUp
     public var barGlass: BarGlass = .glass
+    /// The bar slides away while you scroll down. Off: it always stays.
+    public var barHidesOnScroll = false
     /// The colours of the whole app.
     public var theme: AppTheme = .umbra
     /// Themes you made, and which one is on (nil = `theme`). Read them through `look`.
@@ -216,6 +218,7 @@ public struct AppSettings: Codable, Equatable, Sendable {
         memoryEnabled = try container.decodeIfPresent(Bool.self, forKey: .memoryEnabled) ?? defaults.memoryEnabled
         webLookupEnabled = try container.decodeIfPresent(Bool.self, forKey: .webLookupEnabled) ?? defaults.webLookupEnabled
         barGlass = (try? container.decodeIfPresent(BarGlass.self, forKey: .barGlass)) ?? defaults.barGlass
+        barHidesOnScroll = try container.decodeIfPresent(Bool.self, forKey: .barHidesOnScroll) ?? defaults.barHidesOnScroll
         coachAnimal = (try? container.decodeIfPresent(CoachAnimal.self, forKey: .coachAnimal)) ?? defaults.coachAnimal
         coachButtonStyle = (try? container.decodeIfPresent(CoachButtonStyle.self, forKey: .coachButtonStyle)) ?? defaults.coachButtonStyle
         // An unknown theme (from a newer version) becomes the default instead of losing every setting.

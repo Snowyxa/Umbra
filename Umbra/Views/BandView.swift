@@ -92,7 +92,7 @@ struct BandView: View {
             .padding(.horizontal, 24)
             .padding(.top, 28)
 
-            StatusSection()
+            StatusSection(isCovered: showInfo)
         }
         .background(Theme.ink.ignoresSafeArea())
         .alert("Name your band", isPresented: $isRenaming) {
@@ -165,6 +165,8 @@ struct BatteryBar: View {
 
 /// Just the band, its battery and the broadcast switch, like WHOOP.
 private struct StatusSection: View {
+    /// The info page lies over this one.
+    let isCovered: Bool
     @Environment(AppModel.self) private var model
     @State private var showAdvanced = false
 
@@ -182,7 +184,7 @@ private struct StatusSection: View {
             ZStack(alignment: .bottomTrailing) {
                 // The dots take up the middle 83% of this square at every angle: pulled left by the empty edge,
                 // the band stays right of the page's margin all the way round.
-                BandSpinner()
+                BandSpinner(isCovered: isCovered || showAdvanced)
                     .frame(width: 260, height: 260)
                     .padding(.leading, -22)
                     .frame(maxWidth: .infinity, alignment: .leading)

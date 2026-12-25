@@ -101,7 +101,7 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: app.umbra.personal
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
-        ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES: "AppIcon-Navy AppIcon-Silver AppIcon-Original"
+        ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES: "AppIcon-Navy AppIcon-Ice AppIcon-Original AppIcon-Sakura AppIcon-Matcha AppIcon-Silver AppIcon-Eclipse AppIcon-Pearl"
         ASSETCATALOG_COMPILER_INCLUDE_ALL_APPICON_ASSETS: YES
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
         TARGETED_DEVICE_FAMILY: "1"

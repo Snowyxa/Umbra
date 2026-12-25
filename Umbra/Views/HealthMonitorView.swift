@@ -34,6 +34,7 @@ struct HealthMonitorView: View {
                 .padding(.bottom, 120)
             }
             .scrollIndicators(.hidden)
+            .hidesBarOnScroll()
         }
         .background(Theme.ink.ignoresSafeArea())
         .toolbar(.hidden, for: .navigationBar)

@@ -9,12 +9,6 @@ public enum AlarmProtocol {
     /// Fractional ticks, haptic effects, loop control, repeats, duration and crescendo.
     static let hapticSettings: [UInt8] = [0, 0, 47, 152, 0, 0, 0, 0, 0, 0, 0, 0, 7, 30, 0]
 
-    public enum Schedule: Equatable, Sendable {
-        /// The band reports no alarm, or it could not read its storage.
-        case unknown
-        case scheduled(Date)
-    }
-
     /// Commands are padded with zeros so `[type][seq][cmd] + arguments` is a multiple of 4 bytes.
     static func padded(_ arguments: [UInt8]) -> [UInt8] {
         WhoopFrame.padded(arguments)
@@ -63,27 +57,12 @@ public enum AlarmProtocol {
         return .command(.setAlarm, sequence: sequence, arguments: padded(arguments))
     }
 
-    public static func readFrame(sequence: UInt8) -> WhoopFrame {
-        .command(.readAlarm, sequence: sequence, arguments: padded([revision, slot]))
-    }
-
     public static func clearFrame(sequence: UInt8) -> WhoopFrame {
         .command(.clearAlarm, sequence: sequence, arguments: padded([clearRevision, slot]))
     }
 
     public static func stopFrame(sequence: UInt8) -> WhoopFrame {
         .command(.stopHaptics, sequence: sequence, arguments: padded([1]))
-    }
-
-    /// Reads the body of a `readAlarm` response.
-    public static func schedule(fromResponseBody body: [UInt8]) -> Schedule? {
-        let recordLength = 21
-        let paddedLength = 23
-        guard body.count == recordLength || body.count == paddedLength,
-              body.starts(with: [revision, slot]),
-              body.dropFirst(recordLength).allSatisfy({ $0 == 0 }),
-              let epoch = body.uint32LE(at: 2) else { return nil }
-        return epoch == 0 ? .unknown : .scheduled(Date(timeIntervalSince1970: TimeInterval(epoch)))
     }
 }
 

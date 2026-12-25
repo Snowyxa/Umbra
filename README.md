@@ -23,7 +23,7 @@
 </p>
 
 <!-- scripts/check_readme.sh checks the line below. -->
-<!-- covers: Pick your Coach: cats, a panda or a polar bear -->
+<!-- covers: Icons that match your theme, easier on both batteries -->
 ## What it does
 
 - **Home:** your sleep, recovery and strain

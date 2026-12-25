@@ -151,7 +151,6 @@ struct ULetterPath: Shape {
 struct SplashView: View {
     let onFinished: () -> Void
 
-    @AppStorage(AppIconPicker.storageKey) private var appIconID = AppIconPicker.currentID
     /// iOS always opens on the dark launch screen (it can't know your theme), so a lighter page fades in.
     @State private var pageShown = AppModel.skipsAnimations
 
@@ -167,7 +166,7 @@ struct SplashView: View {
             Theme.ink.ignoresSafeArea().opacity(pageShown ? 1 : 0)
 
             VStack(spacing: 18) {
-                SplashBlade(image: Theme.logoMark(appIconID: appIconID), side: Self.logoSize, animated: !AppModel.isUITesting)
+                SplashBlade(image: Theme.logoMark, side: Self.logoSize, animated: !AppModel.isUITesting)
                     .frame(width: Self.logoSize, height: Self.logoSize)
 
                 SplashName(animated: !AppModel.isUITesting)

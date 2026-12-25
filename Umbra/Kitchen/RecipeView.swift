@@ -81,6 +81,7 @@ struct RecipeView: View {
             }
         }
         .scrollIndicators(.hidden)
+        .hidesBarOnScroll()
         .overlay {
             if rereading {
                 ProgressView("Reading the recipe…")
@@ -465,31 +466,80 @@ private struct DirectionsPanel: View {
                     .font(.umbraWide(14, .medium))
                     .foregroundStyle(Theme.mist)
             }
-            ForEach(Array(recipe.steps.enumerated()), id: \.offset) { index, step in
-                HStack(alignment: .firstTextBaseline, spacing: 16) {
-                    Text("\(index + 1)")
-                        .font(.umbraNumber(24))
-                        .foregroundStyle(Theme.accent)
-                        .frame(width: 26, alignment: .leading)
-                    highlighted(step)
-                        .font(.umbraWide(15, .medium))
-                        .lineSpacing(4)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                .padding(.vertical, 16)
-                .accessibilityIdentifier("step-\(index + 1)")
-                if index < recipe.steps.count - 1 {
-                    Rectangle().fill(Theme.hairline).frame(height: 0.5).padding(.leading, 42)
-                }
+            if !recipe.steps.isEmpty {
+                StepsText(recipe: recipe)
+                    .padding(.vertical, 16)
             }
         }
     }
+}
+
+/// All steps in one text you can select, like on a web page: hold, drag over as many steps as you want, copy.
+/// SwiftUI's own selectable text only copies a whole block, so this is iOS's text view.
+private struct StepsText: UIViewRepresentable {
+    let recipe: Recipe
+    /// Read here, so the text follows the text size you set in iOS.
+    @Environment(\.dynamicTypeSize) private var textSize
+
+    func makeUIView(context: Context) -> CopyableSteps {
+        let view = CopyableSteps()
+        view.isEditable = false
+        view.isSelectable = true
+        view.isScrollEnabled = false
+        view.backgroundColor = .clear
+        view.textContainerInset = .zero
+        view.textContainer.lineFragmentPadding = 0
+        view.accessibilityIdentifier = "directions"
+        return view
+    }
+
+    func updateUIView(_ view: CopyableSteps, context: Context) {
+        _ = textSize
+        let text = steps
+        // Setting the same text again would drop your selection.
+        if view.shown != text { view.shown = text; view.attributedText = text }
+        view.tintColor = UIColor(Theme.accent)
+    }
+
+    func sizeThatFits(_ proposal: ProposedViewSize, uiView: CopyableSteps, context: Context) -> CGSize? {
+        guard let width = proposal.width, width > 0, width.isFinite else { return nil }
+        return CGSize(width: width, height: ceil(uiView.sizeThatFits(CGSize(width: width, height: .greatestFiniteMagnitude)).height))
+    }
 
     /// Ingredient words in the accent colour, so you can see what goes in at each step.
-    private func highlighted(_ step: String) -> Text {
-        Highlighter.segments(step: step, ingredients: recipe.ingredients).reduce(Text("")) { text, segment in
-            text + Text(segment.text).foregroundColor(segment.isIngredient ? Theme.accent : Theme.paper)
+    private var steps: NSAttributedString {
+        let body = UIFont(name: "Montserrat-Medium", size: 15) ?? .systemFont(ofSize: 15, weight: .medium)
+        let font = UIFontMetrics(forTextStyle: .body).scaledFont(for: body)
+        let numberFont = UIFont.systemFont(ofSize: 24, weight: .bold, width: .condensed)
+        let paper = UIColor(Theme.paper), accent = UIColor(Theme.accent)
+        // The number, then the text lined up next to it.
+        let lines = NSMutableParagraphStyle()
+        lines.headIndent = 42
+        lines.tabStops = [NSTextTab(textAlignment: .left, location: 42)]
+        lines.lineSpacing = 4
+        lines.paragraphSpacing = 26
+
+        let all = NSMutableAttributedString()
+        for (index, step) in recipe.steps.enumerated() {
+            if index > 0 { all.append(NSAttributedString(string: "\n", attributes: [.font: font])) }
+            all.append(NSAttributedString(string: "\(index + 1)\t", attributes: [.font: numberFont, .foregroundColor: accent]))
+            for segment in Highlighter.segments(step: StepText.onePiece(step), ingredients: recipe.ingredients) {
+                all.append(NSAttributedString(string: segment.text, attributes: [.font: font, .foregroundColor: segment.isIngredient ? accent : paper]))
+            }
         }
+        all.addAttribute(.paragraphStyle, value: lines, range: NSRange(location: 0, length: all.length))
+        return all
+    }
+}
+
+/// Copies plain text with "1." in front of each step.
+private final class CopyableSteps: UITextView {
+    /// What was set. iOS changes details in `attributedText`, so that one can't be compared.
+    var shown: NSAttributedString?
+
+    override func copy(_ sender: Any?) {
+        guard let range = selectedTextRange, let selected = text(in: range), !selected.isEmpty else { return }
+        UIPasteboard.general.string = StepText.forCopying(selected)
     }
 }
 

@@ -146,6 +146,7 @@ final class AppModel {
             storedSettings = newValue
             save(newValue, key: Keys.settings)
             if !Self.isUITesting { SharedContainer.kitchenEnabled = newValue.kitchenEnabled }
+            kitchen.wantsDutchNames = newValue.dutchNamesEnabled
             applyLook(newValue.look)
             if demoChanged { invalidateAll() }
             notices.enabled = newValue.notices
@@ -157,6 +158,7 @@ final class AppModel {
     private func applyLook(_ look: ThemeLook) {
         guard look != ThemeStore.shared.colors.look else { return }
         ThemeStore.shared.select(look)
+        if let theme = look.builtIn, !Self.isUITesting { AppIconStore.shared.follow(theme) }
         if !Self.isUITesting { SharedContainer.shareColors = Self.shareColors(look.palette) }
     }
 
@@ -247,6 +249,7 @@ final class AppModel {
         band.onHistory = { [weak self] samples, body in
             self?.saveHistory(samples, body: body) ?? false
         }
+        kitchen.wantsDutchNames = storedSettings.dutchNamesEnabled
         notices.enabled = storedSettings.notices
         band.onBattery = { [weak self] percent, charging in
             self?.notices.battery(percent: percent, isCharging: charging)
@@ -346,7 +349,7 @@ final class AppModel {
 
     func refreshToday() {
         turnDay(now: Date())
-        if !Self.isUITesting { steps.refresh(calendar: calendar) }
+        if !Self.isUITesting { steps.refresh(calendar: calendar, isQuiet: band.isQuiet) }
     }
 
     /// Moves on to the new day once last night is in, not at midnight (see `DayTurn`).
@@ -490,6 +493,8 @@ final class AppModel {
         savedDays.save(days)
     }
     @ObservationIgnored private var lastSavedDays: SavedDays?
+    /// What yesterday's day file was made from (see `saveDayFiles`).
+    @ObservationIgnored var savedDayFile: DayFileSource?
 
     var dashboard: DashboardState {
         DashboardState.make(from: summary(for: selectedDay), locale: .current)
@@ -1427,6 +1432,8 @@ final class AppModel {
     var coachOpen = false
     /// The tab on screen, so the Coach knows what you're looking at.
     var visibleTab: RootView.Tab = .home
+    /// The bar slid away while you scrolled down (`hidesBarOnScroll`).
+    var barIsHidden = false
     /// Goes up by one each time you tap the tab you're already on: that tab goes back to its start
     /// (closes Profile, the Health Monitor…), like tapping a tab in most iPhone apps.
     var tabReselected: [RootView.Tab: Int] = [:]

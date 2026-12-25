@@ -11,7 +11,7 @@ struct SetupView: View {
             ScrollView {
                 VStack(spacing: 32) {
                     VStack(spacing: 12) {
-                        Image(uiImage: Theme.logoMark())
+                        Image(uiImage: Theme.logoMark)
                             .resizable()
                             .scaledToFit()
                             .frame(width: 76, height: 76)

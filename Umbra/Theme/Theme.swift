@@ -123,11 +123,12 @@ enum Theme {
     static var stageREM: Color { now.stageREM }
     static var stageDeep: Color { now.stageDeep }
 
-    /// The see-through logo in the theme's colours. The original look follows the app icon you picked.
-    static func logoMark(appIconID: String? = nil) -> UIImage {
+    /// The see-through logo: the one of your app icon if that goes with the theme, else the theme's own.
+    @MainActor
+    static var logoMark: UIImage {
         let colors = now
         guard let theme = colors.look.builtIn else { return colors.tintedLogo }
-        return UIImage(named: theme.logoAsset(appIconID: appIconID)) ?? UIImage()
+        return UIImage(named: AppIconCatalog.option(for: theme, current: AppIconStore.shared.current).logoAsset) ?? UIImage()
     }
 
     static func recovery(_ zone: RecoveryZone?) -> Color {

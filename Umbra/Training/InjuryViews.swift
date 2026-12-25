@@ -208,6 +208,7 @@ struct InjuriesSection: View {
             .padding(.bottom, 120)
         }
         .scrollIndicators(.hidden)
+        .hidesBarOnScroll()
         .sheet(item: $logging) { new in
             LogInjurySheet(area: new.area, side: new.side)
                 .presentationDetents([.medium])

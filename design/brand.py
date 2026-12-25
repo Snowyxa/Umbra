@@ -19,13 +19,16 @@ PALETTES = {
     "Navy":     ("#07112A", "#020615", "#3B5C99", "#EAF2FF", "#3D8BFF"),
     "Silver":   ("#0E1015", "#05060A", "#6B7686", "#F2F4F7", "#C9D1DB"),
     "Original": ("#0E1015", "#05060A", "#6B7686", "#F2F4F7", "#2E9BFF"),
-    # The app's other themes (AppTheme in UmbraKit). Only the see-through mark, no app icon.
+    # The app's other themes (AppTheme in UmbraKit).
     "Sakura":    ("#160D14", "#0B0509", "#8E5F76", "#FFEAF1", "#FF9EBB"),
     "Matcha":    ("#0B1410", "#040906", "#5F8468", "#F3FAE6", "#B9E08C"),
     "Eclipse":   ("#000000", "#0A0806", "#7D6F55", "#FBF3E0", "#E6D0A0"),
     # On a light page the blade is deep sea blue and its tips stay dark enough to see.
     "Pearl":     ("#56798A", "#0D2430", "#2F5A6C", "#7798A6", "#265466"),
 }
+
+# On the Home Screen Pearl's blade lies on the theme's beige page.
+ICON_BACKS = {"Pearl": "#E8DDCB"}
 
 def _hx(c): c = c.lstrip("#"); return tuple(int(c[i:i + 2], 16) for i in (0, 2, 4))
 def _mix(a, b, t): a, b = _hx(a), _hx(b); return "#%02X%02X%02X" % tuple(round(a[i] + (b[i] - a[i]) * t) for i in range(3))
@@ -145,29 +148,32 @@ def _iconset(name, image):
     json.dump({"images": [{"filename": f"{name}-1024.png", "idiom": "universal", "platform": "ios", "size": "1024x1024"}],
                "info": {"author": "xcode", "version": 1}}, open(os.path.join(d, "Contents.json"), "w"), indent=2)
 
-ICONS = [("ice", "AppIcon", "Ice"), ("navy", "AppIcon-Navy", "Navy"), ("silver", "AppIcon-Silver", "Silver"), ("original", "AppIcon-Original", "Original")]
+# id (AppIconCatalog in UmbraKit), icon set, palette. The first one is the main icon.
+ICONS = [("navy", "AppIcon", "Navy"), ("ice", "AppIcon-Ice", "Ice"), ("original", "AppIcon-Original", "Original"),
+         ("sakura", "AppIcon-Sakura", "Sakura"), ("matcha", "AppIcon-Matcha", "Matcha"),
+         ("silver", "AppIcon-Silver", "Silver"), ("eclipse", "AppIcon-Eclipse", "Eclipse"), ("pearl", "AppIcon-Pearl", "Pearl")]
 
-THEMES = ["Sakura", "Matcha", "Eclipse", "Pearl"]
+def app_icon(group, pal):
+    return svg(recolor(group, pal, ICON_BOOST), ICON_BOX, ICON_BACKS.get(pal, PALETTES[pal][0]))
 
 if __name__ == "__main__":
     group = mark_group()
     for oid, setname, pal in ICONS:
-        icon = svg(recolor(group, pal, ICON_BOOST), ICON_BOX, PALETTES[pal][0])
+        icon = app_icon(group, pal)
         _iconset(setname, png(icon, 1024, rgb=True))
         _imageset(f"IconPreview-{oid}", [(1, 180)], lambda px, icon=icon: png(icon, px))
-        # The see-through mark in this icon's colours, for the Profile page (follows the chosen icon).
+        # The see-through mark in this icon's colours, for the startup screen and Profile.
         tinted = svg(recolor(group, pal), MARK_BOX)
         _imageset(f"LogoMark-{oid}", [(2, 480), (3, 720)], lambda px, tinted=tinted: png(tinted, px))
-    for pal in THEMES:
-        themed = svg(recolor(group, pal), MARK_BOX)
-        _imageset(f"LogoMark-theme-{pal.lower()}", [(2, 480), (3, 720)], lambda px, themed=themed: png(themed, px))
-    ice_icon = svg(recolor(group, "Ice", ICON_BOOST), ICON_BOX, PALETTES["Ice"][0])
-    mark = svg(recolor(group, "Ice"), MARK_BOX)
-    open(os.path.join(D, "app-icon.svg"), "w").write(ice_icon)
+    # Phones that picked Navy before it became the main icon still ask for it by this name.
+    _iconset("AppIcon-Navy", png(app_icon(group, "Navy"), 1024, rgb=True))
+    main_icon = app_icon(group, ICONS[0][2])
+    mark = svg(recolor(group, ICONS[0][2]), MARK_BOX)
+    open(os.path.join(D, "app-icon.svg"), "w").write(main_icon)
     open(os.path.join(D, "logo-mark.svg"), "w").write(mark)
     open(os.path.join(D, "wordmark.svg"), "w").write(wordmark_svg())
     open(os.path.join(D, "wordmark-on-black.svg"), "w").write(wordmark_svg(bg=PALETTES["Ice"][0]))
-    png(ice_icon, 512, rgb=True).save(os.path.join(D, "app-icon-preview.png"))
+    png(main_icon, 512, rgb=True).save(os.path.join(D, "app-icon-preview.png"))
     wordmark_png(1200, 300).save(os.path.join(D, "wordmark.png"))
     # Dark letters for GitHub's light theme (the README picks one).
     dark = wordmark_svg(fill=PALETTES["Ice"][0])

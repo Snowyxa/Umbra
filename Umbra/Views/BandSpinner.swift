@@ -8,6 +8,8 @@ import simd
 struct BandSpinner: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.scenePhase) private var phase
+    /// Another page lies over it: it stands still, because drawing thousands of dots for nobody costs battery.
+    var isCovered = false
     /// Seconds for one full turn.
     var secondsPerTurn: Double = 36
 
@@ -17,7 +19,7 @@ struct BandSpinner: View {
             if reduceMotion || AppModel.isUITesting {
                 Canvas { context, size in cloud.draw(in: &context, size: size, degrees: 0, color: color) }
             } else {
-                TimelineView(.animation(minimumInterval: 1.0 / 30, paused: phase != .active)) { timeline in
+                TimelineView(.animation(minimumInterval: PowerSaver.interval(perSecond: 30), paused: isCovered || phase != .active)) { timeline in
                     Canvas { context, size in
                         let t = timeline.date.timeIntervalSinceReferenceDate
                         let degrees = (t / secondsPerTurn).truncatingRemainder(dividingBy: 1) * 360

@@ -87,40 +87,63 @@ extension AppModel {
 
     // MARK: - Automatic day files (Files → On My iPhone → Umbra → Day files)
 
+    /// Everything a day file is made from.
+    struct DayFileSource: Equatable {
+        var day: DayKey
+        var summary: DaySummary?
+        var profile: UserProfile
+        /// How big the band's files of that day are. The same size means nothing was added.
+        var heartBytes: Int?
+        var motionBytes: Int?
+    }
+
     /// Keeps the last days and the stats table as files, without you doing anything.
-    /// Runs when you leave the app. Yesterday is written again after a later sync; older days only when missing.
+    /// Runs when you leave the app. Yesterday is only written again when something about it changed: that file is a
+    /// whole day of seconds, and you leave the app many times a day. Older days only when missing.
     func saveDayFiles() {
         guard !Self.isUITesting else { return }
         let folder = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
             .appendingPathComponent("Day files", isDirectory: true)
         var jobs: [(url: URL, make: @Sendable () throws -> Data)] = []
+        var yesterday: DayFileSource?
         for back in 1...3 {
             let day = today.adding(days: -back, calendar: calendar)
-            guard summary(for: day) != nil else { continue }
+            guard let summary = summary(for: day) else { continue }
             let url = folder.appendingPathComponent("umbra-day-\(day).json")
-            let written = (try? FileManager.default.attributesOfItem(atPath: url.path)[.modificationDate]) as? Date
-            if let written, back > 1 || (band.status.lastSync ?? .distantPast) <= written { continue }
+            let isWritten = FileManager.default.fileExists(atPath: url.path)
+            if back == 1 {
+                let source = DayFileSource(day: day, summary: summary, profile: profile,
+                                           heartBytes: readings.sizes()[day], motionBytes: body.sizes()[day])
+                if isWritten, source == savedDayFile { continue }
+                yesterday = source
+            } else if isWritten {
+                continue
+            }
             let make = dayPacketMaker(day)
             jobs.append((url, { try make().encoded() }))
         }
         let table = Data(statsTable.utf8)
         jobs.append((folder.appendingPathComponent("umbra-stats.csv"), { table }))
 
-        let work = jobs
+        let work = jobs, made = yesterday
         let task = UIApplication.shared.beginBackgroundTask(withName: "Umbra day files")
         Task {
-            await Task.detached(priority: .utility) {
+            let isSaved = await Task.detached(priority: .utility) { () -> Bool in
                 let files = FileManager.default
+                var allWritten = true
                 do {
                     try files.createDirectory(at: folder, withIntermediateDirectories: true)
                     for job in work { try job.make().write(to: job.url, options: .atomic) }
                 } catch {
+                    allWritten = false
                     AppLog.error("Day files: \(error.localizedDescription)", "app")
                 }
                 // Two months is plenty; the band's raw data stays anyway.
                 let days = ((try? files.contentsOfDirectory(atPath: folder.path)) ?? []).filter { $0.hasPrefix("umbra-day-") }.sorted(by: >)
                 for old in days.dropFirst(60) { try? files.removeItem(at: folder.appendingPathComponent(old)) }
+                return allWritten
             }.value
+            if isSaved, let made { savedDayFile = made }
             UIApplication.shared.endBackgroundTask(task)
         }
     }

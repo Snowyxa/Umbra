@@ -32,7 +32,7 @@ private struct AvatarSchedule: TimelineSchedule {
 }
 
 /// The Coach button's picture. It stays in its place: the animal sways its tail, blinks, looks around, and smiles when
-/// you change tabs. Still when Umbra isn't on screen or motion is reduced.
+/// you change tabs. Still when Umbra isn't on screen, motion is reduced or the iPhone is in Low Power Mode.
 struct SittingAvatar: View {
     /// Changing this makes it smile.
     var cue: String = ""
@@ -45,7 +45,7 @@ struct SittingAvatar: View {
     /// Where in the loop the smile is (see `sitting` in design/companions/make.py).
     private static let smileAt = 8.0
 
-    private var isStill: Bool { reduceMotion || AppModel.isUITesting || phase != .active || model.coachOpen }
+    private var isStill: Bool { reduceMotion || AppModel.isUITesting || phase != .active || model.coachOpen || PowerSaver.shared.isOn }
 
     var body: some View {
         TimelineView(AvatarSchedule(isStill: isStill)) { timeline in
