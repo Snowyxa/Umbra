@@ -228,7 +228,7 @@ public enum LookBack {
         }
         let before = history.first { $0.day == today.day.adding(days: -1, calendar: calendar) }
         if let strain = before?.dayStrain {
-            let limit = Insights.strainTarget(recovery: before?.recovery)?.upperBound ?? 14
+            let limit = Insights.strainTarget(recovery: before?.recovery, shift: StrainCapacity.shift(history))?.upperBound ?? 14
             if strain > limit { down.append("yesterday was heavy, strain \(Format.oneDecimal(strain))") }
             if strain < 8 { up.append("yesterday was light, strain \(Format.oneDecimal(strain))") }
         }
@@ -276,7 +276,7 @@ public enum LookBack {
         }
 
         var tip = isToday ? "Drink enough and eat something with protein." : "Compare it with your next \(name) to see if it gets easier."
-        if let strain = day.dayStrain, let target = Insights.strainTarget(recovery: day.recovery) {
+        if let strain = day.dayStrain, let target = Insights.strainTarget(recovery: day.recovery, shift: StrainCapacity.shift(earlier)) {
             let range = "\(Int(target.lowerBound))–\(Int(target.upperBound))"
             let start = isToday ? "Your day is now at" : "The day ended at"
             if strain > target.upperBound {

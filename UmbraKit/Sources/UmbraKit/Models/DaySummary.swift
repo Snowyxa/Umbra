@@ -45,6 +45,8 @@ public struct DaySummary: Equatable, Sendable, Codable {
     public var stressBaseline: Baseline?
     /// What `sleepNeedHours` is made of.
     public var sleepNeed: SleepNeed?
+    /// What recovery weighed that morning, so later days can learn which of them match how you feel.
+    public var recoverySignals: RecoverySignals?
 
     public init(
         day: DayKey,
@@ -72,11 +74,13 @@ public struct DaySummary: Equatable, Sendable, Codable {
         recoveryNights: Int? = nil,
         nights: Int? = nil,
         stressBaseline: Baseline? = nil,
-        sleepNeed: SleepNeed? = nil
+        sleepNeed: SleepNeed? = nil,
+        recoverySignals: RecoverySignals? = nil
     ) {
         self.nights = nights
         self.stressBaseline = stressBaseline
         self.sleepNeed = sleepNeed
+        self.recoverySignals = recoverySignals
         self.recoveryNights = recoveryNights
         self.awakeRestingHeartRate = awakeRestingHeartRate
         self.awakeHRV = awakeHRV

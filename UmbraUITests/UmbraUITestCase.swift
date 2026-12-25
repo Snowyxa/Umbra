@@ -18,6 +18,7 @@ class UmbraUITestCase: XCTestCase {
     /// saves a whole extra launch per test.
     private static let launchExtras: [String: [String]] = [
         "testSplashThenCoachOffersUmbraAI": ["-SplashTest", "-ShowModelPrompt"],
+        "testSetupAsksThenOpensUmbra": ["-SetupTest"],
     ]
 
     /// "testHealthPages" out of XCTest's "-[PagesUITests testHealthPages]".
@@ -30,7 +31,7 @@ class UmbraUITestCase: XCTestCase {
         app.launch()
         // Wait until the app has finished its launch animation and can be tapped.
         // (Not for the splash test, which wants to see that animation.)
-        if !app.launchArguments.contains("-SplashTest") {
+        if !app.launchArguments.contains("-SplashTest") && !app.launchArguments.contains("-SetupTest") {
             let header = element("dayTitleButton")
             if !(header.exists && header.isHittable) { _ = holds("hittable == true", for: header, timeout: 30) }
         }

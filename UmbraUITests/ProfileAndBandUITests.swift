@@ -108,4 +108,29 @@ final class ProfileAndBandUITests: UmbraUITestCase {
         XCTAssertTrue(waitForGone(element("deleteActivity")), "Editor closes")
         XCTAssertTrue(holds("count == \(before)", for: rows), "Deleted")
     }
+
+    /// A new person's first screen: Start stays off until everything is answered, then Umbra opens.
+    func testSetupAsksThenOpensUmbra() {
+        let start = element("setupStart")
+        XCTAssertTrue(appears(start), "setup screen")
+        XCTAssertFalse(start.isEnabled, "nothing is filled in beforehand")
+        screenshot("setup-empty")
+        for row in ["Born in", "Sex", "Height", "Weight"] {
+            open("row-\(row)", expect: "wheelSheet")
+            app.buttons["Done"].firstMatch.tap()
+            XCTAssertTrue(waitForGone(element("wheelSheet")), "\(row) picked")
+        }
+        screenshot("setup-done")
+        open("setupStart", expect: "dayTitleButton")
+
+        // The morning check-in, then what Umbra learned.
+        tapScrolling("feeling-Great")
+        tapScrolling("habit-none", expect: "checkInDone")
+        tapScrolling("checkInDone", expect: "checkInClosed")
+        app.swipeDown()
+        app.swipeDown()
+        open("profileButton", expect: "closeProfile")
+        tapScrolling("learnedRow", expect: "checkInToggle")
+        screenshot("learned")
+    }
 }

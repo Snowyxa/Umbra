@@ -49,13 +49,15 @@ struct UmbraApp: App {
             await model.kitchen.importShared()
             await model.kitchen.improveRecipes()
         }
-        model.location.refresh()
+        if !model.needsSetup { model.location.refresh() }
     }
 
     var body: some Scene {
         WindowGroup {
             ZStack {
-                if showPages { RootView() }
+                if showPages {
+                    if model.needsSetup { SetupView() } else { RootView() }
+                }
                 if showSplash {
                     SplashView {
                         withAnimation(.easeInOut(duration: 0.5)) { showSplash = false }

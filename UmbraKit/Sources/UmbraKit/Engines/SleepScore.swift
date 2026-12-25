@@ -30,9 +30,10 @@ public struct SleepNeed: Equatable, Sendable, Codable {
         let earlier = Dictionary(history.filter { !$0.isDemo && $0.day < day }.map { ($0.day, $0) }, uniquingKeysWith: { first, _ in first })
         let strain = earlier[day.adding(days: -1, calendar: calendar)]?.dayStrain ?? 0
         let nights = (1...debtNights).reversed().map { earlier[day.adding(days: -$0, calendar: calendar)]?.sleepHours }
-        return SleepNeed(baseline: baseline,
+        let mine = PersonalSleep.need(Array(earlier.values), standard: baseline)
+        return SleepNeed(baseline: mine,
                          strain: max(0, strain - typicalStrain) * SleepPlanner.minutesPerExtraStrain / 60,
-                         debt: debt(slept: nights, baseline: baseline))
+                         debt: debt(slept: nights, baseline: mine))
     }
 
     /// Hours of debt after these nights (oldest first, nil = not recorded). A short night adds to it, a long night

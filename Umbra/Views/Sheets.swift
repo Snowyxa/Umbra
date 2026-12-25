@@ -180,6 +180,10 @@ struct ProfileView: View {
                         }
                         .buttonStyle(.plain)
                         .accessibilityIdentifier("profileBody")
+                        RowDivider()
+                        SettingsLink(title: "What Umbra learned", detail: nil, id: "learnedRow") {
+                            LearnedView()
+                        }
                     }
 
                     ProfileSection(title: "SETTINGS") {

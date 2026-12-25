@@ -23,10 +23,11 @@
 </p>
 
 <!-- scripts/check_readme.sh checks the line below. -->
-<!-- covers: No more missing nights -->
+<!-- covers: Umbra learns you -->
 ## What it does
 
 - **Home:** your sleep, recovery and strain
+- **Learns you:** sleep need, strain target and what your habits do to your recovery
 - **Health:** heart rate, stress, HRV and more
 - **Training:** workouts and stretching that fit your day
 - **Coach:** an AI on your phone that knows your numbers

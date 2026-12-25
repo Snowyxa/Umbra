@@ -162,15 +162,28 @@ public enum Recovery {
         public var restingHeartRate = 0.2
         public var sleep = 0.15
         public var respiratoryRate = 0.05
+        public var temperature = 0.05
         public var steepness = 1.2
         public init() {}
     }
 
+    public static func signals(_ today: Inputs, baselines: Baselines) -> RecoverySignals {
+        RecoverySignals(hrv: baselines.hrv.zScore(today.hrv),
+                        restingHeartRate: -baselines.restingHeartRate.zScore(today.restingHeartRate),
+                        sleep: baselines.sleepPerformance.zScore(today.sleepPerformance),
+                        breathing: -baselines.respiratoryRate.zScore(today.respiratoryRate))
+    }
+
     public static func score(_ today: Inputs, baselines: Baselines, weights: Weights = Weights()) -> Double {
-        let combined = weights.hrv * baselines.hrv.zScore(today.hrv)
-            - weights.restingHeartRate * baselines.restingHeartRate.zScore(today.restingHeartRate)
-            + weights.sleep * baselines.sleepPerformance.zScore(today.sleepPerformance)
-            - weights.respiratoryRate * baselines.respiratoryRate.zScore(today.respiratoryRate)
+        score(signals(today, baselines: baselines), weights: weights)
+    }
+
+    public static func score(_ signals: RecoverySignals, weights: Weights = Weights()) -> Double {
+        let combined = weights.hrv * signals.hrv
+            + weights.restingHeartRate * signals.restingHeartRate
+            + weights.sleep * signals.sleep
+            + weights.respiratoryRate * signals.breathing
+            + weights.temperature * signals.temperature
         return 100 / (1 + exp(-weights.steepness * combined))
     }
 }
@@ -277,6 +290,8 @@ public enum HRVReadiness {
     public static let typicalLnSpread = 0.15
     public static let typicalRestingSpread = 2.5
     public static let typicalSleepSpread = 10.0
+    public static let typicalBreathingSpread = 1.0
+    public static let typicalTemperatureSpread = 0.3
     /// How many nights the typical wobble counts for.
     static let typicalNights = 4.0
 

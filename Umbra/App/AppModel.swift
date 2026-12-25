@@ -27,6 +27,7 @@ final class AppModel {
     private var storedTrainingLog: TrainingLog
     private var storedWeighIns: [WeighIn]
     private var storedCare: TrainingCare
+    private var storedJournal: Journal
     /// The guided body check on screen (opened from the injury log or by the Coach).
     var openCheck: BodyCheck?
     /// Steps from the iPhone (calories on days the band wasn't connected).
@@ -55,6 +56,18 @@ final class AppModel {
         }
     }
 
+    /// Nobody has said who they are yet: the setup screen shows instead of the app.
+    private(set) var needsSetup = false
+
+    /// The setup screen's Start button.
+    func finishSetup(_ answers: UserProfile) {
+        profile = answers
+        recordWeighIn()
+        needsSetup = false
+        start()
+        location.refresh()
+    }
+
     /// Your usual training week (Training tab).
     var weekPlan: WeekPlan {
         get { storedWeekPlan }
@@ -65,6 +78,19 @@ final class AppModel {
     var trainingLog: TrainingLog {
         get { storedTrainingLog }
         set { storedTrainingLog = newValue; if !Self.isUITesting { save(newValue, key: Keys.trainingLog) } }
+    }
+
+    /// Your morning check-ins. Today's only change later days, so nothing has to be worked out again.
+    var journal: Journal {
+        get { storedJournal }
+        set { storedJournal = newValue; if !Self.isUITesting { save(newValue, key: Keys.journal) } }
+    }
+
+    /// What Umbra has learned about you, for its page.
+    var learned: LearnedState {
+        LearnedState.make(history: [summary(for: today)].compactMap { $0 } + history(before: today, days: 30),
+                          journal: journal, standardSleepNeed: settings.baselineSleepHours,
+                          uses24Hour: Self.uses24HourClock, calendar: calendar)
     }
 
     /// Injuries, your steps on the ladders and how you like to train.
@@ -159,6 +185,7 @@ final class AppModel {
         static let trainingLog = "umbra.trainingLog"
         static let weighIns = "umbra.weighIns"
         static let care = "umbra.trainingCare"
+        static let journal = "umbra.journal"
         /// The last day whose page was turned to.
         static let startedDay = "umbra.startedDay"
         /// Set once the one-time fresh start for the older band firmware (50.41) has run.
@@ -184,7 +211,9 @@ final class AppModel {
         raw = RawRecorder(folderName: Self.isUITesting ? "Raw-UITests" : RawRecorder.folderName)
         body = BodyStore(folderName: Self.isUITesting ? "Body-UITests" : "Body")
         navigator = DayNavigator(today: DayKey(Date(), calendar: .current))
-        storedProfile = Self.load(UserProfile.self, key: Keys.profile) ?? UserProfile()
+        let savedProfile = Self.load(UserProfile.self, key: Keys.profile)
+        storedProfile = savedProfile ?? UserProfile()
+        needsSetup = Self.isUITesting ? ProcessInfo.processInfo.arguments.contains("-SetupTest") : savedProfile == nil
         var settings = Self.load(AppSettings.self, key: Keys.settings) ?? AppSettings()
         if Self.isUITesting {
             settings.kitchenEnabled = true
@@ -209,6 +238,7 @@ final class AppModel {
         storedTrainingLog = Self.isUITesting ? TrainingLog() : (Self.load(TrainingLog.self, key: Keys.trainingLog) ?? TrainingLog())
         storedWeighIns = Self.isUITesting ? Self.demoWeighIns : (Self.load([WeighIn].self, key: Keys.weighIns) ?? [])
         storedCare = Self.isUITesting ? TrainingCare() : (Self.load(TrainingCare.self, key: Keys.care) ?? TrainingCare())
+        storedJournal = Self.isUITesting ? Journal() : (Self.load(Journal.self, key: Keys.journal) ?? Journal())
         if Self.isUITesting { readings.eraseAll() }
         if freshStart {
             readings.eraseAll()
@@ -263,7 +293,9 @@ final class AppModel {
 
     func start() {
         refreshToday()
-        guard !Self.isUITesting, !hasStarted else { return }
+        // A new person answers the setup screen first, so iOS's questions don't pop up over it. With a band
+        // already paired, syncing doesn't wait.
+        guard !Self.isUITesting, !hasStarted, !needsSetup || band.savedIdentifier != nil else { return }
         hasStarted = true
         NotificationCenter.default.addObserver(forName: UIApplication.willTerminateNotification, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.appIsClosing() }
@@ -491,7 +523,7 @@ final class AppModel {
     /// This morning's brief, or tonight's wrap after 17:00. Only for today.
     var dailyNote: Insights.Note? {
         guard let today = summary(for: today) else { return nil }
-        let history = history(before: today.day, days: 14)
+        let history = history(before: today.day, days: 30)
         let hour = calendar.component(.hour, from: Date())
         // After midnight, with the evening before still on screen, it's still that evening.
         if hour >= 17 || minuteOfToday == nil, let wrap = Insights.evening(today: today, bedtime: settings.alarmIsOn ? sleepPlan.bedtime : nil, history: history) {
@@ -670,6 +702,7 @@ final class AppModel {
             steps: steps.steps[day]
         )
         inputs.body = bodySamples
+        inputs.journal = journal
         inputs.window = DayWindow.make(day: day, activities: activities,
                                        isOpen: day == today && day < DayKey(now, calendar: calendar), calendar: calendar)
         return DayBuilder.build(inputs, calendar: calendar)
@@ -861,7 +894,7 @@ final class AppModel {
     var sleepNeedTonight: Double {
         let tomorrow = today.adding(days: 1, calendar: calendar)
         return SleepNeed.forNight(wakingOn: tomorrow, baseline: settings.baselineSleepHours,
-                                  history: history(before: tomorrow, days: SleepNeed.debtNights), calendar: calendar).total
+                                  history: history(before: tomorrow, days: PersonalSleep.fullNights), calendar: calendar).total
     }
 
     var sleepPlan: SleepPlanState {
@@ -1789,8 +1822,13 @@ final class AppModel {
             usual(\.recovery, "Recovery")
             usual(\.hrv, "HRV")
             usual(\.restingHeartRate, "Resting heart rate")
-            if let target = Insights.strainTarget(recovery: today.recovery) {
+            if let target = Insights.strainTarget(recovery: today.recovery, shift: StrainCapacity.shift(past)) {
                 lines.append("Strain target today: \(Int(target.lowerBound))-\(Int(target.upperBound))")
+            }
+            let checkIn = journal[today.day].summary
+            if !checkIn.isEmpty { lines.append("This morning they said (feeling, then last evening): \(checkIn)") }
+            for effect in journal.effects([today] + past) {
+                lines.append("After \(effect.habit.title.lowercased()) their recovery is \(Int(abs(effect.difference))) points \(effect.difference > 0 ? "higher" : "lower")")
             }
             if let debt = Insights.sleepDebt([today] + past) { lines.append("Sleep debt this week: \(Insights.duration(debt))") }
             if let consistency = Insights.sleepConsistency([today] + past, calendar: calendar) {

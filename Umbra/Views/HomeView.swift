@@ -104,6 +104,11 @@ struct HomeView: View {
                         .buttonStyle(.plain)
                 }
 
+                if model.navigator.isShowingToday, model.settings.checkInEnabled {
+                    // A new day gets a new card.
+                    CheckInCard(day: model.today).id(model.today)
+                }
+
                 if model.navigator.isShowingToday {
                     SleepCardView(card: model.sleepCard, goal: model.settings.sleepGoal) {
                         showPlanner = true

@@ -32,6 +32,8 @@ public enum DayBuilder {
         public var body: [BodySample] = []
         /// What counts for this day. nil = midnight to midnight.
         public var window: DayWindow?
+        /// Your morning check-ins: recovery learns from the earlier ones.
+        public var journal = Journal()
 
         public init(day: DayKey, minutes: [MinuteHeartRate], samples: [HeartReading], activities: [ActivitySummary],
                     profile: UserProfile, baselineSleepHours: Double, history: [DaySummary], now: Date, steps: Int? = nil) {
@@ -165,7 +167,10 @@ public enum DayBuilder {
         }
 
         let earlierNights = history.filter { $0.hrv != nil && $0.restingHeartRate != nil }
-        let recovery = recoveryScore(hrv: hrv, restingHR: restingHR, sleepPerformance: performance, earlier: earlierNights)
+        let signals = recoverySignals(hrv: hrv, restingHR: restingHR, sleepPerformance: performance,
+                                      breathing: breathing, temperature: skinTemperature, earlier: earlierNights)
+        let weights = RecoveryMix.weights(Array(history.prefix(HRVReadiness.baselineNights)), journal: input.journal)
+        let recovery = signals.map { Recovery.score($0, weights: weights).rounded() }
 
         // Drawn on a clock from 00:00 to 24:00, so by the clock.
         // Walking around raises your heart rate too, and that isn't stress.
@@ -199,14 +204,21 @@ public enum DayBuilder {
             recoveryNights: recovery == nil ? nil : min(earlierNights.count, HRVReadiness.baselineNights),
             nights: earlierNights.count + (hrv != nil && restingHR != nil ? 1 : 0),
             stressBaseline: Baseline(values: awake.map { $0.bpm }),
-            sleepNeed: need
+            sleepNeed: need,
+            recoverySignals: signals
         )
     }
 
-    /// Recovery from the second night on (see `HRVReadiness.earlyBaseline` for how the first ones stay careful).
-    /// HRV goes in as ln RMSSD, blended with the 7-night average (see `HRVReadiness`);
-    /// the baselines are the 30 nights before. `earlier`: the nights with both measured, newest first.
-    static func recoveryScore(hrv: Double?, restingHR: Double?, sleepPerformance: Double?, earlier: [DaySummary]) -> Double? {
+    /// Nights with a breathing rate or skin temperature needed before it counts in recovery.
+    static let extraSignalNights = 4
+    /// The most one signal can say, in wobbles: one odd reading never decides the score alone.
+    static let signalLimit = 3.0
+
+    /// What recovery weighs, from the second night on (see `HRVReadiness.earlyBaseline` for how the first ones stay
+    /// careful). HRV goes in as ln RMSSD, blended with the 7-night average; the baselines are the 30 nights before.
+    /// `earlier`: the nights with both measured, newest first.
+    static func recoverySignals(hrv: Double?, restingHR: Double?, sleepPerformance: Double?, breathing: Double? = nil,
+                                temperature: Double? = nil, earlier: [DaySummary]) -> RecoverySignals? {
         guard let hrv, let restingHR else { return nil }
         let earlierHRV = earlier.compactMap(\.hrv)
         let nights = earlier.prefix(HRVReadiness.baselineNights)
@@ -217,12 +229,20 @@ public enum DayBuilder {
                                                        typicalSpread: HRVReadiness.typicalRestingSpread) else { return nil }
         let sleepBase = HRVReadiness.earlyBaseline(nights.compactMap(\.sleepPerformance), typicalSpread: HRVReadiness.typicalSleepSpread)
             ?? Baseline(mean: 85, standardDeviation: 10)
-        let neutralBreathing = Baseline(mean: 15, standardDeviation: 1)
-        let score = Recovery.score(
-            .init(hrv: hrvToday, restingHeartRate: restingHR, sleepPerformance: sleepPerformance ?? sleepBase.mean, respiratoryRate: 15),
-            baselines: .init(hrv: hrvBase, restingHeartRate: rhrBase, sleepPerformance: sleepBase, respiratoryRate: neutralBreathing)
+        /// How far above your usual, 0 while there's nothing to compare.
+        func above(_ value: Double?, _ values: [Double], typicalSpread: Double) -> Double {
+            guard let value, values.count >= extraSignalNights,
+                  let base = HRVReadiness.earlyBaseline(values, typicalSpread: typicalSpread) else { return 0 }
+            return Statistics.clamp(base.zScore(value), -signalLimit, signalLimit)
+        }
+        return RecoverySignals(
+            hrv: hrvBase.zScore(hrvToday),
+            restingHeartRate: -rhrBase.zScore(restingHR),
+            sleep: sleepBase.zScore(sleepPerformance ?? sleepBase.mean),
+            breathing: -above(breathing, nights.compactMap(\.respiratoryRate), typicalSpread: HRVReadiness.typicalBreathingSpread),
+            // Only warmer than usual counts against you. A cold bedroom isn't illness.
+            temperature: -max(0, above(temperature, nights.compactMap(\.skinTemperature), typicalSpread: HRVReadiness.typicalTemperatureSpread))
         )
-        return score.rounded()
     }
 
     /// Average movement in a minute (in g) from which you're walking around. Sitting and desk work stay under it.

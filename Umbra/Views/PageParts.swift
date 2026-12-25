@@ -167,10 +167,15 @@ struct WheelRow<Value: Hashable>: View {
     @Binding var selection: Value
     let options: [Value]
     let label: (Value) -> String
+    /// Just before the wheel opens: where to put it when nothing is chosen yet.
+    var onOpen: () -> Void = {}
     @State private var isPicking = false
 
     var body: some View {
-        Button { isPicking = true } label: {
+        Button {
+            onOpen()
+            isPicking = true
+        } label: {
             HStack {
                 Text(title)
                     .font(.umbraWide(15, .semibold))

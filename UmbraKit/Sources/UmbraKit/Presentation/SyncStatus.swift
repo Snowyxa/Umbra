@@ -142,6 +142,8 @@ public struct AppSettings: Codable, Equatable, Sendable {
     public var alarmMinute = 0
     public var sleepGoal: SleepGoal = .perform
     public var baselineSleepHours = 8.0
+    /// The morning check-in on Home. Off hides it; your answers stay.
+    public var checkInEnabled = true
     public var bandName = "My band"
     public var broadcastHeartRate = false
     /// The Kitchen tab (recipes and "I ate this"). Off hides it; saved recipes stay.
@@ -190,6 +192,7 @@ public struct AppSettings: Codable, Equatable, Sendable {
         alarmMinute = try container.decodeIfPresent(Int.self, forKey: .alarmMinute) ?? defaults.alarmMinute
         sleepGoal = try container.decodeIfPresent(SleepGoal.self, forKey: .sleepGoal) ?? defaults.sleepGoal
         baselineSleepHours = try container.decodeIfPresent(Double.self, forKey: .baselineSleepHours) ?? defaults.baselineSleepHours
+        checkInEnabled = try container.decodeIfPresent(Bool.self, forKey: .checkInEnabled) ?? defaults.checkInEnabled
         bandName = try container.decodeIfPresent(String.self, forKey: .bandName) ?? defaults.bandName
         broadcastHeartRate = try container.decodeIfPresent(Bool.self, forKey: .broadcastHeartRate) ?? defaults.broadcastHeartRate
         kitchenEnabled = try container.decodeIfPresent(Bool.self, forKey: .kitchenEnabled) ?? defaults.kitchenEnabled

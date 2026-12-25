@@ -25,13 +25,16 @@ public enum Insights {
     // MARK: Strain target
 
     /// How hard to go today, on the 0–21 strain scale, from this morning's recovery.
-    public static func strainTarget(recovery: Double?) -> ClosedRange<Double>? {
+    /// `shift`: your own correction (see `StrainCapacity`).
+    public static func strainTarget(recovery: Double?, shift: Double = 0) -> ClosedRange<Double>? {
         guard let recovery else { return nil }
+        let standard: ClosedRange<Double>
         switch RecoveryZone(score: recovery) {
-        case .green: return 14...18
-        case .yellow: return 10...14
-        case .red: return 5...10
+        case .green: standard = 14...18
+        case .yellow: standard = 10...14
+        case .red: standard = 5...10
         }
+        return (standard.lowerBound + shift)...(standard.upperBound + shift)
     }
 
     // MARK: Sleep
@@ -100,7 +103,7 @@ public enum Insights {
         let debt = sleepDebt([today] + history) ?? 0
         let usual = favouriteSport(history)
         let sport = usual.map { " like \($0.title.lowercased())" } ?? ""
-        guard let recovery = today.recovery, let target = strainTarget(recovery: recovery) else {
+        guard let recovery = today.recovery, let target = strainTarget(recovery: recovery, shift: StrainCapacity.shift(history)) else {
             return debt >= 2 ? "You're \(duration(debt)) short on sleep this week. An earlier night helps most." :
                 "Recovery compares nights, so it starts after your second night with the band."
         }
@@ -122,7 +125,7 @@ public enum Insights {
         var lines: [String] = []
         if let strain = today.dayStrain {
             var line = "Strain \(String(format: "%.1f", strain))"
-            if let target = strainTarget(recovery: today.recovery) {
+            if let target = strainTarget(recovery: today.recovery, shift: StrainCapacity.shift(history)) {
                 line += strain < target.lowerBound - 0.5 ? ", under today's target of \(Int(target.lowerBound))–\(Int(target.upperBound))." :
                         strain > target.upperBound + 0.5 ? ", over today's target of \(Int(target.lowerBound))–\(Int(target.upperBound))." :
                         ", right in today's target."

@@ -8,7 +8,7 @@
 | HRV | RMSSD in sleep, Malik filter, ln + 7-night blend | Task Force 1996; Plews et al. |
 | Resting HR | Lowest 5-minute average in sleep | |
 | Breathing rate | From beat gaps (respiratory sinus arrhythmia), Fourier transform, 9–30 a minute. Slower waves are blood pressure | Task Force 1996 |
-| Recovery | HRV, resting HR, sleep vs your 30-night normal | |
+| Recovery | HRV, resting HR, sleep, breathing rate and skin temperature vs your 30-night normal | |
 | Strain 0–21 | Banister TRIMP, levels off towards 21 | Banister 1991 |
 | Sleep + stages | Heart rate, its steadiness, and a still wrist. With a faster heart than usual, 30+ minutes without a stir is enough. The night starts at the first 30+ minutes without a stir. It ends at the last real wake-up: 10+ minutes awake, then less than 15 still | van Hees 2015, Webster 1982 |
 | Sleep needed | Usual need + 5 min per strain point over 10 + missed sleep (half fades each day, 2 h at most) | WHOOP's parts, Umbra's sizes |
@@ -25,6 +25,20 @@ shows less REM. The two bars (deep 1.1, REM 1.0) were set on simulated nights an
 checked against a sleep lab.
 
 **Not decoded yet:** blood oxygen. The bytes are already being saved (see below).
+
+## What becomes yours
+
+All of it looks at the last 30 days, so it follows you when you change.
+
+| | Starts as | Then | Needs | Limits |
+|---|---|---|---|---|
+| Sleep need | 8 h | The usual length of nights with HRV up and resting HR down | 14 nights, full at 30 | 7 – 9.5 h |
+| Strain target | Set by recovery alone | Moves with the strain you woke up well from | 10 days | −4 to +3 |
+| Recovery mix | HRV 60, resting HR 20, sleep 15, breathing 5, temperature 5 | Each moves with how well it matched your check-in | 14 check-ins | Half to 1.5× |
+| Habits | Nothing | Recovery with the habit against without it | 5 mornings each, 3 points apart | |
+
+These are Umbra's own rules, not WHOOP's, and not tested in a study. A habit that goes together with low recovery
+is not proof that it caused it.
 
 ## How many nights each number needs
 

@@ -394,7 +394,7 @@ private struct RecoveryDetailContent: View {
             }
             .accessibilityIdentifier("recoveryContributors")
 
-            if let target = Insights.strainTarget(recovery: summary?.recovery) {
+            if let target = Insights.strainTarget(recovery: summary?.recovery, shift: StrainCapacity.shift(history)) {
                 InfoLine(title: "Strain target today", value: "\(Int(target.lowerBound))–\(Int(target.upperBound))",
                          note: "How hard to go today to keep improving without digging a hole.")
             }
@@ -402,7 +402,7 @@ private struct RecoveryDetailContent: View {
             WeekChart(title: "RECOVERY", days: all, color: Theme.jade) { $0.recovery }
             WeekChart(title: "HRV (ms)", days: all, color: Theme.accent) { $0.hrv }
 
-            Text("Recovery weighs last night's HRV and resting heart rate against your own normal, with sleep and breathing rate. Green 67–100, yellow 34–66, red 0–33.")
+            Text("Recovery weighs last night's HRV and resting heart rate against your own normal, with sleep, breathing rate and skin temperature. Your morning check-ins slowly change how much each counts. Green 67–100, yellow 34–66, red 0–33.")
                 .font(.footnote)
                 .foregroundStyle(Theme.mist)
         }
@@ -443,7 +443,7 @@ private struct StrainDetailContent: View {
                 }
             }
 
-            if let target = Insights.strainTarget(recovery: summary?.recovery) {
+            if let target = Insights.strainTarget(recovery: summary?.recovery, shift: StrainCapacity.shift(history)) {
                 StrainTargetBar(strain: summary?.dayStrain ?? 0, target: target)
             }
 
