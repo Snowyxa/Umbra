@@ -33,7 +33,7 @@ struct AlarmVibrationCard: View {
                 TestStrip(phase: phase, connected: connected)
 
                 if model.alarmTestMissed, phase == .idle {
-                    Text("Didn't feel it? Wear the band snug and try a stronger level. If Maximum stays silent too, export the error log and send it to Claude.")
+                    Text("Didn't feel it? Wear the band snug and try a stronger level. If Maximum stays silent too, use your phone's alarm.")
                         .font(.footnote)
                         .foregroundStyle(Theme.amber)
                         .fixedSize(horizontal: false, vertical: true)

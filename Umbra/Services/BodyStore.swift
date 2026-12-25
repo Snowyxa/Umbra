@@ -43,8 +43,6 @@ final class BodyStore: @unchecked Sendable {
     /// How big each day's file is. The same size means nothing was added.
     func sizes() -> [DayKey: Int] { queue.sync { files.sizes() } }
 
-    func eraseAll() { queue.sync { files.eraseAll() } }
-
     private func byDay(_ samples: [BodySample]) -> [DayKey: [BodySample]] {
         Dictionary(grouping: samples) { DayKey($0.time, calendar: calendar) }
     }

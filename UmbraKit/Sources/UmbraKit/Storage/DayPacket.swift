@@ -1,7 +1,7 @@
 import Foundation
 
 /// One day in one small file: what the band measured per minute, and what Umbra made of it.
-/// Made to be sent to Claude, to check the numbers against the raw signal and tune them.
+/// Made to check the numbers against the raw signal and tune them.
 public struct DayPacket: Codable, Equatable, Sendable {
     public struct Minute: Codable, Equatable, Sendable {
         /// Minutes after midnight.

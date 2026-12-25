@@ -315,7 +315,7 @@ struct ProfileView: View {
                         RowDivider()
                         SettingsLink(title: "Data and help", detail: nil, id: "settingsData") {
                             SettingsPage(title: "DATA AND HELP") {
-                                ProfileSection(title: "DAY FILE FOR CLAUDE") {
+                                ProfileSection(title: "YOUR NUMBERS AS A FILE") {
                                     DayExportRow()
                                 }
 
@@ -595,7 +595,7 @@ private struct LogRows: View {
                 .contentShape(Rectangle())
         }
         .accessibilityIdentifier("clearLog")
-        Text("If something goes wrong, export the log and send it to Claude. It says what Umbra was doing and why it closed.")
+        Text("If something goes wrong, export the log. It says what Umbra was doing and why it closed.")
             .settingNote()
             .shareSheet($file)
             .confirmationDialog("Clear the error log?", isPresented: $confirmClear, titleVisibility: .visible) {

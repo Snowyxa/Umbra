@@ -43,7 +43,7 @@ extension AppModel {
 
     enum ExportSpan: Sendable { case last24Hours, last7Days }
 
-    /// The last day or week in one JSON file, to send to Claude. Made off the main thread: a week is a lot of seconds.
+    /// The last day or week in one JSON file, to check the numbers with. Made off the main thread: a week is a lot of seconds.
     func export(_ span: ExportSpan) async throws -> URL {
         let now = Date()
         let from = now.addingTimeInterval(span == .last24Hours ? -86400 : -7 * 86400)

@@ -249,7 +249,7 @@ final class LocalModel {
                 state = .notInstalled
             } else if error is MLXError {
                 AppLog.error("Loading failed: \(error.localizedDescription)", "ai")
-                state = .failed("Umbra AI couldn't start. Export the error log in Profile and send it over.")
+                state = .failed("Umbra AI couldn't start. Close Umbra and open it again. The error log in Profile says what went wrong.")
             } else {
                 AppLog.error("Download or load failed: \(error)", "ai")
                 state = .failed("Download failed. Check your Wi-Fi and try again.")
