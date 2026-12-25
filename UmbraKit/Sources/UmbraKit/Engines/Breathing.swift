@@ -110,12 +110,13 @@ extension HeartRateVariability {
             windows[key, default: ([], [])].gaps.append(contentsOf: sample.rrMs.map(Double.init))
         }
         // Calmest first; equally calm: the earliest, so the same day always gives the same number.
-        let calmestFirst = windows
-            .map { (key: $0.key, bpm: Statistics.mean($0.value.bpm) ?? 999, gaps: $0.value.gaps) }
-            .filter { $0.gaps.count >= minimumGaps }
-            .sorted { $0.bpm != $1.bpm ? $0.bpm < $1.bpm : $0.key < $1.key }
-        for window in calmestFirst {
-            let gaps = clean(window.gaps)
+        var candidates: [(bpm: Double, key: Int)] = []
+        for (key, window) in windows where window.gaps.count >= minimumGaps {
+            candidates.append((bpm: Statistics.mean(window.bpm) ?? 999, key: key))
+        }
+        candidates.sort { $0 < $1 }
+        for candidate in candidates {
+            let gaps = clean(windows[candidate.key]?.gaps ?? [])
             if gaps.count >= minimumGaps { return rmssd(gaps) }
         }
         return nil
