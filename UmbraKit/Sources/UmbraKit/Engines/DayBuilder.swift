@@ -113,13 +113,16 @@ public enum DayBuilder {
         let rests = activities.filter(\.kind.isRest)
         let awakeMinutes = dayMinutes.filter { minute in !rests.contains { minute.time >= $0.start && minute.time < $0.end } }.map(\.bpm)
         func fitness(_ resting: Double?) -> Double? {
-            resting.flatMap { VO2Max.uth(maxHeartRate: maxHR, restingHeartRate: $0) }.map { $0.rounded() }
+            resting.flatMap { VO2Max.uth(maxHeartRate: maxHR, restingHeartRate: $0) }
         }
         // Early in the day there's too little awake time to measure it: fitness doesn't change overnight, so the
         // last known number stays. Only without one is it guessed from the night.
-        let lastKnown = history.compactMap(\.vo2Max).first
-        let vo2Max = (awakeMinutes.count >= VO2Max.minimumAwakeMinutes ? fitness(Statistics.percentile(awakeMinutes, 0.05)) : nil)
-            ?? lastKnown ?? fitness(restingHR.map { $0 * VO2Max.awakeOverAsleep } ?? awakeResting)
+        let known = history.compactMap(\.vo2Max)
+        let measured = awakeMinutes.count >= VO2Max.minimumAwakeMinutes ? fitness(Statistics.percentile(awakeMinutes, 0.05)) : nil
+        let fitnessNow = measured.map { VO2Max.steady(measured: $0, earlier: known) }
+            ?? known.first ?? fitness(restingHR.map { $0 * VO2Max.awakeOverAsleep } ?? awakeResting)
+        // One decimal: in whole numbers the small steps would round away.
+        let vo2Max = fitnessNow.map { ($0 * 10).rounded() / 10 }
 
         // Calories: resting burn for the day so far, plus heart rate, activities and steps.
         let elapsed = min(1440, max(0, min(input.now, dayEnd).timeIntervalSince(dayStart) / 60))
@@ -165,7 +168,10 @@ public enum DayBuilder {
         let recovery = recoveryScore(hrv: hrv, restingHR: restingHR, sleepPerformance: performance, earlier: earlierNights)
 
         // Drawn on a clock from 00:00 to 24:00, so by the clock.
-        let awake = awakeWindows(input.minutes.filter { $0.time >= dayStart && $0.time < dayEnd }, activities: input.activities)
+        // Walking around raises your heart rate too, and that isn't stress.
+        let moving = movingMinutes(input.body.between(dayStart, dayEnd, { $0.time }))
+        let quiet = input.minutes.filter { $0.time >= dayStart && $0.time < dayEnd && !moving.contains(minuteKey($0.time)) }
+        let awake = awakeWindows(quiet, activities: input.activities)
         let earlierStress = history.prefix(stressBaselineDays).compactMap(\.stressBaseline)
 
         return DaySummary(
@@ -218,6 +224,22 @@ public enum DayBuilder {
         )
         return score.rounded()
     }
+
+    /// Average movement in a minute (in g) from which you're walking around. Sitting and desk work stay under it.
+    static let movingMotion = 0.2
+
+    /// The minutes you moved around in (see `minuteKey`). Empty without motion data.
+    static func movingMinutes(_ body: some Sequence<BodySample>) -> Set<Int> {
+        var sums: [Int: (motion: Double, count: Int)] = [:]
+        for sample in body {
+            let key = minuteKey(sample.time)
+            let current = sums[key] ?? (0, 0)
+            sums[key] = (current.motion + sample.motion, current.count + 1)
+        }
+        return Set(sums.filter { $0.value.motion / Double($0.value.count) > movingMotion }.keys)
+    }
+
+    private static func minuteKey(_ time: Date) -> Int { Int((time.timeIntervalSince1970 / 60).rounded(.down)) }
 
     /// Average heart rate per 15 minutes while awake and not working out, oldest first.
     static func awakeWindows(_ minutes: [MinuteHeartRate], activities: [ActivitySummary]) -> [(start: Date, bpm: Double)] {

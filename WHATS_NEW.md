@@ -3,6 +3,16 @@
 The newest part is shown in SideStore with the update. Write it for the person using the app:
 short, what changed for them, no code words.
 
+## No more missing nights
+
+BETTER
+• Stress leaves out the minutes you're walking around. Moving isn't stress.
+• VO₂ max is steady. One calm or busy day no longer makes it jump.
+
+FIXED
+• Slept, but Umbra said no sleep was recorded? That happened when your heart was faster than usual all night. Umbra now also looks at how still your wrist was. Lying awake still doesn't count.
+• Breathing rate came out too low, because a slow wave in your blood pressure was sometimes counted as breaths.
+
 ## Lighter on both batteries
 
 BETTER

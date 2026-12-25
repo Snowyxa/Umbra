@@ -376,6 +376,30 @@ final class DayBuilderTests: XCTestCase {
         XCTAssertEqual(try XCTUnwrap(DayBuilder.build(input, calendar: calendar)).vo2Max, 61)
     }
 
+    func testOneDayMovesVO2MaxOnlyALittle() {
+        XCTAssertEqual(VO2Max.steady(measured: 63, earlier: []), 63, "The first measurement is all there is")
+        XCTAssertEqual(VO2Max.steady(measured: 55, earlier: [61, 63]), 59, accuracy: 0.001, "First week: the average so far")
+        XCTAssertEqual(VO2Max.steady(measured: 67, earlier: Array(repeating: 60, count: 20)), 61, accuracy: 0.001)
+    }
+
+    func testWalkingAroundIsNotStress() throws {
+        // At a desk 09:00–12:00 (62 bpm), walking 12:00–12:45 (100 bpm), at the desk again until 14:00.
+        let walk = FakeDay.at(16, 12)..<FakeDay.at(16, 12, 45)
+        let times = (0..<(5 * 360)).map { FakeDay.at(16, 9).addingTimeInterval(Double($0) * 10) }
+        let samples = times.enumerated().map { index, time in
+            HeartReading(time: time, bpm: (walk.contains(time) ? 100 : 62) + index % 3, rrMs: [])
+        }
+        var input = DayBuilder.Inputs(day: FakeDay.wakeDay, minutes: MinuteHeartRate.from(samples), samples: samples, activities: [],
+                                      profile: profile, baselineSleepHours: 8, history: [], now: FakeDay.at(16, 15))
+        func pointsInTheWalk() throws -> Int {
+            try XCTUnwrap(DayBuilder.build(input, calendar: calendar)).stress.filter { (720..<765).contains($0.minuteOfDay) }.count
+        }
+        XCTAssertEqual(try pointsInTheWalk(), 3, "Without the motion sensor it can't tell")
+        input.body = times.map { BodySample(time: $0, motion: walk.contains($0) ? 0.5 : 0.05, gravity: (0, 0, 1), skinTemperature: nil) }
+        XCTAssertEqual(try pointsInTheWalk(), 0)
+        XCTAssertFalse(try XCTUnwrap(DayBuilder.build(input, calendar: calendar)).stress.isEmpty, "The desk still counts")
+    }
+
     func testRestingHeartRateAndHRVFromAwakeMinutesWithoutSleep() throws {
         // Two calm awake hours with beat gaps, no night.
         var samples: [HeartReading] = []

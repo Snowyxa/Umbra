@@ -40,6 +40,29 @@ final class PersonalSleepTests: XCTestCase {
         XCTAssertEqual(sleep.start, at(2, 39))
     }
 
+    /// In bed 04:30–11:15 with the heart 8 bpm above its usual sleeping level, stirring 5 minutes out of every `stirEvery`.
+    func fastHeartNight(stirEvery: Int) -> [ActivitySummary] {
+        let minutes = (0..<(10 * 60)).map { offset -> MinuteHeartRate in
+            let time = at(2).addingTimeInterval(Double(offset) * 60)
+            if time < at(4, 30) || time >= at(11, 15) { return MinuteHeartRate(time: time, bpm: 65, still: false) }
+            let inBed = Int(time.timeIntervalSince(at(4, 30)) / 60)
+            return MinuteHeartRate(time: time, bpm: 50 + sin(Double(offset) / 3), still: inBed % stirEvery < stirEvery - 5)
+        }
+        return ActivityDetector.detect(minutes, settings: settings, calendar: calendar).filter(\.kind.isRest)
+    }
+
+    func testANightWithAFasterHeartThanUsualIsStillSleep() throws {
+        let rests = fastHeartNight(stirEvery: 60)
+        XCTAssertEqual(rests.map(\.kind), [.sleep], "One night, not pieces")
+        let sleep = try XCTUnwrap(rests.first)
+        XCTAssertEqual(sleep.start.timeIntervalSince(at(4, 30)), 0, accuracy: 10 * 60)
+        XCTAssertEqual(sleep.end.timeIntervalSince(at(11, 15)), 0, accuracy: 10 * 60)
+    }
+
+    func testLyingAwakeWithAFasterHeartIsNotSleep() {
+        XCTAssertEqual(fastHeartNight(stirEvery: 18), [], "Never still for longer than 13 minutes")
+    }
+
     /// Asleep 04:00–10:38, then awake in bed for `awake` minutes, still again for `tail` minutes, then up.
     func morning(awake: Int, tail: Int) throws -> ActivitySummary {
         let minutes = (0..<(9 * 60)).map { offset -> MinuteHeartRate in
@@ -151,6 +174,18 @@ final class PersonalHeartTests: XCTestCase {
             time += gap / 1000
         }
         XCTAssertEqual(try XCTUnwrap(Breathing.rate(intervalsMs: gaps)), 15, accuracy: 0.6)
+    }
+
+    func testABloodPressureWaveWithItsOwnTopIsNotBreathing() throws {
+        // 6.6 a minute and stronger than the breathing: real nights had this, and it was read as 6 breaths a minute.
+        var gaps: [Double] = []
+        var time = 0.0
+        while time < 900 {
+            let gap = 1000 + 40 * sin(2 * .pi * 13 / 60 * time) + 60 * sin(2 * .pi * 0.11 * time)
+            gaps.append(gap)
+            time += gap / 1000
+        }
+        XCTAssertEqual(try XCTUnwrap(Breathing.rate(intervalsMs: gaps)), 13, accuracy: 0.6)
     }
 
     func testEarlyBaselineIsCarefulThenBecomesYours() throws {

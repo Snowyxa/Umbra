@@ -238,6 +238,15 @@ public enum VO2Max {
     public static let awakeOverAsleep = 1.15
     /// Awake minutes needed for a fair calm-awake heart rate.
     public static let minimumAwakeMinutes = 240
+    /// Fitness changes over weeks, but one day's measurement moves by ten points with how calm the day was.
+    public static let steadyDays = 7
+
+    /// Today's measurement as a small step from the last known number: a plain average in the first week, a seventh
+    /// of the way after that. `earlier`: the days before, newest first.
+    public static func steady(measured: Double, earlier: [Double]) -> Double {
+        guard let last = earlier.first else { return measured }
+        return last + (measured - last) / Double(min(earlier.count + 1, steadyDays))
+    }
 }
 
 /// HRV compared the way sports scientists do it (Plews et al.; the Australian Institute of Sport's

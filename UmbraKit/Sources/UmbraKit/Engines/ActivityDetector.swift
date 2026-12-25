@@ -11,6 +11,7 @@ import Foundation
 ///   - **Real drop:** sleep pulls heart rate below quiet-awake level, so the block needs a stretch
 ///     (20 min for sleep, 10 for a nap) right near your sleeping resting rate. Awake in bed sits a
 ///     few beats higher and never gets there.
+///   A night with a faster heart than usual never gets there either. There the wrist decides (see `stillNights`).
 /// - **Effort:** heart rate stays well above resting (40% of the way to your max) for 12+ minutes.
 ///
 /// Brief wake-ups during sleep and short pauses during a workout are bridged.
@@ -82,7 +83,8 @@ public enum ActivityDetector {
         let restMinutes = calm.filter { $0.bpm <= settings.restCeiling && $0.still != false }
         let found = blocks(restMinutes, maxGapMinutes: settings.restGapMinutes)
             .compactMap { restActivity($0, all: sorted, calm: calm, settings: settings, calendar: calendar) }
-        let whole = grown(found, all: sorted, calm: calm, settings: settings)
+        let sure = (found + stillNights(calm, all: sorted, settings: settings, calendar: calendar)).sorted { $0.start < $1.start }
+        let whole = grown(sure, all: sorted, calm: calm, settings: settings)
         let rest = whole
             .map { startedWhenStill($0, others: whole, all: sorted, calm: calm, settings: settings) }
             .map { endedAtWakeUp($0, all: sorted, settings: settings) }
@@ -146,6 +148,28 @@ public enum ActivityDetector {
             }
         }
         return result
+    }
+
+    /// Some nights your heart stays well above its usual level, and the heart rule finds no sleep at all. A wrist that
+    /// doesn't stir for half an hour is asleep too: from the first such stretch to the last one is a sure sleep.
+    static func stillNights(_ calm: [MinuteHeartRate], all: [MinuteHeartRate], settings: Settings, calendar: Calendar) -> [ActivitySummary] {
+        blocks(calm.filter { $0.still == true && $0.bpm <= settings.lightSleepCeiling }, maxGapMinutes: settings.lightSleepGapMinutes)
+            .compactMap { block in
+                let unbroken = blocks(block, maxGapMinutes: 0).map(span).filter { $0.2 >= settings.unbrokenStillMinutes }
+                guard let start = unbroken.first?.0, let end = unbroken.last?.1,
+                      isSleepLength(end.timeIntervalSince(start) / 60, from: start, settings: settings, calendar: calendar) else { return nil }
+                return summary(.sleep, start: start, end: end, all: all)
+            }
+    }
+
+    /// Long enough to be sleep and not a nap: at night that takes less.
+    private static func isSleepLength(_ minutes: Double, from start: Date, settings: Settings, calendar: Calendar) -> Bool {
+        minutes >= settings.longSleepMinutes || (isNight(start, settings: settings, calendar: calendar) && minutes >= settings.minimumSleepMinutes)
+    }
+
+    private static func isNight(_ start: Date, settings: Settings, calendar: Calendar) -> Bool {
+        let hour = calendar.component(.hour, from: start)
+        return hour >= 20 || hour < 6 || settings.habits?.isUsualSleepTime(start, calendar: calendar) == true
     }
 
     /// The strict rule above only finds the calm heart of a night. Light sleep and REM run 10–15 bpm higher,
@@ -271,12 +295,10 @@ public enum ActivityDetector {
     private static func restActivity(_ block: [MinuteHeartRate], all: [MinuteHeartRate], calm: [MinuteHeartRate], settings: Settings, calendar: Calendar) -> ActivitySummary? {
         let (start, end, length) = span(block)
         guard length >= settings.minimumNapMinutes, Double(block.count) / length >= 0.6 else { return nil }
-        let hour = calendar.component(.hour, from: start)
-        let isNight = hour >= 20 || hour < 6 || settings.habits?.isUsualSleepTime(start, calendar: calendar) == true
         let kind: ActivitySummary.Kind
-        if length >= settings.longSleepMinutes || (isNight && length >= settings.minimumSleepMinutes) {
+        if isSleepLength(length, from: start, settings: settings, calendar: calendar) {
             kind = .sleep
-        } else if !isNight, length <= settings.longSleepMinutes {
+        } else if !isNight(start, settings: settings, calendar: calendar), length <= settings.longSleepMinutes {
             kind = .nap
         } else {
             return nil

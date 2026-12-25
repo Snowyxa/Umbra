@@ -7,16 +7,17 @@
 | Heart rate, beat gaps | Live stream + the band's memory | WHOOP BLE protocol (WhoopBLE, MIT) |
 | HRV | RMSSD in sleep, Malik filter, ln + 7-night blend | Task Force 1996; Plews et al. |
 | Resting HR | Lowest 5-minute average in sleep | |
-| Breathing rate | From beat gaps (respiratory sinus arrhythmia), Fourier transform | |
+| Breathing rate | From beat gaps (respiratory sinus arrhythmia), Fourier transform, 9–30 a minute. Slower waves are blood pressure | Task Force 1996 |
 | Recovery | HRV, resting HR, sleep vs your 30-night normal | |
 | Strain 0–21 | Banister TRIMP, levels off towards 21 | Banister 1991 |
-| Sleep + stages | Heart rate, its steadiness, and a still wrist. The night starts at the first 30+ minutes without a stir. It ends at the last real wake-up: 10+ minutes awake, then less than 15 still | van Hees 2015, Webster 1982 |
+| Sleep + stages | Heart rate, its steadiness, and a still wrist. With a faster heart than usual, 30+ minutes without a stir is enough. The night starts at the first 30+ minutes without a stir. It ends at the last real wake-up: 10+ minutes awake, then less than 15 still | van Hees 2015, Webster 1982 |
 | Sleep needed | Usual need + 5 min per strain point over 10 + missed sleep (half fades each day, 2 h at most) | WHOOP's parts, Umbra's sizes |
 | Sleep consistency | Last 4 nights, every two compared: time both asleep ÷ time at least one asleep | WHOOP's idea, Umbra's formula |
 | Sleep performance | Hours ÷ needed, minus up to 10% for efficiency under 90% and up to 10% for consistency under 80% | WHOOP's parts without sleep stress, Umbra's weights |
 | Workouts | Heart rate 40% of the way from resting to max for 12+ minutes. Pieces with a break up to 15 min become one, if the average in the break stays above 20% | Umbra's sizes |
 | Calories | Resting (Cunningham / ten Haaf) + active: the extra on top of it (Swain, else Keytel). A workout shows its part of the active calories | |
-| VO₂ max | 15.3 × max HR ÷ calm awake HR. Keeps the last number until there's enough awake time | Uth 2004 |
+| VO₂ max | 15.3 × max HR ÷ calm awake HR. Keeps the last number until there's enough awake time. One day moves it a seventh of the way | Uth 2004 |
+| Stress 0–3 | Awake heart rate per 15 minutes against your last 14 days, without workouts and minutes of walking around (average motion over 0.2 g) | Umbra's sizes |
 | Umbra Age | Sleep, regularity, VO₂ max, zones, steps, strength → years | Yin 2017, Windred 2024, Kodama 2009, Arem 2015, Banach 2023, Momma 2022 |
 
 **Stages are an estimate.** Each minute is compared with that night and up to 14 nights before it, so a night with less REM

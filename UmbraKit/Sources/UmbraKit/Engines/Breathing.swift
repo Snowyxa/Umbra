@@ -4,8 +4,11 @@ import Foundation
 ///
 /// Big picture: breathing in speeds the heart up a little, breathing out slows it down
 /// (respiratory sinus arrhythmia). So the gaps between beats wave up and down at your breathing
-/// rate. We find the strongest wave between 6 and 30 breaths a minute.
+/// rate. We find the strongest wave between 9 and 30 breaths a minute.
 public enum Breathing {
+    /// 0.15 Hz, where the breathing band starts (Task Force 1996). Below it is the slow blood-pressure wave, about 6 a minute.
+    static let lowestFrequency = 0.15
+
     /// Breaths per minute, or nil when there are too few clean gaps.
     /// Works on stretches of about two minutes and returns the median, so a cough or a
     /// turn-over in bed doesn't decide the number.
@@ -35,7 +38,7 @@ public enum Breathing {
     }
 
     /// The breathing rate in one window: resample the gaps 4 times a second, remove the trend,
-    /// then look for the strongest frequency between 0.1 and 0.5 Hz.
+    /// then look for the strongest frequency between 0.15 and 0.5 Hz.
     static func windowRate(_ gaps: [Double]) -> Double? {
         // Beat times in seconds and the gap that ended at each beat.
         var times: [Double] = []
@@ -70,7 +73,7 @@ public enum Breathing {
 
         // Power at each candidate frequency (a small Fourier transform).
         var powers: [Double] = []
-        var frequency = 0.1
+        var frequency = lowestFrequency
         while frequency <= 0.5 + 1e-9 {
             var re = 0.0, im = 0.0
             // The wave turns by the same angle every step, so one sine and cosine per frequency is enough.
@@ -86,12 +89,11 @@ public enum Breathing {
             powers.append(re * re + im * im)
             frequency += 0.005
         }
-        // Only a real hump counts. The slow blood-pressure wave (~6 a minute) spills in at the low end as a
-        // slope without a top of its own, and used to pull the rate down.
+        // Only a real hump counts. The slow blood-pressure wave spills in at the low end as a slope without a top of its own.
         var best = (frequency: 0.0, power: 0.0)
         for index in powers.indices.dropFirst().dropLast()
         where powers[index] > best.power && powers[index] >= powers[index - 1] && powers[index] >= powers[index + 1] {
-            best = (0.1 + 0.005 * Double(index), powers[index])
+            best = (lowestFrequency + 0.005 * Double(index), powers[index])
         }
         // The peak must clearly stand out (random noise rarely beats 5× the average), or there's no clear breathing wave.
         guard let average = Statistics.mean(powers), best.power > 6 * average else { return nil }

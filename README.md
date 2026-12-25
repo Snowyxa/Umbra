@@ -23,7 +23,7 @@
 </p>
 
 <!-- scripts/check_readme.sh checks the line below. -->
-<!-- covers: Lighter on both batteries -->
+<!-- covers: No more missing nights -->
 ## What it does
 
 - **Home:** your sleep, recovery and strain
