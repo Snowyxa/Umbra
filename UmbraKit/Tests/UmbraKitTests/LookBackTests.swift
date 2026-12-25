@@ -82,7 +82,8 @@ final class LookBackTests: XCTestCase {
         let day = DaySummary(day: key(15), recovery: 50, dayStrain: 16, activities: [tennis(15, strain: 15)])
         let review = try XCTUnwrap(LookBack.review(day.activities[0], day: day, earlier: history, next: nil, isToday: true))
         XCTAssertEqual(review.lines, ["Strain 15.0: very hard for your heart.", "Harder than your usual tennis, which is around 12.0.",
-                                      "Your day is now at 16.0, over the target of 10–14."])
+                                      "Your day is now at 16.0, over the target of 8–12."],
+                       "The usual 10–14, moved 2 down: the days bounced back from were light ones (strain 10)")
         XCTAssertEqual(review.tip, "Keep the rest of the day easy and go to bed on time.")
 
         let later = try XCTUnwrap(LookBack.review(day.activities[0], day: day, earlier: [], next: DaySummary(day: key(16), recovery: 80), isToday: false))
