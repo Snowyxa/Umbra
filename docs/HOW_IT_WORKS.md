@@ -126,6 +126,9 @@ Advanced → **Alarm vibration**.
 - In the background the band's small messages wake Umbra up; iOS adds a moment now and then (Background App Refresh).
 - **Battery on the (i) page:** how long a full charge lasts, from the drop since the last charge (`BatteryPace`), and how
   long live heart rate was on in that time (`BandUse`).
+- **Battery log** (`BatteryLog`): per day the drop, live and broadcast hours, downloads, connections, charging and the app
+  version, 90 days back. It's in the shared day and week files, in the error log, and in Files → Umbra → Day files
+  (`umbra-battery.csv`). Time and drop between two readings are spread over the days in between.
 - **Broadcast left on by another app:** the band remembers that setting itself. With your switch off, Umbra asks the
   band once per connection. Only when the band says "on" Umbra writes "off", and then asks again (`BroadcastCheck`).
 - The live stream stays on in the background when the memory can't be trusted: three downloads in a row fail, the firmware is

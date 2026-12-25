@@ -109,11 +109,14 @@ public struct DayPacketBundle: Codable, Equatable, Sendable {
     public var from: Date
     public var to: Date
     public var days: [DayPacket]
+    /// The band's battery per day, as the lines of a table (`BatteryLog`).
+    public var battery: [String]?
 
-    public init(from: Date, to: Date, days: [DayPacket]) {
+    public init(from: Date, to: Date, days: [DayPacket], battery: [String]? = nil) {
         self.from = from
         self.to = to
         self.days = days
+        self.battery = battery
     }
 
     public func encoded() throws -> Data { try DayPacket.encode(self) }

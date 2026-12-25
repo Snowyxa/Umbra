@@ -169,13 +169,15 @@ private struct StatusSection: View {
     let isCovered: Bool
     @Environment(AppModel.self) private var model
     @State private var showAdvanced = false
+    @State private var confirmBroadcast = false
 
     var body: some View {
         let status = model.band.status
         let battery = BatteryIndicator(percent: status.batteryPercent, isCharging: status.isCharging)
         let broadcast = Binding(
             get: { model.settings.broadcastHeartRate },
-            set: { model.setBroadcastHeartRate($0) }
+            // Switching it on asks first: it costs a lot of band battery, and nobody sees that coming.
+            set: { if $0 { confirmBroadcast = true } else { model.setBroadcastHeartRate(false) } }
         )
 
         VStack(spacing: 0) {
@@ -225,18 +227,24 @@ private struct StatusSection: View {
                         .lineLimit(1)
                         .minimumScaleFactor(0.8)
                         .foregroundStyle(Theme.paper)
-                    Text(broadcast.wrappedValue ? "ON: USES MORE BAND BATTERY" : "TO COMPATIBLE APPS & DEVICES")
+                    Text(broadcast.wrappedValue ? "ON: DRAINS YOUR BAND FASTER" : "FOR GYM MACHINES · USES MORE BATTERY")
                         .font(.system(size: 9, weight: .semibold))
                         .tracking(0.8)
                         .lineLimit(1)
                         .minimumScaleFactor(0.8)
-                        .foregroundStyle(Theme.mist)
+                        .foregroundStyle(broadcast.wrappedValue ? Theme.amber : Theme.mist)
                 }
                 Spacer(minLength: 8)
                 Toggle("", isOn: broadcast)
                     .labelsHidden()
                     .tint(Theme.accent)
                     .accessibilityIdentifier("broadcastToggle")
+                    .alert("Broadcast heart rate?", isPresented: $confirmBroadcast) {
+                        Button("Turn on") { model.setBroadcastHeartRate(true) }
+                        Button("Cancel", role: .cancel) {}
+                    } message: {
+                        Text("Gym machines and other apps can then read your heart rate from the band. It drains the band's battery faster, so turn it off after your workout. Umbra itself doesn't need it.")
+                    }
             }
             .padding(.horizontal, 14)
             .padding(.vertical, 14)

@@ -53,9 +53,10 @@ extension AppModel {
         let makers = days.filter { builtSummary(for: $0) != nil }.map { (day: $0, make: dayPacketMaker($0)) }
         let url = FileManager.default.temporaryDirectory
             .appendingPathComponent(span == .last24Hours ? "umbra-day-24h-\(today).json" : "umbra-day-week-\(today).json")
+        let battery = band.batteryLog.csvLines
         try await Task.detached(priority: .userInitiated) {
             let packets = try makers.map { try $0.make().since(from, day: $0.day, calendar: calendar) }.filter { !$0.minutes.isEmpty }
-            try DayPacketBundle(from: from, to: now, days: packets).encoded().write(to: url, options: .atomic)
+            try DayPacketBundle(from: from, to: now, days: packets, battery: battery).encoded().write(to: url, options: .atomic)
         }.value
         return url
     }
@@ -77,6 +78,17 @@ extension AppModel {
     /// What the app shows, one line per day: today and the 30 days before it.
     private var statsTable: String {
         DayStats.csv([summary(for: today)].compactMap { $0 } + history(before: today, days: 30), calendar: calendar)
+    }
+
+    /// The band's battery, for the error log: how it's doing and the table per day.
+    var batteryReport: String {
+        let band = band
+        return """
+        Band: firmware \(band.deviceInfo["firmware"] ?? "?") · battery \(band.status.batteryPercent.map { "\($0)%" } ?? "?") · \(band.batteryPace.daysPerCharge.map { String(format: "%.1f days a charge", $0) } ?? "pace not known yet") · broadcast \(settings.broadcastHeartRate ? "on" : "off")
+
+        ===== BAND BATTERY PER DAY =====
+        \(band.batteryLog.csv)
+        """
     }
 
     func exportStats() throws -> URL {
@@ -124,6 +136,8 @@ extension AppModel {
         }
         let table = Data(statsTable.utf8)
         jobs.append((folder.appendingPathComponent("umbra-stats.csv"), { table }))
+        let battery = Data(band.batteryLog.csv.utf8)
+        jobs.append((folder.appendingPathComponent("umbra-battery.csv"), { battery }))
 
         let work = jobs, made = yesterday
         let task = UIApplication.shared.beginBackgroundTask(withName: "Umbra day files")

@@ -588,7 +588,7 @@ private struct DayExportRow: View {
         .buttonStyle(.plain)
         .accessibilityIdentifier("shareStats")
         RowDivider()
-        Text(failed ? "Couldn't make the file. Try again." : "The first two have what the band measured per minute, plus what Umbra worked out. App stats is a table with the numbers you see on your dashboard, one line per day. Yesterday and the table are also saved by themselves in Files, in the folder Umbra → Day files. Your name isn't in them.")
+        Text(failed ? "Couldn't make the file. Try again." : "The first two have what the band measured per minute, plus what Umbra worked out and how your band's battery did each day. App stats is a table with the numbers you see on your dashboard, one line per day. Yesterday, the table and the battery are also saved by themselves in Files, in the folder Umbra → Day files. Your name isn't in them.")
             .font(.footnote)
             .foregroundStyle(failed ? Theme.amber : Theme.mist)
             .fixedSize(horizontal: false, vertical: true)
@@ -607,7 +607,7 @@ private struct LogRows: View {
     var body: some View {
         Button {
             let ai = "Coach AI: \(model.localModel.variant.displayName) · \(model.companionStatus)"
-            file = SharedFile(url: AppLog.exportFile(extra: ai))
+            file = SharedFile(url: AppLog.exportFile(extra: ai + "\n" + model.batteryReport))
         } label: {
             ProfileRow(title: "Export error log") {
                 RowIcon(symbol: "square.and.arrow.up")
@@ -621,7 +621,7 @@ private struct LogRows: View {
                 .contentShape(Rectangle())
         }
         .accessibilityIdentifier("clearLog")
-        Text("If something goes wrong, export the log. It says what Umbra was doing and why it closed.")
+        Text("If something goes wrong, export the log. It says what Umbra was doing and why it closed, and how your band's battery did each day.")
             .settingNote()
             .shareSheet($file)
             .confirmationDialog("Clear the error log?", isPresented: $confirmClear, titleVisibility: .visible) {

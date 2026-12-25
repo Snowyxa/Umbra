@@ -80,6 +80,17 @@ final class ProfileAndBandUITests: UmbraUITestCase {
         XCTAssertTrue(text(containing: "Never").exists, "Never synced in the simulator")
         screenshot("07-band-status")
 
+        // Off for a new user, and switching it on warns about the battery first.
+        let broadcast = app.switches["broadcastToggle"]
+        XCTAssertEqual(broadcast.value as? String, "0", "Broadcast is off by default")
+        broadcast.coordinate(withNormalizedOffset: CGVector(dx: 0.8, dy: 0.5)).tap()
+        let cancel = app.alerts.buttons["Cancel"]
+        XCTAssertTrue(appears(cancel))
+        screenshot("07-band-broadcast")
+        cancel.tap()
+        XCTAssertTrue(waitForGone(cancel))
+        XCTAssertEqual(broadcast.value as? String, "0", "Cancel leaves it off")
+
         open("bandInfoButton", expect: "closeInfo")
         close("closeInfo")
 

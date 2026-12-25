@@ -14,6 +14,8 @@ BETTER
 NEW
 • Umbra checks if another app left Broadcast heart rate on. That drains your band the fastest. If your switch in Umbra is off, Umbra turns it off on the band too.
 • Tap the (i) on the band page to see how long live heart rate was on since the last charge.
+• Umbra keeps a battery log by itself: per day how much your band used, and why. It goes along when you share your days or the error log, so you or your AI can see what drains it.
+• Switching Broadcast heart rate on now tells you first that it drains your band faster. It's off unless you turn it on.
 
 ## Icons that match your theme, easier on both batteries
 

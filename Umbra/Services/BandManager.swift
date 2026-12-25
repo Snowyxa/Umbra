@@ -199,6 +199,16 @@ final class BandManager: NSObject {
         use.forgetOpenStream()
         return use
     }
+    private static let batteryLogKey = "umbra.batteryLog"
+    /// The battery day by day. Goes along with the files you share.
+    @ObservationIgnored private(set) var batteryLog = BandManager.savedBatteryLog() {
+        didSet { UserDefaults.standard.set(try? JSONEncoder().encode(batteryLog), forKey: Self.batteryLogKey) }
+    }
+    private static func savedBatteryLog() -> BatteryLog {
+        var log = UserDefaults.standard.data(forKey: batteryLogKey).flatMap { try? JSONDecoder().decode(BatteryLog.self, from: $0) } ?? BatteryLog()
+        log.launched(version: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "?")
+        return log
+    }
     @ObservationIgnored private var lastSyncSaved = Date.distantPast
     @ObservationIgnored private var lastHistoryEnd: Date?
     @ObservationIgnored private var historyRetries = 0
@@ -287,6 +297,7 @@ final class BandManager: NSObject {
         guard let percent = status.batteryPercent else { return }
         UserDefaults.standard.set(percent, forKey: Self.batteryKey)
         batteryPace.add(percent: percent, isCharging: status.isCharging, at: Date())
+        batteryLog.battery(percent: percent, isCharging: status.isCharging, at: Date(), calendar: .current)
         // Also when it was charged while Umbra wasn't connected. One percent up is only rounding.
         if status.isCharging || percent > (before ?? percent) + 1 { bandUse.charged(at: Date()) }
         UserDefaults.standard.set(try? JSONEncoder().encode(batteryPace), forKey: Self.batteryPaceKey)
@@ -349,6 +360,8 @@ final class BandManager: NSObject {
         let isHeard = isReady && !flashOwnsLink
         UserDefaults.standard.set(!enabled && !isHeard, forKey: Self.broadcastOffPendingKey)
         send { DeviceInformation.broadcastFrame(enabled: enabled, sequence: $0) }
+        // A band that didn't hear it does what it did before.
+        if isHeard { batteryLog.broadcast(enabled, at: Date(), calendar: .current) }
         log.note("broadcast heart rate \(enabled ? "on" : "off")")
     }
 
@@ -401,6 +414,7 @@ final class BandManager: NSObject {
         heartRateCharacteristic = nil
         batteryPace = BatteryPace()
         bandUse = BandUse()
+        batteryLog.forgetBand()
         UserDefaults.standard.removeObject(forKey: Self.batteryPaceKey)
         if let central {
             central.stopScan()
@@ -521,6 +535,7 @@ final class BandManager: NSObject {
         guard let result = broadcastCheck.result else { return }
         broadcastWatch?.cancel()
         log.note("broadcast left on? \(result)")
+        batteryLog.broadcast(result == .stillOn, at: Date(), calendar: .current)
         if result == .switchedOff || result == .stillOn { AppLog.info("Broadcast was left on: \(result)", "band") }
     }
 
@@ -604,7 +619,10 @@ final class BandManager: NSObject {
         if history.chunksSaved > 0 { raw?.flushSoon() }
         log.note("history: \(outcome), \(history.chunksSaved) chunks, \(history.samplesReceived) readings")
         AppLog.info("History sync \(outcome): \(history.chunksSaved) chunks, \(history.samplesReceived) readings", "band")
-        if history.chunksSaved > 0 { bandUse.downloaded(at: Date()) }
+        if history.chunksSaved > 0 {
+            bandUse.downloaded(at: Date())
+            batteryLog.downloaded(at: Date(), calendar: .current)
+        }
         if historyUpToDate {
             lastHistoryEnd = Date()
             historyRetries = 0
@@ -631,7 +649,7 @@ final class BandManager: NSObject {
         guard needed != streamIsOn || isNewLink,
               sendCommand(.toggleRealtimeHR, needed ? WhoopFrame.defaultCommandArguments : [0x00]) != nil else { return }
         streamIsOn = needed
-        bandUse.live(needed, at: Date())
+        noteLive(needed)
         // The band sends every heartbeat on the standard heart rate channel too. Both have to stop.
         if let band, let heartRateCharacteristic { band.setNotifyValue(needed, for: heartRateCharacteristic) }
         if !needed {
@@ -640,6 +658,11 @@ final class BandManager: NSObject {
             if liveHeartRate != nil { liveHeartRate = nil }
         }
         log.note("live heart rate \(needed ? "on" : "off")")
+    }
+
+    private func noteLive(_ isOn: Bool) {
+        bandUse.live(isOn, at: Date())
+        batteryLog.live(isOn, at: Date(), calendar: .current)
     }
 
     /// A download that broke off is tried again after 30 s, 1, 2, 4 and 8 minutes, instead of
@@ -981,6 +1004,7 @@ final class BandManager: NSObject {
         status.connection = .connected
         endSettling()
         log.note("ready")
+        batteryLog.connected(at: Date(), calendar: .current)
         send { WhoopFrame.command(.getBatteryLevel, sequence: $0) }
         // Ask for live heart rate on the WHOOP channel. On locked firmware the band answers but sends nothing.
         // Only when it's needed: in the background the band's memory comes first (see `BandPower`).
@@ -1020,7 +1044,7 @@ final class BandManager: NSObject {
         onDisconnect?()
         status.connection = .disconnected
         status.isCharging = false
-        if streamIsOn { bandUse.live(false, at: Date()) }
+        if streamIsOn { noteLive(false) }
         streamIsOn = false
         broadcastWatch?.cancel()
         broadcastCheck = BroadcastCheck()
