@@ -535,7 +535,8 @@ final class BandManager: NSObject {
         guard let result = broadcastCheck.result else { return }
         broadcastWatch?.cancel()
         log.note("broadcast left on? \(result)")
-        batteryLog.broadcast(result == .stillOn, at: Date(), calendar: .current)
+        // No clear answer: the log keeps what it knew.
+        if result != .unknown { batteryLog.broadcast(result == .stillOn, at: Date(), calendar: .current) }
         if result == .switchedOff || result == .stillOn { AppLog.info("Broadcast was left on: \(result)", "band") }
     }
 

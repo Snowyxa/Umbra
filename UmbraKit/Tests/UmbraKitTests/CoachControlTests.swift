@@ -165,6 +165,7 @@ final class CoachControlTests: XCTestCase {
     }
 
     func testEverySwitchWorks() {
+        XCTAssertEqual(AppSwitch.allCases.filter { $0.caution != nil }, [.broadcast], "Only this one costs band battery")
         for item in AppSwitch.allCases {
             XCTAssertEqual(AppSwitch.find(in: item.rawValue), item)
             XCTAssertFalse(item.title.isEmpty)

@@ -71,7 +71,7 @@ extension AppModel {
         case let .turn(found, on):
             guard found.isOn(in: settings) != on else { return Outcome(title: found.title, detail: on ? "On" : "Off", text: "\(found.title) was already \(on ? "on" : "off").") }
             changeSettings(found.title) { found.set(on, in: &$0) }
-            return Outcome(symbol: "switch.2", title: found.title, detail: on ? "On" : "Off", text: "\(found.title) is \(on ? "on" : "off") now.")
+            return Outcome(symbol: "switch.2", title: found.title, detail: on ? "On" : "Off", text: "\(found.title) is \(on ? "on" : "off") now." + (on ? found.caution.map { " " + $0 } ?? "" : ""))
         case .theme(let name):
             var picked: String?
             changeSettings("the theme") { picked = $0.chooseTheme(named: name) }

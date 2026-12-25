@@ -21,6 +21,11 @@ public enum AppSwitch: String, CaseIterable, Sendable {
         }
     }
 
+    /// What the Coach adds when it switches this on, because you wouldn't expect it.
+    public var caution: String? {
+        self == .broadcast ? "It drains your band faster, so turn it off when you're done." : nil
+    }
+
     private var notice: Notice? {
         switch self {
         case .bedtimeReminder: return .bedtime
