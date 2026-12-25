@@ -91,10 +91,10 @@ struct HealthView: View {
                 showCardio = false
             }
             .navigationDestination(isPresented: $showMonitor) {
-                HealthMonitorView()
+                HealthMonitorView().hidesTabBar()
             }
             .navigationDestination(isPresented: $showCardio) {
-                CardioView().toolbar(.hidden, for: .navigationBar)
+                CardioView().toolbar(.hidden, for: .navigationBar).hidesTabBar()
             }
             .fullScreenCover(item: $detail) { metric in
                 MetricDetailView(metric: metric)

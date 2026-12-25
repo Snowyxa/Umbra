@@ -77,7 +77,7 @@ struct KitchenView: View {
             .background(Theme.ink.ignoresSafeArea())
             .toolbar(.hidden, for: .navigationBar)
             .navigationDestination(for: Recipe.ID.self) { id in
-                RecipeView(recipeID: id)
+                RecipeView(recipeID: id).hidesTabBar()
             }
             .refreshable { await kitchen.importShared() }
         }

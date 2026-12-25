@@ -45,6 +45,16 @@ final class CoachPlanTests: XCTestCase {
         XCTAssertNil(budget.messagesThatFit(fixedTokens: 1200, history: []), "Better no answer than a closed app")
     }
 
+    func testBarGlassIsKeptAndSafe() throws {
+        XCTAssertEqual(BarGlass.allCases.map(\.title), ["Solid", "Tinted", "Glass", "Clear"])
+        for old in ["{}", #"{"barGlass":"from the future"}"#] {
+            XCTAssertEqual(try JSONDecoder().decode(AppSettings.self, from: Data(old.utf8)).barGlass, .glass)
+        }
+        var settings = AppSettings()
+        settings.barGlass = .clear
+        XCTAssertEqual(try JSONDecoder().decode(AppSettings.self, from: JSONEncoder().encode(settings)).barGlass, .clear)
+    }
+
     func testCoachButtonStyleIsKeptAndSafe() throws {
         XCTAssertEqual(AppSettings().coachButtonStyle, .closeUp)
         var settings = AppSettings()

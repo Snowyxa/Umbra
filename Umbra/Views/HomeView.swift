@@ -171,10 +171,10 @@ struct HomeView: View {
             showMonitor = false
         }
         .navigationDestination(isPresented: $showMonitor) {
-            HealthMonitorView()
+            HealthMonitorView().hidesTabBar()
         }
         .navigationDestination(isPresented: $showProfile) {
-            ProfileView()
+            ProfileView().hidesTabBar()
         }
         .fullScreenCover(isPresented: $showBand) {
             BandView()

@@ -36,6 +36,12 @@ final class ProfileAndBandUITests: UmbraUITestCase {
         element("theme-pearl").tap()
         XCTAssertTrue(element("theme-pearl").isSelected)
         screenshot("22-theme-pearl")
+        // How see-through the bar is; this page keeps the bar, so you see it change.
+        for look in ["solid", "clear"] {
+            tapScrolling("barGlass-\(look)")
+            XCTAssertTrue(element("barGlass-\(look)").isSelected, look)
+            screenshot("22c-bar-\(look)")
+        }
         // Another animal for the Coach; it shows in the tab bar too (see 23-pearl-health).
         tapScrolling("animal-panda")
         XCTAssertTrue(element("animal-panda").isSelected, "The panda is picked")
@@ -46,12 +52,12 @@ final class ProfileAndBandUITests: UmbraUITestCase {
         tapScrolling("settingsKitchen")
         let toggle = element("kitchenToggle")
         XCTAssertTrue(appears(toggle))
-        XCTAssertTrue(element("tab-kitchen").exists)
         // The switch knob itself (a plain tap on the row's middle can miss it).
         toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.8, dy: 0.5)).tap()
-        XCTAssertTrue(waitForGone(element("tab-kitchen")), "No Kitchen tab when it's off")
         close("closeSettingsPage")
         close("closeProfile")
+        XCTAssertTrue(appears(element("tab-home")))
+        XCTAssertFalse(element("tab-kitchen").exists, "No Kitchen tab when it's off")
         open("tab-health", expect: "heartRateCard")
         XCTAssertFalse(element("mealsCard").exists, "No meals in Health when it's off")
         screenshot("23-pearl-health")

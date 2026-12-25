@@ -52,6 +52,7 @@ struct TrainingView: View {
                     }
                 }
                 .toolbar(.hidden, for: .navigationBar)
+                .hidesTabBar()
             }
         }
     }

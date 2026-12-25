@@ -1,4 +1,5 @@
 import SwiftUI
+import UmbraKit
 
 /// The tabs and the floating bar at the bottom. Kitchen only shows when it's switched on.
 /// Each tab stays alive when you switch away, so it keeps its scroll position.
@@ -33,13 +34,20 @@ struct RootView: View {
             if model.settings.kitchenEnabled { page(.kitchen, KitchenView()) }
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            TabBar(tabs: Tab.allCases.filter { $0 != .kitchen || model.settings.kitchenEnabled }, selection: $tab) { again in
-                model.tabReselected[again, default: 0] += 1
-            } openCoach: {
-                model.coachOpen = true
+            // A page you opened has its own back arrow and gets the whole screen.
+            VStack(spacing: 0) {
+                if !isCovered {
+                    TabBar(tabs: Tab.allCases.filter { $0 != .kitchen || model.settings.kitchenEnabled }, selection: $tab) { again in
+                        model.tabReselected[again, default: 0] += 1
+                    } openCoach: {
+                        model.coachOpen = true
+                    }
+                    .padding(.horizontal, 16)
+                    .padding(.bottom, 4)
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
+                }
             }
-            .padding(.horizontal, 16)
-            .padding(.bottom, 4)
+            .animation(.snappy(duration: 0.25), value: isCovered)
         }
         .sheet(isPresented: $model.coachOpen) {
             CompanionView()
@@ -64,8 +72,11 @@ struct RootView: View {
         .background(Theme.ink.ignoresSafeArea())
     }
 
+    private var isCovered: Bool { model.openPages[tab]?.isEmpty == false }
+
     private func page(_ kind: Tab, _ content: some View) -> some View {
         content
+            .environment(\.homeTab, kind)
             .opacity(tab == kind ? 1 : 0)
             .allowsHitTesting(tab == kind)
     }
@@ -79,6 +90,7 @@ private struct TabBar: View {
     /// Tapped the tab that was already selected.
     let onReselect: (RootView.Tab) -> Void
     let openCoach: () -> Void
+    @Environment(AppModel.self) private var model
     @Namespace private var pill
 
     var body: some View {
@@ -109,7 +121,7 @@ private struct TabBar: View {
         }
         .padding(5)
         .frame(height: 62)
-        .floatingGlass(in: Capsule())
+        .floatingGlass(model.settings.barGlass, in: Capsule())
     }
 }
 

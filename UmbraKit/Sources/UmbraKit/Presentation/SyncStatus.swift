@@ -121,6 +121,13 @@ public enum VortexStyle: String, Codable, CaseIterable, Sendable {
     public var title: String { self == .galaxy ? "Vortex" : "Stellarator" }
 }
 
+/// How see-through the bar at the bottom is, from not at all to very.
+public enum BarGlass: String, Codable, CaseIterable, Sendable {
+    case solid, tinted, glass, clear
+
+    public var title: String { rawValue.prefix(1).uppercased() + rawValue.dropFirst() }
+}
+
 /// How the Coach's animal looks in the round button.
 public enum CoachButtonStyle: String, Codable, CaseIterable, Sendable {
     /// The face fills the circle.
@@ -168,6 +175,7 @@ public struct AppSettings: Codable, Equatable, Sendable {
     public var coachAnimal: CoachAnimal = .ice
     /// The animal in the Coach button.
     public var coachButtonStyle: CoachButtonStyle = .closeUp
+    public var barGlass: BarGlass = .glass
     /// The colours of the whole app.
     public var theme: AppTheme = .umbra
     /// Themes you made, and which one is on (nil = `theme`). Read them through `look`.
@@ -207,6 +215,7 @@ public struct AppSettings: Codable, Equatable, Sendable {
         shoeGuideEnabled = try container.decodeIfPresent(Bool.self, forKey: .shoeGuideEnabled) ?? defaults.shoeGuideEnabled
         memoryEnabled = try container.decodeIfPresent(Bool.self, forKey: .memoryEnabled) ?? defaults.memoryEnabled
         webLookupEnabled = try container.decodeIfPresent(Bool.self, forKey: .webLookupEnabled) ?? defaults.webLookupEnabled
+        barGlass = (try? container.decodeIfPresent(BarGlass.self, forKey: .barGlass)) ?? defaults.barGlass
         coachAnimal = (try? container.decodeIfPresent(CoachAnimal.self, forKey: .coachAnimal)) ?? defaults.coachAnimal
         coachButtonStyle = (try? container.decodeIfPresent(CoachButtonStyle.self, forKey: .coachButtonStyle)) ?? defaults.coachButtonStyle
         // An unknown theme (from a newer version) becomes the default instead of losing every setting.

@@ -19,5 +19,8 @@ final class SmokeUITests: UmbraUITestCase {
 
         open("tab-home", expect: "dayTitleButton")
         open("profileButton", expect: "closeProfile")
+        XCTAssertTrue(waitForGone(element("tab-home")), "The tab bar makes room for a page")
+        close("closeProfile")
+        XCTAssertTrue(appears(element("tab-home")), "and comes back")
     }
 }

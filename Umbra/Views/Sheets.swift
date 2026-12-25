@@ -221,10 +221,23 @@ struct ProfileView: View {
                             NotificationSettings()
                         }
                         RowDivider()
-                        SettingsLink(title: "Appearance", detail: model.settings.look.title, id: "settingsAppearance") {
+                        SettingsLink(title: "Appearance", detail: model.settings.look.title, id: "settingsAppearance", showsTabBar: true) {
                             SettingsPage(title: "APPEARANCE") {
                                 ProfileSection(title: "THEME") {
                                     ThemePicker()
+                                }
+
+                                ProfileSection(title: "BOTTOM BAR") {
+                                    HStack(spacing: 8) {
+                                        ForEach(BarGlass.allCases, id: \.self) { look in
+                                            Chip(title: look.title, isOn: model.settings.barGlass == look, id: "barGlass-\(look.rawValue)") {
+                                                withAnimation(.snappy) { model.settings.barGlass = look }
+                                            }
+                                        }
+                                    }
+                                    .padding(.vertical, 12)
+                                    Text("How see-through the bar is. Look at the bar below while you choose.")
+                                        .settingNote()
                                 }
 
                                 ProfileSection(title: "COACH") {
@@ -346,8 +359,7 @@ struct ProfileView: View {
                     }
                 }
                 .padding(.horizontal, 24)
-                // Room for the floating tab bar, so the last rows can scroll clear of it.
-                .padding(.bottom, 140)
+                .padding(.bottom, 60)
                 .opacity(appeared ? 1 : 0)
                 .offset(y: appeared ? 0 : 14)
             }
@@ -367,11 +379,13 @@ private struct SettingsLink<Destination: View>: View {
     let title: String
     let detail: String?
     let id: String
+    /// Only for the page where you change how the bar looks.
+    var showsTabBar = false
     @ViewBuilder let destination: () -> Destination
 
     var body: some View {
         NavigationLink {
-            destination().toolbar(.hidden, for: .navigationBar)
+            destination().toolbar(.hidden, for: .navigationBar).hidesTabBar(!showsTabBar)
         } label: {
             ProfileRow(title: title) {
                 HStack(spacing: 6) {
@@ -404,7 +418,7 @@ private struct SettingsPage<Content: View>: View {
                 }
                 .padding(.horizontal, 24)
                 .padding(.top, 16)
-                .padding(.bottom, 140)
+                .padding(.bottom, 60)
             }
             .scrollIndicators(.hidden)
         }

@@ -39,7 +39,7 @@ struct WorkoutView: View {
 
                     VStack(spacing: 0) {
                         if let warmUp = StretchLibrary.routine(workout.warmUpID) {
-                            NavigationLink { RoutineDetailView(routine: warmUp).toolbar(.hidden, for: .navigationBar) } label: {
+                            NavigationLink { RoutineDetailView(routine: warmUp).toolbar(.hidden, for: .navigationBar).hidesTabBar() } label: {
                                 TrainingRow(symbol: "flame", title: "Warm up first", detail: "\(warmUp.title) · \(warmUp.lengthText)", done: false)
                             }
                             .buttonStyle(.plain)
@@ -64,7 +64,7 @@ struct WorkoutView: View {
                             RowDivider()
                         }
                         if let coolDown = StretchLibrary.routine(workout.coolDownID) {
-                            NavigationLink { RoutineDetailView(routine: coolDown).toolbar(.hidden, for: .navigationBar) } label: {
+                            NavigationLink { RoutineDetailView(routine: coolDown).toolbar(.hidden, for: .navigationBar).hidesTabBar() } label: {
                                 TrainingRow(symbol: "figure.cooldown", title: "Stretch after", detail: "\(coolDown.title) · \(coolDown.lengthText)", done: false)
                             }
                             .buttonStyle(.plain)
