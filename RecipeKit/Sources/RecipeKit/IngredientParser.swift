@@ -172,7 +172,8 @@ public enum IngredientParser {
             }
             index = s.index(after: index)
         }
-        guard !digits.isEmpty, let value = Double(digits) else { return nil }
+        // A longer row of digits is a phone number or a joke, not an amount.
+        guard !digits.isEmpty, let value = Double(digits), value < 1_000_000_000 else { return nil }
         return (value, s[index...])
     }
 

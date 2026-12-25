@@ -78,15 +78,18 @@ public enum BodySampleCodec {
     }
 
     public static func decode(_ bytes: [UInt8]) -> [BodySample] {
-        stride(from: 0, through: bytes.count - recordLength, by: recordLength).compactMap { start in
-            guard let seconds = bytes.uint32LE(at: start) else { return nil }
-            let floats = (0..<4).compactMap { bytes.uint32LE(at: start + 4 + 4 * $0) }.map { Double(Float(bitPattern: $0)) }
-            guard floats.count == 4, let rawTemp = bytes.uint16LE(at: start + 20) else { return nil }
-            let temp = Int16(bitPattern: rawTemp)
-            return BodySample(time: Date(timeIntervalSince1970: TimeInterval(seconds)), motion: floats[0],
-                              gravity: (floats[1], floats[2], floats[3]),
-                              skinTemperature: temp == Int16.min ? nil : Double(temp) / 100)
+        // A day is 86 400 of these and is read often, so no small arrays per record.
+        func number(_ offset: Int) -> Double? { bytes.float32LE(at: offset).map { Double($0) } }
+        var samples: [BodySample] = []
+        samples.reserveCapacity(bytes.count / recordLength)
+        var start = 0
+        while let seconds = bytes.uint32LE(at: start), let motion = number(start + 4), let x = number(start + 8),
+              let y = number(start + 12), let z = number(start + 16), let temp = bytes.int16LE(at: start + 20) {
+            samples.append(BodySample(time: Date(timeIntervalSince1970: TimeInterval(seconds)), motion: motion, gravity: (x, y, z),
+                                      skinTemperature: temp == Int16.min ? nil : Double(temp) / 100))
+            start += recordLength
         }
+        return samples
     }
 
     /// Sorted by time, one sample per second (the later copy wins).

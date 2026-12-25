@@ -28,12 +28,13 @@ struct UmbraApp: App {
         BackgroundRefresh.model = model
     }
 
-    /// Files made for the share sheet hold health data: they don't stay behind after sharing.
+    /// Files made for the share sheet hold health data: they don't stay behind after sharing. The same for a
+    /// recording for the Coach that was cut off. Only at launch, so never one that's still being made.
     private static func removeOldExports() {
         let files = FileManager.default
         let folder = files.temporaryDirectory
         for name in (try? files.contentsOfDirectory(atPath: folder.path)) ?? []
-        where name.hasPrefix("umbra-day-") || name.hasPrefix("umbra-stats-") || name.hasPrefix("Umbra log ") || name.hasPrefix("Umbra Backup ") {
+        where name.hasPrefix("umbra-day-") || name.hasPrefix("umbra-stats-") || name.hasPrefix("Umbra log ") || name.hasPrefix("Umbra Backup ") || name == "dictation.m4a" {
             try? files.removeItem(at: folder.appendingPathComponent(name))
         }
     }

@@ -31,7 +31,6 @@ public struct BodyComposition: Equatable, Sendable, Codable {
     /// Fat-free mass: everything that isn't fat (muscle, bone, organs, water).
     public func leanKg(weightKg: Double) -> Double? { fatPercent.map { weightKg * (1 - $0 / 100) } }
     public func muscleKg(weightKg: Double) -> Double? { musclePercent.map { weightKg * $0 / 100 } }
-    public func boneKg(weightKg: Double) -> Double? { bonePercent.map { weightKg * $0 / 100 } }
 }
 
 /// One visit to the scale.

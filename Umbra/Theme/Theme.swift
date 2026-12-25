@@ -168,9 +168,7 @@ extension Color {
             blue: Double(hex & 0xFF) / 255
         )
     }
-}
 
-extension Color {
     /// 0xRRGGBB, for saving a colour you picked. Colours outside the normal range are pulled back in.
     var hex: UInt32 {
         var red: CGFloat = 0, green: CGFloat = 0, blue: CGFloat = 0, alpha: CGFloat = 0
@@ -181,18 +179,17 @@ extension Color {
 }
 
 extension Font {
-    /// Roman serif for numbers and titles — the European half of the brand.
+    /// Numbers: condensed bold sans, like the DIN numbers in WHOOP.
     static func umbraNumber(_ size: CGFloat) -> Font {
-        // Condensed bold sans, like the DIN numbers in WHOOP (the serif ones looked odd).
         .system(size: size, weight: .bold).width(.condensed).monospacedDigit()
     }
 
     /// Small spaced-out capitals for labels.
     static let umbraLabel = Font.system(size: 11, weight: .semibold, design: .default)
-    /// Montserrat: the free, open-licence look-alike of Proxima Nova, the typeface WHOOP's app uses.
     /// The name "umbra": smooth, round Comfortaa, written in lowercase. Same on the startup screen and Profile.
     static func umbraName(_ size: CGFloat) -> Font { .custom("Comfortaa-Medium", size: size) }
 
+    /// Montserrat: the free, open-licence look-alike of Proxima Nova, the typeface WHOOP's app uses.
     static func umbraWide(_ size: CGFloat, _ weight: Font.Weight = .bold) -> Font {
         let name: String
         switch weight {

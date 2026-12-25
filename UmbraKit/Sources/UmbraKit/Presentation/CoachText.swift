@@ -14,6 +14,12 @@ public enum CoachText {
         .joined(separator: "\n")
     }
 
+    /// For what the model reads. Text from elsewhere (a web page, a name) can hold the signs the model uses to mark
+    /// who is talking or which tool to use. With a space in them they are ordinary text.
+    public static func withoutMarkers(_ text: String) -> String {
+        text.replacingOccurrences(of: #"<(?=[|/a-zA-Z])"#, with: "< ", options: .regularExpression)
+    }
+
     /// Long enough that the text field gets the full width, with its buttons underneath.
     public static func isLong(_ draft: String) -> Bool { draft.count > 60 || draft.contains("\n") }
 }

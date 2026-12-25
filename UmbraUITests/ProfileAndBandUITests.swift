@@ -69,14 +69,13 @@ final class ProfileAndBandUITests: UmbraUITestCase {
         field.tap()
         field.typeText(" One")
         app.alerts.buttons["Save"].tap()
-        let renamed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label CONTAINS[c] 'one'"), object: element("bandName"))
-        XCTAssertEqual(XCTWaiter.wait(for: [renamed], timeout: 15), .completed, element("bandName").label)
+        XCTAssertTrue(holds("label CONTAINS[c] 'one'", for: element("bandName")), element("bandName").label)
 
         open("bandAdvanced", expect: "row-Firmware")
         XCTAssertTrue(element("card-PAIR A BAND").exists)
 
         let strong = element("alarmStrength-strong")
-        for _ in 0..<4 where !strong.isHittable { app.swipeUp() }
+        swipeUp(to: strong)
         strong.tap()
         XCTAssertTrue(strong.isSelected, "Strong is picked")
         XCTAssertFalse(element("testAlarm").isEnabled, "No band in the simulator, so nothing to test")
@@ -86,8 +85,7 @@ final class ProfileAndBandUITests: UmbraUITestCase {
     }
 
     func testAddEditAndDeleteAnActivity() {
-        let add = element("addActivityButton")
-        XCTAssertTrue(appears(add))
+        XCTAssertTrue(appears(element("addActivityButton")))
         // Demo days can already have tennis today, so count the tennis rows first.
         let rows = app.descendants(matching: .any).matching(identifier: "activity-tennis")
         let before = rows.count
@@ -108,7 +106,6 @@ final class ProfileAndBandUITests: UmbraUITestCase {
         XCTAssertTrue(appears(confirm))
         confirm.tap()
         XCTAssertTrue(waitForGone(element("deleteActivity")), "Editor closes")
-        let deleted = XCTNSPredicateExpectation(predicate: NSPredicate(format: "count == %d", before), object: rows)
-        XCTAssertEqual(XCTWaiter.wait(for: [deleted], timeout: 15), .completed, "Deleted")
+        XCTAssertTrue(holds("count == \(before)", for: rows), "Deleted")
     }
 }

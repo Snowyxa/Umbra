@@ -5,7 +5,6 @@ import UmbraKit
 /// plain words; it knows which tab you came from.
 struct CompanionView: View {
     @Environment(AppModel.self) private var model
-    @Environment(\.dismiss) private var dismiss
     @State private var draft = ""
     @State private var dictation = Dictation()
     /// What you just cleared, to put it back after a slip.
@@ -150,10 +149,12 @@ struct CompanionView: View {
         }
         .background(Theme.ink.ignoresSafeArea())
         .onAppear {
+            model.localModel.isWanted = true
             model.startChatIfNeeded()
             model.coachAppeared()
         }
         .onDisappear {
+            model.localModel.isWanted = false
             dictation.cancel()
             model.coachDisappeared()
         }

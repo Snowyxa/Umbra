@@ -26,20 +26,10 @@ struct RootView: View {
     var body: some View {
         @Bindable var model = model
         ZStack {
-            HomeView()
-                .opacity(tab == .home ? 1 : 0)
-                .allowsHitTesting(tab == .home)
-            HealthView()
-                .opacity(tab == .health ? 1 : 0)
-                .allowsHitTesting(tab == .health)
-            TrainingView()
-                .opacity(tab == .training ? 1 : 0)
-                .allowsHitTesting(tab == .training)
-            if model.settings.kitchenEnabled {
-                KitchenView()
-                    .opacity(tab == .kitchen ? 1 : 0)
-                    .allowsHitTesting(tab == .kitchen)
-            }
+            page(.home, HomeView())
+            page(.health, HealthView())
+            page(.training, TrainingView())
+            if model.settings.kitchenEnabled { page(.kitchen, KitchenView()) }
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
             // The Coach sits next to the tab bar, so it never covers what's on the page.
@@ -74,13 +64,19 @@ struct RootView: View {
         }
         .background(Theme.ink.ignoresSafeArea())
     }
+
+    private func page(_ kind: Tab, _ content: some View) -> some View {
+        content
+            .opacity(tab == kind ? 1 : 0)
+            .allowsHitTesting(tab == kind)
+    }
 }
 
 private struct TabBar: View {
     let tabs: [RootView.Tab]
     @Binding var selection: RootView.Tab
     /// Tapped the tab that was already selected.
-    var onReselect: (RootView.Tab) -> Void = { _ in }
+    let onReselect: (RootView.Tab) -> Void
 
     var body: some View {
         HStack(spacing: 0) {

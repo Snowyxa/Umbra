@@ -54,6 +54,12 @@ final class LinkResolverTests: XCTestCase {
         XCTAssertEqual(LinkResolver.resolve("https://example-recipes.com/soup")?.platform, .web)
     }
 
+    func testLookalikeSitesAreOrdinaryPages() {
+        XCTAssertEqual(LinkResolver.resolve("https://notinstagram.com/p/AbC123/")?.platform, .web)
+        XCTAssertEqual(LinkResolver.resolve("https://mytiktok.com/@a/video/1")?.platform, .web)
+        XCTAssertEqual(LinkResolver.resolve("https://m.youtube.com/watch?v=dQw4abcdEFG")?.platform, .youtube)
+    }
+
     func testBareLinkWithoutScheme() {
         XCTAssertEqual(LinkResolver.resolve("instagram.com/reel/NoScheme1/")?.id, "NoScheme1")
     }
@@ -73,6 +79,30 @@ final class HTMLTextTests: XCTestCase {
     func testPlainText() {
         XCTAssertEqual(HTMLText.plainText("<p>Line one<br>Line <b>two</b></p><p></p><p>Three</p>"), "Line one\nLine two\n\nThree")
         XCTAssertEqual(HTMLText.plainText("A<script>var x = 1;</script>B"), "AB")
+    }
+
+    func testReplaceIsLiteralAndKeepsTheRest() {
+        XCTAssertEqual(HTMLText.replace("🍋 a1b22c", #"\d+"#, "$0"), "🍋 a$0b$0c")
+        XCTAssertEqual(HTMLText.replace("nothing here", #"\d+"#, ""), "nothing here")
+    }
+
+    func testMetaWithSignsInItsTextAndAfterABrokenTag() {
+        let html = """
+        <meta name="oops" content="x"">
+        <META content='Fast > slow, "quoted"' name='description'>
+        <meta property="og:title" content="">
+        <meta property="og:title" content="Second try">
+        """
+        XCTAssertEqual(HTMLText.meta("description", in: html), "Fast > slow, \"quoted\"")
+        XCTAssertEqual(HTMLText.meta("og:title", in: html), "Second try")
+    }
+
+    /// Tags that never close used to make the search start over from each of them.
+    func testUnclosedMetaTagsAreReadOnce() {
+        let start = Date()
+        XCTAssertNil(HTMLText.meta("og:title", in: String(repeating: "<meta ", count: 50_000)))
+        XCTAssertNil(HTMLText.meta("og:title", in: String(repeating: "<meta \"", count: 50_000)))
+        XCTAssertLessThan(Date().timeIntervalSince(start), 10)
     }
 
     func testMetaInBothOrders() {
@@ -238,6 +268,33 @@ final class JSONLDTests: XCTestCase {
     func testNoRecipe() {
         XCTAssertNil(JSONLDRecipeExtractor.extract("<html><script type=\"application/ld+json\">{\"@type\":\"Thing\"}</script></html>"))
         XCTAssertNil(JSONLDRecipeExtractor.extract("<html></html>"))
+    }
+
+    /// Numbers too big for an Int used to close the app.
+    func testAbsurdNumbersAreIgnored() {
+        XCTAssertNil(JSONLDRecipeExtractor.servings(1e300))
+        XCTAssertNil(JSONLDRecipeExtractor.servings(Int.max))
+        XCTAssertEqual(JSONLDRecipeExtractor.servings(4), 4)
+        XCTAssertNil(JSONLDRecipeExtractor.duration("PT99999999999999999999999H"))
+        XCTAssertNil(CaptionParser.findTimes(in: "Prep 99999999999999999999999 min").prep)
+        XCTAssertNil(IngredientParser.parse("99999999999999999999999 cups flour")?.quantity)
+        XCTAssertEqual(AmountFormatter.string(1e300), "1000000000000000")
+    }
+
+    func testTimesWithAndWithoutTheWordTime() {
+        let times = CaptionParser.findTimes(in: "Prep time : 10 min, cook 1 h 20 min")
+        XCTAssertEqual(times.prep, 10)
+        XCTAssertEqual(times.cook, 80)
+        XCTAssertNil(CaptionParser.findTimes(in: "prep" + String(repeating: " ", count: 5000) + "x").prep)
+    }
+
+    func testHugeRecipesAreCutOff() throws {
+        let lines = Array(repeating: "\"1 egg\"", count: 1000).joined(separator: ",")
+        let html = "<script type=\"application/ld+json\">{\"@type\":\"Recipe\",\"name\":\"Eggs\",\"recipeIngredient\":[" + lines
+            + "],\"recipeInstructions\":[" + lines + "]}</script>"
+        let draft = try XCTUnwrap(JSONLDRecipeExtractor.extract(html)).draft
+        XCTAssertEqual(draft.ingredientCount, 300)
+        XCTAssertEqual(draft.steps.count, 300)
     }
 
     func testDurations() {

@@ -141,27 +141,8 @@ public struct ActivitySummary: Equatable, Sendable, Codable, Identifiable {
         case tennis, padel, volleyball, weightlifting, running, walking, biking, cycling, swimming, hiking, football, basketball, yoga, stretching
         case activity
 
-        public var title: String {
-            switch self {
-            case .sleep: return "Sleep"
-            case .nap: return "Nap"
-            case .tennis: return "Tennis"
-            case .padel: return "Padel"
-            case .volleyball: return "Volleyball"
-            case .weightlifting: return "Weightlifting"
-            case .running: return "Running"
-            case .walking: return "Walking"
-            case .biking: return "Biking"
-            case .cycling: return "Cycling"
-            case .swimming: return "Swimming"
-            case .hiking: return "Hiking"
-            case .football: return "Football"
-            case .basketball: return "Basketball"
-            case .yoga: return "Yoga"
-            case .stretching: return "Stretching"
-            case .activity: return "Activity"
-            }
-        }
+        /// "Tennis": every kind is one word.
+        public var title: String { rawValue.capitalized }
 
         /// Sleep and naps: rest, counted towards sleep, not strain.
         public var isRest: Bool { self == .sleep || self == .nap }

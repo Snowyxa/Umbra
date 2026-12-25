@@ -32,6 +32,7 @@ final class Dictation {
 
     private var recorder: AVAudioRecorder?
     private var meter: Task<Void, Never>?
+    private var writing: Task<Void, Never>?
     private let file = FileManager.default.temporaryDirectory.appendingPathComponent("dictation.m4a")
 
     func take() -> String? {
@@ -61,6 +62,7 @@ final class Dictation {
             recorder.isMeteringEnabled = true
             guard recorder.record() else {
                 release()
+                removeRecording()
                 state = .unavailable
                 return
             }
@@ -71,6 +73,7 @@ final class Dictation {
             watch()
         } catch {
             release()
+            removeRecording()
             state = .unavailable
         }
     }
@@ -89,10 +92,15 @@ final class Dictation {
 
     /// Throw the recording away.
     func cancel() {
-        release()
-        try? FileManager.default.removeItem(at: file)
+        // Closing the chat without having talked: the sound of other apps is left alone.
+        if state != .idle { release() }
+        writing?.cancel()
+        writing = nil
+        removeRecording()
         state = .idle
     }
+
+    private func removeRecording() { try? FileManager.default.removeItem(at: file) }
 
     private func watch() {
         meter = Task { [weak self] in
@@ -122,15 +130,15 @@ final class Dictation {
 
     private func transcribe() {
         state = .transcribing
-        Task {
+        writing = Task {
             let text = try? await Self.text(of: file)
-            // Cancelled in the meantime.
-            guard state == .transcribing else { return }
+            // Cancelled in the meantime. Maybe a next recording is already being written out.
+            guard !Task.isCancelled, state == .transcribing else { return }
             guard let text = text?.trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty else {
                 state = .failed
                 return
             }
-            try? FileManager.default.removeItem(at: file)
+            removeRecording()
             heard = text
             state = .idle
         }
@@ -143,6 +151,7 @@ final class Dictation {
             return text
         }
         #endif
+        try Task.checkCancellation()
         return try await classic(url)
     }
 

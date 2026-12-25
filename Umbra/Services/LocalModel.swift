@@ -1,6 +1,7 @@
 import Foundation
 import os
 import Observation
+import UIKit
 // The UI tests build without the AI engine (project-uitests.yml): it takes most of the build time and
 // no UI test uses it. The app you install always has it; see "check the AI engine is in" in CI.
 #if canImport(MLXLLM)
@@ -33,6 +34,11 @@ final class LocalModel {
         case standard, smarter
         var id: String { rawValue }
         var repo: String { self == .standard ? "mlx-community/Qwen3-1.7B-4bit" : "mlx-community/Qwen3-4B-4bit" }
+        /// The exact version of the files on Hugging Face, so nobody can swap them for others later.
+        /// The only version there has been since Umbra started, so a phone that already has the model keeps it.
+        var revision: String {
+            self == .standard ? "3b1b1768f8f8cf8351c712464f906e86c2b8269e" : "4dcb3d101c2a062e5c1d4bb173588c54ea6c4d25"
+        }
         /// The folder name the download lands in, used to check it's on disk.
         var folderName: String { "models--" + repo.replacingOccurrences(of: "/", with: "--") }
         var displayName: String { self == .standard ? "Qwen 3 1.7B" : "Qwen 3 4B" }
@@ -57,12 +63,9 @@ final class LocalModel {
     /// Smarter is offered on iPhones with about 8 GB of memory or more.
     static var canRunSmarter: Bool { ProcessInfo.processInfo.physicalMemory >= 7_400_000_000 }
 
-    static var displayName: String { Variant(rawValue: UserDefaults.standard.string(forKey: variantKey) ?? "")?.displayName ?? Variant.standard.displayName }
-    static var downloadSize: String { Variant(rawValue: UserDefaults.standard.string(forKey: variantKey) ?? "")?.downloadSize ?? Variant.standard.downloadSize }
-
     #if canImport(MLXLLM)
     private var configuration: ModelConfiguration {
-        ModelConfiguration(id: variant.repo, extraEOSTokens: ["<|im_end|>"])
+        ModelConfiguration(id: variant.repo, revision: variant.revision, extraEOSTokens: ["<|im_end|>"])
     }
     @ObservationIgnored private(set) var container: ModelContainer?
     #endif
@@ -77,14 +80,27 @@ final class LocalModel {
 
     private(set) var state: State = .notInstalled
     @ObservationIgnored private var task: Task<Void, Never>?
+    /// A load that was stopped while the weights went into memory. It can't stop halfway, so the next one waits for it.
+    @ObservationIgnored private var stopped: Task<Void, Never>?
+    /// The Coach is open. When it isn't, the model only stays in memory while there is plenty.
+    @ObservationIgnored var isWanted = false
 
     /// Installed means: we finished a download AND this model's weights are still on disk.
-    var isInstalled: Bool { UserDefaults.standard.bool(forKey: Self.installedKey) && weightsOnDisk }
+    /// Remembered, because the screens ask for it all the time; `refresh` looks again.
+    private(set) var isInstalled = false
+
+    private func checkDisk() {
+        let onDisk = weightsOnDisk
+        if !onDisk { UserDefaults.standard.set(false, forKey: Self.installedKey) }
+        isInstalled = onDisk && UserDefaults.standard.bool(forKey: Self.installedKey)
+    }
+
+    private static let root = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+        .appendingPathComponent("Models", isDirectory: true)
 
     /// True when a .safetensors file of the chosen model is still in the Models folder.
-    var weightsOnDisk: Bool {
-        let root = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-            .appendingPathComponent("Models", isDirectory: true)
+    private var weightsOnDisk: Bool {
+        let root = Self.root
         guard let files = FileManager.default.enumerator(at: root, includingPropertiesForKeys: nil) else { return false }
         for case let url as URL in files where url.pathExtension == "safetensors" && url.path.contains(variant.folderName) {
             return true
@@ -94,8 +110,6 @@ final class LocalModel {
 
     /// Deletes downloads of models Umbra no longer uses (the old Qwen 3.5), freeing their space.
     private static func removeOldModels() {
-        let root = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-            .appendingPathComponent("Models", isDirectory: true)
         let current = Variant.allCases.map(\.folderName)
         guard let items = try? FileManager.default.contentsOfDirectory(atPath: root.path) else { return }
         // HubCache keeps each model in a "models--owner--name" folder (sometimes one level down).
@@ -115,40 +129,63 @@ final class LocalModel {
     /// Checks the disk again, so the screens notice right away when the model is gone.
     func refresh() {
         guard task == nil else { return }
+        checkDisk()
         if !isInstalled, state != .notInstalled {
             dropContainer()
             state = .notInstalled
         }
-        if !weightsOnDisk { UserDefaults.standard.set(false, forKey: Self.installedKey) }
     }
     var isReady: Bool { state == .ready }
 
     /// Where the weights live: Application Support, which iOS never clears on its own.
     static var folder: URL {
-        let url = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-            .appendingPathComponent("Models", isDirectory: true)
-        try? FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
+        try? FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
         var values = URLResourceValues()
         values.isExcludedFromBackup = true
-        var marked = url
+        var marked = root
         try? marked.setResourceValues(values)
-        return url
+        return root
     }
 
     init(isUITesting: Bool) {
         guard !isUITesting else { return }
         Self.removeOldModels()
-        if !weightsOnDisk { UserDefaults.standard.set(false, forKey: Self.installedKey) }
+        checkDisk()
+        NotificationCenter.default.addObserver(forName: UIApplication.didReceiveMemoryWarningNotification, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.memoryIsLow() }
+        }
+    }
+
+    /// iOS is running out of memory. With the Coach open the model stays: loading it again would only make it worse.
+    private func memoryIsLow() {
+        guard state == .ready, !isWanted else { return }
+        AppLog.info("Memory is low and the Coach is closed: the model goes", "ai")
+        unload()
     }
 
     /// Downloads (first time) and loads the model. Safe to call again; it does nothing while busy.
     func install() {
         guard task == nil, state != .ready else { return }
-        state = isInstalled ? .loading : .downloading(0)
+        let isDownload = !isInstalled
+        state = isDownload ? .downloading(0) : .loading
+        let earlier = stopped
         task = Task { [weak self] in
+            // Two models at once don't fit in memory.
+            await earlier?.value
+            guard !Task.isCancelled else { return }
             await self?.load()
-            self?.task = nil
+            // Stopped on the way: whoever did that has set the state, and `task` may be a new one.
+            guard !Task.isCancelled, let self else { return }
+            self.task = nil
+            // Downloaded while the Coach was closed: it wakes up when you open it.
+            if isDownload, !self.isWanted { self.unload() }
         }
+    }
+
+    private func stop() {
+        task?.cancel()
+        if state == .loading { stopped = task }
+        task = nil
     }
 
     /// Loads an installed model in the background (at launch or when the Companion opens).
@@ -163,7 +200,11 @@ final class LocalModel {
     }
 
     #if canImport(MLXLLM)
-    private func dropContainer() { container = nil }
+    private func dropContainer() {
+        guard container != nil else { return }
+        container = nil
+        Memory.clearCache()
+    }
 
     private func load() async {
         // Don't start something iOS would close the app for.
@@ -195,37 +236,36 @@ final class LocalModel {
                     }
                 }
             ) }
+            // Umbra went to the background in the meantime: let it go again.
+            guard !Task.isCancelled else { return }
             container = loaded
             AppLog.info("\(variant.displayName) ready, free memory \(AppLog.freeMemory)", "ai")
             UserDefaults.standard.set(true, forKey: Self.installedKey)
+            checkDisk()
             state = .ready
-        } catch is CancellationError {
-            state = .notInstalled
-        } catch let error as MLXError {
-            AppLog.error("Loading failed: \(error.localizedDescription)", "ai")
-            state = .failed("Umbra AI couldn't start. Export the error log in Profile and send it over.")
         } catch {
-            AppLog.error("Download or load failed: \(error)", "ai")
-            state = .failed("Download failed. Check your Wi-Fi and try again.")
+            guard !Task.isCancelled else { return }
+            if error is CancellationError {
+                state = .notInstalled
+            } else if error is MLXError {
+                AppLog.error("Loading failed: \(error.localizedDescription)", "ai")
+                state = .failed("Umbra AI couldn't start. Export the error log in Profile and send it over.")
+            } else {
+                AppLog.error("Download or load failed: \(error)", "ai")
+                state = .failed("Download failed. Check your Wi-Fi and try again.")
+            }
         }
     }
-
-    private func clearMemory() { Memory.clearCache() }
     #else
     private func dropContainer() {}
-    private func clearMemory() {}
     private func load() async { state = .failed("This test build has no AI engine.") }
     #endif
 
     /// Frees the memory (the model stays downloaded).
     func unload() {
         // A download keeps going; only loading into memory is stopped.
-        if state == .loading, isInstalled {
-            task?.cancel()
-            task = nil
-        }
+        if state == .loading, isInstalled { stop() }
         dropContainer()
-        clearMemory()
         if state == .ready || (state == .loading && isInstalled) { state = .notInstalled }
     }
 
@@ -242,11 +282,11 @@ final class LocalModel {
 
     /// Deletes the download.
     func remove() {
-        task?.cancel()
-        task = nil
+        stop()
         dropContainer()
-        try? FileManager.default.removeItem(at: Self.folder)
+        try? FileManager.default.removeItem(at: Self.root)
         UserDefaults.standard.set(false, forKey: Self.installedKey)
+        isInstalled = false
         state = .notInstalled
     }
 }

@@ -1,11 +1,6 @@
 {
   "images": [
     {
-      "filename": "LogoMark-theme-eclipse.png",
-      "idiom": "universal",
-      "scale": "1x"
-    },
-    {
       "filename": "LogoMark-theme-eclipse@2x.png",
       "idiom": "universal",
       "scale": "2x"

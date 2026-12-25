@@ -17,6 +17,9 @@ public struct JSONLDRecipe: Equatable, Hashable, Sendable {
 
 /// Reads schema.org Recipe data from recipe websites.
 public enum JSONLDRecipeExtractor {
+    /// No recipe has more ingredients or steps than this. A page that does would only fill the phone.
+    static let maximumLines = 300
+
     public static func extract(_ html: String) -> JSONLDRecipe? {
         let blocks = HTMLText.allMatches(#"<script[^>]*type\s*=\s*["']application/ld\+json["'][^>]*>([\s\S]*?)</script>"#, in: html)
         for block in blocks {
@@ -51,15 +54,15 @@ public enum JSONLDRecipeExtractor {
     static func read(_ object: [String: Any]) -> JSONLDRecipe {
         let title = text(object["name"]) ?? text(object["headline"]) ?? "Untitled recipe"
         let lines = strings(object["recipeIngredient"] ?? object["ingredients"])
-        let items = lines.compactMap { IngredientParser.parse(HTMLText.decodeEntities($0)) }
+        let items = lines.prefix(maximumLines).compactMap { IngredientParser.parse(HTMLText.decodeEntities(String($0.prefix(500)))) }
         let steps = instructions(object["recipeInstructions"])
         let draft = RecipeDraft(
-            title: HTMLText.decodeEntities(title),
+            title: HTMLText.decodeEntities(String(title.prefix(300))),
             servings: servings(object["recipeYield"]),
             prepMinutes: object["prepTime"].flatMap { duration($0 as? String) },
             cookMinutes: object["cookTime"].flatMap { duration($0 as? String) } ?? cookFromTotal(object),
             sections: items.isEmpty ? [] : [IngredientSection(items: items)],
-            steps: steps
+            steps: Array(steps.prefix(maximumLines))
         )
         return JSONLDRecipe(draft: draft,
                             description: text(object["description"]).map(HTMLText.decodeEntities),
@@ -92,22 +95,23 @@ public enum JSONLDRecipeExtractor {
     /// Steps from a string, a list of strings, HowToStep objects or HowToSection groups.
     static func instructions(_ value: Any?) -> [String] {
         if let s = value as? String {
-            let plain = HTMLText.plainText(s)
+            let plain = HTMLText.plainText(String(s.prefix(50_000)))
             let lines = plain.components(separatedBy: "\n").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
             return lines.count == 1 && plain.count > 160 ? CaptionParser.sentences(plain) : lines
         }
-        if let list = value as? [Any] { return list.flatMap { instructions($0) } }
+        if let list = value as? [Any] { return list.prefix(maximumLines).flatMap { instructions($0) } }
         if let object = value as? [String: Any] {
             if let items = object["itemListElement"] { return instructions(items) }
-            if let t = object["text"] as? String { return [HTMLText.plainText(t)].filter { !$0.isEmpty } }
-            if let n = object["name"] as? String { return [HTMLText.plainText(n)].filter { !$0.isEmpty } }
+            if let t = object["text"] as? String { return [HTMLText.plainText(String(t.prefix(50_000)))].filter { !$0.isEmpty } }
+            if let n = object["name"] as? String { return [HTMLText.plainText(String(n.prefix(50_000)))].filter { !$0.isEmpty } }
         }
         return []
     }
 
     static func servings(_ value: Any?) -> Int? {
-        if let n = value as? Int { return n > 0 ? n : nil }
-        if let d = value as? Double { return d > 0 ? Int(d) : nil }
+        // The page can say any number: one too big for an Int would close the app.
+        if let n = value as? Int { return (1..<1000).contains(n) ? n : nil }
+        if let d = value as? Double { return d >= 1 && d < 1000 ? Int(d) : nil }
         if let list = value as? [Any] { return list.lazy.compactMap { servings($0) }.first }
         if let s = value as? String {
             return HTMLText.firstMatch(#"(\d{1,3})"#, in: s).flatMap { Int($0) }.flatMap { $0 > 0 ? $0 : nil }
@@ -117,8 +121,7 @@ public enum JSONLDRecipeExtractor {
 
     /// ISO 8601 durations like "PT1H30M" or "P0DT45M" in minutes.
     public static func duration(_ value: String?) -> Int? {
-        guard let value, value.uppercased().hasPrefix("P") else { return nil }
-        let upper = value.uppercased()
+        guard let upper = value.map({ String($0.prefix(40)).uppercased() }), upper.hasPrefix("P") else { return nil }
         func part(_ letter: String, after marker: String? = nil) -> Double {
             var scope = upper
             if let marker, let range = upper.range(of: marker) { scope = String(upper[range.upperBound...]) }
@@ -129,7 +132,7 @@ public enum JSONLDRecipeExtractor {
         let hours = part("H", after: "T")
         let minutes = part("M", after: "T")
         let total = days * 1440 + hours * 60 + minutes
-        return total > 0 ? Int(total.rounded()) : nil
+        return total > 0 && total < 1_000_000 ? Int(total.rounded()) : nil
     }
 
     static func person(_ value: Any?) -> String? {

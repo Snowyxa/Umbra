@@ -61,7 +61,8 @@ public struct BandClock: Sendable {
             }
             let offset = TimeInterval(seconds) - now.timeIntervalSince1970
             if wasOffBy == nil { wasOffBy = offset }
-            isRight = abs(offset) <= Self.tolerance
+            // A message stamped right now is stronger proof than this answer: then there's nothing to set.
+            if abs(offset) <= Self.tolerance { isRight = true }
             if isRight || timesSet >= Self.maximumSets { phase = .settled } else { set(now: now, send: send) }
         case .setting(let sequence) where response.command == WhoopCommand.setClock.rawValue
             && response.originSequence == sequence:

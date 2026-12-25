@@ -99,10 +99,10 @@ enum BackupService {
         guard isEnabled else { return }
         let task = UIApplication.shared.beginBackgroundTask(withName: "Umbra backup")
         queue.async {
-            let archive = gather()
+            let archive = gather(within: full ? folderLimit : lifeboatLimit)
             writeLifeboat(archive.fitted(within: lifeboatLimit))
             UserDefaults.standard.set(Date(), forKey: Keys.lastBackup)
-            if full { writeFull(archive.fitted(within: folderLimit)) }
+            if full { writeFull(archive) }
             Task { @MainActor in
                 completion?()
                 UIApplication.shared.endBackgroundTask(task)
@@ -169,7 +169,7 @@ enum BackupService {
 
     /// A full backup file in the temporary folder, for the share sheet.
     static func exportFile() throws -> URL {
-        let archive = gather().fitted(within: folderLimit)
+        let archive = gather(within: folderLimit)
         let url = FileManager.default.temporaryDirectory.appendingPathComponent(BackupPolicy.fileName(for: archive.createdAt))
         try pack(archive).write(to: url, options: .atomic)
         return url
@@ -209,7 +209,8 @@ enum BackupService {
         ]
     }
 
-    static func gather() -> BackupArchive {
+    /// Reads only what fits, most important first: a year of heart rate would fill the memory.
+    private static func gather(within limit: Int) -> BackupArchive {
         var archive = BackupArchive()
         let standard = BackupPolicy.filterSettings(
             UserDefaults.standard.persistentDomain(forName: Bundle.main.bundleIdentifier ?? "") ?? [:]
@@ -220,12 +221,21 @@ enum BackupService {
         )
         if let data = plist(group) { archive.domains["group"] = data }
 
+        var found: [String: URL] = [:]
+        var sizes: [String: Int] = [:]
         for root in roots {
-            for relative in files(in: root.folder) where root.include(relative) {
-                if let data = try? Data(contentsOf: root.folder.appendingPathComponent(relative)) {
-                    archive.files["\(root.prefix)/\(relative)"] = data
-                }
+            for (relative, size) in files(in: root.folder) where root.include(relative) {
+                let path = "\(root.prefix)/\(relative)"
+                found[path] = root.folder.appendingPathComponent(relative)
+                sizes[path] = size
             }
+        }
+        var used = archive.byteCount
+        for path in BackupPolicy.ordered(Array(sizes.keys), sizes: sizes) {
+            guard let url = found[path], used + (sizes[path] ?? 0) <= limit,
+                  let data = try? Data(contentsOf: url), used + data.count <= limit else { continue }
+            archive.files[path] = data
+            used += data.count
         }
         return archive
     }
@@ -249,15 +259,16 @@ enum BackupService {
         }
     }
 
-    private static func files(in folder: URL) -> [String] {
-        guard let walker = FileManager.default.enumerator(at: folder, includingPropertiesForKeys: [.isRegularFileKey]) else { return [] }
+    private static func files(in folder: URL) -> [(path: String, size: Int)] {
+        let keys: Set<URLResourceKey> = [.isRegularFileKey, .fileSizeKey]
+        guard let walker = FileManager.default.enumerator(at: folder, includingPropertiesForKeys: Array(keys)) else { return [] }
         let base = folder.standardizedFileURL.path
-        var result: [String] = []
+        var result: [(path: String, size: Int)] = []
         for case let url as URL in walker {
-            guard (try? url.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile) == true else { continue }
+            guard let values = try? url.resourceValues(forKeys: keys), values.isRegularFile == true else { continue }
             let path = url.standardizedFileURL.path
             guard path.hasPrefix(base + "/") else { continue }
-            result.append(String(path.dropFirst(base.count + 1)))
+            result.append((path: String(path.dropFirst(base.count + 1)), size: values.fileSize ?? 0))
         }
         return result
     }

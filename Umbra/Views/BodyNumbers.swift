@@ -82,3 +82,46 @@ struct BodyNumbers: View {
         value.map { String(format: "%.1f %%", $0) } ?? "Not set"
     }
 }
+
+/// What the body is made of, as one bar: fat, muscle, bone and the rest (organs, water).
+private struct CompositionBar: View {
+    let weightKg: Double
+    let composition: BodyComposition
+
+    var body: some View {
+        let parts: [(String, Double?, Color)] = [
+            ("Muscle", composition.musclePercent, Theme.accent),
+            ("Fat", composition.fatPercent, Theme.paper.opacity(0.75)),
+            ("Bone", composition.bonePercent, Theme.mist)
+        ]
+        let known = parts.compactMap { part in part.1.map { (part.0, $0, part.2) } }
+        let rest = max(0, 100 - known.reduce(0) { $0 + $1.1 })
+        VStack(alignment: .leading, spacing: 8) {
+            GeometryReader { geometry in
+                HStack(spacing: 2) {
+                    ForEach(known, id: \.0) { part in
+                        Capsule().fill(part.2).frame(width: max(2, geometry.size.width * part.1 / 100 - 2))
+                    }
+                    Capsule().fill(Theme.hairline)
+                }
+            }
+            .frame(height: 8)
+            HStack(spacing: 14) {
+                ForEach(known, id: \.0) { part in
+                    legend(part.0, part.1, part.2)
+                }
+                legend("Other", rest, Theme.hairline)
+            }
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    private func legend(_ name: String, _ percent: Double, _ color: Color) -> some View {
+        HStack(spacing: 5) {
+            Circle().fill(color).frame(width: 7, height: 7)
+            Text("\(name) \(String(format: "%.1f", weightKg * percent / 100)) kg")
+                .font(.umbraWide(11, .semibold))
+                .foregroundStyle(Theme.mist)
+        }
+    }
+}

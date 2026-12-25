@@ -7,8 +7,7 @@ public enum LiveZone {
     public static func zone(bpm: Double, maxHeartRate: Double) -> Int {
         guard maxHeartRate > 0, bpm > 0 else { return 0 }
         let share = bpm / maxHeartRate
-        if share < 0.5 { return 0 }
-        return min(5, Int((share - 0.5) / 0.1) + 1)
+        return (HeartZones.edges.lastIndex { share >= $0 } ?? -1) + 1
     }
 
     /// RMSSD (ms) over the last gaps. Gaps outside 300–2000 ms and jumps over 20 % are skipped

@@ -64,7 +64,7 @@ struct TrainingView: View {
                     Group {
                         switch section {
                         case .workouts: WorkoutsSection()
-                        case .stretching: StretchingSection()
+                        case .stretching: StretchingSection(isShown: self.section == .stretching)
                         case .injuries: InjuriesSection()
                         }
                     }

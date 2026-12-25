@@ -83,10 +83,11 @@ final class LocalCompanion {
             try await withError {
                 var next = text
                 var role = Chat.Message.Role.user
+                var hasReadWeb = false
                 for round in 0...Self.mostToolRounds {
                     var calls: [ToolCall] = []
                     var isLow = false
-                    for try await item in session.streamDetails(to: next, role: role, images: [], videos: []) {
+                    for try await item in session.streamDetails(to: CoachText.withoutMarkers(next), role: role, images: [], videos: []) {
                         switch item {
                         case .chunk(let chunk):
                             reply += chunk
@@ -109,7 +110,9 @@ final class LocalCompanion {
                     session.tools = nil
                     if calls.isEmpty || isLow || Task.isCancelled || round == Self.mostToolRounds { break }
                     var results: [String] = []
-                    for call in calls.prefix(4) { results.append(await Self.run(call, actions: actions)) }
+                    for call in calls.prefix(4) { results.append(await Self.run(call, actions: actions, afterWeb: hasReadWeb)) }
+                    // From the next round on it has read text from the internet.
+                    if calls.contains(where: { $0.function.name == "lookUp" }) { hasReadWeb = true }
                     next = String(results.joined(separator: "\n").prefix(CoachBudget.toolResultTokens * 3))
                     role = .tool
                     if !reply.isEmpty { reply += "\n" }
@@ -234,12 +237,13 @@ final class LocalCompanion {
 
     private struct Empty: Codable {}
 
-    private static func run(_ call: ToolCall, actions: CompanionAI.Actions) async -> String {
+    private static func run(_ call: ToolCall, actions: CompanionAI.Actions, afterWeb: Bool) async -> String {
+        guard CoachSafety.allows(call.function.name, afterReadingWeb: afterWeb) else { return CoachSafety.refusal }
         let args = call.function.arguments
         func int(_ key: String) -> Int? {
             switch args[key] {
             case .int(let value)?: return value
-            case .double(let value)?: return Int(value)
+            case .double(let value)?: return Int(exactly: value.rounded(.towardZero))
             case .string(let value)?: return Int(value)
             default: return nil
             }
@@ -280,7 +284,7 @@ final class LocalCompanion {
         return await MainActor.run {
             switch call.function.name {
             case "setAlarm":
-                guard let hour = int("hour"), let minute = int("minute") else { return "Need hour and minute." }
+                guard let hour = int("hour"), let minute = int("minute"), (0...23).contains(hour), (0...59).contains(minute) else { return "Need hour and minute." }
                 return actions.setAlarm(hour, minute)
             case "setAlarmOn":
                 guard let on = bool("on") else { return "Need on: true or false." }
@@ -324,14 +328,10 @@ final class LocalCompanion {
                 return actions.carryOut(.undo)
             case "rememberFact":
                 return actions.remember(string("category") ?? "life", string("fact") ?? "")
-            case "getToday":
-                return actions.today()
             case "suggestExercises":
                 return actions.suggestExercises(string("topic") ?? "")
             case "updateBody":
                 return actions.updateBody(double("weightKg"), double("heightCm"))
-            case "getTraining":
-                return actions.training()
             case "planDay":
                 return actions.planDay(string("day") ?? "", string("sessions") ?? "")
             case "findTraining":

@@ -199,9 +199,9 @@ struct MovementRow: View {
                         .frame(maxWidth: .infinity)
                         .frame(height: 240)
                         .padding(.vertical, 6)
-                    info("WORKS", movement.areas.map(\.title).joined(separator: " · "))
-                    info("HOW", movement.how)
-                    info("WHY", movement.why)
+                    HowLine(label: "WORKS", text: movement.areas.map(\.title).joined(separator: " · "))
+                    HowLine(label: "HOW", text: movement.how)
+                    HowLine(label: "WHY", text: movement.why)
                 }
                 .transition(.opacity)
             }
@@ -211,8 +211,8 @@ struct MovementRow: View {
             HStack(spacing: 10) {
                 ForEach(0..<movement.sets, id: \.self) { set in
                     Button {
-                        withAnimation(.snappy) { done = set < done ? set : set + 1 }
                         if set >= done { UIImpactFeedbackGenerator(style: .light).impactOccurred() }
+                        withAnimation(.snappy) { done = set < done ? set : set + 1 }
                     } label: {
                         Circle()
                             .fill(set < done ? Theme.accent : Color.clear)
@@ -228,19 +228,6 @@ struct MovementRow: View {
             }
         }
         .padding(.vertical, 14)
-    }
-
-    private func info(_ label: String, _ text: String) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(label)
-                .font(.umbraWide(10))
-                .tracking(1.4)
-                .foregroundStyle(Theme.accent)
-            Text(text)
-                .font(.umbraWide(14, .medium))
-                .foregroundStyle(Theme.paper)
-                .fixedSize(horizontal: false, vertical: true)
-        }
     }
 }
 

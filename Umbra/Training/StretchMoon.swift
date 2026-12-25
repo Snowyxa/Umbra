@@ -5,6 +5,8 @@ import UmbraKit
 /// (the Bend-O-Meter). The drawing is worked out in `PixelMoon`.
 struct StretchMoon: View {
     let reading: BendMeter.Reading
+    /// False while you're on another page of Training.
+    let isShown: Bool
     @Environment(AppModel.self) private var model
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var light = 0.0
@@ -15,7 +17,7 @@ struct StretchMoon: View {
 
     var body: some View {
         ZStack {
-            Stars(isStill: reduceMotion || AppModel.isUITesting || model.visibleTab != .training)
+            Stars(isStill: reduceMotion || AppModel.isUITesting || !isShown || model.visibleTab != .training)
             MoonPicture(light: light, sign: reading.stretchedToday ? .tick : .play, square: Self.square)
                 .frame(width: Self.size, height: Self.size)
                 .shadow(color: Theme.accent.opacity(0.12 + 0.2 * light), radius: 24)

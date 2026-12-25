@@ -38,7 +38,9 @@ public struct ShareInbox: Sendable {
 
     /// Saves a shared link. The same link waiting twice is kept once.
     public func add(_ text: String, now: Date = Date()) throws {
-        let clean = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        var clean = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        // A whole article shared as text: only its link matters.
+        if clean.count > 4000 { clean = LinkResolver.firstURL(in: clean)?.absoluteString ?? String(clean.prefix(4000)) }
         let link = LinkResolver.resolve(clean)?.url
         if let same = items().first(where: { $0.text == clean || (link != nil && LinkResolver.resolve($0.text)?.url == link) }) {
             // Shared again: give it a fresh start.

@@ -110,7 +110,7 @@ struct RecipeView: View {
     // MARK: Photo with buttons on top
 
     private func hero(_ recipe: Recipe) -> some View {
-        RecipePhoto(url: model.kitchen.imageURL(recipe.imageFile), category: recipe.category)
+        RecipePhoto(url: model.kitchen.imageURL(recipe.imageFile), category: recipe.category, pixels: 2400)
             .frame(height: 400)
             .frame(maxWidth: .infinity)
             .overlay {
@@ -243,7 +243,7 @@ private struct IngredientsPanel: View {
         if RecipeAI.dutchNamer != nil, !model.kitchen.triedDutch(recipe.id) || model.kitchen.namingInDutch.contains(recipe.id) {
             return []
         }
-        return Array(Set(recipe.allIngredients.filter { $0.dutchName == nil }.map { $0.name.lowercased() }
+        return Array(Set(recipe.ingredients.filter { $0.dutchName == nil }.map { $0.name.lowercased() }
             .filter { DutchNames.translate($0) == nil && translated[$0] == nil && !$0.isEmpty })).sorted()
     }
 
@@ -320,7 +320,7 @@ private struct IngredientsPanel: View {
                 .accessibilityIdentifier("convertUnits")
             }
 
-            if recipe.allIngredients.isEmpty {
+            if recipe.ingredients.isEmpty {
                 Text("No ingredients were found. Tap ••• and Read recipe again.")
                     .font(.umbraWide(14, .medium))
                     .foregroundStyle(Theme.mist)
@@ -487,7 +487,7 @@ private struct DirectionsPanel: View {
 
     /// Ingredient words in the accent colour, so you can see what goes in at each step.
     private func highlighted(_ step: String) -> Text {
-        Highlighter.segments(step: step, ingredients: recipe.allIngredients).reduce(Text("")) { text, segment in
+        Highlighter.segments(step: step, ingredients: recipe.ingredients).reduce(Text("")) { text, segment in
             text + Text(segment.text).foregroundColor(segment.isIngredient ? Theme.accent : Theme.paper)
         }
     }
@@ -574,11 +574,12 @@ private struct StepButton: View {
 
 private struct CircleIcon: View {
     let symbol: String
+    var tint: Color = Theme.paper
 
     var body: some View {
         Image(systemName: symbol)
             .font(.system(size: 16, weight: .semibold))
-            .foregroundStyle(Theme.paper)
+            .foregroundStyle(tint)
             .frame(width: 42, height: 42)
             .background(.ultraThinMaterial, in: Circle())
     }
@@ -592,11 +593,7 @@ private struct CircleButton: View {
 
     var body: some View {
         Button(action: action) {
-            Image(systemName: symbol)
-                .font(.system(size: 16, weight: .semibold))
-                .foregroundStyle(Theme.accent)
-                .frame(width: 42, height: 42)
-                .background(.ultraThinMaterial, in: Circle())
+            CircleIcon(symbol: symbol, tint: Theme.accent)
         }
         .accessibilityLabel(label)
         .accessibilityIdentifier(id)

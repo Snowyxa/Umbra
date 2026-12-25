@@ -1,7 +1,6 @@
-"""Independent Python versions of the UmbraKit formulas.
+"""A second, separate version of the basics: band messages, strain, recovery and sunset.
 
-The expected numbers in UmbraKit/Tests come from this file, so every Swift
-test checks the Swift code against a second, separate implementation.
+The numbers those Swift tests expect come from this file.
 Run: python3 design/test_vectors.py
 """
 import datetime

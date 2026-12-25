@@ -261,9 +261,7 @@ struct StressCard: View {
             HStack {
                 Text("STRESS MONITOR").umbraLabelStyle()
                 Spacer()
-                Image(systemName: "chevron.right")
-                    .font(.system(size: 12, weight: .semibold))
-                    .foregroundStyle(Theme.mist)
+                Chevron()
             }
 
             HStack(alignment: .firstTextBaseline) {
@@ -300,7 +298,8 @@ struct StressCard: View {
     }
 
     private var chart: some View {
-        Chart {
+        let midnight = day.startDate(in: calendar)
+        return Chart {
             ForEach(Array(bands.enumerated()), id: \.offset) { _, band in
                 // The shaded rest period, full height…
                 RectangleMark(xStart: .value("From", time(band.startMinute)), xEnd: .value("To", time(band.endMinute)),
@@ -313,12 +312,13 @@ struct StressCard: View {
             }
 
             ForEach(points) { point in
-                AreaMark(x: .value("Time", time(point.minuteOfDay)), y: .value("Stress", point.value))
+                let moment = midnight.addingTimeInterval(Double(point.minuteOfDay) * 60)
+                AreaMark(x: .value("Time", moment), y: .value("Stress", point.value))
                     .foregroundStyle(
                         LinearGradient(colors: [Theme.indigo.opacity(0.35), Theme.indigo.opacity(0.02)], startPoint: .top, endPoint: .bottom)
                     )
                     .interpolationMethod(.monotone)
-                LineMark(x: .value("Time", time(point.minuteOfDay)), y: .value("Stress", point.value))
+                LineMark(x: .value("Time", moment), y: .value("Stress", point.value))
                     .foregroundStyle(Theme.paper)
                     .lineStyle(StrokeStyle(lineWidth: 1.5))
                     .interpolationMethod(.monotone)

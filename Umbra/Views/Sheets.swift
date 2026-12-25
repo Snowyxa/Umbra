@@ -16,6 +16,7 @@ struct CalendarSheet: View {
                 Button { month = shownMonth.adding(months: -1, calendar: calendar) } label: {
                     Image(systemName: "chevron.left").frame(width: 36, height: 36)
                 }
+                .accessibilityLabel("Previous month")
                 Spacer()
                 Text(MonthGrid.title(for: shownMonth, calendar: calendar, locale: .current))
                     .font(.system(size: 14, weight: .semibold))
@@ -24,6 +25,7 @@ struct CalendarSheet: View {
                 Button { month = shownMonth.adding(months: 1, calendar: calendar) } label: {
                     Image(systemName: "chevron.right").frame(width: 36, height: 36)
                 }
+                .accessibilityLabel("Next month")
                 .disabled(shownMonth.firstOfMonth >= model.today.firstOfMonth)
             }
             .foregroundStyle(Theme.paper)
@@ -121,25 +123,7 @@ struct ProfileView: View {
     var body: some View {
         @Bindable var model = model
         VStack(spacing: 0) {
-            ZStack {
-                Text("PROFILE")
-                    .font(.umbraWide(14))
-                    .tracking(1.6)
-                    .foregroundStyle(Theme.paper)
-                HStack {
-                    Button { dismiss() } label: {
-                        Image(systemName: "chevron.left")
-                            .font(.system(size: 20, weight: .medium))
-                            .foregroundStyle(Theme.accent)
-                            .frame(width: 44, height: 44)
-                    }
-                    .accessibilityLabel("Back")
-                    .accessibilityIdentifier("closeProfile")
-                    Spacer()
-                }
-            }
-            .padding(.horizontal, 12)
-            .padding(.top, 4)
+            PageHeader(title: "PROFILE", symbol: "chevron.left", id: "closeProfile") { dismiss() }
 
             ScrollView {
                 VStack(spacing: 40) {
@@ -205,67 +189,28 @@ struct ProfileView: View {
                                     AvatarSettingRow()
                                     RowDivider()
                                     if !model.avatar.isCustom {
-                                        ProfileRow(title: "Coach button") {
-                                            Menu {
-                                                ForEach(CoachButtonStyle.allCases, id: \.self) { style in
-                                                    Button(style.title) { model.settings.coachButtonStyle = style }
-                                                }
-                                            } label: {
-                                                HStack(spacing: 4) {
-                                                    Text(model.settings.coachButtonStyle.title)
-                                                    Image(systemName: "chevron.up.chevron.down").font(.system(size: 11))
-                                                }
-                                                .font(.umbraWide(15, .medium))
-                                                .foregroundStyle(Theme.accent)
+                                        MenuRow(title: "Coach button", value: model.settings.coachButtonStyle.title, id: "coachButtonPicker") {
+                                            ForEach(CoachButtonStyle.allCases, id: \.self) { style in
+                                                Button(style.title) { model.settings.coachButtonStyle = style }
                                             }
-                                            .accessibilityIdentifier("coachButtonPicker")
                                         }
                                         RowDivider()
                                     }
-                                    NavigationLink {
-                                        MemoryView().toolbar(.hidden, for: .navigationBar)
-                                    } label: {
-                                        ProfileRow(title: "What Umbra knows") {
-                                            HStack(spacing: 6) {
-                                                Text(model.settings.memoryEnabled ? "\(model.memory.entries.count)" : "Off")
-                                                    .font(.umbraWide(15, .medium))
-                                                    .foregroundStyle(Theme.mist)
-                                                Image(systemName: "chevron.right")
-                                                    .font(.system(size: 12, weight: .semibold))
-                                                    .foregroundStyle(Theme.mist)
-                                            }
-                                        }
+                                    SettingsLink(title: "What Umbra knows", detail: model.settings.memoryEnabled ? "\(model.memory.entries.count)" : "Off", id: "memoryRow") {
+                                        MemoryView()
                                     }
-                                    .accessibilityIdentifier("memoryRow")
                                     RowDivider()
-                                    ProfileRow(title: "Look things up online") {
-                                        Toggle("", isOn: $model.settings.webLookupEnabled)
-                                            .labelsHidden()
-                                            .tint(Theme.accent)
-                                            .accessibilityIdentifier("webLookupToggle")
-                                    }
+                                    ToggleRow(title: "Look things up online", isOn: $model.settings.webLookupEnabled, id: "webLookupToggle")
                                     Text("The Coach can search Wikipedia. Only the search words are sent, never your data.")
-                                        .font(.footnote)
-                                        .foregroundStyle(Theme.mist)
-                                        .padding(.bottom, 6)
+                                        .settingNote()
                                 }
 
                                 ProfileSection(title: "COACH AI") {
                                     if LocalModel.canRunSmarter {
-                                        ProfileRow(title: "Model") {
-                                            Menu {
-                                                ForEach(LocalModel.Variant.allCases) { variant in
-                                                    Button("\(variant.title) · \(variant.downloadSize)") { model.switchModel(to: variant) }
-                                                }
-                                            } label: {
-                                                HStack(spacing: 4) {
-                                                    Text(model.localModel.variant.title)
-                                                    Image(systemName: "chevron.up.chevron.down").font(.system(size: 11))
-                                                }
-                                                .font(.umbraWide(15, .medium))
-                                                .foregroundStyle(Theme.accent)
+                                        MenuRow(title: "Model", value: model.localModel.variant.title, id: "modelPicker") {
+                                            ForEach(LocalModel.Variant.allCases) { variant in
+                                                Button("\(variant.title) · \(variant.downloadSize)") { model.switchModel(to: variant) }
                                             }
-                                            .accessibilityIdentifier("modelPicker")
                                         }
                                         RowDivider()
                                     }
@@ -273,9 +218,7 @@ struct ProfileView: View {
                                         ModelSettingControl()
                                     }
                                     Text("\(model.localModel.variant.displayName), a free open model that runs on your iPhone. \(model.localModel.isInstalled ? "Downloaded" : "Not downloaded") · \(model.localModel.variant.downloadSize).")
-                                        .font(.footnote)
-                                        .foregroundStyle(Theme.mist)
-                                        .padding(.bottom, 6)
+                                        .settingNote()
                                 }
                             }
                         }
@@ -291,20 +234,10 @@ struct ProfileView: View {
                                 }
 
                                 ProfileSection(title: "HEALTH ANIMATION") {
-                                    ProfileRow(title: "Shape") {
-                                        Menu {
-                                            ForEach(VortexStyle.allCases, id: \.self) { style in
-                                                Button(style.title) { model.settings.vortexStyle = style }
-                                            }
-                                        } label: {
-                                            HStack(spacing: 4) {
-                                                Text(model.settings.vortexStyle.title)
-                                                Image(systemName: "chevron.up.chevron.down").font(.system(size: 11))
-                                            }
-                                            .font(.umbraWide(15, .medium))
-                                            .foregroundStyle(Theme.accent)
+                                    MenuRow(title: "Shape", value: model.settings.vortexStyle.title, id: "vortexPicker") {
+                                        ForEach(VortexStyle.allCases, id: \.self) { style in
+                                            Button(style.title) { model.settings.vortexStyle = style }
                                         }
-                                        .accessibilityIdentifier("vortexPicker")
                                     }
                                     RowDivider()
                                     VStack(alignment: .leading, spacing: 8) {
@@ -324,9 +257,7 @@ struct ProfileView: View {
                                     }
                                     .padding(.vertical, 14)
                                     Text("Left: tipped up towards you, like a hill in front of you. Right: flatter, more from the side. Vortex is a spiral galaxy. Stellarator is the twisted ring of a fusion reactor, with the dots flowing along its field lines.")
-                                        .font(.footnote)
-                                        .foregroundStyle(Theme.mist)
-                                        .padding(.bottom, 6)
+                                        .settingNote()
                                 }
 
                                 ProfileSection(title: "APP ICON") {
@@ -338,41 +269,20 @@ struct ProfileView: View {
                         SettingsLink(title: "Training", detail: nil, id: "settingsTraining") {
                             SettingsPage(title: "TRAINING") {
                                 ProfileSection(title: "INJURIES") {
-                                    ProfileRow(title: "Injuries page") {
-                                        Toggle("", isOn: $model.settings.injuriesEnabled)
-                                            .labelsHidden()
-                                            .tint(Theme.accent)
-                                            .accessibilityIdentifier("injuriesToggle")
-                                    }
+                                    ToggleRow(title: "Injuries page", isOn: $model.settings.injuriesEnabled, id: "injuriesToggle")
                                     Text("Log where it hurts, and Umbra trains around it. Off hides the page and stops changing your training; your log stays.")
-                                        .font(.footnote)
-                                        .foregroundStyle(Theme.mist)
-                                        .padding(.bottom, 6)
+                                        .settingNote()
                                     if model.settings.injuriesEnabled {
                                         RowDivider()
-                                        ProfileRow(title: "Find the cause") {
-                                            Toggle("", isOn: $model.settings.bodyChecksEnabled)
-                                                .labelsHidden()
-                                                .tint(Theme.accent)
-                                                .accessibilityIdentifier("bodyChecksToggle")
-                                        }
+                                        ToggleRow(title: "Find the cause", isOn: $model.settings.bodyChecksEnabled, id: "bodyChecksToggle")
                                         Text("Small tests that help you find out which muscle, tendon or joint is behind a sore spot. A direction, not a diagnosis.")
-                                            .font(.footnote)
-                                            .foregroundStyle(Theme.mist)
-                                            .padding(.bottom, 6)
+                                            .settingNote()
                                     }
                                 }
                                 ProfileSection(title: "SHOES") {
-                                    ProfileRow(title: "Shoe advice") {
-                                        Toggle("", isOn: $model.settings.shoeGuideEnabled)
-                                            .labelsHidden()
-                                            .tint(Theme.accent)
-                                            .accessibilityIdentifier("shoeGuideToggle")
-                                    }
+                                    ToggleRow(title: "Shoe advice", isOn: $model.settings.shoeGuideEnabled, id: "shoeGuideToggle")
                                     Text("What to look for in a shoe, for your feet and your sport. Shows in Training, at the bottom of Workouts.")
-                                        .font(.footnote)
-                                        .foregroundStyle(Theme.mist)
-                                        .padding(.bottom, 6)
+                                        .settingNote()
                                 }
                             }
                         }
@@ -380,41 +290,20 @@ struct ProfileView: View {
                         SettingsLink(title: "Kitchen", detail: model.settings.kitchenEnabled ? "On" : "Off", id: "settingsKitchen") {
                             SettingsPage(title: "KITCHEN") {
                                 ProfileSection(title: "KITCHEN") {
-                                    ProfileRow(title: "Kitchen") {
-                                        Toggle("", isOn: $model.settings.kitchenEnabled)
-                                            .labelsHidden()
-                                            .tint(Theme.accent)
-                                            .accessibilityIdentifier("kitchenToggle")
-                                    }
+                                    ToggleRow(title: "Kitchen", isOn: $model.settings.kitchenEnabled, id: "kitchenToggle")
                                     Text("Save recipes from Instagram, TikTok and YouTube, and log what you ate. Off hides it; your recipes stay.")
-                                        .font(.footnote)
-                                        .foregroundStyle(Theme.mist)
-                                        .padding(.bottom, 6)
+                                        .settingNote()
                                 }
                                 if model.settings.kitchenEnabled {
                                     ProfileSection(title: "SHOPPING") {
-                                        ProfileRow(title: "Shopping list") {
-                                            Toggle("", isOn: $model.settings.shoppingEnabled)
-                                                .labelsHidden()
-                                                .tint(Theme.accent)
-                                                .accessibilityIdentifier("shoppingToggle")
-                                        }
+                                        ToggleRow(title: "Shopping list", isOn: $model.settings.shoppingEnabled, id: "shoppingToggle")
                                         Text("Put ingredients on one list and look them up in your shops. Off hides it; your list stays.")
-                                            .font(.footnote)
-                                            .foregroundStyle(Theme.mist)
-                                            .padding(.bottom, 6)
+                                            .settingNote()
                                     }
                                     ProfileSection(title: "INGREDIENTS") {
-                                        ProfileRow(title: "Dutch names button") {
-                                            Toggle("", isOn: $model.settings.dutchNamesEnabled)
-                                                .labelsHidden()
-                                                .tint(Theme.accent)
-                                                .accessibilityIdentifier("dutchNamesToggle")
-                                        }
+                                        ToggleRow(title: "Dutch names button", isOn: $model.settings.dutchNamesEnabled, id: "dutchNamesToggle")
                                         Text("Shows an EN | NL button on recipes, so you can see what ingredients are called in Dutch shops. Off hides the button.")
-                                            .font(.footnote)
-                                            .foregroundStyle(Theme.mist)
-                                            .padding(.bottom, 6)
+                                            .settingNote()
                                     }
                                 }
                             }
@@ -483,9 +372,7 @@ private struct SettingsLink<Destination: View>: View {
                             .font(.umbraWide(15, .medium))
                             .foregroundStyle(Theme.mist)
                     }
-                    Image(systemName: "chevron.right")
-                        .font(.system(size: 12, weight: .semibold))
-                        .foregroundStyle(Theme.mist)
+                    Chevron()
                 }
             }
         }
@@ -501,25 +388,7 @@ private struct SettingsPage<Content: View>: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            ZStack {
-                Text(title)
-                    .font(.umbraWide(14))
-                    .tracking(1.6)
-                    .foregroundStyle(Theme.paper)
-                HStack {
-                    Button { dismiss() } label: {
-                        Image(systemName: "chevron.left")
-                            .font(.system(size: 20, weight: .medium))
-                            .foregroundStyle(Theme.accent)
-                            .frame(width: 44, height: 44)
-                    }
-                    .accessibilityLabel("Back")
-                    .accessibilityIdentifier("closeSettingsPage")
-                    Spacer()
-                }
-            }
-            .padding(.horizontal, 12)
-            .padding(.top, 4)
+            PageHeader(title: title, symbol: "chevron.left", id: "closeSettingsPage") { dismiss() }
 
             ScrollView {
                 VStack(spacing: 40) {
@@ -532,23 +401,6 @@ private struct SettingsPage<Content: View>: View {
             .scrollIndicators(.hidden)
         }
         .background(Theme.ink.ignoresSafeArea())
-    }
-}
-
-/// A small heading with its rows underneath. No boxes.
-struct ProfileSection<Content: View>: View {
-    let title: String
-    @ViewBuilder let content: () -> Content
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            Text(title)
-                .font(.umbraWide(12))
-                .tracking(1.6)
-                .foregroundStyle(Theme.mist)
-                .padding(.bottom, 4)
-            content()
-        }
     }
 }
 
@@ -572,103 +424,6 @@ private struct StreakNumber: View {
                 .foregroundStyle(Theme.mist)
         }
         .frame(maxWidth: .infinity)
-    }
-}
-
-struct ProfileRow<Trailing: View>: View {
-    let title: String
-    @ViewBuilder let trailing: () -> Trailing
-
-    var body: some View {
-        HStack {
-            Text(title)
-                .font(.umbraWide(15, .semibold))
-                .foregroundStyle(Theme.paper)
-            Spacer(minLength: 16)
-            trailing()
-        }
-        .padding(.vertical, 16)
-    }
-}
-
-/// A row that slides up a small wheel picker when tapped.
-struct WheelRow<Value: Hashable>: View {
-    let title: String
-    @Binding var selection: Value
-    let options: [Value]
-    let label: (Value) -> String
-    @State private var isPicking = false
-
-    var body: some View {
-        Button { isPicking = true } label: {
-            HStack {
-                Text(title)
-                    .font(.umbraWide(15, .semibold))
-                    .foregroundStyle(Theme.paper)
-                Spacer(minLength: 16)
-                Text(label(selection))
-                    .font(.umbraWide(15, .medium))
-                    .foregroundStyle(Theme.mist)
-                Image(systemName: "chevron.right")
-                    .font(.system(size: 11, weight: .semibold))
-                    .foregroundStyle(Theme.mist.opacity(0.6))
-            }
-            .padding(.vertical, 16)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityIdentifier("row-\(title)")
-        .sheet(isPresented: $isPicking) {
-            WheelPickerSheet(title: title, selection: $selection, options: options, label: label)
-                .presentationDetents([.height(300)])
-                .presentationDragIndicator(.visible)
-                .presentationBackground(Theme.card)
-                .presentationCornerRadius(24)
-        }
-    }
-}
-
-/// The small sheet with the scrolling number wheel.
-struct WheelPickerSheet<Value: Hashable>: View {
-    let title: String
-    @Binding var selection: Value
-    let options: [Value]
-    let label: (Value) -> String
-    @Environment(\.dismiss) private var dismiss
-
-    var body: some View {
-        VStack(spacing: 0) {
-            HStack {
-                Text(title)
-                    .font(.system(size: 17, weight: .semibold))
-                    .foregroundStyle(Theme.paper)
-                Spacer()
-                Button("Done") { dismiss() }
-                    .font(.system(size: 17, weight: .semibold))
-                    .foregroundStyle(Theme.accent)
-            }
-            .padding(.horizontal, 24)
-            .padding(.top, 24)
-
-            Picker(title, selection: $selection) {
-                ForEach(options, id: \.self) { option in
-                    Text(label(option))
-                        .font(.system(size: 22, weight: .medium, design: .serif))
-                        .foregroundStyle(Theme.paper)
-                        .tag(option)
-                }
-            }
-            .pickerStyle(.wheel)
-            .labelsHidden()
-            .padding(.horizontal, 24)
-        }
-        .accessibilityIdentifier("wheelSheet")
-    }
-}
-
-struct RowDivider: View {
-    var body: some View {
-        Rectangle().fill(Theme.hairline).frame(height: 0.5)
     }
 }
 
@@ -706,7 +461,6 @@ private struct ModelSettingControl: View {
         }
     }
 }
-
 
 private struct NotificationSettings: View {
     var body: some View {
@@ -756,14 +510,9 @@ private struct NoticeRow: View {
 /// One day in one small file: heart rate, HRV, movement and skin temperature per minute, plus Umbra's numbers.
 private struct DayExportRow: View {
     @Environment(AppModel.self) private var model
-    @State private var file: ExportedDay?
+    @State private var file: SharedFile?
     @State private var working: AppModel.ExportSpan?
     @State private var failed = false
-
-    struct ExportedDay: Identifiable {
-        let url: URL
-        var id: String { url.path }
-    }
 
     var body: some View {
         ForEach([AppModel.ExportSpan.last24Hours, .last7Days], id: \.self) { span in
@@ -771,7 +520,7 @@ private struct DayExportRow: View {
                 working = span
                 Task {
                     do {
-                        file = ExportedDay(url: try await model.export(span))
+                        file = SharedFile(url: try await model.export(span))
                         failed = false
                     } catch {
                         failed = true
@@ -783,9 +532,7 @@ private struct DayExportRow: View {
                     if working == span {
                         ProgressView().tint(Theme.accent)
                     } else {
-                        Image(systemName: "square.and.arrow.up")
-                            .font(.system(size: 15, weight: .medium))
-                            .foregroundStyle(Theme.accent)
+                        RowIcon(symbol: "square.and.arrow.up")
                     }
                 }
                 .contentShape(Rectangle())
@@ -797,16 +544,14 @@ private struct DayExportRow: View {
         }
         Button {
             do {
-                file = ExportedDay(url: try model.exportStats())
+                file = SharedFile(url: try model.exportStats())
                 failed = false
             } catch {
                 failed = true
             }
         } label: {
             ProfileRow(title: "Share app stats, 30 days") {
-                Image(systemName: "tablecells")
-                    .font(.system(size: 15, weight: .medium))
-                    .foregroundStyle(Theme.accent)
+                RowIcon(symbol: "tablecells")
             }
             .contentShape(Rectangle())
         }
@@ -819,34 +564,23 @@ private struct DayExportRow: View {
             .fixedSize(horizontal: false, vertical: true)
             .padding(.top, 10)
             .padding(.bottom, 6)
-            .sheet(item: $file) { file in
-                ShareSheet(items: [file.url])
-                    .presentationDetents([.medium, .large])
-            }
+            .shareSheet($file)
     }
 }
-
 
 /// Export or clear Umbra's error log (crashes, AI and band problems). See `AppLog`.
 private struct LogRows: View {
     @Environment(AppModel.self) private var model
-    @State private var file: ExportedFile?
+    @State private var file: SharedFile?
     @State private var confirmClear = false
-
-    struct ExportedFile: Identifiable {
-        let url: URL
-        var id: String { url.path }
-    }
 
     var body: some View {
         Button {
             let ai = "Coach AI: \(model.localModel.variant.displayName) · \(model.companionStatus)"
-            file = ExportedFile(url: AppLog.exportFile(extra: ai))
+            file = SharedFile(url: AppLog.exportFile(extra: ai))
         } label: {
             ProfileRow(title: "Export error log") {
-                Image(systemName: "square.and.arrow.up")
-                    .font(.system(size: 15, weight: .medium))
-                    .foregroundStyle(Theme.accent)
+                RowIcon(symbol: "square.and.arrow.up")
             }
             .contentShape(Rectangle())
         }
@@ -858,75 +592,14 @@ private struct LogRows: View {
         }
         .accessibilityIdentifier("clearLog")
         Text("If something goes wrong, export the log and send it to Claude. It says what Umbra was doing and why it closed.")
-            .font(.footnote)
-            .foregroundStyle(Theme.mist)
-            .padding(.bottom, 6)
-            .sheet(item: $file) { file in
-                ShareSheet(items: [file.url])
-                    .presentationDetents([.medium, .large])
-            }
+            .settingNote()
+            .shareSheet($file)
             .confirmationDialog("Clear the error log?", isPresented: $confirmClear, titleVisibility: .visible) {
                 Button("Clear", role: .destructive) { AppLog.clear() }
                 Button("Cancel", role: .cancel) {}
             }
     }
 }
-
-/// iOS's share sheet (AirDrop, Files, Mail, Messages…).
-struct ShareSheet: UIViewControllerRepresentable {
-    let items: [Any]
-
-    func makeUIViewController(context: Context) -> UIActivityViewController {
-        UIActivityViewController(activityItems: items, applicationActivities: nil)
-    }
-
-    func updateUIViewController(_ controller: UIActivityViewController, context: Context) {}
-}
-
-
-/// What the body is made of, as one bar: fat, muscle, bone and the rest (organs, water).
-struct CompositionBar: View {
-    let weightKg: Double
-    let composition: BodyComposition
-
-    var body: some View {
-        let parts: [(String, Double?, Color)] = [
-            ("Muscle", composition.musclePercent, Theme.accent),
-            ("Fat", composition.fatPercent, Theme.paper.opacity(0.75)),
-            ("Bone", composition.bonePercent, Theme.mist)
-        ]
-        let known = parts.compactMap { part in part.1.map { (part.0, $0, part.2) } }
-        let rest = max(0, 100 - known.reduce(0) { $0 + $1.1 })
-        VStack(alignment: .leading, spacing: 8) {
-            GeometryReader { geometry in
-                HStack(spacing: 2) {
-                    ForEach(known, id: \.0) { part in
-                        Capsule().fill(part.2).frame(width: max(2, geometry.size.width * part.1 / 100 - 2))
-                    }
-                    Capsule().fill(Theme.hairline)
-                }
-            }
-            .frame(height: 8)
-            HStack(spacing: 14) {
-                ForEach(known, id: \.0) { part in
-                    legend(part.0, part.1, part.2)
-                }
-                legend("Other", rest, Theme.hairline)
-            }
-        }
-        .accessibilityElement(children: .combine)
-    }
-
-    private func legend(_ name: String, _ percent: Double, _ color: Color) -> some View {
-        HStack(spacing: 5) {
-            Circle().fill(color).frame(width: 7, height: 7)
-            Text("\(name) \(String(format: "%.1f", weightKg * percent / 100)) kg")
-                .font(.umbraWide(11, .semibold))
-                .foregroundStyle(Theme.mist)
-        }
-    }
-}
-
 
 /// Every byte from the band is kept, so later versions can re-read old days.
 private struct RawDataRows: View {
@@ -966,9 +639,7 @@ private struct RawDataRows: View {
             .disabled(working)
             .accessibilityIdentifier("rebuildFromRaw")
             Text(result ?? "Everything the band sends is kept, compressed, by day, in the Files app: On My iPhone → Umbra → Raw band data. After an update that reads more from the band, tap Re-read so your old days get the new numbers too.")
-                .font(.footnote)
-                .foregroundStyle(Theme.mist)
-                .padding(.bottom, 6)
+                .settingNote()
         }
         .task { size = await Self.storedBytes(model.raw) }
     }

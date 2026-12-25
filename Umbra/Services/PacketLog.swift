@@ -1,17 +1,13 @@
 import Foundation
-import Observation
 
-/// The recent packets as hex, for debugging: the last 300 lines on screen and a small file to
-/// export. The complete record of every byte is the raw archive (Raw band data), compressed, so
-/// this file stays small (at most ~4 MB) and is written off the main thread, in batches.
+/// The recent packets as hex, for debugging: a small file to export. The complete record of every
+/// byte is the raw archive (Raw band data), compressed, so this file stays small (at most ~4 MB)
+/// and is written off the main thread, in batches.
 @MainActor
-@Observable
 final class PacketLog {
-    private(set) var recentLines: [String] = []
-    private let maximumRecentLines = 300
     private let fileURL: URL
-    @ObservationIgnored private let timestampFormatter: ISO8601DateFormatter
-    @ObservationIgnored private let writer: LogWriter
+    private let timestampFormatter: ISO8601DateFormatter
+    private let writer: LogWriter
 
     /// Past this the old half moves aside (one old file is kept).
     static let maximumFileBytes = 2_000_000
@@ -40,17 +36,11 @@ final class PacketLog {
     }
 
     func clear() {
-        recentLines.removeAll()
         writer.clear()
     }
 
     private func write(_ text: String) {
-        let line = "\(timestampFormatter.string(from: Date())) \(text)"
-        recentLines.append(line)
-        if recentLines.count > maximumRecentLines {
-            recentLines.removeFirst(recentLines.count - maximumRecentLines)
-        }
-        writer.append(line + "\n")
+        writer.append("\(timestampFormatter.string(from: Date())) \(text)\n")
     }
 }
 

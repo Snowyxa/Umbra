@@ -192,6 +192,7 @@ struct ProfilePhotoRow: View {
                 ProfileAvatar(initials: model.profile.initials, size: 48)
             }
             .buttonStyle(.plain)
+            .accessibilityLabel("Choose a profile picture")
             VStack(alignment: .leading, spacing: 2) {
                 Text("Profile picture")
                     .font(.umbraWide(15, .medium))

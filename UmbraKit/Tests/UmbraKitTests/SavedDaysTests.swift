@@ -54,8 +54,8 @@ final class SavedDaysTests: XCTestCase {
         XCTAssertEqual(valid(after), [18, 19, 20, 21])
     }
 
-    func testKeepsTwoMonthsAtMost() {
-        let days = (2...101).map { day(23).adding(days: -$0, calendar: calendar) }
+    func testKeepsAsManyDaysAsUmbraAgeNeedsAtMost() {
+        let days = (2...(SavedDays.maximumDays + 20)).map { day(23).adding(days: -$0, calendar: calendar) }
         let all: [DayKey: DaySummary?] = Dictionary(uniqueKeysWithValues: days.map { ($0, DaySummary(day: $0)) })
         let saved = SavedDays(context: "a", summaries: all, recorded: Set(days), now: now, calendar: calendar, stamp: { "\($0)" })
         XCTAssertEqual(saved.entries.count, SavedDays.maximumDays)

@@ -132,6 +132,16 @@ final class PersonalHeartTests: XCTestCase {
         XCTAssertNil(HeartRateVariability.night(Array(readings.prefix(900))), "Under half an hour says too little")
     }
 
+    /// Two calm stretches with the same heart rate: which one counted used to be chance, so the number could change by itself.
+    func testCalmestAwakeStretchIsTheEarliestOfEquals() throws {
+        let start = Date(timeIntervalSinceReferenceDate: 300 * 1_000_000)
+        let readings = (0..<1800).map { second -> HeartReading in
+            let swing = 20 + 10 * (second / 300)
+            return HeartReading(time: start.addingTimeInterval(Double(second)), bpm: 60, rrMs: [second % 2 == 0 ? 1000 : 1000 + swing])
+        }
+        XCTAssertEqual(try XCTUnwrap(HeartRateVariability.calmest(readings)), 20, accuracy: 0.001)
+    }
+
     func testSlowBloodPressureWaveIsNotBreathing() throws {
         var gaps: [Double] = []
         var time = 0.0

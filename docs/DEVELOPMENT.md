@@ -7,7 +7,7 @@
 - `RecipeKit/`: the Kitchen logic. Tested too.
 - `UmbraShare/`: the Share extension (one more app slot). `Shared/`: what it shares with the app.
 - `UmbraUITests/`: the walks through the real app.
-- `design/`: logo, the cat and the Python check of every formula.
+- `design/`: logo, the cat and a second, separate version of the basic formulas in Python.
 - `docs/`: this file, how the numbers are made, name and logo rules, and whose work Umbra builds on.
 - `scripts/`: small helpers for CI, the exercise figures and the README video.
 - `project.yml`: the Xcode project, made by XcodeGen. `project-uitests.yml`: the same without the AI engine.
@@ -47,7 +47,7 @@ SideStore, so a version that fails a test never reaches your phone.
 - Links from outside are only opened over https on the public internet, never on your home network,
   with a size limit and a check on every redirect. Pictures must really be pictures.
 - The AI engine and its helpers are locked to exact versions (`Package.resolved`), build tools to a checksum or commit.
-- Build jobs can only read this repo; just the release and screenshot steps may write.
+- Build jobs can only read this repo; only the release step may write.
 - Files made for sharing are removed at the next start.
 - The repo is public: never commit band exports, day files, logs or backups (`.gitignore` blocks them).
 

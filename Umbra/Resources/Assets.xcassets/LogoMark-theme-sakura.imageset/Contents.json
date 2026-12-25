@@ -1,11 +1,6 @@
 {
   "images": [
     {
-      "filename": "LogoMark-theme-sakura.png",
-      "idiom": "universal",
-      "scale": "1x"
-    },
-    {
       "filename": "LogoMark-theme-sakura@2x.png",
       "idiom": "universal",
       "scale": "2x"

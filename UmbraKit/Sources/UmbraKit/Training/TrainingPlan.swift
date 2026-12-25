@@ -280,7 +280,9 @@ public struct TrainingLog: Codable, Equatable, Sendable {
     }
 
     public func entries(on day: DayKey, calendar: Calendar) -> [Entry] {
-        entries.filter { DayKey($0.date, calendar: calendar) == day }
+        // The day's two ends once, instead of a calendar sum for every entry: the week tables ask this for 56 days.
+        let start = day.startDate(in: calendar), end = day.adding(days: 1, calendar: calendar).startDate(in: calendar)
+        return entries.filter { $0.date >= start && $0.date < end }
     }
 
     /// Days in a row with at least one stretch routine, up to today (today may still be open).

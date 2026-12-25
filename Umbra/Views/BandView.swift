@@ -418,25 +418,7 @@ private struct BandInfoPage: View {
         let battery = BatteryIndicator(percent: status.batteryPercent, isCharging: status.isCharging)
 
         VStack(spacing: 0) {
-            ZStack {
-                Text("DEVICE & BATTERY")
-                    .font(.umbraWide(14))
-                    .tracking(1.6)
-                    .foregroundStyle(Theme.paper)
-                HStack {
-                    Button { dismiss() } label: {
-                        Image(systemName: "xmark")
-                            .font(.system(size: 20, weight: .medium))
-                            .foregroundStyle(Theme.accent)
-                            .frame(width: 44, height: 44)
-                    }
-                    .accessibilityLabel("Close")
-                    .accessibilityIdentifier("closeInfo")
-                    Spacer()
-                }
-            }
-            .padding(.horizontal, 12)
-            .padding(.top, 4)
+            PageHeader(title: "DEVICE & BATTERY", id: "closeInfo") { dismiss() }
 
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {

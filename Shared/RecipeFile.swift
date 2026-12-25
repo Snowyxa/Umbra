@@ -1,5 +1,7 @@
 import Foundation
+import ImageIO
 import RecipeKit
+import UniformTypeIdentifiers
 
 /// Saved recipes, photos and eaten meals, kept as plain files in the shared folder.
 /// The app and the Share extension can both write, so every change is a coordinated
@@ -57,8 +59,9 @@ struct RecipeFile: Sendable {
 
     // MARK: Images
 
-    /// Saves a photo and returns its file name. Downloaded once, because social links expire.
+    /// Saves a photo, made smaller when it's huge, and returns its file name. Downloaded once, because social links expire.
     func saveImage(_ data: Data) -> String? {
+        guard let data = Photo.shrunk(data) else { return nil }
         let name = UUID().uuidString + ".jpg"
         do {
             try data.write(to: imageURL(name), options: .atomic)
@@ -68,7 +71,11 @@ struct RecipeFile: Sendable {
         }
     }
 
-    func imageURL(_ name: String) -> URL { imagesFolder.appendingPathComponent(name) }
+    /// A name can come from a restored backup, so it never points outside the image folder ("../recipes.json").
+    func imageURL(_ name: String) -> URL {
+        let last = (name as NSString).lastPathComponent
+        return imagesFolder.appendingPathComponent(last.isEmpty || last == "/" || last.hasPrefix(".") ? "missing" : last)
+    }
 
     func removeImages(of recipe: Recipe) {
         for name in [recipe.imageFile, recipe.creatorAvatarFile].compactMap({ $0 }) {
@@ -76,25 +83,22 @@ struct RecipeFile: Sendable {
         }
     }
 
-    /// Recipes, folders and meals saved before the shared folder was found move over, once.
+    /// Everything saved before the shared folder was found move over, once.
     func adopt(_ oldFolder: URL) {
         let files = FileManager.default
         guard oldFolder.standardizedFileURL != folder.standardizedFileURL,
               files.fileExists(atPath: oldFolder.appendingPathComponent("recipes.json").path) else { return }
         let old = RecipeFile(folder: oldFolder)
-        let recipes = old.recipes(), folders = old.folders(), meals = old.meals()
-        updateRecipes { all in
+        func add<Element: Identifiable>(_ found: [Element], to all: inout [Element]) {
             let known = Set(all.map(\.id))
-            all += recipes.filter { !known.contains($0.id) }
+            all += found.filter { !known.contains($0.id) }
         }
-        updateFolders { all in
-            let known = Set(all.map(\.id))
-            all += folders.filter { !known.contains($0.id) }
-        }
-        updateMeals { all in
-            let known = Set(all.map(\.id))
-            all += meals.filter { !known.contains($0.id) }
-        }
+        let recipes = old.recipes(), folders = old.folders(), meals = old.meals(), shopping = old.shopping()
+        updateRecipes { add(recipes, to: &$0) }
+        updateFolders { add(folders, to: &$0) }
+        updateMeals { add(meals, to: &$0) }
+        updateShopping { add(shopping, to: &$0) }
+        for item in old.inbox.items() { try? inbox.save(item) }
         for name in (try? files.contentsOfDirectory(atPath: old.imagesFolder.path)) ?? [] where !files.fileExists(atPath: imageURL(name).path) {
             try? files.copyItem(at: old.imageURL(name), to: imageURL(name))
         }
@@ -144,11 +148,54 @@ struct RecipeFile: Sendable {
                     let copy = url.deletingPathExtension().appendingPathExtension("unreadable.json")
                     try? data.write(to: copy, options: .atomic)
                 }
+            } else if FileManager.default.fileExists(atPath: url.path) {
+                // The file is there but can't be opened right now: leave it, or everything in it would be lost.
+                return
             }
             change(&value)
             if let data = try? Self.encoder.encode(value) {
                 try? data.write(to: url, options: .atomic)
             }
         }
+    }
+}
+
+/// Opens pictures at the size that's needed, never whole: a small file can unpack to gigabytes and close the app.
+enum Photo {
+    /// The longest side of a saved photo: sharp on the full width of the screen.
+    private static let savedPixels = 1600
+
+    /// The picture with its longest side at most this long. A smaller one keeps its size.
+    static func read(_ source: CGImageSource, pixels: Int) -> CGImage? {
+        guard let longest = longestSide(source), longest > 0 else { return nil }
+        let options: [CFString: Any] = [
+            kCGImageSourceCreateThumbnailFromImageAlways: true,
+            kCGImageSourceCreateThumbnailWithTransform: true,
+            kCGImageSourceShouldCacheImmediately: true,
+            kCGImageSourceThumbnailMaxPixelSize: pixels
+        ]
+        return CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary)
+    }
+
+    /// The same bytes when the photo is small enough, else a smaller copy. Nil when it isn't a picture we can open.
+    static func shrunk(_ data: Data) -> Data? {
+        guard let source = CGImageSourceCreateWithData(data as CFData, nil), let longest = longestSide(source) else { return nil }
+        if longest <= Double(savedPixels) { return data }
+        guard let small = read(source, pixels: savedPixels) else { return nil }
+        // JPEG can't be see-through.
+        let isSolid = [CGImageAlphaInfo.none, .noneSkipFirst, .noneSkipLast].contains(small.alphaInfo)
+        let type = isSolid ? UTType.jpeg : UTType.png
+        let out = NSMutableData()
+        guard let target = CGImageDestinationCreateWithData(out as CFMutableData, type.identifier as CFString, 1, nil) else { return nil }
+        CGImageDestinationAddImage(target, small, [kCGImageDestinationLossyCompressionQuality: 0.85] as CFDictionary)
+        return CGImageDestinationFinalize(target) ? out as Data : nil
+    }
+
+    /// Read from the start of the file, without opening the picture. Nil when it's absurdly big.
+    private static func longestSide(_ source: CGImageSource) -> Double? {
+        guard let facts = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
+              let width = facts[kCGImagePropertyPixelWidth] as? Double, let height = facts[kCGImagePropertyPixelHeight] as? Double,
+              width * height <= 100_000_000 else { return nil }
+        return max(width, height)
     }
 }

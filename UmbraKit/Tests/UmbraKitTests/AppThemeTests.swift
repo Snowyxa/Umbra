@@ -98,7 +98,7 @@ final class AppThemeTests: XCTestCase {
 
     func testLogoFollowsTheThemeAndItsPictureExists() {
         XCTAssertEqual(AppTheme.umbra.logoAsset(appIconID: "navy"), "LogoMark-navy")
-        XCTAssertEqual(AppTheme.umbra.logoAsset(), "LogoMark")
+        XCTAssertEqual(AppTheme.umbra.logoAsset(), "LogoMark-ice")
         XCTAssertEqual(AppTheme.sakura.logoAsset(appIconID: "navy"), "LogoMark-theme-sakura")
         let assets = URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent().deletingLastPathComponent()

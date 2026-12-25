@@ -189,6 +189,14 @@ final class CoachControlTests: XCTestCase {
         XCTAssertEqual(settings, before)
     }
 
+    func testTextFromTheInternetChangesNothing() {
+        for tool in ["setAlarm", "deleteActivity", "changeSetting", "rememberFact", "addToShoppingList", "updateBody", "somethingNew"] {
+            XCTAssertTrue(CoachSafety.allows(tool, afterReadingWeb: false), tool)
+            XCTAssertFalse(CoachSafety.allows(tool, afterReadingWeb: true), tool)
+        }
+        XCTAssertTrue(CoachSafety.allows("lookUp", afterReadingWeb: true))
+    }
+
     func testCoachGetsTheRightTools() {
         XCTAssertEqual(CoachTopic.find(in: "turn off the kitchen"), [.app])
         XCTAssertTrue(CoachTopic.find(in: "add milk to the shopping list").contains(.app))

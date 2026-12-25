@@ -16,9 +16,7 @@ struct BriefCard: View {
                     .foregroundStyle(Theme.accent)
                 Text(note.title.uppercased()).umbraLabelStyle()
                 Spacer()
-                Image(systemName: "chevron.right")
-                    .font(.system(size: 12, weight: .semibold))
-                    .foregroundStyle(Theme.mist)
+                Chevron()
             }
             ForEach(note.lines.prefix(2), id: \.self) { line in
                 Text(line)
@@ -101,7 +99,7 @@ struct MetricDetailView: View {
         let summary = model.summary(for: day)
         let history = model.history(before: day, days: 30)
 
-        DetailPage(title: title, closeID: "closeDetail") {
+        DetailPage(title: metric.rawValue.uppercased(), closeID: "closeDetail") {
             switch metric {
             case .sleep: SleepDetailContent(summary: summary, history: history)
             case .recovery: RecoveryDetailContent(summary: summary, history: history)
@@ -110,57 +108,6 @@ struct MetricDetailView: View {
             case .trends: TrendsContent(summary: summary, history: history)
             }
         }
-    }
-
-    private var title: String {
-        switch metric {
-        case .sleep: return "SLEEP"
-        case .recovery: return "RECOVERY"
-        case .strain: return "STRAIN"
-        case .stress: return "STRESS"
-        case .trends: return "TRENDS"
-        }
-    }
-}
-
-/// Full page with a blue X, a centred title and a scrolling body.
-struct DetailPage<Content: View>: View {
-    @Environment(\.dismiss) private var dismiss
-    let title: String
-    let closeID: String
-    @ViewBuilder let content: () -> Content
-
-    var body: some View {
-        VStack(spacing: 0) {
-            ZStack {
-                Text(title)
-                    .font(.umbraWide(14))
-                    .tracking(1.6)
-                    .foregroundStyle(Theme.paper)
-                HStack {
-                    Button { dismiss() } label: {
-                        Image(systemName: "xmark")
-                            .font(.system(size: 18, weight: .medium))
-                            .foregroundStyle(Theme.accent)
-                            .frame(width: 44, height: 44)
-                    }
-                    .accessibilityLabel("Close")
-                    .accessibilityIdentifier(closeID)
-                    Spacer()
-                }
-            }
-            .padding(.horizontal, 12)
-            .padding(.top, 4)
-
-            ScrollView {
-                content()
-                    .padding(.horizontal, 24)
-                    .padding(.top, 20)
-                    .padding(.bottom, 40)
-            }
-            .scrollIndicators(.hidden)
-        }
-        .background(Theme.ink.ignoresSafeArea())
     }
 }
 
@@ -221,6 +168,7 @@ private struct SleepDetailContent: View {
                 }
 
                 if let rows = SleepStageBreakdown.make(sleep) {
+                    let earlier = history.prefix(30).compactMap { $0.sleep.flatMap(SleepStageBreakdown.make) }
                     VStack(alignment: .leading, spacing: 0) {
                         HStack {
                             RoundedRectangle(cornerRadius: 2).stroke(Theme.mist, style: StrokeStyle(lineWidth: 1, dash: [2, 2]))
@@ -232,7 +180,7 @@ private struct SleepDetailContent: View {
                         }
                         .padding(.bottom, 4)
                         ForEach(rows) { row in
-                            ShareRow(row: row, color: SleepColors.color(forTitle: row.title), typical: typicalRange(row.title))
+                            ShareRow(row: row, color: SleepColors.color(forTitle: row.title), typical: typicalRange(row.title, in: earlier))
                         }
                     }
                     .accessibilityIdentifier("sleepStages")
@@ -275,9 +223,8 @@ private struct SleepDetailContent: View {
     }
 
     /// Your usual share of the night for a stage: the middle half of your last 30 nights.
-    private func typicalRange(_ title: String) -> ClosedRange<Double>? {
-        let shares = history.prefix(30).compactMap { $0.sleep.flatMap(SleepStageBreakdown.make) }
-            .compactMap { rows in rows.first { $0.title == title }.map { Double($0.percent) } }
+    private func typicalRange(_ title: String, in nights: [[TimeShare]]) -> ClosedRange<Double>? {
+        let shares = nights.compactMap { rows in rows.first { $0.title == title }.map { Double($0.percent) } }
         guard shares.count >= 4, let low = Statistics.percentile(shares, 0.25),
               let high = Statistics.percentile(shares, 0.75) else { return nil }
         return low...max(high, low + 1)
@@ -285,27 +232,22 @@ private struct SleepDetailContent: View {
 }
 
 /// Stage colours, from the theme.
-enum SleepColors {
-    static var awake: Color { Theme.stageAwake }
-    static var light: Color { Theme.stageLight }
-    static var rem: Color { Theme.stageREM }
-    static var deep: Color { Theme.stageDeep }
-
+private enum SleepColors {
     static func color(_ stage: SleepStages.Stage) -> Color {
         switch stage {
-        case .awake: return awake
-        case .light: return light
-        case .rem: return rem
-        case .deep: return deep
+        case .awake: return Theme.stageAwake
+        case .light: return Theme.stageLight
+        case .rem: return Theme.stageREM
+        case .deep: return Theme.stageDeep
         }
     }
 
     static func color(forTitle title: String) -> Color {
         switch title {
-        case "Awake": return awake
-        case "Light": return light
-        case "REM": return rem
-        default: return deep
+        case "Awake": return color(.awake)
+        case "Light": return color(.light)
+        case "REM": return color(.rem)
+        default: return color(.deep)
         }
     }
 }
@@ -447,8 +389,7 @@ private struct RecoveryDetailContent: View {
 
             StatPanel {
                 ForEach([DashboardMetric.hrv, .restingHeartRate, .breathing, .sleepPerformance], id: \.self) { metric in
-                    let row = DashboardRow.make(metric, today: summary, history: history, locale: .current)
-                    StatRow(symbol: metric.symbol, title: metric.title, value: row.value, average: row.average, trend: row.trend, isGood: row.isGood)
+                    StatRow(row: .make(metric, today: summary, history: history, locale: .current))
                 }
             }
             .accessibilityIdentifier("recoveryContributors")
@@ -498,8 +439,7 @@ private struct StrainDetailContent: View {
 
             StatPanel {
                 ForEach([DashboardMetric.hrZones13, .hrZones45, .strengthTime, .steps], id: \.self) { metric in
-                    let row = DashboardRow.make(metric, today: summary, history: history, locale: .current)
-                    StatRow(symbol: metric.symbol, title: metric.title, value: row.value, average: row.average, trend: row.trend, isGood: row.isGood)
+                    StatRow(row: .make(metric, today: summary, history: history, locale: .current))
                 }
             }
 
@@ -671,8 +611,9 @@ private struct StressDetailContent: View {
     }
 
     private func minuteClock(_ minute: Int) -> String {
-        let date = model.calendar.startOfDay(for: Date()).addingTimeInterval(Double(min(minute, 1439)) * 60)
         if minute >= 1440 { return AppModel.uses24HourClock ? "24:00" : "12:00 AM" }
+        // From the day on screen, not from today: on the day the clock changes those differ by an hour.
+        let date = (summary?.day ?? model.today).startDate(in: model.calendar).addingTimeInterval(Double(minute) * 60)
         return Format.clock(date, timeZone: model.calendar.timeZone, uses24Hour: AppModel.uses24HourClock)
     }
 }
@@ -789,11 +730,9 @@ private struct ContributorRow: View {
     let symbol: String
     let title: String
     let percent: Double?
-    /// Higher is better unless false (high sleep stress).
-    var higherIsBetter = true
 
     var body: some View {
-        let level = Self.level(percent, higherIsBetter: higherIsBetter)
+        let level = Self.level(percent)
         HStack(spacing: 12) {
             Image(systemName: symbol).font(.system(size: 16, weight: .light)).foregroundStyle(Theme.mist).frame(width: 24)
             Text(title.uppercased())
@@ -818,10 +757,9 @@ private struct ContributorRow: View {
     }
 
     /// 0 poor, 1 sufficient, 2 optimal (WHOOP: under 70 poor, 70–84 sufficient, 85+ optimal).
-    static func level(_ percent: Double?, higherIsBetter: Bool) -> Int? {
+    static func level(_ percent: Double?) -> Int? {
         guard let percent else { return nil }
-        if higherIsBetter { return percent >= 85 ? 2 : percent >= 70 ? 1 : 0 }
-        return percent <= 10 ? 2 : percent <= 25 ? 1 : 0
+        return percent >= 85 ? 2 : percent >= 70 ? 1 : 0
     }
 }
 

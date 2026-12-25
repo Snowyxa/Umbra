@@ -1,11 +1,6 @@
 {
   "images": [
     {
-      "filename": "LogoMark-theme-pearl.png",
-      "idiom": "universal",
-      "scale": "1x"
-    },
-    {
       "filename": "LogoMark-theme-pearl@2x.png",
       "idiom": "universal",
       "scale": "2x"

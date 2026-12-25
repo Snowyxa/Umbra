@@ -20,12 +20,6 @@ struct RecipeImporter: Sendable {
     typealias Refiner = @Sendable (_ caption: String) async -> RecipeDraft?
 
     let file: RecipeFile
-    var refine: Refiner?
-
-    init(file: RecipeFile = .shared, refine: Refiner? = nil) {
-        self.file = file
-        self.refine = refine
-    }
 
     /// Imports the first link in `text`. A link that was already saved returns the saved recipe.
     func importRecipe(from text: String) async throws -> Recipe {
@@ -33,7 +27,8 @@ struct RecipeImporter: Sendable {
         if let existing = surface(link.url.absoluteString) { return existing }
 
         let source = try await fetch(link)
-        let caption = source.caption.trimmingCharacters(in: .whitespacesAndNewlines)
+        // Longer than any real caption: the rest would only make every search slower.
+        let caption = String(source.caption.trimmingCharacters(in: .whitespacesAndNewlines).prefix(20_000))
 
         // The built-in parser is instant, so the recipe is saved straight away.
         // The app can improve it afterwards with on-device AI (KitchenModel.improveRecipes).
@@ -106,7 +101,8 @@ struct RecipeImporter: Sendable {
                 source.caption = found.description ?? ""
                 source.creatorName = found.author ?? link.url.host ?? ""
                 source.creatorHandle = link.url.host?.replacingOccurrences(of: "www.", with: "") ?? ""
-                source.imageURL = found.imageURL
+                // Some sites leave out their own address: "/photos/soup.jpg".
+                source.imageURL = found.imageURL.flatMap { URL(string: $0.absoluteString, relativeTo: link.url)?.absoluteURL }
                 return source
             }
             let post = OpenGraph.post(from: html, pageURL: link.url)
@@ -118,10 +114,27 @@ struct RecipeImporter: Sendable {
         "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1"
 
     /// No cookies or cache kept on the phone, so sites can't recognise you between recipes.
-    private static let session = URLSession(configuration: .ephemeral)
+    private static let session: URLSession = {
+        let configuration = URLSessionConfiguration.ephemeral
+        // For the whole answer. Without it a page that keeps sending little bits never ends.
+        configuration.timeoutIntervalForResource = 60
+        return URLSession(configuration: configuration)
+    }()
 
     /// Checks every hop: an allowed page can't send Umbra on to an address that isn't.
-    private final class RedirectGuard: NSObject, URLSessionTaskDelegate {
+    /// Also stops an answer as soon as it's over the limit, before it fills the phone.
+    private final class DownloadGuard: NSObject, URLSessionTaskDelegate, @unchecked Sendable {
+        private let limit: Int64
+        private var watch: NSKeyValueObservation?
+
+        init(limit: Int) { self.limit = Int64(limit) }
+
+        func urlSession(_ session: URLSession, didCreateTask task: URLSessionTask) {
+            watch = task.observe(\.countOfBytesReceived) { [limit] task, _ in
+                if task.countOfBytesReceived > limit { task.cancel() }
+            }
+        }
+
         func urlSession(_ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
                         newRequest request: URLRequest, completionHandler: @escaping (URLRequest?) -> Void) {
             guard let next = request.url, let safe = LinkPolicy.safe(next) else {
@@ -141,7 +154,7 @@ struct RecipeImporter: Sendable {
         request.setValue("en-US,en;q=0.9", forHTTPHeaderField: "Accept-Language")
         do {
             // To a file first: a huge answer fills no memory, and is dropped when it's over the limit.
-            let (file, response) = try await Self.session.download(for: request, delegate: RedirectGuard())
+            let (file, response) = try await Self.session.download(for: request, delegate: DownloadGuard(limit: limit))
             defer { try? FileManager.default.removeItem(at: file) }
             // A refused redirect ends here with its 3xx code.
             guard let status = (response as? HTTPURLResponse)?.statusCode, (200..<300).contains(status) else { throw ImportError.unreadable }

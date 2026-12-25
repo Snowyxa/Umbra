@@ -3,6 +3,23 @@
 The newest part is shown in SideStore with the update. Write it for the person using the app:
 short, what changed for them, no code words.
 
+## Lighter on both batteries
+
+BETTER
+• Your iPhone does less: animations stop when you can't see them, days are worked out faster, and much less is written while syncing.
+• Switched broadcasting off while your band was away? It now really stops as soon as the band is back. Before, it could keep draining.
+• Only a real WHOOP can become your band. A chest strap nearby is passed over.
+• Sleep consistency, Umbra Age and the start of your day stay right when the clock changes for summer or winter time.
+• The Health Monitor shows the same heart rate zone as the rest of Umbra.
+• VoiceOver reads more buttons aloud.
+
+SAFER
+• Your alarm is set again for the next day, also when the band stays connected all day.
+• If your iPhone is full, the band keeps its data until there's room. Nothing is lost.
+• Your location is rounded to about a kilometre and stays out of backups.
+• After looking something up online, the Coach can't change anything in Umbra until your next message.
+• A recipe page can no longer freeze Umbra, and huge photos are made smaller.
+
 ## The cat can fly
 
 NEW

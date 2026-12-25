@@ -80,6 +80,23 @@ final class SleepScoreTests: XCTestCase {
         XCTAssertNil(SleepConsistency.score(Array(days.prefix(2)), calendar: calendar))
     }
 
+    /// To bed at 23:00 and up at 07:00 every day, also in the night summer time starts or ends.
+    func testTheSameClockTimesStayTheSameWhenTheClockChanges() {
+        var brussels = calendar
+        brussels.timeZone = TimeZone(identifier: "Europe/Brussels")!
+        for change in [DayKey(year: 2026, month: 3, day: 29), DayKey(year: 2026, month: 10, day: 25)] {
+            let days = (-1...2).map { offset -> DaySummary in
+                let key = change.adding(days: offset, calendar: brussels), before = key.adding(days: -1, calendar: brussels)
+                let bed = TestSupport.date(before.year, before.month, before.day, 23, timeZone: brussels.timeZone)
+                let wake = TestSupport.date(key.year, key.month, key.day, 7, timeZone: brussels.timeZone)
+                let minutes = Int(wake.timeIntervalSince(bed) / 60)
+                return DaySummary(day: key, sleep: SleepDetail(bedtime: bed, wakeTime: wake, inBedMinutes: minutes, asleepMinutes: minutes,
+                                                               latencyMinutes: 0, awakeMinutes: 0, disturbances: 0))
+            }
+            XCTAssertEqual(SleepConsistency.score(days, calendar: brussels), 100)
+        }
+    }
+
     func testOnlyTheLastFourNightsCount() {
         let same = (0..<4).map { slept($0, from: 0, to: 8) }
         XCTAssertEqual(SleepConsistency.score(same + [slept(4, from: 9, to: 14)], calendar: calendar), 100)

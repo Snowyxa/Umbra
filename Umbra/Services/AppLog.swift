@@ -54,7 +54,8 @@ enum AppLog {
         } else if let open = try? String(contentsOf: openURL, encoding: .utf8) {
             write("⚠️ Last time Umbra closed while it was open on screen (since \(open)).")
         }
-        markOpen(true)
+        // The band can start Umbra in the background: only `cameToFront` says it's on screen.
+        markOpen(false)
     }
 
     // MARK: Writing
@@ -120,7 +121,8 @@ enum AppLog {
         ===== LOG =====
 
         """
-        text += (try? String(contentsOf: fileURL, encoding: .utf8)) ?? "(empty)"
+        // A trimmed file can start halfway a character: read it anyway.
+        text += (try? Data(contentsOf: fileURL)).map { String(decoding: $0, as: UTF8.self) } ?? "(empty)"
         let reports = (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? []
         for report in reports.filter({ $0.pathExtension == "json" }).sorted(by: { $0.lastPathComponent < $1.lastPathComponent }).suffix(5) {
             text += "\n\n===== APPLE REPORT \(report.lastPathComponent) =====\n"

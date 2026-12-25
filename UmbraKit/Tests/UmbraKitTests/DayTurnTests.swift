@@ -97,6 +97,18 @@ final class DayTurnTests: XCTestCase {
         XCTAssertEqual(open(at(23, 2, 5), night: activity(.sleep, at(22, 23, 30), at(23, 2)), lastReading: at(23, 2, 5)), tuesday)
     }
 
+    /// 29 March 2026: the clock goes from 02:00 to 03:00, so 09:00 is only eight hours after midnight.
+    func testNineOClockIsNineOClockWhenSummerTimeStarts() {
+        var brussels = calendar
+        brussels.timeZone = TimeZone(identifier: "Europe/Brussels")!
+        func day(_ hour: Int, _ minute: Int) -> DayKey {
+            DayTurn.today(now: TestSupport.date(2026, 3, 29, hour, minute, timeZone: brussels.timeZone), night: nil, lastReading: nil,
+                          previousHasData: true, habits: nil, isOpen: true, calendar: brussels)
+        }
+        XCTAssertEqual(day(8, 59), DayKey(year: 2026, month: 3, day: 28))
+        XCTAssertEqual(day(9, 0), DayKey(year: 2026, month: 3, day: 29))
+    }
+
     func testANightInPiecesCountsAsOne() {
         let pieces = [activity(.sleep, at(23, 0), at(23, 2)), activity(.sleep, at(23, 4), at(23, 6)),
                       activity(.nap, at(23, 7), at(23, 7, 40)), activity(.sleep, at(22, 1), at(22, 8))]

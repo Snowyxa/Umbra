@@ -1,11 +1,6 @@
 {
   "images": [
     {
-      "filename": "LogoMark-ice.png",
-      "idiom": "universal",
-      "scale": "1x"
-    },
-    {
       "filename": "LogoMark-ice@2x.png",
       "idiom": "universal",
       "scale": "2x"

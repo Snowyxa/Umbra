@@ -4,7 +4,7 @@ import UmbraKit
 /// The dashboard: header, three rings, tonight's sleep, my day, stress and health numbers.
 struct HomeView: View {
     @Environment(AppModel.self) private var model
-    @State private var sheet: Sheet?
+    @State private var showCalendar = false
     @State private var showProfile = false
     @State private var showMonitor = false
     @State private var showBand = false
@@ -17,11 +17,6 @@ struct HomeView: View {
     /// The sync box after you let go: stays while syncing, then shows the result ~2 s.
     @State private var syncBox: SyncBanner.Phase?
     @State private var syncTask: Task<Void, Never>?
-
-    enum Sheet: String, Identifiable {
-        case calendar
-        var id: String { rawValue }
-    }
 
     /// The banner fades in as it comes out from under the status bar.
     nonisolated static func bannerOpacity(top: CGFloat) -> Double {
@@ -68,7 +63,7 @@ struct HomeView: View {
                     dot: model.syncStatus.dot,
                     onProfile: { showProfile = true },
                     onBack: { withAnimation(.snappy) { model.goBack() } },
-                    onTitle: { sheet = .calendar },
+                    onTitle: { showCalendar = true },
                     onForward: { withAnimation(.snappy) { model.goForward() } },
                     onBand: { showBand = true }
                 )
@@ -164,11 +159,7 @@ struct HomeView: View {
         // takes over (it stays in the page, so the page doesn't jump back up while it syncs).
         .refreshable { startSync() }
         .background(Theme.ink.ignoresSafeArea())
-        .sheet(item: $sheet) { sheet in
-            switch sheet {
-            case .calendar: CalendarSheet()
-            }
-        }
+        .sheet(isPresented: $showCalendar) { CalendarSheet() }
         .toolbar(.hidden, for: .navigationBar)
         .onChange(of: model.tabReselected[.home]) {
             showProfile = false
@@ -221,8 +212,8 @@ struct HomeView: View {
                 await model.syncNow()
                 // Stays until the band has sent everything (at most 3 minutes).
                 var waited = 0
-                while waited < 1800, model.syncStatus.state == .syncing {
-                    try? await Task.sleep(for: .milliseconds(100))
+                while waited < 720, model.syncStatus.state == .syncing {
+                    try? await Task.sleep(for: .milliseconds(250))
                     waited += 1
                 }
                 withAnimation(.snappy(duration: 0.3)) { syncBox = model.syncBannerPhase }

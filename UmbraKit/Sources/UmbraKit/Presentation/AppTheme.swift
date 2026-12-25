@@ -27,7 +27,7 @@ public enum AppTheme: String, Codable, CaseIterable, Identifiable, Sendable {
     /// The see-through logo. Umbra's own look keeps following the app icon you picked.
     public func logoAsset(appIconID: String? = nil) -> String {
         guard self == .umbra else { return "LogoMark-theme-\(rawValue)" }
-        return appIconID.map { "LogoMark-\($0)" } ?? "LogoMark"
+        return "LogoMark-\(appIconID ?? AppIconCatalog.all[0].id)"
     }
 
     public var palette: ThemePalette {

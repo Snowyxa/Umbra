@@ -3,6 +3,7 @@ import UmbraKit
 
 /// Training → Stretching: one big button for today's routine, then the other routines and every stretch.
 struct StretchingSection: View {
+    let isShown: Bool
     @Environment(AppModel.self) private var model
 
     var body: some View {
@@ -11,7 +12,7 @@ struct StretchingSection: View {
             VStack(alignment: .leading, spacing: 20) {
                 NavigationLink(value: TrainingView.Route.daily) {
                     VStack(spacing: 14) {
-                        StretchMoon(reading: bend)
+                        StretchMoon(reading: bend, isShown: isShown)
                         VStack(spacing: 7) {
                             Text(headline(bend))
                                 .font(.umbraWide(22, .semibold))

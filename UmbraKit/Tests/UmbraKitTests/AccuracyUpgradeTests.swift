@@ -14,12 +14,6 @@ final class AccuracyUpgradeTests: XCTestCase {
         XCTAssertNil(HRVReadiness.blended(lastNight: 0, earlier: []))
     }
 
-    func testBaselineUsesLogAndOnly30Nights() throws {
-        let nights = Array(repeating: 50.0, count: 30) + Array(repeating: 500.0, count: 10)
-        let base = try XCTUnwrap(HRVReadiness.baseline(earlier: nights))
-        XCTAssertEqual(base.mean, log(50), accuracy: 1e-12)
-    }
-
     func testTrendAgainstSmallestWorthwhileChange() {
         let normal = (0..<30).map { 50.0 + Double($0 % 5) - 2 }   // 48…52
         XCTAssertEqual(HRVReadiness.trend(nights: Array(repeating: 50, count: 7) + normal), .normal)

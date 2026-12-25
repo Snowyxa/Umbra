@@ -31,8 +31,7 @@ public enum Highlighter {
         let ns = step as NSString
         var taken: [NSRange] = []
         for term in terms {
-            let pattern = #"(?<![\p{L}\p{N}])"# + NSRegularExpression.escapedPattern(for: term) + #"(?:es|s)?(?![\p{L}\p{N}])"#
-            guard let regex = try? NSRegularExpression(pattern: pattern, options: [.caseInsensitive]) else { continue }
+            guard let regex = wholeWords([term]) else { continue }
             for match in regex.matches(in: step, range: NSRange(location: 0, length: ns.length)) {
                 let r = match.range
                 if !taken.contains(where: { NSIntersectionRange($0, r).length > 0 }) { taken.append(r) }
@@ -54,6 +53,13 @@ public enum Highlighter {
             result.append(TextSegment(text: ns.substring(from: cursor), isIngredient: false))
         }
         return result
+    }
+
+    /// Finds any of these terms as whole words, also with "s" or "es" behind them.
+    static func wholeWords(_ terms: [String]) -> NSRegularExpression? {
+        guard !terms.isEmpty else { return nil }
+        let any = terms.map { NSRegularExpression.escapedPattern(for: $0) }.joined(separator: "|")
+        return try? NSRegularExpression(pattern: #"(?<![\p{L}\p{N}])(?:"# + any + #")(?:es|s)?(?![\p{L}\p{N}])"#, options: [.caseInsensitive])
     }
 
     /// What to look for, longest first: the whole cleaned name ("tomato paste"), then its main word ("chicken").

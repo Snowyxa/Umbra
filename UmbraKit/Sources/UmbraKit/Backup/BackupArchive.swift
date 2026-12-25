@@ -4,7 +4,7 @@ import Foundation
 /// training, recipes, photos and (when there's room) recent heart-rate days.
 ///
 /// It is written to two places that survive deleting the app:
-/// the Keychain ("lifeboat", small and automatic) and a folder you pick in Files (full copy).
+/// the Keychain ("lifeboat", small and automatic) and Umbra's own Backups folder in Files (full copy).
 public struct BackupArchive: Codable, Equatable, Sendable {
     public static let formatVersion = 1
 
@@ -81,8 +81,11 @@ public enum BackupPolicy {
     /// Keys about the backup itself, which must not be copied back.
     public static let privateKeyPrefix = "umbra.backup."
 
+    /// Where you are stays on the phone. A new phone asks iOS again.
+    static let locationKeys: Set<String> = ["umbra.lastLatitude", "umbra.lastLongitude"]
+
     public static func includesSetting(_ key: String) -> Bool {
-        if key.hasPrefix(privateKeyPrefix) { return false }
+        if key.hasPrefix(privateKeyPrefix) || locationKeys.contains(key) { return false }
         return !systemKeyPrefixes.contains { key.hasPrefix($0) }
     }
 

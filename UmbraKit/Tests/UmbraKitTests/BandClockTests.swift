@@ -92,6 +92,18 @@ final class BandClockTests: XCTestCase {
         XCTAssertTrue(clock.isRight)
     }
 
+    func testAProvenClockIsNotSet() {
+        let band = Band(offset: -5000)
+        var clock = BandClock()
+        clock.start(now: now, send: band.send)
+        let stamp = LittleEndian.bytes(UInt32(now.timeIntervalSince1970))
+        clock.receive(WhoopFrame(payload: [0x30, 0, 3, 0] + stamp + [0, 0, 0, 0]), now: now, send: band.send)
+        clock.receive(band.answer(now: now), now: now, send: band.send)
+        XCTAssertFalse(clock.isChecking)
+        XCTAssertTrue(clock.isRight)
+        XCTAssertEqual(band.sent.map(\.command), [.getClock], "The answer was misread, the clock is fine")
+    }
+
     func testTheBytes() {
         // Seconds, lowest byte first, then zeros up to a multiple of four with the three command bytes.
         XCTAssertEqual(BandClock.setArguments(Date(timeIntervalSince1970: 0x5F000001)), [1, 0, 0, 0x5F, 0, 0, 0, 0, 0])

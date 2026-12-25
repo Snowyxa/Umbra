@@ -64,6 +64,12 @@ final class BackupTests: XCTestCase {
         XCTAssertEqual(Set(kept.keys), ["umbra.profile", "appIconID", "kitchenEnabled"])
     }
 
+    func testYourLocationStaysOutOfBackups() {
+        // The same filter runs when restoring, so an older backup that still has it just skips it.
+        let kept = BackupPolicy.filterSettings(["umbra.profile": 1.0, "umbra.lastLatitude": 51.05, "umbra.lastLongitude": 3.72])
+        XCTAssertEqual(kept, ["umbra.profile": 1.0])
+    }
+
     func testSafePaths() {
         XCTAssertTrue(BackupPolicy.isSafePath("Kitchen/Images/a.jpg"))
         XCTAssertFalse(BackupPolicy.isSafePath(""))

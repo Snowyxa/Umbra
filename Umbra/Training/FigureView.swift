@@ -11,7 +11,11 @@ struct FigureView: View {
     var hold: Double?
     /// The other side of a stretch.
     var mirrored = false
+    /// Something else is in front of it.
+    var covered = false
     @State private var start = Date()
+    @State private var onScreen = true
+    @Environment(AppModel.self) private var model
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     init(_ movement: Movement, moves: Bool = false) {
@@ -20,11 +24,12 @@ struct FigureView: View {
         self.moves = moves
     }
 
-    init(_ stretch: Stretch, moves: Bool = false, mirrored: Bool = false) {
+    init(_ stretch: Stretch, moves: Bool = false, mirrored: Bool = false, covered: Bool = false) {
         id = stretch.id
         areas = stretch.areas
         self.moves = moves
         self.mirrored = mirrored
+        self.covered = covered
         hold = stretch.isDynamic ? nil : 2.5
     }
 
@@ -33,9 +38,14 @@ struct FigureView: View {
             let ink = FigureInk(areas: areas)
             Group {
                 if moves, !reduceMotion, !AppModel.isUITesting {
-                    TimelineView(.animation(minimumInterval: 1.0 / 30)) { timeline in
+                    // Stands still when you can't see it: scrolled away, behind another page or on another tab.
+                    TimelineView(.animation(minimumInterval: 1.0 / 30, paused: covered || !onScreen || model.visibleTab != .training)) { timeline in
                         canvas(figure, figure.joints(at: timeline.date.timeIntervalSince(start), hold: hold), ink)
                     }
+                    .onGeometryChange(for: Bool.self) { proxy in
+                        let frame = CGRect(origin: .zero, size: proxy.size)
+                        return (proxy.bounds(of: .scrollView) ?? frame).intersects(frame)
+                    } action: { onScreen = $0 }
                 } else {
                     canvas(figure, figure.still, ink)
                 }

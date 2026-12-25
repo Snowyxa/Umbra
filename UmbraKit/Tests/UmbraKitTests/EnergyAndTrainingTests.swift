@@ -35,7 +35,6 @@ final class EnergyTests: XCTestCase {
         XCTAssertEqual(body.fatKg(weightKg: 80)!, 12, accuracy: 1e-9)
         XCTAssertEqual(body.leanKg(weightKg: 80)!, 68, accuracy: 1e-9)
         XCTAssertEqual(body.muscleKg(weightKg: 80)!, 35.2, accuracy: 1e-9)
-        XCTAssertEqual(body.boneKg(weightKg: 80)!, 3.2, accuracy: 1e-9)
     }
 
     func testKeytelWithVO2Max() {
@@ -213,6 +212,14 @@ final class TrainingTests: XCTestCase {
         XCTAssertEqual(withToday.stretchStreak(today: today, calendar: calendar), 4)
         XCTAssertEqual(withToday.stretchConsistency(today: today, calendar: calendar, days: 14), 29)
         XCTAssertEqual(TrainingLog().stretchStreak(today: today, calendar: calendar), 0)
+    }
+
+    func testADaysEntriesRunFromMidnightToMidnight() {
+        func entry(_ id: String, _ day: Int, _ hour: Int, _ minute: Int) -> TrainingLog.Entry {
+            .init(id: id, date: TestSupport.date(2026, 12, day, hour, minute), kind: .gym, title: "Gym", minutes: 60, isStretch: false)
+        }
+        let log = TrainingLog(entries: [entry("a", 17, 23, 59), entry("b", 18, 0, 0), entry("c", 18, 23, 59), entry("d", 19, 0, 0)])
+        XCTAssertEqual(log.entries(on: DayKey(year: 2026, month: 12, day: 18), calendar: calendar).map(\.id), ["b", "c"])
     }
 
     func testSavedPlanRoundTrips() throws {

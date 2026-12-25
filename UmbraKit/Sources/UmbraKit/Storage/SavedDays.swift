@@ -12,8 +12,8 @@ public struct SavedDays: Codable, Equatable, Sendable {
         public var stamp: String
     }
 
-    /// Two months: more than the 30 nights a day is compared with.
-    public static let maximumDays = 62
+    /// As far back as Umbra Age looks. Fewer would mean working out months of days again at every launch.
+    public static let maximumDays = UmbraAge.windowDays
 
     /// What counts for every day: the app version, your profile, the time zone.
     public var context: String

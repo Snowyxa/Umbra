@@ -4,9 +4,10 @@ import simd
 /// The band as small dots (white, or the theme's text colour), turning slowly.
 /// The dots are fixed points on a 3D model of the band (BandCloud.bin),
 /// so they move together as it turns. Which dots are hidden behind the band was
-/// worked out ahead of time for every 3 degrees.
+/// worked out ahead of time for every 2 degrees.
 struct BandSpinner: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.scenePhase) private var phase
     /// Seconds for one full turn.
     var secondsPerTurn: Double = 36
 
@@ -16,7 +17,7 @@ struct BandSpinner: View {
             if reduceMotion || AppModel.isUITesting {
                 Canvas { context, size in cloud.draw(in: &context, size: size, degrees: 0, color: color) }
             } else {
-                TimelineView(.animation) { timeline in
+                TimelineView(.animation(minimumInterval: 1.0 / 30, paused: phase != .active)) { timeline in
                     Canvas { context, size in
                         let t = timeline.date.timeIntervalSinceReferenceDate
                         let degrees = (t / secondsPerTurn).truncatingRemainder(dividingBy: 1) * 360

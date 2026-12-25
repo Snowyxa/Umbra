@@ -69,6 +69,29 @@ final class UmbraAgeTests: XCTestCase {
         XCTAssertLessThanOrEqual(abs(old.difference), 10)
     }
 
+    func testSummerTimeDoesNotMakeSleepIrregular() throws {
+        let zone = calendar.timeZone
+        // 23:00–07:00 on the clock, 25 March to 4 April 2026. The clock changes on the 29th.
+        let nights = (0..<11).map { offset -> SleepDetail in
+            let key = DayKey(year: 2026, month: 3, day: 25).adding(days: offset, calendar: calendar)
+            let before = key.adding(days: -1, calendar: calendar)
+            return SleepDetail(bedtime: TestSupport.date(before.year, before.month, before.day, 23, timeZone: zone),
+                               wakeTime: TestSupport.date(key.year, key.month, key.day, 7, timeZone: zone),
+                               inBedMinutes: 480, asleepMinutes: 480, latencyMinutes: 0, awakeMinutes: 0, disturbances: 0)
+        }
+        XCTAssertEqual(try XCTUnwrap(UmbraAge.sleepRegularityIndex(nights: nights, calendar: calendar)), 100, accuracy: 1e-9)
+    }
+
+    func testRegularityCountsTheMinutesThatDiffer() throws {
+        // Every other night an hour later to bed and up: 120 of the 1440 minutes differ.
+        let nights = (0..<9).map { offset -> SleepDetail in
+            let bed = TestSupport.date(2026, 12, 1 + offset, offset % 2 == 0 ? 0 : 1, timeZone: calendar.timeZone)
+            return SleepDetail(bedtime: bed, wakeTime: bed.addingTimeInterval(8 * 3600), inBedMinutes: 480, asleepMinutes: 480,
+                               latencyMinutes: 0, awakeMinutes: 0, disturbances: 0)
+        }
+        XCTAssertEqual(try XCTUnwrap(UmbraAge.sleepRegularityIndex(nights: nights, calendar: calendar)), 200.0 * 1320 / 1440 - 100, accuracy: 1e-9)
+    }
+
     func testIrregularSleepLowersTheRegularityIndex() {
         let regular = (0..<14).compactMap { day($0, from: now).sleep }
         let irregular = (0..<14).compactMap { day($0, from: now, bedHour: $0.isMultiple(of: 2) ? 21 : 27).sleep }

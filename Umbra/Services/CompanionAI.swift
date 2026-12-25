@@ -10,11 +10,9 @@ enum CompanionAI {
         var setAlarm: @MainActor @Sendable (Int, Int) -> String
         var setAlarmOn: @MainActor @Sendable (Bool) -> String
         var setGoal: @MainActor @Sendable (SleepGoal) -> String
-        var logActivity: @MainActor @Sendable (ActivitySummary.Kind, Int, Int, Int, Int) -> String
         /// Which one (kind, and its time when known), then what changes: start, end, kind.
         var editActivity: @MainActor @Sendable (ActivitySummary.Kind?, ClockTime?, ClockTime?, ClockTime?, ActivitySummary.Kind?) -> String
         var deleteActivity: @MainActor @Sendable (ActivitySummary.Kind?, ClockTime?) -> String
-        var today: @MainActor @Sendable () -> String
         var remember: @MainActor @Sendable (String, String) -> String
         /// Adds what's known about an activity to a draft; logs it once start and length are known.
         var draftActivity: @MainActor @Sendable (ActivitySummary.Kind?, ClockTime?, ClockTime?, Int?) -> String = { _, _, _, _ in "" }
@@ -24,8 +22,6 @@ enum CompanionAI {
         var updateBody: @MainActor @Sendable (Double?, Double?) -> String = { _, _ in "" }
         /// Looks something up online.
         var lookUp: @MainActor @Sendable (String) async -> String = { _ in "" }
-        /// Today's training, the week and stretching.
-        var training: @MainActor @Sendable () -> String = { "" }
         /// Plans a weekday: (day, sessions in words).
         var planDay: @MainActor @Sendable (String, String) -> String = { _, _ in "" }
         /// Athletic exercises and stretch routines for a goal, sport or body part.

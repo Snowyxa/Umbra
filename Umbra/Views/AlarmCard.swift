@@ -7,8 +7,11 @@ struct AlarmVibrationCard: View {
 
     var body: some View {
         let connected = model.band.status.connection == .connected
-        TimelineView(.periodic(from: .now, by: AppModel.isUITesting ? 3600 : 0.25)) { context in
-            let phase = AlarmTest.phase(fireAt: model.alarmTestEnds, now: context.date)
+        // Only a running test counts down; without one there's nothing to redraw. (`max`: the first moment of a
+        // test must not still show the hour-old time from before it.)
+        let isTesting = model.alarmTestEnds != nil
+        TimelineView(.periodic(from: .now, by: isTesting ? 0.25 : 3600)) { context in
+            let phase = AlarmTest.phase(fireAt: model.alarmTestEnds, now: max(context.date, .now))
             VStack(alignment: .leading, spacing: 20) {
                 VStack(alignment: .leading, spacing: 6) {
                     Text("ALARM VIBRATION")

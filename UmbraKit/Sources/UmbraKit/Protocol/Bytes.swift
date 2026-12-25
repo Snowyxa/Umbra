@@ -21,10 +21,16 @@ public extension Array where Element == UInt8 {
 
     /// Lower-case hex with a space between bytes, e.g. "aa 01 0c".
     var hexString: String {
-        let alphabet = [Character]("0123456789abcdef")
-        return map { byte in
-            String([alphabet[Int(byte >> 4)], alphabet[Int(byte & 0x0F)]])
-        }.joined(separator: " ")
+        // Runs for every packet in the log, so without a small string per byte.
+        let alphabet = [UInt8]("0123456789abcdef".utf8)
+        var text: [UInt8] = []
+        text.reserveCapacity(count * 3)
+        for byte in self {
+            if !text.isEmpty { text.append(0x20) }
+            text.append(alphabet[Int(byte >> 4)])
+            text.append(alphabet[Int(byte & 0x0F)])
+        }
+        return String(decoding: text, as: UTF8.self)
     }
 }
 

@@ -148,7 +148,7 @@ final class MealAndBuilderTests: XCTestCase {
         XCTAssertEqual(recipe.category, .mains)
         XCTAssertEqual(recipe.platform, .instagram)
         XCTAssertEqual(recipe.imageFile, "x.jpg")
-        XCTAssertEqual(recipe.allIngredients.count, 2)
+        XCTAssertEqual(recipe.ingredients.count, 2)
         XCTAssertEqual(recipe.steps.count, 2)
     }
 

@@ -73,10 +73,15 @@ public enum Breathing {
         var frequency = 0.1
         while frequency <= 0.5 + 1e-9 {
             var re = 0.0, im = 0.0
+            // The wave turns by the same angle every step, so one sine and cosine per frequency is enough.
+            // Working them out for every value was the slowest part of building a day.
             let w = 2 * Double.pi * frequency / rate
-            for (n, value) in detrended.enumerated() {
-                re += value * cos(w * Double(n))
-                im -= value * sin(w * Double(n))
+            let turnCos = cos(w), turnSin = sin(w)
+            var waveCos = 1.0, waveSin = 0.0
+            for value in detrended {
+                re += value * waveCos
+                im -= value * waveSin
+                (waveCos, waveSin) = (waveCos * turnCos - waveSin * turnSin, waveSin * turnCos + waveCos * turnSin)
             }
             powers.append(re * re + im * im)
             frequency += 0.005
@@ -104,10 +109,15 @@ extension HeartRateVariability {
             windows[key, default: ([], [])].bpm.append(Double(sample.bpm))
             windows[key, default: ([], [])].gaps.append(contentsOf: sample.rrMs.map(Double.init))
         }
-        let calm = windows.values
-            .map { (bpm: Statistics.mean($0.bpm) ?? 999, gaps: clean($0.gaps)) }
+        // Calmest first; equally calm: the earliest, so the same day always gives the same number.
+        let calmestFirst = windows
+            .map { (key: $0.key, bpm: Statistics.mean($0.value.bpm) ?? 999, gaps: $0.value.gaps) }
             .filter { $0.gaps.count >= minimumGaps }
-            .min { $0.bpm < $1.bpm }
-        return calm.flatMap { rmssd($0.gaps) }
+            .sorted { $0.bpm != $1.bpm ? $0.bpm < $1.bpm : $0.key < $1.key }
+        for window in calmestFirst {
+            let gaps = clean(window.gaps)
+            if gaps.count >= minimumGaps { return rmssd(gaps) }
+        }
+        return nil
     }
 }

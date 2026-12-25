@@ -130,25 +130,8 @@ private struct ThemeMaker: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            ZStack {
-                Text("YOUR THEME")
-                    .font(.umbraWide(14))
-                    .tracking(1.6)
-                    .foregroundStyle(Theme.paper)
-                HStack {
-                    Button { dismiss() } label: {
-                        Image(systemName: "xmark")
-                            .font(.system(size: 18, weight: .medium))
-                            .foregroundStyle(Theme.accent)
-                            .frame(width: 44, height: 44)
-                    }
-                    .accessibilityLabel("Close")
-                    .accessibilityIdentifier("closeThemeMaker")
-                    Spacer()
-                }
-            }
-            .padding(.horizontal, 12)
-            .padding(.top, 12)
+            PageHeader(title: "YOUR THEME", size: 18, id: "closeThemeMaker") { dismiss() }
+                .padding(.top, 8)
 
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {

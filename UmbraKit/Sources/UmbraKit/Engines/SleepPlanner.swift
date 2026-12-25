@@ -24,34 +24,8 @@ public enum SleepGoal: String, CaseIterable, Sendable, Codable {
 }
 
 public enum SleepPlanner {
-    public struct NeedInputs: Equatable, Sendable {
-        public var baselineHours: Double
-        public var dayStrain: Double
-        public var typicalStrain: Double
-        public var sleepDebtHours: Double
-        public var napHours: Double
-
-        public init(baselineHours: Double = 8, dayStrain: Double = 0, typicalStrain: Double = 0, sleepDebtHours: Double = 0, napHours: Double = 0) {
-            self.baselineHours = baselineHours
-            self.dayStrain = dayStrain
-            self.typicalStrain = typicalStrain
-            self.sleepDebtHours = sleepDebtHours
-            self.napHours = napHours
-        }
-    }
-
     /// Minutes of extra sleep per strain point above a normal day.
     public static let minutesPerExtraStrain = 5.0
-    /// Share of sleep debt paid back tonight.
-    public static let debtPaybackShare = 0.5
-
-    /// Hours of sleep you need tonight.
-    public static func sleepNeed(_ inputs: NeedInputs) -> Double {
-        let strainExtra = max(0, inputs.dayStrain - inputs.typicalStrain) * minutesPerExtraStrain / 60
-        let debt = max(0, inputs.sleepDebtHours) * debtPaybackShare
-        let need = inputs.baselineHours + strainExtra + debt - max(0, inputs.napHours)
-        return Statistics.clamp(need, 0, 14)
-    }
 
     /// Hours to spend in bed to sleep `needHours × goal` at the given efficiency.
     public static func timeInBed(needHours: Double, goal: SleepGoal, efficiency: Double) -> Double {

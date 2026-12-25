@@ -47,6 +47,16 @@ public struct SleepNeed: Equatable, Sendable, Codable {
     }
 }
 
+extension DayKey {
+    /// Minutes on the clock from this day's midnight (below zero for the evening before). Counting real minutes would
+    /// make the same bedtime look an hour off in the night summer time starts or ends.
+    func clockMinutes(to time: Date, calendar: Calendar) -> Double {
+        let midnight = startDate(in: calendar), zone = calendar.timeZone
+        let shift = zone.secondsFromGMT(for: time) - zone.secondsFromGMT(for: midnight)
+        return (time.timeIntervalSince(midnight) + Double(shift)) / 60
+    }
+}
+
 /// How alike your sleep times are over four nights, 0–100.
 ///
 /// WHOOP asks how often you're in the same state (asleep or awake) at the same clock time on four days in a row.
@@ -57,12 +67,14 @@ public enum SleepConsistency {
     public static let minimumNights = 3
 
     public static func score(_ days: [DaySummary], calendar: Calendar) -> Double? {
-        // Minutes from the midnight of the wake-up day, not a clock time: waking at 11:50 and 12:10 is
+        // Minutes from the midnight of the wake-up day, not a time of day: waking at 11:50 and 12:10 is
         // 20 minutes apart, wherever the clock turns over.
         let spans = days.sorted { $0.day > $1.day }.prefix(nights).compactMap { day -> (from: Double, to: Double)? in
-            guard let sleep = day.sleep, sleep.wakeTime > sleep.bedtime else { return nil }
-            let midnight = day.day.startDate(in: calendar)
-            return (sleep.bedtime.timeIntervalSince(midnight) / 60, sleep.wakeTime.timeIntervalSince(midnight) / 60)
+            guard let sleep = day.sleep else { return nil }
+            let from = day.day.clockMinutes(to: sleep.bedtime, calendar: calendar)
+            let to = day.day.clockMinutes(to: sleep.wakeTime, calendar: calendar)
+            guard to > from else { return nil }
+            return (from, to)
         }
         guard spans.count >= minimumNights else { return nil }
         var shares: [Double] = []

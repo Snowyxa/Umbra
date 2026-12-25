@@ -103,15 +103,17 @@ final class KitchenModel {
     private func read(_ item: ShareInbox.Item) async {
         reading = item.id
         defer { reading = nil }
+        // Counted before trying: a link that closes the app would otherwise do it again at every start.
+        var item = item
+        item.attempts += 1
+        try? file.inbox.save(item)
         do {
             let recipe = try await RecipeImporter(file: file).importRecipe(from: item.text)
             file.inbox.remove(item.id)
             lastArrived = recipe.id
         } catch {
-            var failed = item
-            failed.attempts += 1
-            failed.problem = error.localizedDescription
-            try? file.inbox.save(failed)
+            item.problem = error.localizedDescription
+            try? file.inbox.save(item)
             AppLog.error("Shared recipe failed (\(item.source)): \(error.localizedDescription)", "kitchen")
         }
         reload()
@@ -152,15 +154,15 @@ final class KitchenModel {
         var draft = await RecipeAI.refiner?(caption)
         let aiTitle = draft.map { CaptionParser.cleanTitle($0.title) } ?? ""
         if draft == nil || draft?.isEmpty == true { draft = CaptionParser.parse(caption) }
-        guard let draft, !draft.isEmpty else { return }
-        var changed = recipe
+        // The AI takes a while. Whatever you changed meanwhile (a heart, a folder, a name) stays.
+        guard let draft, !draft.isEmpty, var changed = self.recipe(id: recipe.id) else { return }
         // The AI read the whole post, so its name says what the dish is.
-        if (3...60).contains(aiTitle.count), recipe.isNamedByYou != true, recipe.platform != .web { changed.title = aiTitle }
+        if (3...60).contains(aiTitle.count), changed.isNamedByYou != true, changed.platform != .web { changed.title = aiTitle }
         changed.sections = draft.sections
         changed.steps = draft.steps
-        changed.servings = draft.servings ?? recipe.servings
-        changed.prepMinutes = draft.prepMinutes ?? recipe.prepMinutes
-        changed.cookMinutes = draft.cookMinutes ?? recipe.cookMinutes
+        changed.servings = draft.servings ?? changed.servings
+        changed.prepMinutes = draft.prepMinutes ?? changed.prepMinutes
+        changed.cookMinutes = draft.cookMinutes ?? changed.cookMinutes
         update(changed)
         // New ingredient lines need new Dutch names.
         dutchTried.remove(recipe.id)
@@ -177,7 +179,7 @@ final class KitchenModel {
         let hasAI = RecipeAI.refiner != nil
         var done = Set(UserDefaults.standard.stringArray(forKey: key) ?? [])
         let waiting = recipes.filter { recipe in
-            !recipe.caption.isEmpty && !done.contains(recipe.id.uuidString) && (hasAI || recipe.allIngredients.isEmpty)
+            !recipe.caption.isEmpty && !done.contains(recipe.id.uuidString) && (hasAI || recipe.ingredients.isEmpty)
         }
         for recipe in waiting {
             await reread(recipe)
@@ -333,7 +335,7 @@ final class KitchenModel {
     }
 
     func meals(on day: Date) -> [MealEntry] {
-        MealEntry.entries(meals, on: day, calendar: calendar).sorted { $0.eatenAt < $1.eatenAt }
+        MealEntry.entries(meals, on: day, calendar: calendar)
     }
 
     func ateToday(_ recipe: Recipe) -> Bool {

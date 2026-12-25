@@ -1,3 +1,4 @@
+import ImageIO
 import SwiftUI
 import RecipeKit
 
@@ -469,15 +470,37 @@ private struct DragPreview: View {
     }
 }
 
+/// Saved photos, opened once at the size the screen needs and kept while there's memory for them.
+@MainActor
+private enum PhotoCache {
+    private static let cache: NSCache<NSString, UIImage> = {
+        let cache = NSCache<NSString, UIImage>()
+        cache.totalCostLimit = 80_000_000
+        return cache
+    }()
+
+    static func photo(_ url: URL?, pixels: Int) -> UIImage? {
+        guard let url else { return nil }
+        let key = "\(url.path)|\(pixels)" as NSString
+        if let known = cache.object(forKey: key) { return known }
+        guard let source = CGImageSourceCreateWithURL(url as CFURL, nil), let small = Photo.read(source, pixels: pixels) else { return nil }
+        let photo = UIImage(cgImage: small)
+        cache.setObject(photo, forKey: key, cost: small.bytesPerRow * small.height)
+        return photo
+    }
+}
+
 /// The saved photo, or a quiet placeholder with the folder's symbol.
 struct RecipePhoto: View {
     let url: URL?
     let category: RecipeCategory
+    /// Enough for a tile. The big photo on the recipe page asks for more.
+    var pixels = 1200
 
     var body: some View {
         Color.clear
             .overlay {
-                if let url, let image = UIImage(contentsOfFile: url.path) {
+                if let image = PhotoCache.photo(url, pixels: pixels) {
                     Image(uiImage: image)
                         .resizable()
                         .scaledToFill()
@@ -502,7 +525,7 @@ struct CreatorAvatar: View {
 
     var body: some View {
         ZStack {
-            if let url, let image = UIImage(contentsOfFile: url.path) {
+            if let image = PhotoCache.photo(url, pixels: 240) {
                 Image(uiImage: image).resizable().scaledToFill()
             } else {
                 Theme.cardRaised

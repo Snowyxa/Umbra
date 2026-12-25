@@ -199,11 +199,6 @@ extension AppModel {
 
     // MARK: Tools
 
-    func trainingTool() -> String {
-        aiStatus = "Reading your training…"
-        return trainingReport()
-    }
-
     func planDayTool(day: String, sessions text: String) -> String {
         guard let weekday = WeekPlan.weekday(from: day, today: todayWeekday) else {
             return "NOT DONE. Which day? Use a weekday name."

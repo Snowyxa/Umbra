@@ -13,25 +13,7 @@ struct HealthMonitorView: View {
     var body: some View {
         let state = model.healthState
         VStack(spacing: 0) {
-            ZStack {
-                Text("HEALTH MONITOR")
-                    .font(.umbraWide(14))
-                    .tracking(1.6)
-                    .foregroundStyle(Theme.paper)
-                HStack {
-                    Button { dismiss() } label: {
-                        Image(systemName: "chevron.left")
-                            .font(.system(size: 20, weight: .medium))
-                            .foregroundStyle(Theme.accent)
-                            .frame(width: 44, height: 44)
-                    }
-                    .accessibilityLabel("Back")
-                    .accessibilityIdentifier("closeMonitor")
-                    Spacer()
-                }
-            }
-            .padding(.horizontal, 12)
-            .padding(.top, 4)
+            PageHeader(title: "HEALTH MONITOR", symbol: "chevron.left", id: "closeMonitor") { dismiss() }
 
             ScrollView {
                 VStack(spacing: 14) {

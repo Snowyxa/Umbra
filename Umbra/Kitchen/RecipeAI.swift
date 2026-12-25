@@ -132,7 +132,7 @@ enum RecipeAI {
 
     @available(iOS 26.0, *)
     private static func dutchNames(for recipe: Recipe) async -> [UUID: String] {
-        let items = recipe.allIngredients
+        let items = recipe.ingredients
         guard !items.isEmpty else { return [:] }
         var result: [UUID: String] = [:]
         // Small batches keep answers short and reliable on the phone's model.

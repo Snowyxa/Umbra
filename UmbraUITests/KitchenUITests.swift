@@ -31,7 +31,7 @@ final class KitchenUITests: UmbraUITestCase {
 
         // The third tab puts it on the shopping list, with Dutch shop names.
         open("tab-shopping", expect: "addToShopping")
-        for _ in 0..<4 where !element("addToShopping").isHittable { app.swipeUp() }
+        swipeUp(to: element("addToShopping"))
         element("addToShopping").tap()
         open("addToShopping", expect: "tick-rijst")
         element("tick-rijst").tap()

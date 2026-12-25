@@ -173,10 +173,6 @@ public enum Recovery {
             - weights.respiratoryRate * baselines.respiratoryRate.zScore(today.respiratoryRate)
         return 100 / (1 + exp(-weights.steepness * combined))
     }
-
-    public static func zone(for score: Double) -> RecoveryZone {
-        RecoveryZone(score: score)
-    }
 }
 
 public enum RecoveryZone: String, Sendable, CaseIterable {
@@ -284,11 +280,6 @@ public enum HRVReadiness {
         let own = Statistics.standardDeviation(values) ?? 0
         let variance = ((n - 1) * own * own + typicalNights * typicalSpread * typicalSpread) / (n - 1 + typicalNights)
         return Baseline(mean: mean, standardDeviation: (variance * (1 + 1 / n)).squareRoot())
-    }
-
-    /// Your normal: ln RMSSD of up to 30 earlier nights (newest first).
-    public static func baseline(earlier: [Double]) -> Baseline? {
-        Baseline(values: earlier.prefix(baselineNights).compactMap(ln))
     }
 
     public enum Trend: String, Sendable {

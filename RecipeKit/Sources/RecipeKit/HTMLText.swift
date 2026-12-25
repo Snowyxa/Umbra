@@ -65,45 +65,73 @@ public enum HTMLText {
 
     /// The content of a `<meta property="og:..." content="...">` tag, in either attribute order.
     public static func meta(_ key: String, in html: String) -> String? {
-        let escaped = NSRegularExpression.escapedPattern(for: key)
-        let patterns = [
-            #"<meta[^>]+(?:property|name|itemprop)\s*=\s*["']"# + escaped + #"["'][^>]*?content\s*=\s*"([^"]*)""#,
-            #"<meta[^>]+(?:property|name|itemprop)\s*=\s*["']"# + escaped + #"["'][^>]*?content\s*=\s*'([^']*)'"#,
-            #"<meta[^>]+content\s*=\s*"([^"]*)"[^>]*?(?:property|name|itemprop)\s*=\s*["']"# + escaped + #"["']"#
-        ]
-        for pattern in patterns {
-            if let value = firstMatch(pattern, in: html, group: 1) {
-                let decoded = decodeEntities(value).trimmingCharacters(in: .whitespacesAndNewlines)
-                if !decoded.isEmpty { return decoded }
+        // Two passes that each walk the text once: first whole tags (a ">" inside quotes doesn't end one), then their attributes.
+        for tag in allMatches(#"(<meta(?:"(?:(?!<meta)[^"])*"|'(?:(?!<meta)[^'])*'|[^<>"']+|<(?!meta))*)"#, in: html)
+            .lazy.filter({ $0.range(of: key, options: .caseInsensitive) != nil }).prefix(100) {
+            var isAsked = false
+            var content: String?
+            for attribute in matches(#"(?<![\w:-])([\w:-]+)\s*=\s*(?:"([^"]*)"|'([^']*)')"#, in: tag) {
+                let value = capture(2, of: attribute, in: tag) ?? capture(3, of: attribute, in: tag) ?? ""
+                switch capture(1, of: attribute, in: tag)?.lowercased() ?? "" {
+                case "property", "name", "itemprop": if value.lowercased() == key.lowercased() { isAsked = true }
+                case "content": if content == nil { content = value }
+                default: break
+                }
             }
+            guard isAsked, let content else { continue }
+            let decoded = decodeEntities(content).trimmingCharacters(in: .whitespacesAndNewlines)
+            if !decoded.isEmpty { return decoded }
         }
         return nil
     }
 
-    /// The first capture group of a regex match.
-    static func firstMatch(_ pattern: String, in text: String, group: Int = 1, options: NSRegularExpression.Options = [.caseInsensitive]) -> String? {
-        guard let regex = try? NSRegularExpression(pattern: pattern, options: options) else { return nil }
-        let ns = text as NSString
-        guard let match = regex.firstMatch(in: text, range: NSRange(location: 0, length: ns.length)),
-              match.numberOfRanges > group else { return nil }
-        let range = match.range(at: group)
-        guard range.location != NSNotFound else { return nil }
-        return ns.substring(with: range)
+    /// A page can be written so that searching it takes hours. After this many seconds, what was found is enough.
+    private static let patience = 2.0
+
+    private final class Finds: @unchecked Sendable { var matches: [NSTextCheckingResult] = [] }
+
+    /// Every match, or only the first. All searching in pages goes through here, so it always ends.
+    private static func matches(_ pattern: String, in text: String, onlyFirst: Bool = false) -> [NSTextCheckingResult] {
+        guard let regex = try? NSRegularExpression(pattern: pattern, options: [.caseInsensitive]) else { return [] }
+        let finds = Finds()
+        let deadline = Date().addingTimeInterval(patience)
+        let all = NSRange(location: 0, length: (text as NSString).length)
+        // `.reportProgress` also calls this in the middle of a long search, without a match.
+        regex.enumerateMatches(in: text, options: [.reportProgress], range: all) { match, _, stop in
+            if let match { finds.matches.append(match) }
+            if (onlyFirst && match != nil) || Date() > deadline { stop.pointee = true }
+        }
+        return finds.matches
+    }
+
+    /// The first match's capture group.
+    static func firstMatch(_ pattern: String, in text: String, group: Int = 1) -> String? {
+        matches(pattern, in: text, onlyFirst: true).first.flatMap { capture(group, of: $0, in: text) }
     }
 
     /// Every match's capture group.
     static func allMatches(_ pattern: String, in text: String, group: Int = 1) -> [String] {
-        guard let regex = try? NSRegularExpression(pattern: pattern, options: [.caseInsensitive]) else { return [] }
-        let ns = text as NSString
-        return regex.matches(in: text, range: NSRange(location: 0, length: ns.length)).compactMap { match in
-            let range = match.range(at: group)
-            return range.location == NSNotFound ? nil : ns.substring(with: range)
-        }
+        matches(pattern, in: text).compactMap { capture(group, of: $0, in: text) }
     }
 
-    static func replace(_ text: String, _ pattern: String, _ template: String) -> String {
-        guard let regex = try? NSRegularExpression(pattern: pattern, options: [.caseInsensitive]) else { return text }
-        return regex.stringByReplacingMatches(in: text, range: NSRange(location: 0, length: (text as NSString).length), withTemplate: template)
+    private static func capture(_ group: Int, of match: NSTextCheckingResult, in text: String) -> String? {
+        guard match.numberOfRanges > group else { return nil }
+        let range = match.range(at: group)
+        return range.location == NSNotFound ? nil : (text as NSString).substring(with: range)
+    }
+
+    /// Every match replaced by exactly this text.
+    static func replace(_ text: String, _ pattern: String, _ replacement: String) -> String {
+        let found = matches(pattern, in: text)
+        guard !found.isEmpty else { return text }
+        let ns = text as NSString
+        var out = ""
+        var end = 0
+        for match in found {
+            out += ns.substring(with: NSRange(location: end, length: match.range.location - end)) + replacement
+            end = match.range.location + match.range.length
+        }
+        return out + ns.substring(from: end)
     }
 
     /// Reads a JSON string literal that starts right after `"key":"` in a page, undoing its escapes.

@@ -23,7 +23,7 @@
 </p>
 
 <!-- scripts/check_readme.sh checks the line below. -->
-<!-- covers: The cat can fly -->
+<!-- covers: Lighter on both batteries -->
 ## What it does
 
 - **Home:** your sleep, recovery and strain
@@ -64,7 +64,8 @@ It stays on your iPhone: no account, no Umbra server. Umbra goes online for thre
 - reading a recipe link
 - letting the Coach look something up (you can switch that off)
 
-Speech goes to Apple if your iPhone can't turn it into text itself.
+Speech goes to Apple if your iPhone can't turn it into text itself. If you use iCloud Backup, that copy of your iPhone
+includes Umbra.
 
 ## More
 

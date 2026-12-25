@@ -170,4 +170,12 @@ final class InsightsTests: XCTestCase {
         XCTAssertEqual(memory.entries.count, 1)
         XCTAssertTrue(memory.summary.contains("Schedule: I play tennis on weekends"))
     }
+
+    func testFavouriteSportIsTheSameEveryTimeWhenTwoAreEven() {
+        let activities = [ActivitySummary.Kind.tennis, .running, .tennis, .running].enumerated().map { index, kind in
+            ActivitySummary(id: "\(index)", kind: kind, start: date(10, 8 + index), end: date(10, 9 + index), strain: 8,
+                            averageHeartRate: 130, maxHeartRate: 160, calories: 400, wasAutoDetected: false)
+        }
+        XCTAssertEqual(Insights.favouriteSport([DaySummary(day: key(10), activities: activities)]), .running)
+    }
 }

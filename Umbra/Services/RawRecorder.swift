@@ -51,9 +51,16 @@ final class RawRecorder: @unchecked Sendable {
         }
     }
 
-    /// Writes what's buffered (call when the app goes to the background).
+    /// Writes what's buffered (call when the app goes to the background). Compressing a full file
+    /// takes a while, so the caller doesn't wait for that.
     func flush() {
-        queue.sync { flushLocked() }
+        queue.sync { writeLocked() }
+        queue.async { self.sealIfFull() }
+    }
+
+    /// The same without waiting at all.
+    func flushSoon() {
+        queue.async { self.flushLocked() }
     }
 
     /// Size of everything kept, in bytes.
@@ -128,11 +135,22 @@ final class RawRecorder: @unchecked Sendable {
     }
 
     private func flushLocked() {
+        writeLocked()
+        sealIfFull()
+    }
+
+    private func writeLocked() {
         lastFlush = Date()
-        guard !buffer.isEmpty, let handle else { return }
+        guard !buffer.isEmpty else { return }
+        // The file couldn't be opened earlier: try again, or the buffer grows forever.
+        if handle == nil { openLive() }
+        guard let handle else { return }
         try? handle.write(contentsOf: Data(buffer))
         buffer.removeAll(keepingCapacity: true)
-        if let size = try? handle.offset(), size >= UInt64(Self.partBytes) { sealOpenPart() }
+    }
+
+    private func sealIfFull() {
+        if let size = try? handle?.offset(), size >= UInt64(Self.partBytes) { sealOpenPart() }
     }
 
     /// Compresses the open file into a numbered part of today and starts a fresh one.

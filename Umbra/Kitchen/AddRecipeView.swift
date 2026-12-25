@@ -13,25 +13,7 @@ struct AddRecipeView: View {
         let kitchen = model.kitchen
 
         VStack(alignment: .leading, spacing: 0) {
-            ZStack {
-                Text("ADD RECIPE")
-                    .font(.umbraWide(14))
-                    .tracking(1.6)
-                    .foregroundStyle(Theme.paper)
-                HStack {
-                    Button { dismiss() } label: {
-                        Image(systemName: "xmark")
-                            .font(.system(size: 18, weight: .medium))
-                            .foregroundStyle(Theme.accent)
-                            .frame(width: 44, height: 44)
-                    }
-                    .accessibilityLabel("Close")
-                    .accessibilityIdentifier("closeAddRecipe")
-                    Spacer()
-                }
-            }
-            .padding(.horizontal, 12)
-            .padding(.top, 4)
+            PageHeader(title: "ADD RECIPE", size: 18, id: "closeAddRecipe") { dismiss() }
 
             VStack(alignment: .leading, spacing: 18) {
                 Text("Paste a link to a post or recipe page.")

@@ -33,7 +33,10 @@ final class BodySampleTests: XCTestCase {
             BodySample(time: Date(timeIntervalSince1970: 1_798_000_000), motion: 0.5, gravity: (0.25, -0.5, 0.75), skinTemperature: 33.12),
             BodySample(time: Date(timeIntervalSince1970: 1_798_000_001), motion: 0, gravity: (0, 0, 1), skinTemperature: nil)
         ]
-        XCTAssertEqual(BodySampleCodec.decode(BodySampleCodec.encode(samples)), samples)
+        let bytes = BodySampleCodec.encode(samples)
+        XCTAssertEqual(BodySampleCodec.decode(bytes), samples)
+        XCTAssertEqual(BodySampleCodec.decode(Array(bytes.dropLast())), [samples[0]], "A cut-off record is left out")
+        XCTAssertEqual(BodySampleCodec.decode([]), [])
     }
 
     private func still(minutes: Int, from start: Int, angle: Double) -> [BodySample] {

@@ -113,8 +113,6 @@ private extension String {
     }
 }
 
-/// Settings the user changes in the app. Missing keys (from older versions) fall back to defaults,
-/// so adding a setting never wipes the others.
 /// The Health page's dot animation: a spiral galaxy, or a stellarator (a twisted fusion ring).
 public enum VortexStyle: String, Codable, CaseIterable, Sendable {
     case galaxy
@@ -133,6 +131,8 @@ public enum CoachButtonStyle: String, Codable, CaseIterable, Sendable {
     public var title: String { self == .closeUp ? "Close-up" : "Whole cat" }
 }
 
+/// Settings the user changes in the app. Missing keys (from older versions) fall back to defaults,
+/// so adding a setting never wipes the others.
 public struct AppSettings: Codable, Equatable, Sendable {
     public var showDemoData = true
     public var alarmIsOn = true

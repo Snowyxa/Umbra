@@ -33,6 +33,11 @@ final class ShareInboxTests: XCTestCase {
         XCTAssertTrue(try XCTUnwrap(inbox.items().first).isWaiting)
     }
 
+    func testALongTextKeepsOnlyItsLink() throws {
+        try inbox.add(String(repeating: "word ", count: 2000) + "https://youtu.be/BBB")
+        XCTAssertEqual(inbox.items().map(\.text), ["https://youtu.be/BBB"])
+    }
+
     func testLossyListSkipsOnlyTheBrokenEntry() throws {
         let data = Data(#"[{"id":"00000000-0000-0000-0000-000000000001","name":"Drinks","createdAt":0},{"name":5},{"id":"00000000-0000-0000-0000-000000000002","name":"Soup","createdAt":0}]"#.utf8)
         let list = try JSONDecoder().decode(LossyList<RecipeFolder>.self, from: data)

@@ -141,7 +141,8 @@ public enum SleepAnalysis {
         let asleepMask = night.indices.map { night[$0].time >= asleepFrom && calm[$0] && !moving[$0] }
         var light: Int?, deep: Int?, rem: Int?
         var hypnogram: [SleepSegment]?
-        if let stages = SleepStages.classify(heartRates: night.map(\.bpm), asleep: asleepMask, earlier: earlier) {
+        let read = SleepStages.read(heartRates: night.map(\.bpm), asleep: asleepMask, earlier: earlier)
+        if let stages = read?.stages {
             // Minute by minute from bedtime: settling in is awake; a minute the band missed takes
             // the stage of the minute before it.
             var timeline = [SleepStages.Stage?](repeating: nil, count: inBed)
@@ -168,7 +169,7 @@ public enum SleepAnalysis {
         return SleepDetail(bedtime: start, wakeTime: end, inBedMinutes: inBed, asleepMinutes: asleep,
                            latencyMinutes: latency, awakeMinutes: awake, disturbances: disturbances,
                            lightMinutes: light, deepMinutes: deep, remMinutes: rem, hypnogram: hypnogram,
-                           levels: SleepStages.levels(heartRates: night.map(\.bpm), asleep: asleepMask))
+                           levels: read?.levels)
     }
 
     static func rollingMedian(_ values: [Double], radius: Int) -> [Double] {
@@ -219,6 +220,16 @@ public enum SleepStages {
 
     /// One stage per minute, or nil with under two hours of sleep.
     public static func classify(heartRates: [Double], asleep: [Bool], earlier: [Levels] = []) -> [Stage]? {
+        read(heartRates: heartRates, asleep: asleep, earlier: earlier)?.stages
+    }
+
+    /// This night's own levels, to keep for later nights. nil with under two hours of sleep.
+    public static func levels(heartRates: [Double], asleep: [Bool]) -> Levels? {
+        read(heartRates: heartRates, asleep: asleep)?.levels
+    }
+
+    /// Both in one go: they need the same sums.
+    static func read(heartRates: [Double], asleep: [Bool], earlier: [Levels] = []) -> (stages: [Stage], levels: Levels)? {
         guard heartRates.count == asleep.count else { return nil }
         let sleeping = asleep.indices.filter { asleep[$0] }
         guard sleeping.count >= 120, let first = sleeping.first, let last = sleeping.last, last > first else { return nil }
@@ -227,8 +238,9 @@ public enum SleepStages {
               let hrBase = DayBuilder.pooled(([night.levels] + earlier).map(\.heartRate)),
               let spreadBase = DayBuilder.pooled(([night.levels] + earlier).map(\.spread)) else { return nil }
 
-        var deepScore: [Int: Double] = [:]
-        var remScore: [Int: Double] = [:]
+        // One place per minute, nil while awake.
+        var deepScore = [Double?](repeating: nil, count: heartRates.count)
+        var remScore = deepScore
         for index in sleeping {
             let clock = Double(index - first) / Double(last - first)   // 0 = fell asleep … 1 = woke up
             let hr = hrBase.zScore(heartRates[index] - night.middle)
@@ -236,22 +248,13 @@ public enum SleepStages {
             deepScore[index] = -hr - jumpy + (0.5 - clock)
             remScore[index] = jumpy + 0.5 * hr + (clock - 0.5)
         }
-        deepScore = smoothed(deepScore, over: sleeping)
-        remScore = smoothed(remScore, over: sleeping)
-        for index in sleeping where index - first < noREMMinutes { remScore[index, default: 0] -= 3 }
-
         var stages = [Stage](repeating: .awake, count: heartRates.count)
         for index in sleeping {
-            stages[index] = (deepScore[index] ?? 0) >= deepBar ? .deep : (remScore[index] ?? 0) >= remBar ? .rem : .light
+            let deep = smoothed(deepScore, at: index)
+            let rem = smoothed(remScore, at: index) - (index - first < noREMMinutes ? 3 : 0)
+            stages[index] = deep >= deepBar ? .deep : rem >= remBar ? .rem : .light
         }
-        return tidy(stages, asleep: asleep)
-    }
-
-    /// This night's own levels, to keep for later nights. nil with under two hours of sleep.
-    public static func levels(heartRates: [Double], asleep: [Bool]) -> Levels? {
-        let sleeping = asleep.indices.filter { asleep[$0] }
-        guard heartRates.count == asleep.count, sleeping.count >= 120 else { return nil }
-        return features(heartRates, sleeping: sleeping)?.levels
+        return (tidy(stages, asleep: asleep), night.levels)
     }
 
     private static func features(_ heartRates: [Double], sleeping: [Int]) -> (middle: Double, spread: [Double], levels: Levels)? {
@@ -265,14 +268,10 @@ public enum SleepStages {
         return (middle, spread, Levels(heartRate: rate, spread: wobble))
     }
 
-    /// Each asleep minute's score, averaged with the asleep minutes around it.
-    static func smoothed(_ scores: [Int: Double], over sleeping: [Int]) -> [Int: Double] {
-        var result: [Int: Double] = [:]
-        for index in sleeping {
-            let near = (index - smoothRadius...index + smoothRadius).compactMap { scores[$0] }
-            result[index] = near.reduce(0, +) / Double(max(1, near.count))
-        }
-        return result
+    /// One minute's score, averaged with the asleep minutes around it.
+    private static func smoothed(_ scores: [Double?], at index: Int) -> Double {
+        let near = scores[max(0, index - smoothRadius)...min(scores.count - 1, index + smoothRadius)].compactMap { $0 }
+        return near.reduce(0, +) / Double(max(1, near.count))
     }
 
     /// Majority vote over 5 minutes, then stage bouts under 3 minutes become light sleep.
@@ -280,10 +279,9 @@ public enum SleepStages {
         var voted = stages
         for index in stages.indices where asleep[index] {
             let window = stages[max(0, index - 2)...min(stages.count - 1, index + 2)].filter { $0 != .awake }
-            let counts = Dictionary(grouping: window, by: { $0 }).mapValues(\.count)
-            if let best = counts.max(by: { $0.value < $1.value }),
-               best.value > window.count / 2 {
-                voted[index] = best.key
+            // At most one stage can have more than half.
+            for stage in [Stage.light, .deep, .rem] where window.filter({ $0 == stage }).count > window.count / 2 {
+                voted[index] = stage
             }
         }
         var index = 0

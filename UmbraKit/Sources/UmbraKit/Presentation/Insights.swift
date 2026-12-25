@@ -160,6 +160,7 @@ public enum Insights {
     public static func favouriteSport(_ history: [DaySummary]) -> ActivitySummary.Kind? {
         let kinds = history.prefix(28).flatMap(\.activities).map(\.kind).filter { !$0.isRest && $0 != .activity && $0 != .biking }
         let counts = Dictionary(grouping: kinds, by: { $0 }).mapValues(\.count)
-        return counts.max { $0.value < $1.value }.map(\.key)
+        // Equally often: always the same one, or the tip would change every time Umbra starts.
+        return counts.max { ($0.value, $1.key.rawValue) < ($1.value, $0.key.rawValue) }?.key
     }
 }

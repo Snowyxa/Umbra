@@ -169,7 +169,7 @@ public enum AmountFormatter {
     public static func string(_ value: Double) -> String {
         guard value.isFinite, value > 0 else { return "0" }
         // Big amounts: whole numbers, or one decimal for small kilos and liters.
-        if value >= 10 { return String(Int(value.rounded())) }
+        if value >= 10 { return String(Int(min(value, 1e15).rounded())) }
         let whole = floor(value)
         let rest = value - whole
         if rest < 0.06 { return String(Int(whole)) }

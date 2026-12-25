@@ -41,8 +41,10 @@ public enum LinkResolver {
     public static func resolve(_ text: String) -> SharedLink? {
         guard let url = firstURL(in: text), let host = url.host?.lowercased() else { return nil }
         let parts = url.path.split(separator: "/").map(String.init)
+        /// The site itself or a part of it ("m.youtube.com"), never a lookalike ("notyoutube.com").
+        func isOn(_ sites: String...) -> Bool { sites.contains { host == $0 || host.hasSuffix("." + $0) } }
 
-        if host.hasSuffix("instagram.com") || host == "instagr.am" {
+        if isOn("instagram.com", "instagr.am") {
             if let index = parts.firstIndex(where: { ["p", "reel", "reels", "tv"].contains($0) }), index + 1 < parts.count,
                isPostCode(parts[index + 1]),
                let post = URL(string: "https://www.instagram.com/\(parts[index] == "reels" ? "reel" : parts[index])/\(parts[index + 1])/") {
@@ -50,21 +52,21 @@ public enum LinkResolver {
             }
             return SharedLink(platform: .instagram, url: stripped(url))
         }
-        if host.hasSuffix("tiktok.com") {
+        if isOn("tiktok.com") {
             let id = parts.firstIndex(of: "video").flatMap { $0 + 1 < parts.count ? parts[$0 + 1] : nil }
             return SharedLink(platform: .tiktok, url: stripped(url), id: id)
         }
-        if host == "youtu.be" {
+        if isOn("youtu.be") {
             return youtube(parts.first)
         }
-        if host.hasSuffix("youtube.com") {
+        if isOn("youtube.com") {
             if let index = parts.firstIndex(where: { ["shorts", "embed", "live"].contains($0) }), index + 1 < parts.count {
                 return youtube(parts[index + 1])
             }
             let v = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first(where: { $0.name == "v" })?.value
             return youtube(v) ?? SharedLink(platform: .youtube, url: url)
         }
-        if host.hasSuffix("facebook.com") || host == "fb.watch" || host.hasSuffix("fb.com") {
+        if isOn("facebook.com", "fb.watch", "fb.com") {
             return SharedLink(platform: .facebook, url: url)
         }
         return SharedLink(platform: .web, url: url)

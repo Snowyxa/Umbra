@@ -1,7 +1,7 @@
 import Foundation
 
 /// What Umbra knows about you: goals, training, schedule, body, sleep habits and how you like
-/// feedback. Kept only on the phone; you can see, edit and delete every line, or switch it off.
+/// feedback. Kept only on the phone; you can see and delete every line, or switch it off.
 public struct UserMemory: Codable, Equatable, Sendable {
     public enum Category: String, Codable, CaseIterable, Sendable {
         case goals, training, schedule, body, sleep, coaching, life
@@ -66,11 +66,6 @@ public struct UserMemory: Codable, Equatable, Sendable {
 
     public mutating func remove(_ id: UUID) {
         entries.removeAll { $0.id == id }
-    }
-
-    public mutating func update(_ id: UUID, text: String) {
-        guard let index = entries.firstIndex(where: { $0.id == id }) else { return }
-        entries[index].text = Self.tidy(text)
     }
 
     public func entries(in category: Category) -> [Entry] {

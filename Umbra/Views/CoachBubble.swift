@@ -49,7 +49,8 @@ struct CoachBubble: View {
     @ViewBuilder
     private func picture(size: CGFloat) -> some View {
         if model.isThinking {
-            CoachAvatar(mood: .thinking, size: size)
+            // Behind the open chat nobody sees it move.
+            CoachAvatar(mood: .thinking, size: size, animated: !model.coachOpen)
         } else {
             SittingAvatar(cue: model.visibleTab.rawValue)
                 .frame(width: size, height: size)

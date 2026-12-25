@@ -26,6 +26,23 @@ public struct Baseline: Equatable, Sendable, Codable {
     }
 }
 
+extension Array {
+    /// The part from `start` up to `end` of a list that is sorted by time. It jumps to both ends instead of looking
+    /// at every element: two days of the band is over 100,000 of them.
+    func between(_ start: Date, _ end: Date, _ time: (Element) -> Date) -> ArraySlice<Element> {
+        func firstIndex(notBefore limit: Date) -> Int {
+            var low = 0, high = count
+            while low < high {
+                let middle = (low + high) / 2
+                if time(self[middle]) < limit { low = middle + 1 } else { high = middle }
+            }
+            return low
+        }
+        let first = firstIndex(notBefore: start)
+        return self[first..<Swift.max(first, firstIndex(notBefore: end))]
+    }
+}
+
 public enum Statistics {
     public static func mean(_ values: [Double]) -> Double? {
         guard !values.isEmpty else { return nil }

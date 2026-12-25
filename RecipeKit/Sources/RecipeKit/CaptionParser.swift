@@ -215,7 +215,7 @@ public enum CaptionParser {
 
     public static func findServings(in text: String) -> Int? {
         let patterns = [
-            #"(?:serves|servings?|portions?|yield|makes|porties|personen)\s*[:\-]?\s*(\d{1,2})"#,
+            #"(?:serves|servings?|portions?|yield|makes|porties|personen)\s*(?:[:\-]\s*)?(\d{1,2})"#,
             #"(\d{1,2})\s*(?:servings|portions|porties|people|persons|personen)"#,
             #"\bfor\s+(\d{1,2})\b(?!\s*(?:min|mins|minutes|hour|hours|hr|hrs|sec|seconds|uur|°|degrees))"#,
             #"\bvoor\s+(\d{1,2})\s*(?:personen|pers)"#
@@ -228,7 +228,8 @@ public enum CaptionParser {
 
     public static func findTimes(in text: String) -> (prep: Int?, cook: Int?) {
         func minutes(after words: String) -> Int? {
-            let pattern = #"(?:"# + words + #")\s*(?:time)?\s*[:\-]?\s*(\d+(?:[.,]\d+)?)\s*(h|hr|hrs|hour|hours|uur|m|min|mins|minutes|minuten)\b(?:\s*(\d+)\s*(?:m|min|mins|minutes|minuten)\b)?"#
+            // Never two `\s*` in a row: a long run of spaces would then take minutes.
+            let pattern = #"(?:"# + words + #")\s*(?:time\s*)?(?:[:\-]\s*)?(\d+(?:[.,]\d+)?)\s*(h|hr|hrs|hour|hours|uur|m|min|mins|minutes|minuten)\b(?:\s*(\d+)\s*(?:m|min|mins|minutes|minuten)\b)?"#
             guard let regex = try? NSRegularExpression(pattern: pattern, options: [.caseInsensitive]) else { return nil }
             let ns = text as NSString
             guard let match = regex.firstMatch(in: text, range: NSRange(location: 0, length: ns.length)) else { return nil }
@@ -236,7 +237,7 @@ public enum CaptionParser {
             let unit = ns.substring(with: match.range(at: 2)).lowercased()
             var total = unit.hasPrefix("h") || unit == "uur" ? number * 60 : number
             if match.range(at: 3).location != NSNotFound, let extra = Double(ns.substring(with: match.range(at: 3))) { total += extra }
-            return total > 0 ? Int(total.rounded()) : nil
+            return total > 0 && total < 1_000_000 ? Int(total.rounded()) : nil
         }
         let prep = minutes(after: "prep|preparation|voorbereiding|prep tijd")
         let cook = minutes(after: "cook|cooking|bake|baking|kooktijd|oven|bereidingstijd")
@@ -268,7 +269,6 @@ public enum CaptionParser {
         }
     }
 
-    /// "For the sauce:", "Sauce:", "Voor de saus:" → the title.
     /// Pulls ingredient lines (and their "For the sauce:" headings) out of a list of steps.
     /// Returns how many ingredients moved, so callers only use it when it clearly found a list.
     static func rescueIngredients(from steps: [String]) -> (sections: [IngredientSection], steps: [String], moved: Int) {
@@ -340,6 +340,7 @@ public enum CaptionParser {
         lines[(index + 1)...].lazy.map(IngredientParser.clean).first { !$0.isEmpty }
     }
 
+    /// "For the sauce:", "Sauce:", "Voor de saus:" → the title.
     static func subHeader(_ line: String) -> String? {
         let trimmed = cleanTitle(line)
         let lower = trimmed.lowercased()

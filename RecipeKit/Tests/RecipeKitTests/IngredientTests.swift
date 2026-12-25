@@ -275,7 +275,7 @@ final class ScalingTests: XCTestCase {
     func testAllIngredientsAcrossSections() {
         var recipe = sample()
         recipe.sections.append(IngredientSection(title: "Sauce", items: [IngredientParser.parse("1 tbsp mayo")!]))
-        XCTAssertEqual(recipe.allIngredients.count, 4)
+        XCTAssertEqual(recipe.ingredients.count, 4)
     }
 
     func testTotalMinutesAndCreatorLabel() {

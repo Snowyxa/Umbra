@@ -190,9 +190,6 @@ public struct Recipe: Codable, Equatable, Identifiable, Hashable, Sendable {
     /// Every ingredient, across all sections.
     public var ingredients: [Ingredient] { sections.flatMap(\.items) }
 
-    /// Same as `ingredients`.
-    public var allIngredients: [Ingredient] { ingredients }
-
     /// Prep plus cook time, when either is known.
     public var totalMinutes: Int? {
         if prepMinutes == nil && cookMinutes == nil { return nil }

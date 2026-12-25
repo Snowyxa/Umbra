@@ -281,6 +281,12 @@ struct FirmwareFlashView: View {
         let scoped = url.startAccessingSecurityScopedResource()
         defer { if scoped { url.stopAccessingSecurityScopedResource() } }
         do {
+            // Look at the size first: a huge file wouldn't fit in memory.
+            if let size = try url.resourceValues(forKeys: [.fileSizeKey]).fileSize, size > FirmwareFlash.maxImageBytes {
+                picked = nil
+                readError = FirmwareFlash.Blocker.imageTooLarge.reason
+                return
+            }
             let data = try Data(contentsOf: url)
             let hash = SHA256.hash(data: data)
             let fingerprint = hash.map { String(format: "%02x", $0) }.joined()

@@ -12,7 +12,6 @@ import UmbraKit
 @Observable
 final class BandManager: NSObject {
     private(set) var status = BandStatus()
-    private(set) var deviceName: String?
     /// Firmware, model, serial… from the standard Device Information service.
     private(set) var deviceInfo: [String: String] = [:]
     private(set) var isSyncing = false
@@ -129,8 +128,9 @@ final class BandManager: NSObject {
     private var band: CBPeripheral?
     private var commandCharacteristic: CBCharacteristic?
     @ObservationIgnored private var heartRateCharacteristic: CBCharacteristic?
-    private var assemblers: [CBUUID: FrameAssembler] = [:]
-    private var sequencer = CommandSequencer()
+    // Changed with every packet, and no screen shows them.
+    @ObservationIgnored private var assemblers: [CBUUID: FrameAssembler] = [:]
+    @ObservationIgnored private var sequencer = CommandSequencer()
     /// The band's own clock, checked on every connection.
     @ObservationIgnored private(set) var clock = BandClock()
     @ObservationIgnored private var clockWatch: Task<Void, Never>?
@@ -143,7 +143,8 @@ final class BandManager: NSObject {
     /// traffic can land between blocks, or between verify and install.
     @ObservationIgnored private var flashOwnsLink = false
     /// The battery level was read on the current connection (an older reading says nothing now).
-    @ObservationIgnored private var batteryReadThisLink = false
+    /// The firmware screen waits for this, so it's not ignored.
+    private var batteryReadThisLink = false
     private static let firmwareUnresolvedKey = "umbra.firmwareUnresolvedBands"
     /// While connected, this often Umbra looks whether it's time for new history (see `BandPower`).
     private static let historyCheckInterval: Duration = .seconds(5 * 60)
@@ -151,6 +152,10 @@ final class BandManager: NSObject {
 
     private static let restoreIdentifier = "app.umbra.band-central"
     private static let savedBandKey = "umbra.savedBandIdentifier"
+    /// Devices that showed WHOOP's own service. A chest strap has the standard heart rate service too.
+    private static let provenBandsKey = "umbra.provenBands"
+    /// Found while searching, but not a WHOOP: left alone until you tap "Pair a band" or Umbra restarts.
+    @ObservationIgnored private var skippedDevices: Set<UUID> = []
     private static let lastSyncKey = "umbra.lastSync"
     private static let batteryKey = "umbra.lastBattery"
     private static let batteryPaceKey = "umbra.batteryPace"
@@ -165,7 +170,9 @@ final class BandManager: NSObject {
     private var isReady = false
     /// Set by the app from the "Broadcast heart rate" switch; re-sent on every connection.
     var broadcastOnConnect = false
-    private var lastHeartRateLog: [String: Date] = [:]
+    /// Broadcasting was switched off while the band couldn't hear it. Until it does, it keeps broadcasting (and draining).
+    private static let broadcastOffPendingKey = "umbra.broadcastOffPending"
+    @ObservationIgnored private var lastHeartRateLog: [String: Date] = [:]
 
     /// True after "Unpair band": Umbra stays away from the band until you pair again.
     private(set) var isUnpaired = UserDefaults.standard.bool(forKey: "umbra.unpaired")
@@ -187,6 +194,10 @@ final class BandManager: NSObject {
         self.log = log
         super.init()
         refreshFirmwareUnresolved()
+        if UserDefaults.standard.object(forKey: Self.provenBandsKey) == nil {
+            // A band from before this check stays paired, whatever it shows.
+            UserDefaults.standard.set([savedIdentifier].compactMap { $0 }, forKey: Self.provenBandsKey)
+        }
         if let saved = UserDefaults.standard.object(forKey: Self.lastSyncKey) as? Date {
             status.lastSync = saved
         }
@@ -231,10 +242,11 @@ final class BandManager: NSObject {
     }
 
     private func applyBattery(_ update: BatteryUpdate) {
-        let before = status
-        status = status.applying(update)
-        guard let percent = status.batteryPercent,
-              percent != before.batteryPercent || status.isCharging != before.isCharging else { return }
+        let updated = status.applying(update)
+        // The band often repeats itself: then nothing has to be redrawn or saved.
+        guard updated != status else { return }
+        status = updated
+        guard let percent = status.batteryPercent else { return }
         UserDefaults.standard.set(percent, forKey: Self.batteryKey)
         batteryPace.add(percent: percent, isCharging: status.isCharging, at: Date())
         UserDefaults.standard.set(try? JSONEncoder().encode(batteryPace), forKey: Self.batteryPaceKey)
@@ -280,7 +292,7 @@ final class BandManager: NSObject {
         // Asked less than a minute ago: the live stream has everything since then.
         if lastHistoryEnd.map({ Date().timeIntervalSince($0) > 60 }) ?? true { startHistory() }
         // At most two minutes; a longer download carries on in the background.
-        for _ in 0..<1200 where isDownloadingHistory {
+        for _ in 0..<1200 where clock.isChecking || isDownloadingHistory {
             try? await Task.sleep(for: .milliseconds(100))
         }
     }
@@ -288,6 +300,8 @@ final class BandManager: NSObject {
     /// Lets gym machines and other apps read heart rate straight from the band.
     func setBroadcastHeartRate(_ enabled: Bool) {
         broadcastOnConnect = enabled
+        let isHeard = isReady && !flashOwnsLink
+        UserDefaults.standard.set(!enabled && !isHeard, forKey: Self.broadcastOffPendingKey)
         send { DeviceInformation.broadcastFrame(enabled: enabled, sequence: $0) }
         log.note("broadcast heart rate \(enabled ? "on" : "off")")
     }
@@ -316,9 +330,10 @@ final class BandManager: NSObject {
 
     /// Forget the remembered band and look for one again (the nearest WHOOP wins).
     func pairNew() {
-        UserDefaults.standard.removeObject(forKey: Self.savedBandKey)
+        forgetSavedBand()
         isUnpaired = false
         UserDefaults.standard.set(false, forKey: Self.unpairedKey)
+        skippedDevices.removeAll()
         log.note("pairing a new band")
         reconnect()
     }
@@ -333,7 +348,7 @@ final class BandManager: NSObject {
             firmware.connectionLost()
             firmwareChanged()
         }
-        UserDefaults.standard.removeObject(forKey: Self.savedBandKey)
+        forgetSavedBand()
         let old = band
         band = nil
         commandCharacteristic = nil
@@ -346,8 +361,8 @@ final class BandManager: NSObject {
         }
         deviceInfo = [:]
         batteryReadThisLink = false
-        stopHistory(reason: "unpaired")
         status.connection = .disconnected
+        stopHistory(reason: "unpaired")
         clearLive()
         log.note("unpaired")
     }
@@ -440,8 +455,10 @@ final class BandManager: NSObject {
     // MARK: - History (the band's own memory)
 
     /// Asks the band for everything it stored. Locked firmware says no (or nothing): then Umbra stays on live data.
+    /// While the clock is being checked this does nothing: the check starts the download itself when it's done.
     func startHistory() {
-        guard status.connection == .connected, !history.isRunning, !flashOwnsLink, !firmwareUnresolved else { return }
+        guard status.connection == .connected, !history.isRunning, !clock.isChecking,
+              !flashOwnsLink, !firmwareUnresolved else { return }
         historyRetry?.cancel()
         history.start(now: Date()) { [weak self] command, arguments in self?.sendCommand(command, arguments) }
         guard history.isRunning else {
@@ -484,7 +501,7 @@ final class BandManager: NSObject {
                 downloaded(upTo: chunk.newest)
             } else if !saved {
                 // Not saved means no ack: the band keeps the data and sends it again next time.
-                history.cancel(reason: "not saved, the band's clock may be wrong")
+                history.cancel(reason: "not saved: the band's clock may be wrong, or this iPhone is full")
             }
         }
         if !history.isRunning { historyFinished() }
@@ -506,8 +523,13 @@ final class BandManager: NSObject {
         let outcome = history.outcome
         historyUpToDate = outcome == .completed || outcome == .locked
         if case .failed(let reason) = outcome { historyProblem = reason } else { historyProblem = nil }
-        historyAccess = historyAccess.after(outcome, chunksSaved: history.chunksSaved)
-        UserDefaults.standard.set(historyAccess.rawValue, forKey: Self.historyAccessKey)
+        let access = historyAccess.after(outcome, chunksSaved: history.chunksSaved)
+        if access != historyAccess {
+            historyAccess = access
+            UserDefaults.standard.set(access.rawValue, forKey: Self.historyAccessKey)
+        }
+        // The band has freed this memory, and in the background iOS may pause or close Umbra any moment now.
+        if history.chunksSaved > 0 { raw?.flushSoon() }
         log.note("history: \(outcome), \(history.chunksSaved) chunks, \(history.samplesReceived) readings")
         AppLog.info("History sync \(outcome): \(history.chunksSaved) chunks, \(history.samplesReceived) readings", "band")
         if historyUpToDate {
@@ -585,10 +607,9 @@ final class BandManager: NSObject {
             firmwareOutcome = .rejected(reason)
             return
         }
-        stopHistory(reason: "firmware flash")
-        historyTimer?.cancel()
-        historyTimer = nil
+        // First take the link: stopping the download would otherwise plan a retry or switch the live stream.
         flashOwnsLink = true
+        stopHistory(reason: "firmware flash")
         UIApplication.shared.isIdleTimerDisabled = true
         firmwareCancelling = false
         firmware = FirmwareFlash()
@@ -631,7 +652,8 @@ final class BandManager: NSObject {
         firmware = FirmwareFlash()
         firmwareOutcome = .idle
         firmwareProgress = 0
-        if status.connection == .connected { startHistory(); startHistoryTimer() }
+        // New firmware may have lost the band's clock, so check that before its memory.
+        if status.connection == .connected { checkClock(); startHistoryTimer() }
     }
 
     private var firmwareSend: FirmwareFlash.Send {
@@ -710,6 +732,36 @@ final class BandManager: NSObject {
 
     // MARK: - Finding the band
 
+    private var provenBands: [String] {
+        UserDefaults.standard.stringArray(forKey: Self.provenBandsKey) ?? []
+    }
+
+    /// Only when you ask for it. A real band proves itself again on the next connection.
+    private func forgetSavedBand() {
+        UserDefaults.standard.set(provenBands.filter { $0 != savedIdentifier }, forKey: Self.provenBandsKey)
+        UserDefaults.standard.removeObject(forKey: Self.savedBandKey)
+    }
+
+    /// The device showed WHOOP's own service: this is the band to remember.
+    private func remember(_ peripheral: CBPeripheral) {
+        guard band?.identifier == peripheral.identifier else { return }
+        let identifier = peripheral.identifier.uuidString
+        if savedIdentifier != identifier { UserDefaults.standard.set(identifier, forKey: Self.savedBandKey) }
+        if !provenBands.contains(identifier) {
+            UserDefaults.standard.set(provenBands + [identifier], forKey: Self.provenBandsKey)
+        }
+    }
+
+    /// Another heart rate device, like a chest strap: let go of it and search on.
+    private func skip(_ peripheral: CBPeripheral) {
+        log.note("not a WHOOP, searching on")
+        skippedDevices.insert(peripheral.identifier)
+        central?.cancelPeripheralConnection(peripheral)
+        guard band?.identifier == peripheral.identifier else { return }
+        band = nil
+        findBand()
+    }
+
     private func findBand() {
         guard let central, !isUnpaired else { return }
         status.connection = .searching
@@ -721,7 +773,8 @@ final class BandManager: NSObject {
             return
         }
         // The band is often already connected to iOS (bonded by the WHOOP app).
-        if let connected = central.retrieveConnectedPeripherals(withServices: [whoopService, heartRateService]).first {
+        if let connected = central.retrieveConnectedPeripherals(withServices: [whoopService])
+            .first(where: { !skippedDevices.contains($0.identifier) }) {
             connect(connected)
             return
         }
@@ -733,30 +786,30 @@ final class BandManager: NSObject {
         guard let central else { return }
         central.stopScan()
         band = peripheral
-        deviceName = peripheral.name
         peripheral.delegate = self
         status.connection = .connecting
-        UserDefaults.standard.set(peripheral.identifier.uuidString, forKey: Self.savedBandKey)
         // No timeout: iOS keeps waiting until the band is in range, even in the background.
         central.connect(peripheral)
-        log.note("connecting to \(peripheral.name ?? peripheral.identifier.uuidString)")
+        // Not its name: that can hold the serial number, and this log is made to be shared.
+        log.note("connecting")
     }
 
     // MARK: - Incoming data
 
     private func handle(_ bytes: [UInt8], from characteristic: CBUUID) {
-        let isDeviceInfo = DeviceInformation.characteristics[characteristic.uuidString.uppercased()] != nil
-        raw?.record(isDeviceInfo ? .deviceInformation : RawArchive.Channel.forCharacteristic(characteristic.uuidString), bytes)
+        let uuid = characteristic.uuidString.uppercased()
+        let infoKey = DeviceInformation.characteristics[uuid]
+        raw?.record(infoKey != nil ? .deviceInformation : RawArchive.Channel.forCharacteristic(uuid), bytes)
         if characteristic == heartRateMeasurement {
             guard let measurement = HeartRateMeasurement.parse(bytes) else { return }
             logHeartRate(measurement.beatsPerMinute, source: "standard")
             receiveHeartRate(measurement.beatsPerMinute, gaps: measurement.rrIntervalsMs, source: "Standard")
             return
         }
-        if let key = DeviceInformation.characteristics[characteristic.uuidString.uppercased()] {
+        if let infoKey {
             if let text = DeviceInformation.text(bytes) {
-                deviceInfo[key] = text
-                log.note("info \(key) \(text)")
+                deviceInfo[infoKey] = text
+                log.note("info \(infoKey) \(infoKey == "serial" ? "(left out)" : text)")
             }
             return
         }
@@ -770,7 +823,8 @@ final class BandManager: NSObject {
         }
         guard notifyingWhoopCharacteristics.contains(characteristic) else { return }
 
-        log.record(String(characteristic.uuidString.prefix(8)), bytes)
+        // A download is thousands of packets, and the raw archive keeps every byte of them already.
+        if !(isDownloadingHistory && uuid == WhoopUUID.dataFromStrap) { log.record(String(uuid.prefix(8)), bytes) }
         var assembler = assemblers[characteristic] ?? FrameAssembler()
         let frames = assembler.feed(bytes)
         assemblers[characteristic] = assembler
@@ -787,7 +841,8 @@ final class BandManager: NSObject {
                 if update.percentage != nil { batteryReadThisLink = true }
                 applyBattery(update)
             }
-            if let sample = HeartSampleDecoder.decode(frame), sample.hasReading, sample.timestamp == nil {
+            // Only live packets: records from the memory were already read in `receiveHistory`.
+            if frame.packetType == .realtimeData, let sample = HeartSampleDecoder.decode(frame), sample.hasReading {
                 logHeartRate(sample.heartRate, source: "whoop")
                 receiveHeartRate(sample.heartRate, gaps: sample.rrIntervalsMs.map { Double($0) }, source: "WHOOP")
             }
@@ -847,8 +902,8 @@ final class BandManager: NSObject {
         // It goes off again in the background, once the band's memory has proven to work.
         streamIsOn = false
         updateLiveStream()
-        if broadcastOnConnect {
-            send { DeviceInformation.broadcastFrame(enabled: true, sequence: $0) }
+        if broadcastOnConnect || UserDefaults.standard.bool(forKey: Self.broadcastOffPendingKey) {
+            setBroadcastHeartRate(broadcastOnConnect)
         }
         onReady?()
         // Every connection checks the band's clock and then its memory, and the memory again every 15 minutes.
@@ -870,9 +925,34 @@ final class BandManager: NSObject {
         }
         guard isReady else { return }
         downloadIfDue()
-        for _ in 0..<75 where isDownloadingHistory && !Task.isCancelled {
+        for _ in 0..<75 where (clock.isChecking || isDownloadingHistory) && !Task.isCancelled {
             try? await Task.sleep(for: .milliseconds(200))
         }
+    }
+
+    /// Everything that belonged to the connection stops and is forgotten.
+    private func linkEnded() {
+        saveSyncTime()
+        onDisconnect?()
+        status.connection = .disconnected
+        status.isCharging = false
+        streamIsOn = false
+        clearLive()
+        recentLive.removeAll()
+        recentGaps.removeAll()
+        liveSource = nil
+        commandCharacteristic = nil
+        heartRateCharacteristic = nil
+        isReady = false
+        clockWatch?.cancel()
+        clockWatch = nil
+        clock = BandClock()
+        batteryReadThisLink = false
+        if firmware.isActive {
+            firmware.connectionLost()
+            firmwareChanged()
+        }
+        stopHistory(reason: "disconnected")
     }
 
     /// Looks for new history while connected.
@@ -898,6 +978,8 @@ extension BandManager: CBCentralManagerDelegate {
                 if band == nil { findBand() } else if let band { connect(band) }
             case .poweredOff, .unauthorized, .unsupported:
                 endSettling()
+                // Switching Bluetooth off cuts the link, and iOS doesn't always report that separately.
+                if isReady { linkEnded() }
                 status.connection = .bluetoothOff
             default:
                 break
@@ -917,6 +999,7 @@ extension BandManager: CBCentralManagerDelegate {
 
     nonisolated func centralManager(_ central: CBCentralManager, didDiscover peripheral: CBPeripheral, advertisementData: [String: Any], rssi RSSI: NSNumber) {
         MainActor.assumeIsolated {
+            guard !skippedDevices.contains(peripheral.identifier) else { return }
             connect(peripheral)
         }
     }
@@ -946,30 +1029,17 @@ extension BandManager: CBCentralManagerDelegate {
         AppLog.info("Band disconnected\(error.map { ": \($0.localizedDescription)" } ?? "")", "band")
         MainActor.assumeIsolated {
             log.note("disconnected: \(error?.localizedDescription ?? "by request")")
-            saveSyncTime()
-            onDisconnect?()
-            if band?.identifier == peripheral.identifier { beginSettling() }
-            status.connection = .disconnected
-            status.isCharging = false
-            streamIsOn = false
-            clearLive()
-            recentLive.removeAll()
-            recentGaps.removeAll()
-            liveSource = nil
-            commandCharacteristic = nil
-            heartRateCharacteristic = nil
-            isReady = false
-            clockWatch?.cancel()
-            clock = BandClock()
-            batteryReadThisLink = false
-            if firmware.isActive {
-                firmware.connectionLost()
-                firmwareChanged()
+            // Umbra let go of this one itself and is already searching on.
+            guard !skippedDevices.contains(peripheral.identifier) else { return }
+            linkEnded()
+            guard band?.identifier == peripheral.identifier else { return }
+            guard central.state == .poweredOn else {
+                // Connecting is only possible again once Bluetooth is back on.
+                status.connection = .bluetoothOff
+                return
             }
-            stopHistory(reason: "disconnected")
-            if band?.identifier == peripheral.identifier {
-                connect(peripheral)
-            }
+            beginSettling()
+            connect(peripheral)
         }
     }
 }
@@ -980,7 +1050,15 @@ extension BandManager: CBPeripheralDelegate {
     nonisolated func peripheral(_ peripheral: CBPeripheral, didDiscoverServices error: Error?) {
         MainActor.assumeIsolated {
             if let error { log.note("services error: \(error.localizedDescription)") }
-            for service in peripheral.services ?? [] {
+            let services = peripheral.services ?? []
+            if services.contains(where: { $0.uuid == whoopService }) {
+                remember(peripheral)
+            } else if !provenBands.contains(peripheral.identifier.uuidString) {
+                // Never seen as a WHOOP: nothing is read from it, so its heart rate can't end up in your data.
+                if error == nil { skip(peripheral) }
+                return
+            }
+            for service in services {
                 peripheral.discoverCharacteristics(nil, for: service)
             }
         }

@@ -12,7 +12,7 @@ struct BodyTrendCard: View {
             HStack {
                 Text("BODY").umbraLabelStyle()
                 Spacer()
-                Image(systemName: "chevron.right").font(.system(size: 12, weight: .semibold)).foregroundStyle(Theme.mist)
+                Chevron()
             }
             HStack(alignment: .center, spacing: 18) {
                 VStack(alignment: .leading, spacing: 4) {

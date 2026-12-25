@@ -13,6 +13,16 @@ final class LiveZoneTests: XCTestCase {
         XCTAssertEqual(LiveZone.zone(bpm: 120, maxHeartRate: 0), 0)
     }
 
+    /// Exactly 60% or 70% of max used to show one zone too low here, while the day's zones had it right.
+    func testTheEdgesAreTheSameAsInTheDaysZones() {
+        XCTAssertEqual(LiveZone.zone(bpm: 120, maxHeartRate: 200), 2)
+        XCTAssertEqual(LiveZone.zone(bpm: 140, maxHeartRate: 200), 3)
+        for bpm in 1...230 {
+            let day = HeartZones.minutes(heartRates: [Double(bpm)], maxHeartRate: 200).firstIndex(of: 1).map { $0 + 1 } ?? 0
+            XCTAssertEqual(LiveZone.zone(bpm: Double(bpm), maxHeartRate: 200), day, "\(bpm) bpm")
+        }
+    }
+
     func testRMSSDOfAlternatingGaps() {
         // Gaps alternate 1000 / 1050: every difference is 50 ms, so RMSSD is 50.
         let gaps = (0..<30).map { $0.isMultiple(of: 2) ? 1000.0 : 1050.0 }

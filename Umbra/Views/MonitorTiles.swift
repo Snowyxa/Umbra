@@ -30,9 +30,7 @@ struct MonitorTiles: View {
                     .foregroundStyle(Theme.paper)
                     .lineLimit(1)
                     .minimumScaleFactor(0.8)
-                Image(systemName: "chevron.right")
-                    .font(.system(size: 11, weight: .semibold))
-                    .foregroundStyle(Theme.mist)
+                Chevron(size: 11)
             }
             HStack(spacing: 10) {
                 badge()

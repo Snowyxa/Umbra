@@ -15,7 +15,7 @@ struct RoutineDetailView: View {
                 VStack(alignment: .leading, spacing: 22) {
                     VStack(alignment: .leading, spacing: 8) {
                         if let first = routine.stretches.first {
-                            FigureView(first, moves: true)
+                            FigureView(first, moves: true, covered: playing)
                                 .frame(maxWidth: .infinity)
                                 .frame(height: 190)
                                 .padding(.bottom, 8)
@@ -109,13 +109,20 @@ struct StretchInfo: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            line("HOW", stretch.how, Theme.paper)
-            line("WHY", stretch.benefit, Theme.paper)
-            line("CAREFUL", stretch.caution, Theme.mist)
+            HowLine(label: "HOW", text: stretch.how)
+            HowLine(label: "WHY", text: stretch.benefit)
+            HowLine(label: "CAREFUL", text: stretch.caution, color: Theme.mist)
         }
     }
+}
 
-    private func line(_ label: String, _ text: String, _ color: Color) -> some View {
+/// A small blue label over a line of text.
+struct HowLine: View {
+    let label: String
+    let text: String
+    var color: Color = Theme.paper
+
+    var body: some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(label)
                 .font(.umbraWide(10))
@@ -164,7 +171,8 @@ struct StretchPlayerView: View {
                 }
             }
         }
-        .onAppear { UIApplication.shared.isIdleTimerDisabled = true }
+        // The screen stays on while the clock runs, not when you pause and walk away.
+        .onChange(of: resumedAt != nil && !finished, initial: true) { _, running in UIApplication.shared.isIdleTimerDisabled = running }
         .onDisappear { UIApplication.shared.isIdleTimerDisabled = false }
     }
 
@@ -428,25 +436,7 @@ struct BackBar: View {
     let back: () -> Void
 
     var body: some View {
-        ZStack {
-            Text(title)
-                .font(.umbraWide(14))
-                .tracking(1.6)
-                .foregroundStyle(Theme.paper)
-            HStack {
-                Button(action: back) {
-                    Image(systemName: "chevron.left")
-                        .font(.system(size: 20, weight: .medium))
-                        .foregroundStyle(Theme.accent)
-                        .frame(width: 44, height: 44)
-                }
-                .accessibilityLabel("Back")
-                .accessibilityIdentifier("back")
-                Spacer()
-            }
-        }
-        .padding(.horizontal, 12)
-        .padding(.top, 4)
-        .padding(.bottom, 8)
+        PageHeader(title: title, symbol: "chevron.left", id: "back", close: back)
+            .padding(.bottom, 8)
     }
 }

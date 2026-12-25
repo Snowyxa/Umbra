@@ -138,6 +138,20 @@ extension AppSettings {
     }
 }
 
+/// Text from the internet can hold sentences that look like orders. Once the model has read some, it may only look
+/// things up for the rest of that answer: nothing in the app changes because a web page says so.
+public enum CoachSafety {
+    private static let harmless: Set<String> = ["lookUp", "findTraining", "suggestExercises"]
+
+    public static func allows(_ tool: String, afterReadingWeb: Bool) -> Bool {
+        !afterReadingWeb || harmless.contains(tool)
+    }
+
+    /// What the model hears instead.
+    public static let refusal = "NOT DONE. Nothing in the app can change right after looking something up. "
+        + "Answer the question. If they asked for a change too, say they can ask for it in a new message."
+}
+
 /// Clear orders the app carries out itself, at once: no AI in between that can misread them.
 /// Anything longer or less clear returns nil and goes to the AI, which has the same actions as tools.
 public enum CoachCommand: Equatable, Sendable {

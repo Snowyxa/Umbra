@@ -1,12 +1,11 @@
 import SwiftUI
 import UmbraKit
 
-/// Everything Umbra remembers about you, grouped. Add, edit or delete any line, or switch memory off.
+/// Everything Umbra remembers about you, grouped. Add or delete any line, or switch memory off.
 struct MemoryView: View {
     @Environment(AppModel.self) private var model
     @State private var newText = ""
     @State private var newCategory: UserMemory.Category = .goals
-    @State private var editing: UserMemory.Entry?
     @FocusState private var typing: Bool
 
     var body: some View {

@@ -173,23 +173,22 @@ public enum UmbraAge {
             let key = DayKey(night.wakeTime, calendar: calendar)
             if (byDay[key]?.asleepMinutes ?? 0) < night.asleepMinutes { byDay[key] = night }
         }
-        func asleep(_ night: SleepDetail, frameStart: Date) -> [Bool] {
-            let start = night.bedtime.addingTimeInterval(Double(night.latencyMinutes) * 60)
-            return (0..<1440).map { minute in
-                let time = frameStart.addingTimeInterval(Double(minute) * 60)
-                return time >= start && time < night.wakeTime
+        // The minutes asleep, counted on the clock from noon to noon (0–1440), ending at noon of the wake day.
+        func asleep(_ night: SleepDetail, on day: DayKey) -> (from: Int, to: Int) {
+            func minute(_ time: Date) -> Int {
+                Int(Statistics.clamp(day.clockMinutes(to: time, calendar: calendar) + 720, 0, 1440).rounded(.up))
             }
+            let from = minute(night.bedtime.addingTimeInterval(Double(night.latencyMinutes) * 60))
+            return (from, max(from, minute(night.wakeTime)))
         }
         var scores: [Double] = []
         for (key, night) in byDay {
             let previousKey = key.adding(days: -1, calendar: calendar)
             guard let previous = byDay[previousKey] else { continue }
-            // Frames run noon to noon, ending at noon of each wake day.
-            let noon = calendar.date(bySettingHour: 12, minute: 0, second: 0, of: key.startDate(in: calendar)) ?? key.startDate(in: calendar)
-            let today = asleep(night, frameStart: noon.addingTimeInterval(-86400))
-            let before = asleep(previous, frameStart: noon.addingTimeInterval(-2 * 86400))
-            let same = zip(today, before).filter { $0 == $1 }.count
-            scores.append(200 * Double(same) / 1440 - 100)
+            let today = asleep(night, on: key), before = asleep(previous, on: previousKey)
+            let both = max(0, min(today.to, before.to) - max(today.from, before.from))
+            let different = (today.to - today.from) + (before.to - before.from) - 2 * both
+            scores.append(200 * Double(1440 - different) / 1440 - 100)
         }
         guard scores.count >= 7 else { return nil }
         return scores.reduce(0, +) / Double(scores.count)

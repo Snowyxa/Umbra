@@ -86,6 +86,9 @@ final class FormatTests: XCTestCase {
         XCTAssertEqual(Format.percent(73.4), "73%")
         XCTAssertEqual(Format.percent(73.6), "74%")
         XCTAssertEqual(Format.percent(nil), "—")
+        XCTAssertEqual(Format.percent(.nan), "—", "A broken number must not close the app")
+        XCTAssertEqual(Format.oneDecimal(.infinity), "—")
+        XCTAssertEqual(Format.hoursMinutes(.infinity), "—")
     }
 
     func testOneDecimal() {

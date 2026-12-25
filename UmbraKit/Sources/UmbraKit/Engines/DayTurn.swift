@@ -98,7 +98,9 @@ public enum DayTurn {
         let clockDay = DayKey(now, calendar: calendar)
         guard previousHasData else { return clockDay }
         let yesterday = clockDay.adding(days: -1, calendar: calendar)
-        let hours = now.timeIntervalSince(clockDay.startDate(in: calendar)) / 3600
+        // By the clock: on the days summer time starts or ends, the time since midnight is an hour off.
+        let clock = calendar.dateComponents([.hour, .minute, .second], from: now)
+        let hours = Double((clock.hour ?? 0) * 3600 + (clock.minute ?? 0) * 60 + (clock.second ?? 0)) / 3600
         if hours >= latestHour { return clockDay }
 
         if isOpen {

@@ -157,13 +157,12 @@ if __name__ == "__main__":
         _imageset(f"IconPreview-{oid}", [(1, 180)], lambda px, icon=icon: png(icon, px))
         # The see-through mark in this icon's colours, for the Profile page (follows the chosen icon).
         tinted = svg(recolor(group, pal), MARK_BOX)
-        _imageset(f"LogoMark-{oid}", [(1, 240), (2, 480), (3, 720)], lambda px, tinted=tinted: png(tinted, px))
+        _imageset(f"LogoMark-{oid}", [(2, 480), (3, 720)], lambda px, tinted=tinted: png(tinted, px))
     for pal in THEMES:
         themed = svg(recolor(group, pal), MARK_BOX)
-        _imageset(f"LogoMark-theme-{pal.lower()}", [(1, 240), (2, 480), (3, 720)], lambda px, themed=themed: png(themed, px))
+        _imageset(f"LogoMark-theme-{pal.lower()}", [(2, 480), (3, 720)], lambda px, themed=themed: png(themed, px))
     ice_icon = svg(recolor(group, "Ice", ICON_BOOST), ICON_BOX, PALETTES["Ice"][0])
     mark = svg(recolor(group, "Ice"), MARK_BOX)
-    _imageset("LogoMark", [(1, 240), (2, 480), (3, 720)], lambda px: png(mark, px))
     open(os.path.join(D, "app-icon.svg"), "w").write(ice_icon)
     open(os.path.join(D, "logo-mark.svg"), "w").write(mark)
     open(os.path.join(D, "wordmark.svg"), "w").write(wordmark_svg())

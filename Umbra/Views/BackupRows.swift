@@ -10,14 +10,9 @@ struct BackupRows: View {
     @State private var lastFolderBackup = BackupService.lastFolderBackup
     @State private var folderError = BackupService.folderError
     @State private var isWorking = false
-    @State private var exported: LogFile?
+    @State private var exported: SharedFile?
     @State private var pendingRestore: BackupArchive?
     @State private var message: String?
-
-    private struct LogFile: Identifiable {
-        let url: URL
-        var id: String { url.path }
-    }
 
     var body: some View {
         ProfileRow(title: "Saved on this iPhone") {
@@ -37,9 +32,7 @@ struct BackupRows: View {
                         .font(.umbraWide(15, .medium))
                         .foregroundStyle(Theme.mist)
                         .lineLimit(1)
-                    Image(systemName: "chevron.right")
-                        .font(.system(size: 12, weight: .semibold))
-                        .foregroundStyle(Theme.mist)
+                    Chevron()
                 }
             }
             .contentShape(Rectangle())
@@ -52,9 +45,7 @@ struct BackupRows: View {
                 if isWorking {
                     ProgressView().tint(Theme.accent)
                 } else {
-                    Image(systemName: "arrow.clockwise")
-                        .font(.system(size: 15, weight: .medium))
-                        .foregroundStyle(Theme.accent)
+                    RowIcon(symbol: "arrow.clockwise")
                 }
             }
             .contentShape(Rectangle())
@@ -65,9 +56,7 @@ struct BackupRows: View {
 
         Button { export() } label: {
             ProfileRow(title: "Export backup") {
-                Image(systemName: "square.and.arrow.up")
-                    .font(.system(size: 15, weight: .medium))
-                    .foregroundStyle(Theme.accent)
+                RowIcon(symbol: "square.and.arrow.up")
             }
             .contentShape(Rectangle())
         }
@@ -93,9 +82,7 @@ struct BackupRows: View {
                 guard case .success(let url) = result else { return }
                 openBackup(url)
             }
-            .sheet(item: $exported) { file in
-                ShareSheet(items: [file.url]).presentationDetents([.medium, .large])
-            }
+            .shareSheet($exported)
             .confirmationDialog(
                 "Restore the backup of \(pendingRestore.map { Self.when($0.createdAt) } ?? "")?",
                 isPresented: Binding(get: { pendingRestore != nil }, set: { if !$0 { pendingRestore = nil } }),
@@ -136,7 +123,7 @@ struct BackupRows: View {
 
     private func export() {
         do {
-            exported = LogFile(url: try BackupService.exportFile())
+            exported = SharedFile(url: try BackupService.exportFile())
         } catch {
             message = "Couldn't make the backup file."
         }
@@ -152,7 +139,7 @@ struct BackupRows: View {
         }
     }
 
-    static func when(_ date: Date) -> String {
+    private static func when(_ date: Date) -> String {
         if Calendar.current.isDateInToday(date) { return "Today \(date.formatted(date: .omitted, time: .shortened))" }
         if Calendar.current.isDateInYesterday(date) { return "Yesterday" }
         return date.formatted(.dateTime.day().month(.abbreviated))

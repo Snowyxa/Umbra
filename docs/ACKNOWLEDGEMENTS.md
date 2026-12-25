@@ -32,20 +32,8 @@ Keytel and Mifflin-St Jeor calories, Uth VO₂ max, NOAA solar equations.
   swift-asn1, swift-numerics and swift-syntax (Apache License 2.0). [EventSource](https://github.com/mattt/EventSource) and
   [yyjson](https://github.com/ibireme/yyjson) (MIT License).
 
-The exact versions are in `Package.resolved`. Every link holds its full license and copyright notice.
-
-WhoopBLE MIT notice:
-
-    Copyright (c) 2025-2026 Asher Cohen
-    Permission is hereby granted, free of charge, to any person obtaining a copy
-    of this software and associated documentation files (the "Software"), to deal
-    in the Software without restriction, including without limitation the rights
-    to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-    copies of the Software, and to permit persons to whom the Software is
-    furnished to do so, subject to the following conditions:
-    The above copyright notice and this permission notice shall be included in all
-    copies or substantial portions of the Software.
-    THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND.
+The exact versions are in `Package.resolved`. The full license texts, WhoopBLE's included, come with the app:
+`Umbra/Resources/Licenses.txt`.
 
 ## Comfortaa
 

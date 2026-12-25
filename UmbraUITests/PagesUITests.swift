@@ -112,7 +112,7 @@ final class PagesUITests: UmbraUITestCase {
         }
         XCTAssertTrue(appears(text(containing: "jumper's knee")))
         screenshot("21b-body-check")
-        for _ in 0..<4 where !element("saveCheck").isHittable { app.swipeUp() }
+        swipeUp(to: element("saveCheck"))
         element("saveCheck").tap()
         XCTAssertTrue(waitForGone(element("saveCheck")))
 

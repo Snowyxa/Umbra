@@ -40,25 +40,7 @@ struct ActivityEditorView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            ZStack {
-                Text(original == nil ? "ADD ACTIVITY" : "EDIT ACTIVITY")
-                    .font(.umbraWide(14))
-                    .tracking(1.6)
-                    .foregroundStyle(Theme.paper)
-                HStack {
-                    Button { finish() } label: {
-                        Image(systemName: "xmark")
-                            .font(.system(size: 20, weight: .medium))
-                            .foregroundStyle(Theme.accent)
-                            .frame(width: 44, height: 44)
-                    }
-                    .accessibilityLabel("Close")
-                    .accessibilityIdentifier("closeEditor")
-                    Spacer()
-                }
-            }
-            .padding(.horizontal, 12)
-            .padding(.top, 4)
+            PageHeader(title: original == nil ? "ADD ACTIVITY" : "EDIT ACTIVITY", id: "closeEditor") { finish() }
 
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {

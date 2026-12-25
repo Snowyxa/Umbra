@@ -15,28 +15,10 @@ struct SleepPlannerView: View {
         let plan = model.sleepPlan
 
         VStack(spacing: 0) {
-            ZStack {
-                Text("SLEEP PLANNER")
-                    .font(.umbraWide(14))
-                    .tracking(1.6)
-                    .foregroundStyle(Theme.paper)
-                HStack {
-                    Button {
-                        model.applyAlarmToBand()
-                        dismiss()
-                    } label: {
-                        Image(systemName: "xmark")
-                            .font(.system(size: 20, weight: .medium))
-                            .foregroundStyle(Theme.accent)
-                            .frame(width: 44, height: 44)
-                    }
-                    .accessibilityLabel("Close")
-                    .accessibilityIdentifier("closePlanner")
-                    Spacer()
-                }
+            PageHeader(title: "SLEEP PLANNER", id: "closePlanner") {
+                model.applyAlarmToBand()
+                dismiss()
             }
-            .padding(.horizontal, 12)
-            .padding(.top, 4)
 
             ScrollView {
                 VStack(spacing: 0) {

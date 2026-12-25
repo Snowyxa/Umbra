@@ -7,9 +7,9 @@
 | Heart rate, beat gaps | Live stream + the band's memory | WHOOP BLE protocol (WhoopBLE, MIT) |
 | HRV | RMSSD in sleep, Malik filter, ln + 7-night blend | Task Force 1996; Plews et al. |
 | Resting HR | Lowest 5-minute average in sleep | |
-| Breathing rate | From beat gaps (respiratory sinus arrhythmia) | Lomb–Scargle |
+| Breathing rate | From beat gaps (respiratory sinus arrhythmia), Fourier transform | |
 | Recovery | HRV, resting HR, sleep vs your 30-night normal | |
-| Strain 0–21 | Banister TRIMP, log scale | Banister 1991 |
+| Strain 0–21 | Banister TRIMP, levels off towards 21 | Banister 1991 |
 | Sleep + stages | Heart rate, its steadiness, and a still wrist. The night starts at the first 30+ minutes without a stir. It ends at the last real wake-up: 10+ minutes awake, then less than 15 still | van Hees 2015, Webster 1982 |
 | Sleep needed | Usual need + 5 min per strain point over 10 + missed sleep (half fades each day, 2 h at most) | WHOOP's parts, Umbra's sizes |
 | Sleep consistency | Last 4 nights, every two compared: time both asleep ÷ time at least one asleep | WHOOP's idea, Umbra's formula |
@@ -27,7 +27,7 @@ checked against a sleep lab.
 
 ## How many nights each number needs
 
-A night counts once resting heart rate and HRV were measured in it. The waiting times are WHOOP's.
+A night counts once resting heart rate and HRV were measured in it. For Umbra Age, every night with sleep counts. The waiting times are WHOOP's.
 
 | Number | Nights | Until then |
 |---|---|---|
@@ -89,7 +89,7 @@ A day runs from one night to the next, like WHOOP's.
 ## Opening Umbra
 
 - The logo is drawn first. The pages and your numbers load behind it.
-- Finished days (up to two months) are worked out once and saved. A day is worked out again when its data,
+- Finished days (up to six months) are worked out once and saved. A day is worked out again when its data,
   steps or activities change, and so are the days after it, because they are compared with it.
 - An update of the app or a change to your profile works out every day again.
 
@@ -116,6 +116,8 @@ Advanced → **Alarm vibration**.
   On every connection Umbra reads the clock, sets it when it's more than a minute off, and reads it again (`BandClock`).
   Records with impossible dates stay on the band until its clock is right. After that they're skipped, so newer
   data can come in; their raw bytes stay on the phone.
+- **Pairing:** only a device with WHOOP's own service is saved as your band. A chest strap is passed over.
+- **Broadcast heart rate** switched off while the band is away is sent again on the next connection.
 - **Green** = everything is in. **Orange** = more than 20 minutes still has to come in. **Red** = no band.
 - "Last sync" is the moment up to which your data is really on the phone.
 - Swiping Umbra away stops syncing (iOS doesn't restart it). Umbra tells you once when that happens.

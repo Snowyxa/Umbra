@@ -6,13 +6,13 @@ public enum Format {
 
     /// 73.4 → "73%"
     public static func percent(_ value: Double?) -> String {
-        guard let value else { return missing }
+        guard let value, value.isFinite else { return missing }
         return "\(Int(value.rounded()))%"
     }
 
     /// 12.44 → "12.4"
     public static func oneDecimal(_ value: Double?) -> String {
-        guard let value else { return missing }
+        guard let value, value.isFinite else { return missing }
         let tenths = Int((value * 10).rounded())
         let sign = tenths < 0 ? "-" : ""
         return "\(sign)\(abs(tenths) / 10).\(abs(tenths) % 10)"
@@ -20,7 +20,7 @@ public enum Format {
 
     /// 7.55 hours → "7:33"
     public static func hoursMinutes(_ hours: Double?) -> String {
-        guard let hours, hours >= 0 else { return missing }
+        guard let hours, hours >= 0, hours.isFinite else { return missing }
         let totalMinutes = Int((hours * 60).rounded())
         let minutes = totalMinutes % 60
         return "\(totalMinutes / 60):\(minutes < 10 ? "0" : "")\(minutes)"
@@ -28,7 +28,7 @@ public enum Format {
 
     /// Whole number with grouping, e.g. 8412 → "8,412" (en_US) or "8.412" (nl_NL).
     public static func integer(_ value: Double?, locale: Locale) -> String {
-        guard let value else { return missing }
+        guard let value, value.isFinite else { return missing }
         let formatter = NumberFormatter()
         formatter.locale = locale
         formatter.numberStyle = .decimal

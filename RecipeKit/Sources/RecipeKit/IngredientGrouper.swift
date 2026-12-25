@@ -26,7 +26,7 @@ public enum IngredientGrouper {
         let original = recipe.sections
         // The recipe already has its own groups: always keep them.
         if original.count > 1 || original.contains(where: { !($0.title ?? "").isEmpty }) { return (original, false) }
-        let items = recipe.allIngredients
+        let items = recipe.ingredients
         guard items.count >= 4, recipe.steps.count >= 2 else { return (original, false) }
 
         // Which part each step is about (nil = not clearly one part).
@@ -48,8 +48,11 @@ public enum IngredientGrouper {
         var main: [Ingredient] = []
         for item in items {
             var found: Set<String?> = []
-            for (index, step) in recipe.steps.enumerated() where mentions(step, item) {
-                found.insert(stepParts[index])
+            // One search per ingredient, used for every step: this runs each time the page is drawn.
+            let search = Highlighter.wholeWords(Highlighter.searchTerms(for: [item]))
+            for (index, step) in recipe.steps.enumerated() {
+                let all = NSRange(location: 0, length: (step as NSString).length)
+                if search?.firstMatch(in: step, range: all) != nil { found.insert(stepParts[index]) }
             }
             if found.count == 1, let only = found.first, let name = only {
                 if groups[name] == nil { order.append(name) }
@@ -120,10 +123,6 @@ public enum IngredientGrouper {
         guard (1...5).contains(words.count), let last = words.last, partWords.contains(last) else { return nil }
         let rest = words.drop(while: { ["for", "the", "your", "voor", "de", "het"].contains($0) })
         return rest.isEmpty ? nil : rest.joined(separator: " ")
-    }
-
-    static func mentions(_ step: String, _ item: Ingredient) -> Bool {
-        Highlighter.segments(step: step, ingredients: [item]).contains(where: \.isIngredient)
     }
 
     /// The same section ID every time for the same recipe and part, so ticked-off ingredients and animations stay put.

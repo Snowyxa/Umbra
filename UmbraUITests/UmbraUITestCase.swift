@@ -20,27 +20,25 @@ class UmbraUITestCase: XCTestCase {
         "testSplashThenCoachOffersUmbraAI": ["-SplashTest", "-ShowModelPrompt"],
     ]
 
+    /// "testHealthPages" out of XCTest's "-[PagesUITests testHealthPages]".
+    private var testName: String { name.split(separator: " ").last.map { String($0.dropLast()) } ?? "test" }
+
     override func setUpWithError() throws {
         continueAfterFailure = false
         app = XCUIApplication()
-        let testName = name.split(separator: " ").last.map { String($0.dropLast()) } ?? ""
         app.launchArguments = ["-UITests"] + (Self.launchExtras[testName] ?? [])
         app.launch()
         // Wait until the app has finished its launch animation and can be tapped.
         // (Not for the splash test, which wants to see that animation.)
         if !app.launchArguments.contains("-SplashTest") {
-            let ready = NSPredicate(format: "hittable == true")
-            let header = app.descendants(matching: .any)["dayTitleButton"].firstMatch
-            if !(header.exists && header.isHittable) {
-                _ = XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: ready, object: header)], timeout: 30)
-            }
+            let header = element("dayTitleButton")
+            if !(header.exists && header.isHittable) { _ = holds("hittable == true", for: header, timeout: 30) }
         }
     }
 
     /// When a test fails, keep a screenshot ("FAIL-<test>") and print what was on screen to the CI log.
     override func tearDownWithError() throws {
         if let run = testRun, run.totalFailureCount > 0, let app {
-            let testName = name.split(separator: " ").last.map { String($0.dropLast()) } ?? "test"
             screenshot("FAIL-" + testName)
             print("UI TREE at failure of \(testName):\n" + app.debugDescription)
         }
@@ -54,9 +52,18 @@ class UmbraUITestCase: XCTestCase {
 
     /// Waits until an element is gone.
     func waitForGone(_ element: XCUIElement, timeout: TimeInterval = 15) -> Bool {
-        if !element.exists { return true }
-        let gone = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: element)
-        return XCTWaiter.wait(for: [gone], timeout: timeout) == .completed
+        !element.exists || holds("exists == false", for: element, timeout: timeout)
+    }
+
+    /// Waits until something about an element (or a list of them) is true, written as a predicate.
+    func holds(_ condition: String, for object: Any, timeout: TimeInterval = 15) -> Bool {
+        let expectation = XCTNSPredicateExpectation(predicate: NSPredicate(format: condition), object: object)
+        return XCTWaiter.wait(for: [expectation], timeout: timeout) == .completed
+    }
+
+    /// Swipes up until the element can be tapped. For pages without the floating tab bar; `tapScrolling` is for the rest.
+    func swipeUp(to element: XCUIElement) {
+        for _ in 0..<4 where !element.isHittable { app.swipeUp() }
     }
 
     /// Closes the Coach sheet (waits for the chat to settle, taps again if the first tap was swallowed).

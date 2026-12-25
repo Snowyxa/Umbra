@@ -50,9 +50,7 @@ struct HealthView: View {
                                     .foregroundStyle(Theme.paper)
                             }
                             Spacer()
-                            Image(systemName: "chevron.right")
-                                .font(.system(size: 12, weight: .semibold))
-                                .foregroundStyle(Theme.mist)
+                            Chevron()
                         }
                         .umbraCard()
                     }
@@ -106,6 +104,12 @@ struct HealthView: View {
     }
 }
 
+private extension AppModel {
+    /// The Health tab can be seen, so its animations may run. Still in UI tests: a never-ending animation makes
+    /// every tap wait for the screen to settle.
+    var animatesHealth: Bool { !Self.isUITesting && visibleTab == .health && !coachOpen }
+}
+
 /// The page's eye-catcher: a 3D cloud of dots around Umbra Age, like WHOOP's Healthspan.
 /// Two shapes (Profile → Appearance): a spiral galaxy sloped towards you, or a stellarator,
 /// the twisted ring of a fusion reactor, with dots flowing along its field lines.
@@ -115,6 +119,8 @@ private struct HeartVortex: View {
     let state: HealthState
     @Environment(AppModel.self) private var model
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// Scrolled out of sight it stands still: drawing 60 times a second for nobody costs battery.
+    @State private var isOnScreen = true
 
     private var age: HealthState.Calibration { state.umbraAge }
     private var result: UmbraAge.Result? { model.umbraAge }
@@ -130,7 +136,7 @@ private struct HeartVortex: View {
         let tilt = model.settings.vortexTilt * .pi / 180
         VStack(spacing: 14) {
             ZStack {
-                TimelineView(.animation(minimumInterval: 1.0 / 60, paused: reduceMotion || AppModel.isUITesting || model.visibleTab != .health || model.coachOpen)) { timeline in
+                TimelineView(.animation(minimumInterval: 1.0 / 60, paused: reduceMotion || !isOnScreen || !model.animatesHealth)) { timeline in
                     Canvas { context, size in
                         let time = timeline.date.timeIntervalSinceReferenceDate
                         switch style {
@@ -168,6 +174,7 @@ private struct HeartVortex: View {
                 .foregroundStyle(Theme.mist)
         }
         .padding(.vertical, 8)
+        .onGeometryChange(for: Bool.self) { $0.frame(in: .global).maxY > 0 } action: { isOnScreen = $0 }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(result.map { "Umbra Age \(String(format: "%.1f", $0.age)), \(Self.differenceText($0.difference))" } ?? "Umbra Age: calculating, \(age.text)")
         .accessibilityIdentifier("heartRateCard")
@@ -282,8 +289,8 @@ private struct HeartVortex: View {
             // Following the field line: going around the ring also turns you around the tube.
             let theta = dot.theta + iota * flow * 2
             let n = periods * phi
-            let major = 0.86 + 0.07 * cos(n)                   // wider ring: more room for the words                    // ring radius wobbles 5 times
-            let lift = 0.1 * sin(n)                             // and rises and dips
+            let major = 0.86 + 0.07 * cos(n)   // a wide ring (room for the words) whose radius wobbles 5 times
+            let lift = 0.1 * sin(n)            // and rises and dips
             // The cross-section: an ellipse that rotates half a turn per period.
             let turn = n / 2
             let a = 0.2 * dot.depthIn, b = 0.11 * dot.depthIn
@@ -347,10 +354,10 @@ private struct CalibrationCard: View {
 private struct CalibrationRing: View {
     let progress: Double
     @Environment(AppModel.self) private var model
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        // Paused in UI tests: a never-ending animation makes every tap wait for the screen to settle.
-        TimelineView(.animation(minimumInterval: 1.0 / 20, paused: AppModel.isUITesting || model.visibleTab != .health)) { timeline in
+        TimelineView(.animation(minimumInterval: 1.0 / 20, paused: reduceMotion || !model.animatesHealth)) { timeline in
             let t = timeline.date.timeIntervalSinceReferenceDate
             let breathe = 0.5 + 0.5 * sin(t * 1.4)
             ZStack {
@@ -383,9 +390,10 @@ private struct PixelNights: View {
     let recorded: Int
     let needed: Int
     @Environment(AppModel.self) private var model
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        TimelineView(AppModel.isUITesting || model.visibleTab != .health ? .periodic(from: .distantPast, by: 3600) : .periodic(from: .now, by: 0.5)) { timeline in
+        TimelineView(reduceMotion || !model.animatesHealth ? .periodic(from: .distantPast, by: 3600) : .periodic(from: .now, by: 0.5)) { timeline in
             let blinkOn = Int(timeline.date.timeIntervalSinceReferenceDate * 2) % 2 == 0
             HStack(spacing: 4) {
                 ForEach(0..<max(needed, 1), id: \.self) { index in
@@ -432,9 +440,7 @@ private struct HealthMonitorCard: View {
                     .tracking(1.6)
                     .foregroundStyle(Theme.paper)
                 Spacer()
-                Image(systemName: "chevron.right")
-                    .font(.system(size: 14, weight: .semibold))
-                    .foregroundStyle(Theme.mist)
+                Chevron(size: 14)
             }
 
             HStack(spacing: 0) {
@@ -497,17 +503,6 @@ enum MetricLook {
         case .calibrating, .noReading, .unavailable: return Theme.mist
         case .inRange: return Theme.paper
         case .high, .low: return Theme.amber
-        }
-    }
-
-    static func word(_ status: HealthState.MetricStatus) -> String {
-        switch status {
-        case .calibrating: return "Calibrating"
-        case .noReading: return "No reading"
-        case .unavailable: return "Not available"
-        case .inRange: return "Within range"
-        case .high: return "Higher than usual"
-        case .low: return "Lower than usual"
         }
     }
 }
@@ -589,13 +584,10 @@ private struct MealsCard: View {
                 .accessibilityIdentifier("meal-\(meal.title)")
             }
         }
-        .padding(18)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Theme.card, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+        .umbraCard()
         .accessibilityIdentifier("mealsCard")
     }
 }
-
 
 /// What moves your Umbra Age, one row per habit, years added (+) or taken off (−).
 private struct UmbraAgeCard: View {

@@ -17,10 +17,6 @@ extension AppModel {
     func series(_ metric: DashboardMetric, days: Int) -> MetricSeries {
         MetricSeries.make(metric, endingOn: selectedDay, count: days, calendar: calendar) { summary(for: $0) }
     }
-
-    func setDashboard(_ metrics: [DashboardMetric]) {
-        settings.dashboardMetrics = metrics
-    }
 }
 
 // MARK: - Strain & Recovery, last 7 days
@@ -41,13 +37,14 @@ struct StrainRecoveryWeekCard: View {
     let calendar: Calendar
 
     var body: some View {
+        // One formatter for the whole chart: making one is slow, and every dot needs its day.
+        let formatter = DateFormatter.english("EEE\nd", calendar)
+        let label: (DayKey) -> String = { formatter.string(from: $0.startDate(in: calendar)) }
         VStack(alignment: .leading, spacing: 14) {
             HStack {
                 Text("STRAIN & RECOVERY").umbraLabelStyle()
                 Spacer()
-                Image(systemName: "chevron.right")
-                    .font(.system(size: 12, weight: .semibold))
-                    .foregroundStyle(Theme.mist)
+                Chevron()
             }
             Chart {
                 if let picked = days.first(where: { $0.day == selected }) {
@@ -122,15 +119,17 @@ struct StrainRecoveryWeekCard: View {
         guard let recovery = day.recovery, let strain = day.strain else { return day.recovery != nil }
         return recovery >= strain / Strain.maximum * 100
     }
+}
 
-    private func label(_ day: DayKey) -> String {
-        let date = day.startDate(in: calendar)
+private extension DateFormatter {
+    /// English day names in the calendar's own time zone.
+    static func english(_ format: String, _ calendar: Calendar) -> DateFormatter {
         let formatter = DateFormatter()
         formatter.calendar = calendar
         formatter.timeZone = calendar.timeZone
         formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.dateFormat = "EEE\nd"
-        return formatter.string(from: date)
+        formatter.dateFormat = format
+        return formatter
     }
 }
 
@@ -179,46 +178,32 @@ struct MyDashboardSection: View {
             .padding(.bottom, 4)
 
             ForEach(rows) { row in
-                Button { onSelect(row.metric) } label: { DashboardRowView(row: row) }
-                    .buttonStyle(.plain)
-                    .accessibilityIdentifier("dashboard-\(row.metric.rawValue)")
+                Button { onSelect(row.metric) } label: {
+                    StatRow(row: row)
+                        .padding(.horizontal, 18)
+                        .padding(.vertical, 6)
+                        .background(Theme.cardRaised, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("dashboard-\(row.metric.rawValue)")
             }
         }
-    }
-}
-
-private struct DashboardRowView: View {
-    let row: DashboardRow
-
-    var body: some View {
-        StatRow(symbol: row.metric.symbol, title: row.metric.title, value: row.value, average: row.average,
-                trend: row.trend, isGood: row.isGood)
-            .padding(.horizontal, 18)
-            .padding(.vertical, 6)
-            .background(Theme.cardRaised, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-            .contentShape(Rectangle())
     }
 }
 
 /// One WHOOP-style line: icon, spaced capitals, big number with a small arrow, and your usual
 /// (grey) under the number. Used by My Dashboard and the Recovery / Strain pages.
 struct StatRow: View {
-    var symbol: String?
-    let title: String
-    let value: String
-    let average: String?
-    let trend: DashboardRow.Trend?
-    let isGood: Bool?
+    let row: DashboardRow
 
     var body: some View {
         HStack(spacing: 14) {
-            if let symbol {
-                Image(systemName: symbol)
-                    .font(.system(size: 18, weight: .light))
-                    .foregroundStyle(Theme.mist)
-                    .frame(width: 28)
-            }
-            Text(title.uppercased())
+            Image(systemName: row.metric.symbol)
+                .font(.system(size: 18, weight: .light))
+                .foregroundStyle(Theme.mist)
+                .frame(width: 28)
+            Text(row.metric.title.uppercased())
                 .font(.umbraWide(12, .bold))
                 .tracking(1.8)
                 .foregroundStyle(Theme.paper)
@@ -227,23 +212,21 @@ struct StatRow: View {
             Spacer(minLength: 8)
             VStack(alignment: .trailing, spacing: 0) {
                 HStack(alignment: .center, spacing: 8) {
-                    Text(value)
+                    Text(row.value)
                         .font(.umbraNumber(30))
                         .foregroundStyle(Theme.paper)
-                    TrendArrow(trend: trend, isGood: isGood)
+                    TrendArrow(trend: row.trend, isGood: row.isGood)
                         .frame(width: 12)
                 }
-                if let average {
-                    Text(average)
-                        .font(.umbraNumber(15))
-                        .foregroundStyle(Theme.mist)
-                        .padding(.trailing, 20)
-                }
+                Text(row.average)
+                    .font(.umbraNumber(15))
+                    .foregroundStyle(Theme.mist)
+                    .padding(.trailing, 20)
             }
         }
         .padding(.vertical, 12)
         .accessibilityElement(children: .combine)
-        .accessibilityLabel("\(title), \(value)\(average.map { ", usual \($0)" } ?? "")")
+        .accessibilityLabel("\(row.metric.title), \(row.value), usual \(row.average)")
     }
 }
 
@@ -256,7 +239,7 @@ struct TrendArrow: View {
         case .up?, .down?:
             Image(systemName: trend == .up ? "arrowtriangle.up.fill" : "arrowtriangle.down.fill")
                 .font(.system(size: 10))
-                .foregroundStyle(isGood == nil ? Theme.mist : (isGood! ? Theme.connected : Theme.orange))
+                .foregroundStyle(isGood.map { $0 ? Theme.connected : Theme.orange } ?? Theme.mist)
         case .flat?:
             Image(systemName: "minus").font(.system(size: 9, weight: .bold)).foregroundStyle(Theme.mist)
         case nil:
@@ -276,8 +259,7 @@ struct DashboardMetricView: View {
 
     var body: some View {
         let series = model.series(metric, days: range)
-        let row = model.dashboardRows.first { $0.metric == metric }
-            ?? DashboardRow.make(metric, today: model.selectedSummary, history: model.history(before: model.selectedDay, days: 34), locale: .current)
+        let row = DashboardRow.make(metric, today: model.selectedSummary, history: model.history(before: model.selectedDay, days: 34), locale: .current)
 
         DetailPage(title: metric.title.uppercased(), closeID: "closeMetric") {
             VStack(alignment: .leading, spacing: 24) {
@@ -371,12 +353,7 @@ struct DashboardMetricView: View {
     }
 
     private func weekday(_ day: DayKey) -> String {
-        let formatter = DateFormatter()
-        formatter.calendar = model.calendar
-        formatter.timeZone = model.calendar.timeZone
-        formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.dateFormat = "EEE d MMM"
-        return formatter.string(from: day.startDate(in: model.calendar))
+        DateFormatter.english("EEE d MMM", model.calendar).string(from: day.startDate(in: model.calendar))
     }
 
     private var explanation: String {
@@ -537,10 +514,11 @@ struct CustomizeDashboardView: View {
                 ToolbarItem(placement: .cancellationAction) {
                     Button { dismiss() } label: { Image(systemName: "xmark") }
                         .tint(Theme.accent)
+                        .accessibilityLabel("Close")
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Save") {
-                        model.setDashboard(chosen)
+                        model.settings.dashboardMetrics = chosen
                         dismiss()
                     }
                     .tint(Theme.accent)

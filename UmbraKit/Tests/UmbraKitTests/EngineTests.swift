@@ -20,6 +20,18 @@ final class StatisticsTests: XCTestCase {
         XCTAssertEqual(Baseline(values: [2, 4, 4, 4, 5, 5, 7, 9])?.mean, 5)
     }
 
+    func testBetweenIsTheSameAsLookingAtEveryElement() {
+        func at(_ seconds: Double) -> Date { Date(timeIntervalSinceReferenceDate: seconds) }
+        let times = [1.0, 2, 2, 5, 9].map(at)
+        for start in 0...10 {
+            for end in 0...10 {
+                let from = at(Double(start)), to = at(Double(end))
+                XCTAssertEqual(Array(times.between(from, to, { $0 })), times.filter { $0 >= from && $0 < to }, "\(start) to \(end)")
+            }
+        }
+        XCTAssertTrue([Date]().between(at(0), at(1), { $0 }).isEmpty)
+    }
+
     func testLowestRollingMean() {
         XCTAssertEqual(Statistics.lowestRollingMean([70, 68, 60, 55, 54, 56, 58, 65], window: 5)!, 56.6, accuracy: 1e-9)
         XCTAssertNil(Statistics.lowestRollingMean([1, 2], window: 3))
@@ -121,7 +133,7 @@ final class RecoveryTests: XCTestCase {
         XCTAssertEqual(RecoveryZone(score: 33.5), .yellow)
         XCTAssertEqual(RecoveryZone(score: 66), .yellow)
         XCTAssertEqual(RecoveryZone(score: 67), .green)
-        XCTAssertEqual(Recovery.zone(for: 100), .green)
+        XCTAssertEqual(RecoveryZone(score: 100), .green)
     }
 }
 
@@ -168,21 +180,6 @@ final class SleepPlannerTests: XCTestCase {
         XCTAssertEqual(SleepGoal.perform.fraction, 0.85)
         XCTAssertEqual(SleepGoal.getBy.fraction, 0.70)
         XCTAssertEqual(SleepGoal.allCases.map(\.title), ["Peak", "Perform", "Get by"])
-    }
-
-    func testSleepNeedBaseline() {
-        XCTAssertEqual(SleepPlanner.sleepNeed(.init()), 8)
-    }
-
-    func testSleepNeedAddsStrainAndDebtAndSubtractsNaps() {
-        let need = SleepPlanner.sleepNeed(.init(baselineHours: 8, dayStrain: 15, typicalStrain: 10, sleepDebtHours: 1, napHours: 0.5))
-        // 8 + 25 min + 30 min − 30 min
-        XCTAssertEqual(need, 8 + 25.0 / 60, accuracy: 1e-9)
-    }
-
-    func testEasyDayAddsNothingAndNeedNeverGoesNegative() {
-        XCTAssertEqual(SleepPlanner.sleepNeed(.init(dayStrain: 4, typicalStrain: 10)), 8)
-        XCTAssertEqual(SleepPlanner.sleepNeed(.init(baselineHours: 1, napHours: 5)), 0)
     }
 
     func testTimeInBed() {

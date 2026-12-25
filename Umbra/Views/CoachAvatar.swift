@@ -12,26 +12,22 @@ struct CoachAvatar: View {
     var size: CGFloat = 44
     var animated = true
     @Environment(AppModel.self) private var model
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    /// Also in UI tests, so the test runner sees a still screen.
+    private var isStill: Bool { !animated || reduceMotion || AppModel.isUITesting }
 
     var body: some View {
         // A small creature doesn't need 120 fps: 20 fps when idle, 30 when busy. Saves battery.
-        // Paused in UI tests, so the test runner sees a still screen.
         TimelineView(.animation(minimumInterval: mood == .idle ? 1.0 / 20 : 1.0 / 30,
-                                paused: !animated || AppModel.isUITesting)) { timeline in
-            let t = timeline.date.timeIntervalSinceReferenceDate
-            ZStack {
-                picture(at: t)
-                    .frame(width: size, height: size)
-                    .scaleEffect(scale(t), anchor: .bottom)
-                    .offset(y: bob(t))
-            }
-            .frame(width: size, height: size)
+                                paused: isStill)) { timeline in
+            let t = isStill ? 0 : timeline.date.timeIntervalSinceReferenceDate
+            AvatarPicture(time: t, talks: catTalks)
+                .frame(width: size, height: size)
+                .scaleEffect(scale(t), anchor: .bottom)
+                .offset(y: bob(t))
         }
         .accessibilityHidden(true)
-    }
-
-    private func picture(at t: TimeInterval) -> some View {
-        AvatarPicture(time: animated && !AppModel.isUITesting ? t : 0, talks: catTalks)
     }
 
     /// The cat has her own talking drawings. Your own picture bounces instead.
@@ -66,10 +62,15 @@ struct AvatarAnimation {
     init?(data: Data) {
         guard let source = CGImageSourceCreateWithData(data as CFData, nil) else { return nil }
         let count = min(CGImageSourceGetCount(source), 240)
+        // A photo takes 48 MB unpacked and can lie on its side: once small and upright is enough.
+        let small: [CFString: Any] = [kCGImageSourceCreateThumbnailFromImageAlways: true,
+                                      kCGImageSourceCreateThumbnailWithTransform: true,
+                                      kCGImageSourceThumbnailMaxPixelSize: 300]
         var frames: [UIImage] = []
         var delays: [Double] = []
         for index in 0..<count {
-            guard let image = CGImageSourceCreateImageAtIndex(source, index, nil) else { continue }
+            let photo = count == 1 ? CGImageSourceCreateThumbnailAtIndex(source, index, small as CFDictionary) : nil
+            guard let image = photo ?? CGImageSourceCreateImageAtIndex(source, index, nil) else { continue }
             frames.append(UIImage(cgImage: image))
             let properties = CGImageSourceCopyPropertiesAtIndex(source, index, nil) as? [CFString: Any]
             let gif = properties?[kCGImagePropertyGIFDictionary] as? [CFString: Any]
@@ -244,8 +245,9 @@ struct FlyingCat: View {
 
     var body: some View {
         GeometryReader { geometry in
-            // 60 frames a second only while the Profile page is open. Still in UI tests.
-            TimelineView(.animation(minimumInterval: 1.0 / 60, paused: isStill)) { context in
+            // 60 frames a second only while you can see her: not when the page is scrolled down. Still in UI tests.
+            let isScrolledAway = geometry.frame(in: .global).maxY <= 0
+            TimelineView(.animation(minimumInterval: 1.0 / 60, paused: isStill || isScrolledAway)) { context in
                 let time = isStill ? 0 : max(0, context.date.timeIntervalSince(started))
                 let pose = currentFlight(for: geometry.size).pose(at: time)
                 ZStack {
