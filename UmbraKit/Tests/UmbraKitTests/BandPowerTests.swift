@@ -4,33 +4,44 @@ import XCTest
 final class BandPowerTests: XCTestCase {
     private let now = Date(timeIntervalSince1970: 1_766_000_000)
 
-    private func needed(isOpen: Bool = false, downloaded: Bool = true, storedAgo: TimeInterval? = 60) -> Bool {
-        BandPower.needsLiveStream(isOpen: isOpen, downloaded: downloaded,
+    private func needed(isWatched: Bool = false, memoryWorks: Bool = true, download: BandPower.Download = .complete, storedAgo: TimeInterval? = 60) -> Bool {
+        BandPower.needsLiveStream(isWatched: isWatched, memoryWorks: memoryWorks, download: download,
                                   newestStored: storedAgo.map { now.addingTimeInterval(-$0) }, now: now)
     }
 
     func testLiveStreamIsOffInTheBackground() {
         XCTAssertFalse(needed())
-        XCTAssertTrue(needed(isOpen: true), "On screen it's always live")
+        XCTAssertTrue(needed(isWatched: true), "A page that shows it always gets it")
+        XCTAssertTrue(needed(isWatched: true, download: .pending))
     }
 
     func testLiveStreamStaysOnWhenTheMemoryIsNoSafetyNet() {
-        XCTAssertTrue(needed(downloaded: false), "Downloads fail or the band is locked")
+        XCTAssertTrue(needed(memoryWorks: false), "The band is locked, or never tried")
+        XCTAssertTrue(needed(memoryWorks: false, download: .pending))
+        XCTAssertTrue(needed(download: .failed(3)), "Downloads keep failing")
         XCTAssertTrue(needed(storedAgo: nil), "Nothing ever came out of the memory")
         XCTAssertTrue(needed(storedAgo: 3600), "The band stopped recording")
     }
 
+    func testComingBackIntoRangeDoesNotGoLive() {
+        XCTAssertFalse(needed(download: .pending, storedAgo: nil), "The band still has everything")
+        XCTAssertFalse(needed(download: .failed(1)), "One hiccup is tried again first")
+    }
+
     func testDownloadRhythm() {
-        func due(_ minutes: Double, battery: Double? = 80, charging: Bool = false) -> Bool {
-            BandPower.isDownloadDue(lastStart: now.addingTimeInterval(-minutes * 60), now: now, batteryPercent: battery, isCharging: charging)
+        func due(_ minutes: Double, open: Bool = true, battery: Double? = 80, charging: Bool = false) -> Bool {
+            BandPower.isDownloadDue(lastStart: now.addingTimeInterval(-minutes * 60), now: now, isOpen: open, batteryPercent: battery, isCharging: charging)
         }
-        XCTAssertTrue(BandPower.isDownloadDue(lastStart: nil, now: now))
+        XCTAssertTrue(BandPower.isDownloadDue(lastStart: nil, now: now, isOpen: false))
         XCTAssertFalse(due(14))
         XCTAssertTrue(due(15))
         XCTAssertTrue(due(15, battery: nil))
-        XCTAssertFalse(due(44, battery: 20), "A nearly empty band is left alone longer")
-        XCTAssertTrue(due(45, battery: 20))
+        XCTAssertFalse(due(59, battery: 20), "A nearly empty band is left alone longer")
+        XCTAssertTrue(due(60, battery: 20))
         XCTAssertTrue(due(15, battery: 20, charging: true))
+        XCTAssertFalse(due(29, open: false), "In the background half as often")
+        XCTAssertTrue(due(30, open: false))
+        XCTAssertFalse(due(59, open: false, battery: 20))
     }
 
     func testOldChargerEventsAreRecognised() {

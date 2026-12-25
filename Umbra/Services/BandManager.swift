@@ -41,18 +41,39 @@ final class BandManager: NSObject {
     @ObservationIgnored var isQuiet = false {
         didSet {
             guard isQuiet != oldValue else { return }
+            lingering?.cancel()
             updateLiveStream()
             if isQuiet {
                 recentLive.removeAll()
                 recentGaps.removeAll()
                 // Still sending: the memory wasn't read lately. Reading it now lets the live stream go off right after,
-                // instead of at the next regular download (up to 45 minutes with a nearly empty band).
+                // instead of at the next regular download (up to an hour with a nearly empty band).
                 if streamIsOn, historyAccess != .liveOnly { startHistory() }
             } else if let latestSync, latestSync != status.lastSync {
                 status.lastSync = latestSync
             }
         }
     }
+    /// The tab on screen shows live heart rate (Home and Health do). On the others the band can be quiet.
+    @ObservationIgnored var showsLive = true {
+        didSet {
+            guard showsLive != oldValue, !isQuiet else { return }
+            lingering?.cancel()
+            if showsLive {
+                let wasOff = !streamIsOn
+                updateLiveStream()
+                // The minutes without the stream are only in the band's memory.
+                if wasOff, isReady { downloadWhatsNew() }
+            } else {
+                lingering = Task { [weak self] in
+                    try? await Task.sleep(for: .seconds(BandPower.liveLinger))
+                    guard !Task.isCancelled else { return }
+                    self?.updateLiveStream()
+                }
+            }
+        }
+    }
+    @ObservationIgnored private var lingering: Task<Void, Never>?
     /// The real sync time. `status.lastSync` follows it every 20 seconds, which is plenty for a clock without seconds.
     @ObservationIgnored private var latestSync: Date?
 
@@ -137,6 +158,9 @@ final class BandManager: NSObject {
     /// The band's own clock, checked on every connection.
     @ObservationIgnored private(set) var clock = BandClock()
     @ObservationIgnored private var clockWatch: Task<Void, Never>?
+    /// Looks once per connection whether another app left the broadcast on.
+    @ObservationIgnored private var broadcastCheck = BroadcastCheck()
+    @ObservationIgnored private var broadcastWatch: Task<Void, Never>?
     @ObservationIgnored private var history = HistorySync()
     @ObservationIgnored private var historyWatch: Task<Void, Never>?
     @ObservationIgnored private var historyTimer: Task<Void, Never>?
@@ -165,6 +189,16 @@ final class BandManager: NSObject {
     /// How long a charge lasts, measured on this band.
     private(set) var batteryPace = UserDefaults.standard.data(forKey: "umbra.batteryPace")
         .flatMap { try? JSONDecoder().decode(BatteryPace.self, from: $0) } ?? BatteryPace()
+    private static let bandUseKey = "umbra.bandUse"
+    /// What Umbra asked of the band since it was last charged.
+    @ObservationIgnored private(set) var bandUse = BandManager.savedBandUse() {
+        didSet { UserDefaults.standard.set(try? JSONEncoder().encode(bandUse), forKey: Self.bandUseKey) }
+    }
+    private static func savedBandUse() -> BandUse {
+        var use = UserDefaults.standard.data(forKey: bandUseKey).flatMap { try? JSONDecoder().decode(BandUse.self, from: $0) } ?? BandUse()
+        use.forgetOpenStream()
+        return use
+    }
     @ObservationIgnored private var lastSyncSaved = Date.distantPast
     @ObservationIgnored private var lastHistoryEnd: Date?
     @ObservationIgnored private var historyRetries = 0
@@ -245,6 +279,7 @@ final class BandManager: NSObject {
     }
 
     private func applyBattery(_ update: BatteryUpdate) {
+        let before = status.batteryPercent
         let updated = status.applying(update)
         // The band often repeats itself: then nothing has to be redrawn or saved.
         guard updated != status else { return }
@@ -252,6 +287,8 @@ final class BandManager: NSObject {
         guard let percent = status.batteryPercent else { return }
         UserDefaults.standard.set(percent, forKey: Self.batteryKey)
         batteryPace.add(percent: percent, isCharging: status.isCharging, at: Date())
+        // Also when it was charged while Umbra wasn't connected. One percent up is only rounding.
+        if status.isCharging || percent > (before ?? percent) + 1 { bandUse.charged(at: Date()) }
         UserDefaults.standard.set(try? JSONEncoder().encode(batteryPace), forKey: Self.batteryPaceKey)
         onBattery?(percent, status.isCharging)
     }
@@ -261,7 +298,7 @@ final class BandManager: NSObject {
         guard !isUnpaired, central != nil else { return }
         switch status.connection {
         case .connected:
-            if streamWasOff || (lastHistoryEnd.map { Date().timeIntervalSince($0) > BandPower.openInterval } ?? true) { startHistory() }
+            downloadWhatsNew()
         case .disconnected, .searching:
             beginSettling()
             reconnect()
@@ -271,6 +308,11 @@ final class BandManager: NSObject {
         case .bluetoothOff:
             break
         }
+    }
+
+    /// You're looking again: fetch the last minutes, unless that was just done.
+    private func downloadWhatsNew() {
+        if streamWasOff || (lastHistoryEnd.map { Date().timeIntervalSince($0) > BandPower.openInterval } ?? true) { startHistory() }
     }
 
     /// The band's Bluetooth identifier on this iPhone, used as the device ID when no serial is available.
@@ -303,6 +345,7 @@ final class BandManager: NSObject {
     /// Lets gym machines and other apps read heart rate straight from the band.
     func setBroadcastHeartRate(_ enabled: Bool) {
         broadcastOnConnect = enabled
+        broadcastCheck.cancel()
         let isHeard = isReady && !flashOwnsLink
         UserDefaults.standard.set(!enabled && !isHeard, forKey: Self.broadcastOffPendingKey)
         send { DeviceInformation.broadcastFrame(enabled: enabled, sequence: $0) }
@@ -357,6 +400,7 @@ final class BandManager: NSObject {
         commandCharacteristic = nil
         heartRateCharacteristic = nil
         batteryPace = BatteryPace()
+        bandUse = BandUse()
         UserDefaults.standard.removeObject(forKey: Self.batteryPaceKey)
         if let central {
             central.stopScan()
@@ -455,6 +499,31 @@ final class BandManager: NSObject {
         startHistory()
     }
 
+    // MARK: - Broadcast left on
+
+    /// Your switch says off: make sure the band agrees. After the download, so nothing else waits for it.
+    private func checkBroadcast() {
+        guard !broadcastOnConnect, broadcastCheck.result == nil, !broadcastCheck.isRunning, isReady, !flashOwnsLink else { return }
+        broadcastCheck.start(now: Date()) { [weak self] command, arguments in self?.sendCommand(command, arguments) }
+        broadcastWatch?.cancel()
+        broadcastWatch = Task { [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(1))
+                guard !Task.isCancelled, let self, self.broadcastCheck.isRunning else { return }
+                self.updateBroadcast { $0.checkTimeout(now: Date(), send: $1) }
+            }
+        }
+    }
+
+    private func updateBroadcast(_ step: (inout BroadcastCheck, BroadcastCheck.Send) -> Void) {
+        guard broadcastCheck.isRunning else { return }
+        step(&broadcastCheck) { [weak self] command, arguments in self?.sendCommand(command, arguments) }
+        guard let result = broadcastCheck.result else { return }
+        broadcastWatch?.cancel()
+        log.note("broadcast left on? \(result)")
+        if result == .switchedOff || result == .stillOn { AppLog.info("Broadcast was left on: \(result)", "band") }
+    }
+
     // MARK: - History (the band's own memory)
 
     /// Asks the band for everything it stored. Locked firmware says no (or nothing): then Umbra stays on live data.
@@ -535,6 +604,7 @@ final class BandManager: NSObject {
         if history.chunksSaved > 0 { raw?.flushSoon() }
         log.note("history: \(outcome), \(history.chunksSaved) chunks, \(history.samplesReceived) readings")
         AppLog.info("History sync \(outcome): \(history.chunksSaved) chunks, \(history.samplesReceived) readings", "band")
+        if history.chunksSaved > 0 { bandUse.downloaded(at: Date()) }
         if historyUpToDate {
             lastHistoryEnd = Date()
             historyRetries = 0
@@ -546,19 +616,29 @@ final class BandManager: NSObject {
             retryHistorySoon()
         }
         updateLiveStream()
+        checkBroadcast()
     }
 
     /// Live heart rate costs the band battery, so it's only on when it's needed (see `BandPower`).
-    private func updateLiveStream() {
+    /// `isNewLink`: say it out loud, also when it's off. The band or iOS may remember something else.
+    private func updateLiveStream(isNewLink: Bool = false) {
         guard isReady, status.connection == .connected, !flashOwnsLink else { return }
-        let needed = BandPower.needsLiveStream(isOpen: !isQuiet, downloaded: historyUpToDate && historyAccess == .available,
-                                               newestStored: newestStored, now: Date())
-        guard needed != streamIsOn,
+        let download: BandPower.Download = historyUpToDate ? .complete : historyRetries > 0 ? .failed(historyRetries) : .pending
+        // After a firmware install with an unknown result nothing is downloaded.
+        let needed = BandPower.needsLiveStream(isWatched: !isQuiet && showsLive,
+                                               memoryWorks: historyAccess == .available && !firmwareUnresolved,
+                                               download: download, newestStored: newestStored, now: Date())
+        guard needed != streamIsOn || isNewLink,
               sendCommand(.toggleRealtimeHR, needed ? WhoopFrame.defaultCommandArguments : [0x00]) != nil else { return }
         streamIsOn = needed
+        bandUse.live(needed, at: Date())
         // The band sends every heartbeat on the standard heart rate channel too. Both have to stop.
         if let band, let heartRateCharacteristic { band.setNotifyValue(needed, for: heartRateCharacteristic) }
-        if !needed { streamWasOff = true }
+        if !needed {
+            streamWasOff = true
+            // An old number doesn't wait for you on Home.
+            if liveHeartRate != nil { liveHeartRate = nil }
+        }
         log.note("live heart rate \(needed ? "on" : "off")")
     }
 
@@ -839,6 +919,7 @@ final class BandManager: NSObject {
             receiveFirmware(frame)
             updateClock { $0.receive(frame, now: Date(), send: $1) }
             let isOldEvent = history.isRunning && BatteryDecoder.isFromMemory(frame, now: Date())
+            updateBroadcast { $0.receive(frame, now: Date(), send: $1) }
             receiveHistory(frame)
             if !isOldEvent, let update = BatteryDecoder.decode(frame) {
                 if update.percentage != nil { batteryReadThisLink = true }
@@ -902,20 +983,20 @@ final class BandManager: NSObject {
         log.note("ready")
         send { WhoopFrame.command(.getBatteryLevel, sequence: $0) }
         // Ask for live heart rate on the WHOOP channel. On locked firmware the band answers but sends nothing.
-        // It goes off again in the background, once the band's memory has proven to work.
+        // Only when it's needed: in the background the band's memory comes first (see `BandPower`).
         streamIsOn = false
-        updateLiveStream()
+        updateLiveStream(isNewLink: true)
         if broadcastOnConnect || UserDefaults.standard.bool(forKey: Self.broadcastOffPendingKey) {
             setBroadcastHeartRate(broadcastOnConnect)
         }
         onReady?()
-        // Every connection checks the band's clock and then its memory, and the memory again every 15 minutes.
+        // Every connection checks the band's clock and then its memory, and the memory again now and then (see `BandPower`).
         checkClock()
         startHistoryTimer()
     }
 
     private func downloadIfDue() {
-        guard !history.isRunning, BandPower.isDownloadDue(lastStart: lastHistoryStart, now: Date(), batteryPercent: status.batteryPercent,
+        guard !history.isRunning, BandPower.isDownloadDue(lastStart: lastHistoryStart, now: Date(), isOpen: !isQuiet, batteryPercent: status.batteryPercent,
                                                           isCharging: status.isCharging) else { return }
         startHistory()
     }
@@ -939,7 +1020,10 @@ final class BandManager: NSObject {
         onDisconnect?()
         status.connection = .disconnected
         status.isCharging = false
+        if streamIsOn { bandUse.live(false, at: Date()) }
         streamIsOn = false
+        broadcastWatch?.cancel()
+        broadcastCheck = BroadcastCheck()
         clearLive()
         recentLive.removeAll()
         recentGaps.removeAll()
@@ -1073,7 +1157,10 @@ extension BandManager: CBPeripheralDelegate {
             for characteristic in service.characteristics ?? [] {
                 let uuid = characteristic.uuid
                 if uuid == heartRateMeasurement { heartRateCharacteristic = characteristic }
-                if uuid == heartRateMeasurement || notifyingWhoopCharacteristics.contains(uuid) {
+                if uuid == heartRateMeasurement {
+                    // Once the band is ready, `updateLiveStream` decides.
+                    peripheral.setNotifyValue(!isReady || streamIsOn, for: characteristic)
+                } else if notifyingWhoopCharacteristics.contains(uuid) {
                     peripheral.setNotifyValue(true, for: characteristic)
                 } else if uuid == batteryLevel {
                     if characteristic.properties.contains(.read) { peripheral.readValue(for: characteristic) }

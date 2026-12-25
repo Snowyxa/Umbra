@@ -477,6 +477,13 @@ private struct BandInfoPage: View {
                         .font(.footnote)
                         .foregroundStyle(Theme.mist)
                         .padding(.top, 16)
+                    if let use = model.band.bandUse.summary(now: Date()) {
+                        Text("Since the last charge: \(use).")
+                            .font(.footnote)
+                            .foregroundStyle(Theme.mist)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .padding(.top, 8)
+                    }
                 }
                 .padding(.horizontal, 28)
                 .padding(.bottom, 40)

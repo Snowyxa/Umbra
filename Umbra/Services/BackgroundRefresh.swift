@@ -14,7 +14,7 @@ enum BackgroundRefresh {
     static func schedule() {
         guard !AppModel.isUITesting else { return }
         let request = BGAppRefreshTaskRequest(identifier: identifier)
-        request.earliestBeginDate = Date().addingTimeInterval(BandPower.downloadInterval)
+        request.earliestBeginDate = Date().addingTimeInterval(BandPower.backgroundInterval)
         try? BGTaskScheduler.shared.submit(request)
     }
 

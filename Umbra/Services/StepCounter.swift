@@ -11,7 +11,7 @@ final class StepCounter {
     var onChange: ((Set<DayKey>) -> Void)?
     private var isRefreshing = false
     private var lastRefresh = Date.distantPast
-    /// With nobody looking, the band's data still comes in every 15 minutes. Steps can wait: the iPhone keeps a week of them.
+    /// With nobody looking, the band's data still comes in every half hour. Steps can wait: the iPhone keeps a week of them.
     private static let quietInterval: TimeInterval = 6 * 3600
 
     private static let key = "umbra.steps"

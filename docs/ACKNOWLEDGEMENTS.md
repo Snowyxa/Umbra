@@ -9,7 +9,8 @@ Umbra's Bluetooth code is written from scratch, using these public references:
   UUIDs, frame layout, checksums, command and packet numbers, a captured test frame.
 - **OpenWhoop**, **OpenStrap**, **NOOP** and the **reverse-engineering-whoop-post** guide
   for ideas on formulas and app structure (no code copied). OpenStrap and NOOP also confirmed on real bands
-  how the clock is read and set (`BandClock.swift`, written from scratch).
+  how the clock is read and set (`BandClock.swift`, written from scratch). NOOP's protocol notes also describe the
+  band's broadcast setting (`BroadcastCheck.swift`, written from scratch; NOOP's own license is noncommercial).
 - **OpenStrap** (AGPL) — https://github.com/OpenStrap/edge and .../protocol —
   for the WHOOP 5 firmware-update flow (`UmbraKit/.../FirmwareFlash.swift`): the four
   steps (start 0x8E, load-block 0x8F, verify 0x53, install 0x90), 128-byte blocks and the

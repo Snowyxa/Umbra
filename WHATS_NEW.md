@@ -3,6 +3,18 @@
 The newest part is shown in SideStore with the update. Write it for the person using the app:
 short, what changed for them, no code words.
 
+## Your band lasts longer
+
+BETTER
+• Your band: live heart rate now only runs on Home and Health, where you see it. In Training, Kitchen and the background your band just keeps recording.
+• Your band: walking out of range and back no longer switches live heart rate on in the background.
+• Your band: with Umbra in the background it sends its data every half hour instead of every 15 minutes, and every hour at 20% battery or less. Opening Umbra still fetches everything right away.
+• Your iPhone: it wakes up half as often for your band, and the moving dots on Health take half the work.
+
+NEW
+• Umbra checks if another app left Broadcast heart rate on. That drains your band the fastest. If your switch in Umbra is off, Umbra turns it off on the band too.
+• Tap the (i) on the band page to see how long live heart rate was on since the last charge.
+
 ## Icons that match your theme, easier on both batteries
 
 NEW

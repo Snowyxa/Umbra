@@ -66,6 +66,7 @@ struct RootView: View {
         .fullScreenCover(item: $model.openCheck) { BodyCheckView(check: $0) }
         .onChange(of: tab, initial: true) { _, now in
             model.visibleTab = now
+            model.band.showsLive = now == .home || now == .health
             model.barIsHidden = false
         }
         .onChange(of: model.requestedTab) { _, requested in

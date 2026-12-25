@@ -117,14 +117,18 @@ Advanced → **Alarm vibration**.
 
 ## Syncing
 
-- **Umbra open:** the band sends live heart rate. **In the background:** the live stream is off to spare the band's
-  battery (both channels: WHOOP's own and the standard one). Its memory is downloaded about every 15 minutes, on every
-  connection and when you open Umbra. With 20% battery or less: every 45 minutes.
+- **Home and Health:** the band sends live heart rate. **Other tabs (after a minute) and the background:** the live
+  stream is off to spare the band's battery (both channels: WHOOP's own and the standard one).
+- **The band's memory** is downloaded every 15 minutes while Umbra is open, every 30 in the background, on every
+  connection and when you open Umbra. With 20% battery or less: every hour (`BandPower`).
+- Coming back into range in the background only downloads; it doesn't start the live stream.
 - Leaving Umbra after a long time reads the memory once more first when needed, so the live stream can go off right away.
-- That's the rhythm of WHOOP's own app. In the background the band's small messages wake Umbra up; iOS adds a moment
-  now and then (Background App Refresh).
-- **Battery on the (i) page:** how long a full charge lasts, from the drop since the last charge (`BatteryPace`).
-- The live stream stays on in the background when the memory can't be trusted: downloads fail, the firmware is
+- In the background the band's small messages wake Umbra up; iOS adds a moment now and then (Background App Refresh).
+- **Battery on the (i) page:** how long a full charge lasts, from the drop since the last charge (`BatteryPace`), and how
+  long live heart rate was on in that time (`BandUse`).
+- **Broadcast left on by another app:** the band remembers that setting itself. With your switch off, Umbra asks the
+  band once per connection. Only when the band says "on" Umbra writes "off", and then asks again (`BroadcastCheck`).
+- The live stream stays on in the background when the memory can't be trusted: three downloads in a row fail, the firmware is
   locked, or the band has no recent records (`BandPower`).
 - The band frees a piece of memory only after Umbra saved it. A piece with missing packets is asked again. If exactly
   the same packets are missing three times, and more than half arrived,
@@ -137,7 +141,7 @@ Advanced → **Alarm vibration**.
   data can come in; their raw bytes stay on the phone.
 - **Pairing:** only a device with WHOOP's own service is saved as your band. A chest strap is passed over.
 - **Broadcast heart rate** switched off while the band is away is sent again on the next connection.
-- **Green** = everything is in. **Orange** = more than 20 minutes still has to come in. **Red** = no band.
+- **Green** = everything is in. **Orange** = more than 35 minutes still has to come in. **Red** = no band.
 - "Last sync" is the moment up to which your data is really on the phone.
 - Swiping Umbra away stops syncing (iOS doesn't restart it). Umbra tells you once when that happens.
 

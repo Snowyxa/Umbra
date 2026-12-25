@@ -28,6 +28,9 @@ public enum WhoopCommand: UInt8, CaseIterable, Sendable {
     case toggleIMUModeHistorical = 0x69
     case toggleIMUMode = 0x6A
     case toggleOpticalMode = 0x6C
+    /// Settings the band remembers, by name (see `BroadcastCheck`).
+    case setDeviceConfigValue = 0x77
+    case getDeviceConfigValue = 0x79
     case stopHaptics = 0x7A
     case selectWrist = 0x7B
     /// Firmware update: begin receiving a new image (destructive; see FirmwareFlash).

@@ -2,7 +2,7 @@ import Foundation
 
 /// What the pull-down banner, the band dot and the Band page say about syncing.
 ///
-/// Like WHOOP: the band's data comes in every 15 minutes (live while Umbra is open), so the normal
+/// Like WHOOP: the band's data comes in by itself, at most every 30 minutes (live on Home and Health), so the normal
 /// state is green. Orange is only for a real gap: more than `freshWindow` of data still has to come in.
 /// Small top-ups happen quietly.
 public struct SyncStatus: Equatable, Sendable {
@@ -41,9 +41,9 @@ public struct SyncStatus: Equatable, Sendable {
         case disconnected
     }
 
-    /// A gap this small isn't worth a "Syncing…": it fills itself. A bit more than the 15 minutes between
-    /// two downloads, so opening Umbra doesn't flash orange. WHOOP's app uses 20 minutes too.
-    public static let freshWindow: TimeInterval = 20 * 60
+    /// A gap this small isn't worth a "Syncing…": it fills itself. A bit more than the time between
+    /// two downloads in the background (`BandPower`), so opening Umbra doesn't flash orange.
+    public static let freshWindow: TimeInterval = BandPower.backgroundInterval + 5 * 60
 
     public var state: State
     public var title: String

@@ -119,7 +119,7 @@ private struct HeartVortex: View {
     let moves: Bool
     @Environment(AppModel.self) private var model
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    /// Scrolled out of sight it stands still: drawing 60 times a second for nobody costs battery.
+    /// Scrolled out of sight it stands still: drawing 30 times a second for nobody costs battery.
     @State private var isOnScreen = true
 
     private var age: HealthState.Calibration { state.umbraAge }
@@ -136,7 +136,7 @@ private struct HeartVortex: View {
         let tilt = model.settings.vortexTilt * .pi / 180
         VStack(spacing: 14) {
             ZStack {
-                TimelineView(.animation(minimumInterval: PowerSaver.interval(perSecond: 60), paused: reduceMotion || !isOnScreen || !moves)) { timeline in
+                TimelineView(.animation(minimumInterval: PowerSaver.interval(perSecond: 30), paused: reduceMotion || !isOnScreen || !moves)) { timeline in
                     Canvas { context, size in
                         let time = timeline.date.timeIntervalSinceReferenceDate
                         switch style {

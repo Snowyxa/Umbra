@@ -26,8 +26,8 @@ final class SyncStatusTests: XCTestCase {
 
     func testSmallTopUpStaysGreen() {
         XCTAssertEqual(status(20, .connected, more: true).dot, .synced, "Synced 20 s ago: no orange flash")
-        XCTAssertEqual(status(20 * 60, .connected, more: true).dot, .synced, "Opening Umbra between two downloads")
-        XCTAssertEqual(status(20 * 60 + 1, .connected, more: true).dot, .syncing, "A real gap shows orange")
+        XCTAssertEqual(status(35 * 60, .connected, more: true).dot, .synced, "Opening Umbra between two downloads")
+        XCTAssertEqual(status(35 * 60 + 1, .connected, more: true).dot, .syncing, "A real gap shows orange")
     }
 
     func testReopeningTheAppDoesNotFlashRed() {

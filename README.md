@@ -23,7 +23,7 @@
 </p>
 
 <!-- scripts/check_readme.sh checks the line below. -->
-<!-- covers: Icons that match your theme, easier on both batteries -->
+<!-- covers: Your band lasts longer -->
 ## What it does
 
 - **Home:** your sleep, recovery and strain
