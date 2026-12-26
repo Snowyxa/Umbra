@@ -151,7 +151,7 @@ private struct FeelingRow: View {
     }
 }
 
-/// One exercise: its figure, name and dose; tap for how and why, and to see it move when that helps; tap the dots as you finish each set.
+/// One exercise: its picture, name and dose; tap for how and why; tap the dots as you finish each set.
 struct MovementRow: View {
     let movement: Movement
     /// Why it's here when it isn't the usual move ("Instead of box jump").

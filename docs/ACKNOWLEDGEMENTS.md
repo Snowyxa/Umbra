@@ -24,6 +24,17 @@ Umbra's Bluetooth code is written from scratch, using these public references:
 Formulas: Banister TRIMP, Malik RR filtering, RMSSD, Tanaka max heart rate,
 Keytel and Mifflin-St Jeor calories, Uth VO₂ max, NOAA solar equations.
 
+## Exercise pictures
+
+In `Umbra/Resources/Moves`, made by `scripts/make_pictures.py`.
+
+- **Drawings** (`move-*.png`): from [Everkinetic](https://github.com/everkinetic/data) by Greg Priday,
+  [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). Changed: made white on transparent, resized and
+  put both poses on one square. These changed pictures are shared under CC BY-SA 4.0 too, not under Umbra's MIT license.
+- **Muscle map** (`body-*.png`): drawn from the shapes in
+  [react-native-body-highlighter](https://github.com/HichamELBSI/react-native-body-highlighter)
+  by ELABBASSI Hicham, MIT License.
+
 ## The Coach's AI
 
 - **Model:** Qwen3 1.7B and 4B by the Qwen team (Apache License 2.0), in the 4-bit versions of mlx-community.

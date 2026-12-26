@@ -161,14 +161,14 @@ struct GymPlayerView: View {
         .id(step.id)
     }
 
-    /// Still, so the page is calm. Tap it to see it move, when it's one where that helps.
+    /// Still, so the page is calm. Tap it to see it move, or to read how it goes.
     @ViewBuilder
     private func picture(_ lift: Lift) -> some View {
-        if MovingPictures.has(lift.id) {
+        if ExerciseArt.hasGuide(lift.id) {
             Button { sheet = .guide(lift) } label: {
                 FigureView(lift)
                     .overlay(alignment: .bottomTrailing) {
-                        Image(systemName: "play.fill")
+                        Image(systemName: ExerciseArt.drawing(lift.id) == nil ? "info" : "play.fill")
                             .font(.system(size: 14)).foregroundStyle(Theme.accent)
                             .frame(width: 40, height: 40).background(Theme.cardRaised, in: Circle())
                     }
@@ -244,7 +244,7 @@ struct GymPlayerView: View {
     }
 }
 
-/// How an exercise goes: the figure moves, with one short text.
+/// How an exercise goes: the drawing moves between its poses, with one short text.
 private struct LiftGuide: View {
     let lift: Lift
     @Environment(\.dismiss) private var dismiss
@@ -263,7 +263,7 @@ private struct LiftGuide: View {
                 FigureView(lift, moves: true)
                     .frame(maxWidth: .infinity)
                     .frame(height: 300)
-                if let how = MovingPictures.how(lift.id) { HowLine(label: "HOW", text: how) }
+                if let how = ExerciseArt.how(lift.id) { HowLine(label: "HOW", text: how) }
             }
             .padding(.horizontal, 20)
             .padding(.top, 28)

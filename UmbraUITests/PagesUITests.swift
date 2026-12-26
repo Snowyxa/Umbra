@@ -92,7 +92,7 @@ final class PagesUITests: UmbraUITestCase {
         element("more-kg-lat-pulldown").tap()
         open("saveSet-lat-pulldown", expect: "sets-lat-pulldown")
         XCTAssertEqual(element("sets-lat-pulldown").label, "2.5 kg × 8")
-        XCTAssertFalse(element("show-lat-pulldown").exists, "A basic exercise keeps a still picture")
+        XCTAssertTrue(element("show-lat-pulldown").exists, "A drawing opens to show both poses")
         screenshot("16h-gym-step")
         open("nextLift", expect: "saveSet-cable-row")
 
@@ -106,7 +106,7 @@ final class PagesUITests: UmbraUITestCase {
         open("lift-wood-chop", expect: "step-wood-chop")
         screenshot("16i-gym-list")
         open("step-wood-chop", expect: "saveSet-wood-chop")
-        // Its picture only moves after a tap. A basic one has nothing to tap.
+        // No drawing for this one: the muscle map opens with how it goes.
         open("show-wood-chop", expect: "closeGuide")
         screenshot("16j-gym-guide")
         close("closeGuide")
@@ -117,6 +117,16 @@ final class PagesUITests: UmbraUITestCase {
         tapScrolling("changeGym", expect: "remove-wood-chop")
         XCTAssertFalse(element("remove-cable-row").exists, "Taken out stays out")
         close("closeGymList")
+
+        // The plus puts a ready-made workout next to your gym days.
+        tapScrolling("gymDay-add", expect: "addWorkout-tennis-power")
+        element("addWorkout-tennis-power").tap()
+        screenshot("16l-add-workout")
+        close("closeAddWorkout")
+        tapScrolling("gymDay-tennis-power", expect: "startWorkout")
+        screenshot("16m-added-workout")
+        tapScrolling("removeWorkout")
+        XCTAssertTrue(waitForGone(element("removeWorkout")))
 
         // The week opens the logbook.
         tapScrolling("logbook", expect: "back")

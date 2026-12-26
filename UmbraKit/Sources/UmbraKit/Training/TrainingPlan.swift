@@ -149,10 +149,14 @@ public struct WeekPlan: Codable, Equatable, Sendable {
                 if words.contains("gym") || words.contains("lift") || words.contains("strength") || words.contains("leg")
                     || words.contains("upper") || words.contains("lower") || words.contains("full") || words.contains("prehab")
                     || words.contains("calisthenic") {
-                    let workout = words.contains("calisthenic") && words.contains("shoulder") ? "calisthenic-shoulders"
+                    // The calisthenics days go by the muscles; without any it's the legs and core one.
+                    let calisthenics = !words.contains("calisthenic") ? nil
+                        : words.contains("shoulder") ? "calisthenic-shoulders"
+                        : words.contains("chest") || words.contains("tricep") ? "calisthenic-chest"
+                        : words.contains("back") || words.contains("bicep") ? "calisthenic-back" : "calisthenics"
+                    let workout = calisthenics != nil ? calisthenics
                         : words.contains("upper") || words.contains("shoulder") ? "upper-shoulders"
                         : words.contains("lower") || words.contains("leg") ? "lower-power"
-                        : words.contains("calisthenic") ? "calisthenics"
                         : words.contains("prehab") || words.contains("injury") ? "prehab"
                         : words.contains("full") ? "full-athletic" : nil
                     return PlannedSession(kind: .gym, workoutID: workout)

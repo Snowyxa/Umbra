@@ -230,14 +230,12 @@ private struct ActivityRow: View {
 }
 
 /// Stress 0–3 across the day, like WHOOP's Stress Monitor: when it last updated and the level now on top,
-/// sleep and naps as shaded bands with a moon (or bed) above them, and a dashed line at "now".
+/// sleep and naps as shaded bands with a moon (or bed) above them. The chart ends at the last reading.
 struct StressCard: View {
     let points: [StressPoint]
     let bands: [StressBands.Band]
     let day: DayKey
     let calendar: Calendar
-    /// Minute of the day it is now, for today; nil for past days (the chart runs to midnight).
-    let nowMinute: Int?
     let uses24Hour: Bool
     /// The first days can only be compared with themselves: then it shows how many nights are in.
     let calibration: Calibration?
@@ -285,6 +283,7 @@ struct StressCard: View {
 
     private var chart: some View {
         let midnight = day.startDate(in: calendar)
+        let axis = StressAxis.make(points: points, bands: bands)
         return Chart {
             ForEach(Array(bands.enumerated()), id: \.offset) { _, band in
                 // The shaded rest period, full height…
@@ -309,15 +308,9 @@ struct StressCard: View {
                     .lineStyle(StrokeStyle(lineWidth: 1.5))
                     .interpolationMethod(.monotone)
             }
-
-            if let nowMinute {
-                RuleMark(x: .value("Now", time(nowMinute)))
-                    .foregroundStyle(Theme.paper.opacity(0.6))
-                    .lineStyle(StrokeStyle(lineWidth: 1, dash: [3, 3]))
-            }
         }
         .chartYScale(domain: 0...3)
-        .chartXScale(domain: time(startMinute)...time(endMinute))
+        .chartXScale(domain: time(axis.start)...time(axis.end))
         // Keep the curve inside the card, even where the smoothing overshoots.
         .chartPlotStyle { $0.clipped() }
         .chartYAxis {
@@ -327,7 +320,7 @@ struct StressCard: View {
             }
         }
         .chartXAxis {
-            AxisMarks(values: xLabels.map(time)) { value in
+            AxisMarks(values: axis.labels.map(time)) { value in
                 AxisValueLabel {
                     if let date = value.as(Date.self) {
                         Text(Format.clock(date, timeZone: calendar.timeZone, uses24Hour: uses24Hour))
@@ -354,27 +347,6 @@ struct StressCard: View {
         }
         .padding(.top, 24)
         .frame(height: 170)
-    }
-
-    /// 06:00, or earlier when the day's first reading or rest started earlier (after a late night).
-    private var startMinute: Int {
-        let first = (points.map(\.minuteOfDay) + bands.map(\.startMinute)).min() ?? 6 * 60
-        return min(6 * 60, max(0, first / 60 * 60))
-    }
-
-    private var endMinute: Int {
-        guard let nowMinute else { return 24 * 60 }
-        return min(24 * 60, max(nowMinute, (points.last?.minuteOfDay ?? 0)) + 10)
-    }
-
-    /// The start, two hours in between and the end (or now).
-    private var xLabels: [Int] {
-        let end = nowMinute ?? 24 * 60
-        let span = end - startMinute
-        guard span > 3 * 60 else { return [startMinute, end] }
-        let a = (startMinute + span / 3) / 60 * 60
-        let b = (startMinute + 2 * span / 3) / 60 * 60
-        return [startMinute, a, b, end]
     }
 
     private func time(_ minute: Int) -> Date {
