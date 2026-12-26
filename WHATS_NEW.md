@@ -6,12 +6,13 @@ short, what changed for them, no code words.
 ## Your gym day, step by step
 
 NEW
-• Tap Start and you see one exercise at a time, with a moving picture. Save your sets and tap Next.
+• Tap Start and you see one exercise at a time, with its picture. Save your sets and tap Next.
 • Change exercises: take one out, add one, swap it, or drag them in your own order. Umbra remembers your list for next time.
 • Combine exercises, like pull-ups and muscle-ups: one set of each, then rest.
-• Every gym exercise has its own moving picture now.
+• Every gym exercise has a picture now. See a play button? Tap the picture to watch how it goes. Core exercises have it, and others where the form matters.
 
 BETTER
+• Pictures of exercises no longer move by themselves, and basics like pull-ups stay still.
 • Close it halfway and tap Continue: you're back at the exercise you were doing.
 
 ## Tell the Coach what you trained

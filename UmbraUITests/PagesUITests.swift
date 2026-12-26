@@ -86,6 +86,7 @@ final class PagesUITests: UmbraUITestCase {
         element("more-kg-lat-pulldown").tap()
         open("saveSet-lat-pulldown", expect: "sets-lat-pulldown")
         XCTAssertEqual(element("sets-lat-pulldown").label, "2.5 kg × 8")
+        XCTAssertFalse(element("show-lat-pulldown").exists, "A basic exercise keeps a still picture")
         screenshot("16h-gym-step")
         open("nextLift", expect: "saveSet-cable-row")
 
@@ -95,15 +96,19 @@ final class PagesUITests: UmbraUITestCase {
         XCTAssertTrue(waitForGone(element("remove-cable-row")))
         open("addLift", expect: "liftSearch")
         element("liftSearch").tap()
-        element("liftSearch").typeText("shrug")
-        open("lift-shrug", expect: "step-shrug")
+        element("liftSearch").typeText("wood")
+        open("lift-wood-chop", expect: "step-wood-chop")
         screenshot("16i-gym-list")
-        open("step-shrug", expect: "saveSet-shrug")
+        open("step-wood-chop", expect: "saveSet-wood-chop")
+        // Its picture only moves after a tap. A basic one has nothing to tap.
+        open("show-wood-chop", expect: "closeGuide")
+        screenshot("16j-gym-guide")
+        close("closeGuide")
         open("finishGym", expect: "startGym")
         XCTAssertTrue(waitForGone(element("finishGym")))
 
         // Your list is still there the next time.
-        tapScrolling("changeGym", expect: "remove-shrug")
+        tapScrolling("changeGym", expect: "remove-wood-chop")
         XCTAssertFalse(element("remove-cable-row").exists, "Taken out stays out")
         close("closeGymList")
 
@@ -113,7 +118,7 @@ final class PagesUITests: UmbraUITestCase {
         XCTAssertTrue(waitForGone(element("back")), "Tapping the tab you're on goes back to its start")
         XCTAssertTrue(appears(element("trainingHeadline")))
 
-        // A gym workout is one tap away, with its first exercise shown.
+        // A gym workout is one tap away.
         tapScrolling("workout-full-athletic", expect: "finishWorkout")
         screenshot("16d-gym-workout")
         open("back", expect: "trainingHeadline")

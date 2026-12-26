@@ -21,13 +21,13 @@ struct FigureView: View {
     init(_ movement: Movement, moves: Bool = false) {
         id = movement.id
         areas = movement.areas
-        self.moves = moves
+        self.moves = moves && MovingPictures.has(movement.id)
     }
 
     init(_ lift: Lift, moves: Bool = false) {
         id = lift.id
         areas = lift.areas
-        self.moves = moves
+        self.moves = moves && MovingPictures.has(lift.id)
     }
 
     init(_ stretch: Stretch, moves: Bool = false, mirrored: Bool = false, covered: Bool = false) {

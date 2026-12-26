@@ -1,7 +1,7 @@
 import SwiftUI
 import UmbraKit
 
-/// A gym day, one step at a time: the moving figure, your sets, and Next. The first set starts the session.
+/// A gym day, one step at a time: the picture, your sets, and Next. The first set starts the session.
 /// Closing it keeps the session: Training shows Continue.
 struct GymPlayerView: View {
     /// nil: something else than your usual days, so the list starts empty.
@@ -17,11 +17,12 @@ struct GymPlayerView: View {
     @State private var sheet: Sheet?
 
     private enum Sheet: Identifiable {
-        case list, pick(LiftChange)
+        case list, pick(LiftChange), guide(Lift)
         var id: String {
             switch self {
             case .list: return "list"
             case .pick(let change): return change.id
+            case .guide(let lift): return "guide-\(lift.id)"
             }
         }
     }
@@ -56,6 +57,8 @@ struct GymPlayerView: View {
                         if case .combine = change { return }
                         current = lift.id
                     }
+                case .guide(let lift):
+                    LiftGuide(lift: lift)
                 }
             }
             .presentationDetents([.large])
@@ -125,7 +128,7 @@ struct GymPlayerView: View {
         return ScrollView {
             VStack(alignment: .leading, spacing: 22) {
                 HStack(spacing: 8) {
-                    ForEach(lifts) { lift in FigureView(lift, moves: true).frame(maxWidth: .infinity) }
+                    ForEach(lifts) { lift in picture(lift).frame(maxWidth: .infinity) }
                 }
                 .frame(height: step.isCombined ? 180 : 270)
                 if step.isCombined {
@@ -156,6 +159,27 @@ struct GymPlayerView: View {
         .scrollIndicators(.hidden)
         // A new step starts at the top, with its own weights.
         .id(step.id)
+    }
+
+    /// Still, so the page is calm. Tap it to see it move, when it's one where that helps.
+    @ViewBuilder
+    private func picture(_ lift: Lift) -> some View {
+        if MovingPictures.has(lift.id) {
+            Button { sheet = .guide(lift) } label: {
+                FigureView(lift)
+                    .overlay(alignment: .bottomTrailing) {
+                        Image(systemName: "play.fill")
+                            .font(.system(size: 14)).foregroundStyle(Theme.accent)
+                            .frame(width: 40, height: 40).background(Theme.cardRaised, in: Circle())
+                    }
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("See how \(lift.name) goes")
+            .accessibilityIdentifier("show-\(lift.id)")
+        } else {
+            FigureView(lift)
+        }
     }
 
     private func controls(_ plan: GymPlan, _ index: Int) -> some View {
@@ -217,5 +241,34 @@ struct GymPlayerView: View {
                 .background(Theme.accent, in: Capsule())
         }
         .accessibilityIdentifier(id)
+    }
+}
+
+/// How an exercise goes: the figure moves, with one short text.
+private struct LiftGuide: View {
+    let lift: Lift
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 18) {
+                HStack(alignment: .firstTextBaseline) {
+                    Text(lift.name).font(.umbraWide(20)).foregroundStyle(Theme.paper)
+                    Spacer()
+                    Button("Done") { dismiss() }
+                        .font(.umbraWide(15, .semibold)).foregroundStyle(Theme.accent)
+                        .buttonStyle(.plain)
+                        .accessibilityIdentifier("closeGuide")
+                }
+                FigureView(lift, moves: true)
+                    .frame(maxWidth: .infinity)
+                    .frame(height: 300)
+                if let how = MovingPictures.how(lift.id) { HowLine(label: "HOW", text: how) }
+            }
+            .padding(.horizontal, 20)
+            .padding(.top, 28)
+            .padding(.bottom, 24)
+        }
+        .scrollIndicators(.hidden)
     }
 }
