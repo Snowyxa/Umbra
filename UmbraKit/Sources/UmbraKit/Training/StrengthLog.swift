@@ -44,6 +44,7 @@ public enum LiftLibrary {
         l("preacher-curl", "Preacher curl", .arms), l("cable-curl", "Cable curl", .arms), l("triceps-pushdown", "Triceps pushdown", .arms),
         l("skull-crusher", "Skull crusher", .arms), l("overhead-triceps", "Overhead triceps extension", .arms),
         l("close-grip-bench", "Close-grip bench press", .arms, .chest), l("wrist-curl", "Wrist curl", .arms),
+        l("reverse-wrist-curl", "Reverse wrist curl", .arms), l("reverse-curl", "Reverse curl", .arms),
         l("squat", "Back squat", .lower, .core), l("front-squat", "Front squat", .lower, .core), l("goblet-squat", "Goblet squat", .lower, .core),
         l("hack-squat", "Hack squat", .lower), l("smith-squat", "Smith machine squat", .lower), l("leg-press", "Leg press", .lower),
         l("split-squat", "Rear-foot elevated split squat", .lower), l("lunge", "Lunge", .lower), l("step-up", "Weighted step-up", .lower),

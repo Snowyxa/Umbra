@@ -23,13 +23,13 @@
 </p>
 
 <!-- scripts/check_readme.sh checks the line below. -->
-<!-- covers: Workouts log themselves, and a lot more to see -->
+<!-- covers: One button for your next workout -->
 ## What it does
 
 - **Home:** your sleep, recovery and strain
 - **Learns you:** sleep need, strain target and what your habits do to your recovery
 - **Health:** heart rate, stress, HRV and more
-- **Training:** finds your workouts by itself, shows what fits your day, and keeps your weights and weekly goals
+- **Training:** finds your workouts by itself, knows which gym day is next, and remembers your weights and records
 - **Coach:** an AI on your phone that knows your numbers
 - **Kitchen:** your saved recipes
 - **Widget:** recovery, sleep and strain on your lock screen

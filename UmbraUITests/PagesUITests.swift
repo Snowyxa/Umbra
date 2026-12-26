@@ -73,29 +73,26 @@ final class PagesUITests: UmbraUITestCase {
         tapScrolling("chip-Chest", expect: "saveFocus")
         screenshot("16e-what-did-you-train")
         tapScrolling("saveFocus")
-        swipeUp(to: element("last-chest"))
-        XCTAssertTrue(element("last-chest").label.contains("today"), element("last-chest").label)
-        screenshot("16g-last-trained")
-        XCTAssertTrue(element("logged-weightlifting").exists, "The workout is in this week's list")
+        XCTAssertTrue(waitForGone(element("saveFocus")))
+        // The made-up days can have gym sessions too, so look for this one.
+        let marked = NSPredicate(format: "identifier == 'logged-weightlifting' AND label CONTAINS 'Chest'")
+        XCTAssertTrue(appears(app.descendants(matching: .any).matching(marked).firstMatch), "The week says what you trained")
 
-        // Weights: pick an exercise, save a set, and see it counted for the muscle.
-        tapScrolling("weights", expect: "addLift")
-        open("addLift", expect: "lift-bench-press")
-        element("lift-bench-press").tap()
-        XCTAssertTrue(appears(element("saveSet-bench-press")))
-        element("more-kg-bench-press").tap()
-        open("saveSet-bench-press", expect: "sets-bench-press")
-        XCTAssertEqual(element("sets-bench-press").label, "2.5 kg × 8")
-        XCTAssertTrue(appears(element("load-chest")))
-        screenshot("16h-weights")
-        open("back", expect: "weights")
-
-        // A goal shows how far you are.
-        tapScrolling("weeklyGoals", expect: "goalToggle-workouts")
-        app.switches["goalToggle-workouts"].firstMatch.tap()
-        XCTAssertTrue(appears(element("goalTarget-workouts")))
-        open("goalsDone", expect: "weights")
-        screenshot("16i-goals")
+        // The next gym day starts with your exercises; a set is one tap, and Finish puts it on your day.
+        open("tab-training", expect: "gymDay-back")
+        tapScrolling("gymDay-back")
+        XCTAssertTrue(holds("label CONTAINS 'Back'", for: element("trainingHeadline")))
+        tapScrolling("startGym", expect: "saveSet-lat-pulldown")
+        element("more-kg-lat-pulldown").tap()
+        open("saveSet-lat-pulldown", expect: "sets-lat-pulldown")
+        XCTAssertEqual(element("sets-lat-pulldown").label, "2.5 kg × 8")
+        tapScrolling("addLift", expect: "liftSearch")
+        element("liftSearch").tap()
+        element("liftSearch").typeText("shrug")
+        open("lift-shrug", expect: "saveSet-shrug")
+        screenshot("16h-gym-day")
+        tapScrolling("finishGym", expect: "startGym")
+        XCTAssertTrue(waitForGone(element("finishGym")))
 
         // The week opens the logbook.
         tapScrolling("logbook", expect: "back")

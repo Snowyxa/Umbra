@@ -3,6 +3,22 @@
 The newest part is shown in SideStore with the update. Write it for the person using the app:
 short, what changed for them, no code words.
 
+## One button for your next workout
+
+NEW
+• Training opens with your next gym day, like chest and triceps. Tap Start and your exercises are there, with last time's weights filled in.
+• Nothing is tied to a day. Skipped one or feeling ill? It simply stays next. Umbra learns your gym days from what you do.
+• Your record is next to every exercise. Tap the name to see how you grew.
+
+GONE
+• The separate page Weights and records: it is part of every gym day now. Your saved weights stay.
+• The page Usual week. You can still tell the Coach what you usually do.
+• Weekly goals, Last trained and the bars for sets per muscle.
+
+BETTER
+• Stress Monitor: when you wake up, the line now runs through your whole night. Sleep is compared with your usual sleep, so a restless night stands out.
+• Your average and time in stress still only count the hours you're awake.
+
 ## Workouts log themselves, and a lot more to see
 
 NEW

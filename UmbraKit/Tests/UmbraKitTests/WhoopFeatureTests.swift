@@ -4,7 +4,7 @@ import FoundationXML
 #endif
 @testable import UmbraKit
 
-/// Pace of aging, trends, the report, weights, goals, the journal's extra habits, the cycle and the workout file.
+/// Pace of aging, trends, the report, weights, the journal's extra habits, the cycle and the workout file.
 final class WhoopFeatureTests: XCTestCase {
     private let calendar: Calendar = {
         var calendar = Calendar(identifier: .gregorian)
@@ -117,27 +117,6 @@ final class WhoopFeatureTests: XCTestCase {
         for movement in TrainingLibrary.movements where movement.category == .strength {
             if let lift = LiftLibrary.lift(movement.id) { XCTAssertEqual(lift.name, movement.name) }
         }
-    }
-
-    // MARK: Goals
-
-    func testGoalsCountTheWeek() {
-        var goals = WeeklyGoals()
-        XCTAssertTrue(goals.isEmpty)
-        goals[.sleep] = 2
-        goals[.easyCardio] = 150
-        goals[.strength] = 1
-        let gym = ActivitySummary(id: "a", kind: .weightlifting, start: now, end: now.addingTimeInterval(3600), strain: 8,
-                                  averageHeartRate: 110, maxHeartRate: 150, calories: 300, wasAutoDetected: true)
-        var first = DaySummary(day: today, sleepPerformance: 90, activities: [gym])
-        first.zoneMinutes = [10, 20, 30, 5, 0]
-        let demo = DaySummary(day: day(1), sleepPerformance: 95, isDemo: true)
-        let progress = Dictionary(uniqueKeysWithValues: goals.progress(week: [first, demo], stretchDays: 0).map { ($0.kind, $0) })
-        XCTAssertEqual(progress.count, 3)
-        XCTAssertEqual(progress[.sleep]?.done, 1)
-        XCTAssertEqual(progress[.easyCardio]?.text, "50 of 150 min")
-        XCTAssertEqual(progress[.strength]?.isReached, true)
-        for kind in WeeklyGoals.Kind.allCases { XCTAssertTrue(kind.options.contains(kind.start), kind.title) }
     }
 
     // MARK: Journal

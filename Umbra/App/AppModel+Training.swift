@@ -56,15 +56,6 @@ extension AppModel {
     /// What you finished today (sessions and stretch routines).
     var doneToday: [TrainingLog.Entry] { trainingLog.entries(on: today, calendar: calendar) }
 
-    /// True when a planned session is done: finished here, or an activity of that kind is on today.
-    func isDone(_ session: PlannedSession) -> Bool {
-        if doneToday.contains(where: { $0.title == session.title }) { return true }
-        guard let kind = session.kind.activityKind, session.kind != .mobility else { return false }
-        // Two gym sessions on one day: only the one you finished here is done.
-        if session.kind == .gym, weekPlan.sessions(on: todayWeekday).filter({ $0.kind == .gym }).count > 1 { return false }
-        return summary(for: today)?.activities.contains { $0.kind == kind } ?? false
-    }
-
     // MARK: Logging
 
     /// Monday to Sunday (this week: up to today), with what you did.
@@ -91,7 +82,9 @@ extension AppModel {
 
     /// The question at the top of Training: a workout Umbra couldn't name, or a gym session without its muscles.
     var workoutToAskAbout: ActivitySummary? {
-        latestWorkouts.first { $0.wasAutoDetected && $0.kind == .activity || $0.kind.isLifting && $0.focus == nil }
+        latestWorkouts.first { $0.wasAutoDetected && $0.kind == .activity
+            // Logged sets already answer it.
+            || $0.kind.isLifting && $0.focus == nil && strengthLog.trained(on: $0.day(calendar: calendar)).isEmpty }
     }
 
     /// Three guesses for a workout without a name: what looked like it before, then what you do most.
@@ -112,9 +105,6 @@ extension AppModel {
     func mark(_ workout: ActivitySummary, _ focus: [GymFocus]) {
         updateActivity(workout, kind: workout.kind, start: workout.start, end: workout.end, focus: focus)
     }
-
-    /// Per part you ever marked: how long ago you trained it.
-    var lastTrained: [GymFocus.LastTime] { GymFocus.lastTimes(activityLog.manual, today: today, calendar: calendar) }
 
     /// Resting burn per day and how it was worked out.
     var restingBurn: (kcal: Double, method: Energy.RestingMethod) {
@@ -140,26 +130,18 @@ extension AppModel {
 
     /// A gym workout finished: logged, and added to your day as weightlifting.
     func finishWorkout(_ workout: Workout, startedAt start: Date) {
-        let end = Date()
-        let minutes = max(1, Int(end.timeIntervalSince(start) / 60))
-        var log = trainingLog
-        log.entries.append(.init(date: logDate(end), kind: .gym, title: workout.title, minutes: minutes, isStretch: false))
-        trainingLog = log
-        if end.timeIntervalSince(start) >= 300 {
-            _ = addActivity(kind: .weightlifting, start: start, end: end, focus: GymFocus.trained(by: workout.id))
-        }
-        AppLog.info("Finished workout \(workout.id) (\(minutes) min)", "training")
+        logGym(title: workout.title, start: start, end: Date(), focus: GymFocus.trained(by: workout.id))
     }
 
-    /// Tennis or volleyball done: added to today, ending now.
-    func markSportDone(_ session: PlannedSession) {
-        guard let kind = session.kind.activityKind else { return }
-        let end = Date()
-        let start = end.addingTimeInterval(-Double(max(15, session.minutes)) * 60)
-        _ = addActivity(kind: kind, start: start, end: end)
+    func logGym(title: String, start: Date, end: Date, focus: [GymFocus]?) {
+        let minutes = max(1, Int(end.timeIntervalSince(start) / 60))
         var log = trainingLog
-        log.entries.append(.init(date: logDate(end), kind: session.kind, title: session.title, minutes: session.minutes, isStretch: false))
+        log.entries.append(.init(date: logDate(end), kind: .gym, title: title, minutes: minutes, isStretch: false))
         trainingLog = log
+        if end.timeIntervalSince(start) >= 300 {
+            _ = addActivity(kind: .weightlifting, start: start, end: end, focus: focus)
+        }
+        AppLog.info("Finished gym: \(title) (\(minutes) min)", "training")
     }
 
     // MARK: Changing the plan
@@ -168,17 +150,6 @@ extension AppModel {
         var plan = weekPlan
         plan.days[weekday] = sessions
         weekPlan = plan
-    }
-
-    func addSession(_ session: PlannedSession, on weekday: Int) {
-        var sessions = weekPlan.sessions(on: weekday).filter { $0.kind != .rest }
-        if session.kind == .rest { sessions = [] }
-        sessions.append(session)
-        setSessions(sessions, on: weekday)
-    }
-
-    func removeSession(_ id: String, on weekday: Int) {
-        setSessions(weekPlan.sessions(on: weekday).filter { $0.id != id }, on: weekday)
     }
 
     // MARK: For the Coach
@@ -198,12 +169,9 @@ extension AppModel {
         if let value = cardio.value {
             lines.append("VO2 max (estimate): \(value), middle for their age \(cardio.average). To raise it: 4 x 4 min at \(cardio.steps[1].heartRate.lowerBound)-\(cardio.steps[1].heartRate.upperBound) bpm with 3 easy min between, once or twice a week. Today: \(cardio.today)")
         }
-        if !lastTrained.isEmpty {
-            lines.append("Gym, last trained: " + lastTrained.map { "\($0.focus.title.lowercased()) \($0.text)" }.joined(separator: ", "))
-        }
         lines += strengthReport
         lines.append(careReport)
-        lines.append("Usual week:\n" + weekPlan.text)
+        if !weekPlan.isEmpty { lines.append("What they set as their usual week:\n" + weekPlan.text) }
         return lines.joined(separator: "\n")
     }
 

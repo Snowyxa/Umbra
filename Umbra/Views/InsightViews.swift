@@ -520,8 +520,10 @@ private struct StressDetailContent: View {
     let summary: DaySummary?
 
     var body: some View {
-        let points = shownPoints
+        let points = shown(summary?.stressLine)
         let latest = points.last
+        // The times and the averages are about your day, not your night.
+        let awake = shown(summary?.stress)
         VStack(alignment: .leading, spacing: 30) {
             VStack(spacing: 10) {
                 Text(Format.oneDecimal(latest?.value))
@@ -572,10 +574,10 @@ private struct StressDetailContent: View {
                 }
                 .frame(height: 200)
 
-                if let rows = StressBreakdown.make(points) {
+                if let rows = StressBreakdown.make(awake) {
                     VStack(alignment: .leading, spacing: 0) {
                         HStack {
-                            Text("TIME IN STRESS").umbraLabelStyle()
+                            Text("TIME IN STRESS, AWAKE").umbraLabelStyle()
                             Spacer()
                             Text("TIME").umbraLabelStyle().frame(width: 56, alignment: .trailing)
                             Text("%").umbraLabelStyle().frame(width: 44, alignment: .trailing)
@@ -588,14 +590,16 @@ private struct StressDetailContent: View {
                     .accessibilityIdentifier("stressTimes")
                 }
 
-                MetricGrid(items: [
-                    ("Average", Format.oneDecimal(Statistics.mean(points.map(\.value)))),
-                    ("Peak", points.max { $0.value < $1.value }.map { "\(Format.oneDecimal($0.value)) at \(minuteClock($0.minuteOfDay))" } ?? "—"),
-                    ("Calmest", points.min { $0.value < $1.value }.map { minuteClock($0.minuteOfDay) } ?? "—"),
-                    ("Readings", "\(points.count)")
-                ])
+                if !awake.isEmpty {
+                    MetricGrid(items: [
+                        ("Average awake", Format.oneDecimal(Statistics.mean(awake.map(\.value)))),
+                        ("Peak", awake.max { $0.value < $1.value }.map { "\(Format.oneDecimal($0.value)) at \(minuteClock($0.minuteOfDay))" } ?? "—"),
+                        ("Calmest", awake.min { $0.value < $1.value }.map { minuteClock($0.minuteOfDay) } ?? "—"),
+                        ("Readings", "\(awake.count)")
+                    ])
+                }
             }
-            Text("Stress compares your awake heart rate with your own normal of the last 14 days. It needs 4 nights to learn that. 0–1 is low, 1–2 medium, 2–3 high. Workouts and sleep don't count.")
+            Text("Stress compares your heart rate with your own normal of the last 14 days: awake with awake, asleep with asleep. It needs 4 nights to learn that. 0–1 is low, 1–2 medium, 2–3 high. Workouts and walking around don't count.")
                 .font(.footnote)
                 .foregroundStyle(Theme.mist)
         }
@@ -604,8 +608,8 @@ private struct StressDetailContent: View {
     private var isToday: Bool { summary?.day == model.today }
 
     /// For today, only up to now.
-    private var shownPoints: [StressPoint] {
-        let points = summary?.stress ?? []
+    private func shown(_ points: [StressPoint]?) -> [StressPoint] {
+        let points = points ?? []
         guard isToday, let now = model.minuteOfToday else { return points }
         return points.filter { $0.minuteOfDay <= now }
     }

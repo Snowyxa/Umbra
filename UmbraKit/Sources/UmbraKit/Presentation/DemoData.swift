@@ -53,6 +53,11 @@ public enum DemoData {
         let zones = [Int(random.double(in: 60...140)), Int(random.double(in: 20...60)) + active / 3,
                      active / 3, active / 5, active / 12]
 
+        let wakeMinute = min(7 * 60, max(0, Int(sleepDetail.wakeTime.timeIntervalSince(start) / 60)))
+        let sleepStress = stride(from: 0, to: wakeMinute, by: 15).map { minute in
+            StressPoint(minuteOfDay: minute, value: ((0.45 + 0.25 * sin(Double(minute) / 45)) * 100).rounded() / 100)
+        }
+
         return DaySummary(
             day: day,
             recovery: recovery.rounded(),
@@ -73,7 +78,8 @@ public enum DemoData {
             activities: activities,
             sleep: sleepWithStages,
             zoneMinutes: zones,
-            isDemo: true
+            isDemo: true,
+            sleepStress: sleepStress
         )
     }
 

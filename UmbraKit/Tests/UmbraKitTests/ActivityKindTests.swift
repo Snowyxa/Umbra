@@ -55,31 +55,11 @@ final class ActivityKindTests: XCTestCase {
 
 final class GymFocusTests: XCTestCase {
     private let calendar = TestSupport.calendar
-    private let today = DayKey(year: 2026, month: 12, day: 18)
 
     private func gym(_ day: Int, _ focus: [GymFocus]?) -> ActivitySummary {
         let start = TestSupport.date(2026, 12, day, 18, 0)
         return ActivitySummary(id: "gym-\(day)", kind: .weightlifting, start: start, end: start.addingTimeInterval(3600), strain: 0,
                                averageHeartRate: 0, maxHeartRate: 0, calories: 0, wasAutoDetected: false, focus: focus)
-    }
-
-    private func texts(_ sessions: [ActivitySummary]) -> [String] {
-        GymFocus.lastTimes(sessions, today: today, calendar: calendar).map { "\($0.focus.title) \($0.text)" }
-    }
-
-    func testDaysSinceTheLongestAgoFirst() {
-        XCTAssertEqual(texts([gym(10, [.chest]), gym(15, [.chest, .arms]), gym(12, [.lower]), gym(17, [.back]), gym(18, [.core])]),
-                       ["Lower 6 days ago", "Chest 3 days ago", "Arms 3 days ago", "Back yesterday", "Core today"])
-    }
-
-    func testUpperAndFullBodyCountForTheirParts() {
-        XCTAssertEqual(texts([gym(10, [.chest]), gym(16, [.upper])]), ["Upper 2 days ago", "Chest 2 days ago"])
-        XCTAssertEqual(texts([gym(10, [.lower]), gym(17, [.fullBody])]), ["Lower yesterday", "Full body yesterday"])
-        XCTAssertEqual(texts([gym(10, [.upper]), gym(17, [.chest])]), ["Upper 8 days ago", "Chest yesterday"], "Chest alone isn't all of it")
-    }
-
-    func testNothingMarkedShowsNothing() {
-        XCTAssertTrue(texts([gym(17, nil), gym(16, [])]).isEmpty)
     }
 
     func testGuidedWorkoutsAreMarkedForYou() {

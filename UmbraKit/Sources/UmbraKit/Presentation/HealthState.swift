@@ -111,7 +111,7 @@ public struct HealthState: Equatable, Sendable {
             umbraAge: umbraAge,
             metrics: metrics,
             monitorSummary: summary,
-            stress: stress(today?.stress ?? [], minuteNow: minuteNow, uses24Hour: uses24Hour,
+            stress: stress(today?.stressLine ?? [], minuteNow: minuteNow, uses24Hour: uses24Hour,
                            calibration: today?.calibration(Calibration.stressNights)),
             isDemo: today?.isDemo ?? false
         )

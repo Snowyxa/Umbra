@@ -39,7 +39,7 @@ public enum SessionKind: String, Codable, CaseIterable, Sendable {
 public struct PlannedSession: Codable, Equatable, Identifiable, Sendable {
     public var id: String
     public var kind: SessionKind
-    /// For gym: which workout. For mobility: which stretch routine.
+    /// For gym: which guided workout, nil = your next gym day. For mobility: which stretch routine.
     public var workoutID: String?
     public var routineID: String?
     public var minutes: Int
@@ -149,7 +149,8 @@ public struct WeekPlan: Codable, Equatable, Sendable {
                     let workout = words.contains("upper") || words.contains("shoulder") ? "upper-shoulders"
                         : words.contains("lower") || words.contains("leg") ? "lower-power"
                         : words.contains("calisthenic") ? "calisthenics"
-                        : words.contains("prehab") || words.contains("injury") ? "prehab" : "full-athletic"
+                        : words.contains("prehab") || words.contains("injury") ? "prehab"
+                        : words.contains("full") ? "full-athletic" : nil
                     return PlannedSession(kind: .gym, workoutID: workout)
                 }
                 return nil

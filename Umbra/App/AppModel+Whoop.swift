@@ -2,26 +2,42 @@ import Foundation
 import UmbraKit
 import WidgetKit
 
-/// Weekly goals, weights, pace of aging, the health report, the cycle and workout files.
+/// Weights, pace of aging, the health report, the cycle and workout files.
 extension AppModel {
-    // MARK: Goals
+    // MARK: Gym
 
-    var goalProgress: [WeeklyGoals.Progress] {
-        guard !weeklyGoals.isEmpty else { return [] }
-        let monday = self.monday(weeksAgo: 0)
-        let days = (0..<todayWeekday).map { monday.adding(days: $0, calendar: calendar) }
-        let stretched = days.filter { day in trainingLog.entries(on: day, calendar: calendar).contains(where: \.isStretch) }.count
-        return weeklyGoals.progress(week: days.compactMap { summary(for: $0) }, stretchDays: stretched)
+    /// Your gym days, the next one first.
+    var gymRotation: GymRotation {
+        GymRotation.make(log: strengthLog, workouts: activityLog.manual, today: today, calendar: calendar)
     }
 
-    /// The parts you logged weights for on a workout's day, so "What did you train?" is already filled in.
-    func loggedFocus(for workout: ActivitySummary) -> Set<GymFocus> {
-        Set(strengthLog.trained(on: workout.day(calendar: calendar)))
+    /// Every saved set keeps the session going; the first one starts it.
+    func savedSet(for focus: GymFocus?, opened: Date) {
+        let now = Date()
+        finishOldGym()
+        if activeGym == nil { activeGym = ActiveGym(focus: focus, day: today, opened: opened, firstSet: now) }
+        activeGym?.lastSet = now
     }
 
-    /// Weights and goals for the Coach.
+    /// Puts the session on your day as a gym workout.
+    func finishGym() {
+        guard let gym = activeGym else { return }
+        activeGym = nil
+        let trained = strengthLog.trained(on: gym.day)
+        // Every set was taken back: there was no session.
+        guard !trained.isEmpty else { return }
+        logGym(title: gymRotation.titles[gym.day] ?? "Gym", start: gym.start, end: gym.end(finishedAt: Date()), focus: trained)
+    }
+
+    /// Forgot to tap Finish? A session without a set for hours is over.
+    func finishOldGym() {
+        if let gym = activeGym, !gym.isGoing(at: Date()) { finishGym() }
+    }
+
+    /// Your gym days and weights for the Coach.
     var strengthReport: [String] {
-        var lines: [String] = []
+        var lines = ["Gym days, next one first: " + gymRotation.days.map { "\($0.title) (\($0.lastText.lowercased()))" }.joined(separator: ", ")
+            + ". Not tied to a weekday: a skipped one stays next."]
         if !strengthLog.entries.isEmpty {
             let load = strengthLog.load(from: today.adding(days: -6, calendar: calendar), to: today)
             lines.append("Gym sets in the last 7 days: " + load.map { "\($0.part.title.lowercased()) \(String(format: "%g", $0.sets))" }.joined(separator: ", "))
@@ -30,8 +46,6 @@ extension AppModel {
             }
             if !best.isEmpty { lines.append("Best lifts: " + best.joined(separator: ", ")) }
         }
-        let goals = goalProgress
-        if !goals.isEmpty { lines.append("Weekly goals: " + goals.map { "\($0.kind.title) \($0.text)" }.joined(separator: ", ")) }
         return lines
     }
 

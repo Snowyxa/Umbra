@@ -317,6 +317,31 @@ final class DayBuilderTests: XCTestCase {
         XCTAssertFalse(day.stress.contains { $0.minuteOfDay >= 18 * 60 + 15 && $0.minuteOfDay < 19 * 60 })
     }
 
+    func testTheStressLineGoesOnWhileYouSleep() throws {
+        let day = try build()
+        let night = try XCTUnwrap(day.activities.first { $0.kind == .sleep })
+        let wake = Int(night.end.timeIntervalSince(FakeDay.wakeDay.startDate(in: calendar)) / 60)
+        XCTAssertGreaterThan(day.stressLine.filter { $0.minuteOfDay < wake }.count, wake / 15 - 3, "No hole over the night")
+        XCTAssertEqual(try XCTUnwrap(Statistics.mean((day.sleepStress ?? []).map(\.value))), StressMonitor.usualAsleep, accuracy: 0.15)
+        XCTAssertEqual(Set(day.stressLine.map(\.minuteOfDay)).count, day.stressLine.count, "One point per quarter")
+        XCTAssertEqual(day.averageStress, Statistics.mean(day.stress.map(\.value)), "The night doesn't make the day look calm")
+    }
+
+    func testARestlessNightClimbsAboveYourUsualNight() throws {
+        let start = FakeDay.at(16, 2)
+        let windows = (0..<12).map { (start: start.addingTimeInterval(Double($0) * 900), bpm: 58.0) }
+        let usual = Array(repeating: Baseline(mean: 48, standardDeviation: 4), count: 3)
+        let points = DayBuilder.stress(windows, earlier: usual, usual: StressMonitor.usualAsleep, calendar: calendar)
+        XCTAssertEqual(points.count, 12)
+        XCTAssertTrue(points.allSatisfy { $0.value > 1.5 })
+    }
+
+    func testAwakeWinsInTheQuarterYouWakeUp() {
+        let day = DaySummary(day: FakeDay.wakeDay, stress: [StressPoint(minuteOfDay: 420, value: 1.2)],
+                             sleepStress: [StressPoint(minuteOfDay: 405, value: 0.4), StressPoint(minuteOfDay: 420, value: 0.5)])
+        XCTAssertEqual(day.stressLine, [StressPoint(minuteOfDay: 405, value: 0.4), StressPoint(minuteOfDay: 420, value: 1.2)])
+    }
+
     func testNoHRVWithoutBeatGaps() throws {
         XCTAssertNil(try build(withGaps: false).hrv)
     }

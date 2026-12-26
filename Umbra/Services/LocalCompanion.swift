@@ -200,7 +200,7 @@ final class LocalCompanion {
             return [
                 Tool<Empty, String>(name: "planDay", description: "Set what the user does on a weekday in their usual week.",
                                     parameters: [.required("day", type: .string, description: "Weekday name, today or tomorrow"),
-                                                 .required("sessions", type: .string, description: "Comma list: gym lower, gym upper, gym full, prehab, tennis 120, volleyball 90, stretch hips, rest")]) { _ in "" }.schema,
+                                                 .required("sessions", type: .string, description: "Comma list: gym (their next gym day), gym lower, gym upper, gym full, prehab, tennis 120, volleyball 90, stretch hips, rest")]) { _ in "" }.schema,
                 Tool<Empty, String>(name: "findTraining", description: "Athletic exercises and stretch routines from Umbra's library for a goal, sport or body part.",
                                     parameters: [.required("topic", type: .string, description: "e.g. jump higher, faster serve, speed, strength, tennis elbow, tight hips, shoulder")]) { _ in "" }.schema
             ]

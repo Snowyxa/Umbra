@@ -16,14 +16,14 @@
 | Sleep performance | Hours ÷ needed, minus up to 10% for efficiency under 90% and up to 10% for consistency under 80% | WHOOP's parts without sleep stress, Umbra's weights |
 | Workouts | Heart rate 40% of the way from resting to max for 12+ minutes. Pieces with a break up to 15 min become one, if the average in the break stays above 20% | Umbra's sizes |
 | Workout names | Compared with the ones you named: time, length, heart rate and how much your wrist moved. Under 60% sure it stays "Activity" and Training asks | WHOOP's idea, Umbra's formula |
-| Last trained | Days since you marked it. Upper body counts for chest, back, shoulders and arms, full body for everything | |
+| Next gym day | The one you did longest ago. Days come from your sets (half or more on chest, back, shoulders or legs) or your marks, the 6 weeks up to your last session. From 6 sessions on, a day has to be done twice | Umbra's sizes |
 | Calories | Resting (Cunningham / ten Haaf) + active: the extra on top of it (Swain, else Keytel). A workout shows its part of the active calories | |
 | VO₂ max | 15.3 × max HR ÷ calm awake HR. Keeps the last number until there's enough awake time. One day moves it a seventh of the way | Uth 2004 |
-| Stress 0–3 | Awake heart rate per 15 minutes against your last 14 days, without workouts and minutes of walking around (average motion over 0.2 g) | Umbra's sizes |
+| Stress 0–3 | Heart rate per 15 minutes against your last 14 days: awake with awake (your normal = 1), asleep with asleep (your normal = 0.5). Without workouts and minutes of walking around (average motion over 0.2 g). Averages count awake only | Umbra's sizes |
 | Umbra Age | Sleep, regularity, VO₂ max, zones, steps, strength → years | Yin 2017, Windred 2024, Kodama 2009, Arem 2015, Banach 2023, Momma 2022 |
 | Pace of aging | Umbra Age of the last 30 days − of the last 180, only habits both have. 1× + 0.5× per year, from −1× to 3× | WHOOP's scale; the 0.5 is Umbra's choice |
 | Estimated max (weights) | kg × (1 + reps ÷ 30), up to 12 reps | Epley |
-| Sets per muscle | Last 7 days: main muscle 1, helping muscles ½. 10 is the mark | Schoenfeld 2017 |
+| Sets per muscle (only the Coach uses it) | Last 7 days: main muscle 1, helping muscles ½. 10 is the mark | Schoenfeld 2017 |
 | Cycle phases | Ovulation 14 days before the next period; length = the middle one of your last 6 | Textbook, from the dates you tap |
 
 **Stages are an estimate.** Each minute is compared with that night and up to 14 nights before it, so a night with less REM

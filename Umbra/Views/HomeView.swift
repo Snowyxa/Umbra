@@ -233,8 +233,8 @@ struct HomeView: View {
     /// For today, only show stress up to now.
     private func visibleStress(_ summary: DaySummary?) -> [StressPoint] {
         guard let summary else { return [] }
-        guard model.navigator.isShowingToday, let now = model.minuteOfToday else { return summary.stress }
-        return summary.stress.filter { $0.minuteOfDay <= now }
+        guard model.navigator.isShowingToday, let now = model.minuteOfToday else { return summary.stressLine }
+        return summary.stressLine.filter { $0.minuteOfDay <= now }
     }
 }
 

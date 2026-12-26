@@ -80,22 +80,12 @@ private struct GymTile: View {
     }
 }
 
-/// What you set once: your usual week and how Umbra builds your sessions.
+/// How Umbra builds the guided workouts.
 struct PlanBlock: View {
     @Environment(AppModel.self) private var model
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text("Your plan")
-                .font(.umbraWide(17, .semibold))
-                .foregroundStyle(Theme.paper)
-                .padding(.bottom, 6)
-            NavigationLink(value: TrainingView.Route.week) {
-                TrainingRow(symbol: "calendar", title: "Usual week",
-                            detail: model.weekPlan.isEmpty ? "Optional: Umbra then plans each day around it" : tomorrow, done: false)
-            }
-            .accessibilityIdentifier("usualWeek")
-            RowDivider()
             NavigationLink(value: TrainingView.Route.setup) {
                 TrainingRow(symbol: "slider.horizontal.3", title: "Made for you", detail: "Gym time, focus, mobile joints and your steps", done: false)
             }
@@ -108,11 +98,6 @@ struct PlanBlock: View {
             }
         }
         .buttonStyle(.plain)
-    }
-
-    private var tomorrow: String {
-        let sessions = model.weekPlan.sessions(on: model.todayWeekday % 7 + 1)
-        return "Tomorrow: " + (sessions.isEmpty ? "nothing planned" : sessions.map(\.title).joined(separator: " + "))
     }
 }
 

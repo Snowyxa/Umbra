@@ -43,6 +43,10 @@ public struct DaySummary: Equatable, Sendable, Codable {
     public var nights: Int?
     /// Your awake heart rate this day (per 15 minutes), so later days can compare their stress with it.
     public var stressBaseline: Baseline?
+    /// Stress while asleep, against your usual sleeping heart rate. Apart from `stress`, so a night never makes a day look calm.
+    public var sleepStress: [StressPoint]?
+    /// Your sleeping heart rate this day (per 15 minutes), for the nights after it.
+    public var sleepStressBaseline: Baseline?
     /// What `sleepNeedHours` is made of.
     public var sleepNeed: SleepNeed?
     /// What recovery weighed that morning, so later days can learn which of them match how you feel.
@@ -74,11 +78,15 @@ public struct DaySummary: Equatable, Sendable, Codable {
         recoveryNights: Int? = nil,
         nights: Int? = nil,
         stressBaseline: Baseline? = nil,
+        sleepStress: [StressPoint]? = nil,
+        sleepStressBaseline: Baseline? = nil,
         sleepNeed: SleepNeed? = nil,
         recoverySignals: RecoverySignals? = nil
     ) {
         self.nights = nights
         self.stressBaseline = stressBaseline
+        self.sleepStress = sleepStress
+        self.sleepStressBaseline = sleepStressBaseline
         self.sleepNeed = sleepNeed
         self.recoverySignals = recoverySignals
         self.recoveryNights = recoveryNights
@@ -122,6 +130,13 @@ public struct DaySummary: Equatable, Sendable, Codable {
         return max(0, calories - restingCalories)
     }
 
+    /// The line on the stress chart: asleep and awake, oldest first. In the quarter you wake up, awake counts.
+    public var stressLine: [StressPoint] {
+        let awake = Set(stress.map(\.minuteOfDay))
+        return (stress + (sleepStress ?? []).filter { !awake.contains($0.minuteOfDay) }).sorted { $0.minuteOfDay < $1.minuteOfDay }
+    }
+
+    /// Awake only.
     public var averageStress: Double? {
         Statistics.mean(stress.map(\.value))
     }

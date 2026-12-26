@@ -178,6 +178,8 @@ public enum DayBuilder {
         let quiet = input.minutes.filter { $0.time >= dayStart && $0.time < dayEnd && !moving.contains(minuteKey($0.time)) }
         let awake = awakeWindows(quiet, activities: input.activities)
         let earlierStress = history.prefix(stressBaselineDays).compactMap(\.stressBaseline)
+        let asleep = asleepWindows(quiet, activities: input.activities)
+        let earlierNightStress = history.prefix(stressBaselineDays).compactMap(\.sleepStressBaseline)
 
         return DaySummary(
             day: input.day,
@@ -204,6 +206,8 @@ public enum DayBuilder {
             recoveryNights: recovery == nil ? nil : min(earlierNights.count, HRVReadiness.baselineNights),
             nights: earlierNights.count + (hrv != nil && restingHR != nil ? 1 : 0),
             stressBaseline: Baseline(values: awake.map { $0.bpm }),
+            sleepStress: stress(asleep, earlier: Array(earlierNightStress), usual: StressMonitor.usualAsleep, calendar: calendar),
+            sleepStressBaseline: Baseline(values: asleep.map { $0.bpm }),
             sleepNeed: need,
             recoverySignals: signals
         )
@@ -264,22 +268,33 @@ public enum DayBuilder {
     /// Average heart rate per 15 minutes while awake and not working out, oldest first.
     static func awakeWindows(_ minutes: [MinuteHeartRate], activities: [ActivitySummary]) -> [(start: Date, bpm: Double)] {
         let busy = activities.map { ($0.start, $0.end) }
-        let awake = minutes.filter { minute in !busy.contains { minute.time >= $0.0 && minute.time < $0.1 } }
-        let windows = Dictionary(grouping: awake) { Int($0.time.timeIntervalSinceReferenceDate / 900) }
+        return quarters(minutes.filter { minute in !busy.contains { minute.time >= $0.0 && minute.time < $0.1 } })
+    }
+
+    /// Average heart rate per 15 minutes of sleep and naps, oldest first.
+    static func asleepWindows(_ minutes: [MinuteHeartRate], activities: [ActivitySummary]) -> [(start: Date, bpm: Double)] {
+        let rests = activities.filter(\.kind.isRest)
+        return quarters(minutes.filter { minute in rests.contains { minute.time >= $0.start && minute.time < $0.end } })
+    }
+
+    private static func quarters(_ minutes: [MinuteHeartRate]) -> [(start: Date, bpm: Double)] {
+        let windows = Dictionary(grouping: minutes) { Int($0.time.timeIntervalSinceReferenceDate / 900) }
         return windows.values.filter { $0.count >= 5 }.compactMap { window -> (start: Date, bpm: Double)? in
             guard let start = window.map(\.time).min(), let mean = Statistics.mean(window.map(\.bpm)) else { return nil }
             return (start, mean)
         }.sorted { $0.start < $1.start }
     }
 
-    /// Stress per 15 awake minutes: heart rate against your normal awake heart rate of the days before.
-    /// With fewer than 3 earlier days it can only compare the day with itself. That always averages 1.0, however
+    /// Stress per 15 minutes: heart rate against your normal of the days before. Awake is compared with awake, asleep with asleep.
+    /// With fewer than 3 earlier days it can only compare the day with itself. That always averages `usual`, however
     /// stressful the day was, so the screens call it calibrating until then.
-    static func stress(_ windows: [(start: Date, bpm: Double)], earlier: [Baseline], calendar: Calendar) -> [StressPoint] {
+    static func stress(_ windows: [(start: Date, bpm: Double)], earlier: [Baseline], usual: Double = StressMonitor.usualAwake,
+                       calendar: Calendar) -> [StressPoint] {
         guard let normal = earlier.count >= Calibration.stressNights - 1 ? pooled(earlier) : Baseline(values: windows.map { $0.bpm }) else { return [] }
         let flatHRV = Baseline(mean: 0, standardDeviation: 0)
         return windows.compactMap { window in
-            guard let score = StressMonitor.score(heartRate: window.bpm, hrv: 0, heartRateBaseline: normal, hrvBaseline: flatHRV, isMoving: false) else { return nil }
+            guard let score = StressMonitor.score(heartRate: window.bpm, hrv: 0, heartRateBaseline: normal, hrvBaseline: flatHRV, isMoving: false,
+                                                  usual: usual) else { return nil }
             let parts = calendar.dateComponents([.hour, .minute], from: window.start)
             return StressPoint(minuteOfDay: (parts.hour ?? 0) * 60 + (parts.minute ?? 0) / 15 * 15, value: (score * 10).rounded() / 10)
         }

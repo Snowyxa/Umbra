@@ -29,7 +29,7 @@ final class AppModel {
     private var storedCare: TrainingCare
     private var storedJournal: Journal
     private var storedStrengthLog: StrengthLog
-    private var storedWeeklyGoals: WeeklyGoals
+    private var storedActiveGym: ActiveGym?
     private var storedCycle: CycleLog
     /// The guided body check on screen (opened from the injury log or by the Coach).
     var openCheck: BodyCheck?
@@ -95,9 +95,10 @@ final class AppModel {
         set { storedStrengthLog = newValue; if !Self.isUITesting { save(newValue, key: Keys.strengthLog) } }
     }
 
-    var weeklyGoals: WeeklyGoals {
-        get { storedWeeklyGoals }
-        set { storedWeeklyGoals = newValue; if !Self.isUITesting { save(newValue, key: Keys.weeklyGoals) } }
+    /// The gym session you're in. Kept on disk: iOS can close Umbra between two sets.
+    var activeGym: ActiveGym? {
+        get { storedActiveGym }
+        set { storedActiveGym = newValue; if !Self.isUITesting { save(newValue, key: Keys.activeGym) } }
     }
 
     var cycle: CycleLog {
@@ -208,7 +209,7 @@ final class AppModel {
         static let care = "umbra.trainingCare"
         static let journal = "umbra.journal"
         static let strengthLog = "umbra.strengthLog"
-        static let weeklyGoals = "umbra.weeklyGoals"
+        static let activeGym = "umbra.activeGym"
         static let cycle = "umbra.cycle"
         /// The last day whose page was turned to.
         static let startedDay = "umbra.startedDay"
@@ -257,7 +258,7 @@ final class AppModel {
         storedCare = Self.isUITesting ? TrainingCare() : (Self.load(TrainingCare.self, key: Keys.care) ?? TrainingCare())
         storedJournal = Self.isUITesting ? Journal() : (Self.load(Journal.self, key: Keys.journal) ?? Journal())
         storedStrengthLog = Self.isUITesting ? StrengthLog() : (Self.load(StrengthLog.self, key: Keys.strengthLog) ?? StrengthLog())
-        storedWeeklyGoals = Self.isUITesting ? WeeklyGoals() : (Self.load(WeeklyGoals.self, key: Keys.weeklyGoals) ?? WeeklyGoals())
+        storedActiveGym = Self.isUITesting ? nil : Self.load(ActiveGym.self, key: Keys.activeGym)
         storedCycle = Self.isUITesting ? CycleLog() : (Self.load(CycleLog.self, key: Keys.cycle) ?? CycleLog())
         if Self.isUITesting { readings.eraseAll() }
         recordedDays = readings.recordedDays()

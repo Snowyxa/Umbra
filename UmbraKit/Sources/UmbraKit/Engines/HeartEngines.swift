@@ -166,9 +166,14 @@ public enum RecoveryZone: String, Sendable, CaseIterable {
 
 /// Stress 0–3 compared with your still, daytime minutes from the last 14 days.
 public enum StressMonitor {
-    public static func score(heartRate: Double, hrv: Double, heartRateBaseline: Baseline, hrvBaseline: Baseline, isMoving: Bool) -> Double? {
+    /// The score of your own normal. A normal night belongs in low; a restless one climbs out of it.
+    public static let usualAwake = 1.0
+    public static let usualAsleep = 0.5
+
+    public static func score(heartRate: Double, hrv: Double, heartRateBaseline: Baseline, hrvBaseline: Baseline, isMoving: Bool,
+                             usual: Double = usualAwake) -> Double? {
         guard !isMoving else { return nil }
-        let raw = 1 + 0.5 * heartRateBaseline.zScore(heartRate) - 0.5 * hrvBaseline.zScore(hrv)
+        let raw = usual + 0.5 * heartRateBaseline.zScore(heartRate) - 0.5 * hrvBaseline.zScore(hrv)
         return Statistics.clamp(raw, 0, 3)
     }
 
