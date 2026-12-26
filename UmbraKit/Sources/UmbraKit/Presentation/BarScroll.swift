@@ -10,6 +10,12 @@ public struct BarScroll: Sendable {
 
     public init() {}
 
+    /// The bar is back for another reason than scrolling: you went to another page. Hiding it takes a new scroll down.
+    public mutating func show() {
+        isHidden = false
+        turn = last
+    }
+
     /// - Parameters:
     ///   - offset: how far the page is scrolled down.
     ///   - end: how far it can scroll.

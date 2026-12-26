@@ -127,18 +127,23 @@ private struct HidesBarOnScroll: ViewModifier {
                                  end: (page.contentSize.height + top + page.contentInsets.bottom - page.containerSize.height).rounded())
                 } action: { _, now in
                     guard model.settings.barHidesOnScroll else { return }
+                    let was = scroll.isHidden
                     scroll.moved(to: now.offset, end: now.end)
-                    if model.barIsHidden != scroll.isHidden { model.barIsHidden = scroll.isHidden }
+                    // Only when this page changed its mind: the pages behind this one also move when numbers come in,
+                    // and they would bring the bar straight back.
+                    if was != scroll.isHidden { model.barIsHidden = scroll.isHidden }
                 }
                 .onAppear(perform: showBar)
                 .onDisappear(perform: showBar)
+                // Another tab shows the bar again without this page going away.
+                .onChange(of: model.visibleTab) { scroll.show() }
         } else {
             content
         }
     }
 
     private func showBar() {
-        scroll = BarScroll()
+        scroll.show()
         model.barIsHidden = false
     }
 }
