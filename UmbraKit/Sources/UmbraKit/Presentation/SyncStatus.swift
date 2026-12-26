@@ -152,6 +152,10 @@ public struct AppSettings: Codable, Equatable, Sendable {
     public var baselineSleepHours = 8.0
     /// The morning check-in on Home. Off hides it; your answers stay.
     public var checkInEnabled = true
+    /// What the check-in asks about the day before.
+    public var journalHabits: [Habit] = Habit.defaults
+    /// The cycle card in Health. An extra: off until you switch it on. Off hides it; your dates stay.
+    public var cycleEnabled = false
     public var bandName = "My band"
     public var broadcastHeartRate = false
     /// The Kitchen tab (your recipes). Off hides it; saved recipes stay.
@@ -207,6 +211,9 @@ public struct AppSettings: Codable, Equatable, Sendable {
         sleepPlannerStyle = (try? container.decodeIfPresent(SleepPlannerStyle.self, forKey: .sleepPlannerStyle)) ?? defaults.sleepPlannerStyle
         baselineSleepHours = try container.decodeIfPresent(Double.self, forKey: .baselineSleepHours) ?? defaults.baselineSleepHours
         checkInEnabled = try container.decodeIfPresent(Bool.self, forKey: .checkInEnabled) ?? defaults.checkInEnabled
+        journalHabits = (try? container.decodeIfPresent([String].self, forKey: .journalHabits))
+            .map { $0.compactMap(Habit.init(rawValue:)) } ?? defaults.journalHabits
+        cycleEnabled = try container.decodeIfPresent(Bool.self, forKey: .cycleEnabled) ?? defaults.cycleEnabled
         bandName = try container.decodeIfPresent(String.self, forKey: .bandName) ?? defaults.bandName
         broadcastHeartRate = try container.decodeIfPresent(Bool.self, forKey: .broadcastHeartRate) ?? defaults.broadcastHeartRate
         kitchenEnabled = try container.decodeIfPresent(Bool.self, forKey: .kitchenEnabled) ?? defaults.kitchenEnabled

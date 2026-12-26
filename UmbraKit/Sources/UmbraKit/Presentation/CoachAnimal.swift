@@ -27,6 +27,9 @@ public enum CoachAnimal: String, Codable, CaseIterable, Identifiable, Sendable {
     /// The picture file in the app.
     public func file(_ sheet: Sheet) -> String { "\(rawValue)-\(sheet.rawValue).png" }
 
+    /// The little scene behind it in the Coach button (drawn by design/companions/scenes.py).
+    public var sceneFile: String { "\(rawValue)-scene.png" }
+
     /// What it says while it flies around the logo: a word, no more.
     public var words: [String] {
         let shared = ["Wheee!", "Boop!", "Nyoom!", "Snack?", "Yay!", "Zoom!", "Boing!", "Hehe!", "Naptime?", "Tadaa!", "Psst!", "Again!", "Fluffy!", "Oops!"]

@@ -3,9 +3,18 @@
 The newest part is shown in SideStore with the update. Write it for the person using the app:
 short, what changed for them, no code words.
 
-## Workouts log themselves
+## Workouts log themselves, and a lot more to see
 
 NEW
+• Weights and records: save your sets in the gym. Umbra remembers last time, times your rest, spots a record and counts the sets every muscle got.
+• Weekly goals: pick what you want to reach, like 3 workouts or 150 minutes of easy cardio. Umbra counts by itself.
+• Pace of aging, under Umbra Age: does your last month make you younger or older than your last half year?
+• Trends go back 6 months, and you can share a health report as a PDF.
+• The check-in can follow 40 habits. Tap Choose to pick yours, and see what each does to your recovery.
+• A widget for your lock screen and home screen with recovery, sleep and strain.
+• Share a workout as a file that Strava can open.
+• Menstrual cycle: day, phase and the next date. Off until you switch it on in What Umbra learned.
+• Every Coach animal sits in its own little scene.
 • All of WHOOP's activities, more than 200, from rowing to sauna. Search the list, or pick one of yours on top.
 • Is Umbra not sure what a workout was? Training asks, with three guesses. Every answer teaches it, so next time it can name it by itself.
 • After the gym, mark what you trained: chest, back, upper, lower and more. Training shows how many days ago you did each.
@@ -14,6 +23,7 @@ BETTER
 • Training is for seeing what you can train. The Log a workout button is gone: Umbra finds workouts by itself. Did it miss one? Add it on Home.
 • Did it find the wrong activity? Tap it, change it, and Umbra learns from it.
 • Stretching: Wake up is now Daily stretch, to stay flexible all over. Wind down is gone.
+• The shopping list is simple now: the name on the shelf and where you usually find it, Colruyt, Albert Heijn or ALDI. No more shop websites.
 • Kitchen is only about recipes. I ate this and Meals today are gone. Your saved recipes stay.
 
 ## Your band lasts longer

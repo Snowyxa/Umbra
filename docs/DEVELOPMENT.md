@@ -5,7 +5,8 @@
 - `UmbraKit/`: all the logic (band messages, formulas, raw archive). Every file is tested.
 - `Umbra/`: the screens, Bluetooth and storage.
 - `RecipeKit/`: the Kitchen logic. Tested too.
-- `UmbraShare/`: the Share extension (one more app slot). `Shared/`: what it shares with the app.
+- `UmbraShare/`: the Share extension (one more app slot). `UmbraWidget/`: the widget (another one).
+  `Shared/`: what they share with the app.
 - `UmbraUITests/`: the walks through the real app.
 - `design/`: logo, the Coach's animals and a second, separate version of the basic formulas in Python.
 - `docs/`: this file, how the numbers are made, name and logo rules, and whose work Umbra builds on.

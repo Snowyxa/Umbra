@@ -15,6 +15,7 @@ targets:
       - package: UmbraKit
       - package: RecipeKit
       - target: UmbraShare
+      - target: UmbraWidget
     settings:
       base:
         # No test changes the app icon, and drawing all the sets of them took minutes.

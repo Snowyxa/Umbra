@@ -201,6 +201,7 @@ extension AppModel {
         if !lastTrained.isEmpty {
             lines.append("Gym, last trained: " + lastTrained.map { "\($0.focus.title.lowercased()) \($0.text)" }.joined(separator: ", "))
         }
+        lines += strengthReport
         lines.append(careReport)
         lines.append("Usual week:\n" + weekPlan.text)
         return lines.joined(separator: "\n")

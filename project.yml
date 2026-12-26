@@ -52,6 +52,7 @@ targets:
       - package: SwiftTransformers
         product: Tokenizers
       - target: UmbraShare
+      - target: UmbraWidget
     entitlements:
       path: Umbra/Umbra.entitlements
       properties:
@@ -143,6 +144,37 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: app.umbra.personal.share
+        TARGETED_DEVICE_FAMILY: "1"
+        CODE_SIGN_STYLE: Automatic
+        SKIP_INSTALL: YES
+
+  # Recovery, sleep and strain on the lock screen and the home screen.
+  UmbraWidget:
+    type: app-extension
+    platform: iOS
+    deploymentTarget: "17.0"
+    sources:
+      - path: UmbraWidget
+      - path: Shared/SharedContainer.swift
+      - path: Shared/WidgetNumbers.swift
+    entitlements:
+      path: UmbraWidget/UmbraWidget.entitlements
+      properties:
+        com.apple.security.application-groups:
+          - group.app.umbra.personal
+    info:
+      path: UmbraWidget/Info.plist
+      properties:
+        CFBundleDisplayName: Umbra
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        ALTAppGroups:
+          - group.app.umbra.personal
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: app.umbra.personal.widget
         TARGETED_DEVICE_FAMILY: "1"
         CODE_SIGN_STYLE: Automatic
         SKIP_INSTALL: YES

@@ -1,11 +1,8 @@
 import Foundation
 
-/// A supermarket whose own website Umbra can open on a product.
-///
-/// Umbra shows the shop's page inside the app instead of copying its products: prices and stock are always the
-/// shop's own, and nothing breaks when a shop changes how its site works inside.
-public enum Shop: String, Codable, CaseIterable, Identifiable, Sendable {
-    case colruyt, albertHeijn, aldi, delhaize, lidl, carrefour
+/// The three supermarkets the shopping list knows.
+public enum Shop: String, CaseIterable, Identifiable, Sendable {
+    case colruyt, albertHeijn, aldi
 
     public var id: String { rawValue }
 
@@ -14,32 +11,45 @@ public enum Shop: String, Codable, CaseIterable, Identifiable, Sendable {
         case .colruyt: return "Colruyt"
         case .albertHeijn: return "Albert Heijn"
         case .aldi: return "ALDI"
-        case .delhaize: return "Delhaize"
-        case .lidl: return "Lidl"
-        case .carrefour: return "Carrefour"
         }
     }
 
-    public static let defaults: [Shop] = [.colruyt, .albertHeijn, .aldi]
-
-    /// The shop's search page (Belgium, Dutch) for a product.
-    public func searchURL(for term: String) -> URL? {
-        let page: (host: String, path: String, key: String)
-        switch self {
-        case .colruyt: page = ("www.colruyt.be", "/nl/producten", "searchTerm")
-        case .albertHeijn: page = ("www.ah.be", "/zoeken", "query")
-        case .aldi: page = ("www.aldi.be", "/zoekresultaten.html", "query")
-        case .delhaize: page = ("www.delhaize.be", "/nl/shop/search", "q")
-        case .lidl: page = ("www.lidl.be", "/q/nl-BE/search", "q")
-        case .carrefour: page = ("www.carrefour.be", "/nl/search", "q")
-        }
-        var parts = URLComponents()
-        parts.scheme = "https"
-        parts.host = page.host
-        parts.path = page.path
-        parts.queryItems = [URLQueryItem(name: page.key, value: term)]
-        return parts.url
+    /// Where you can usually find something, from its Dutch shop name. Works offline.
+    ///
+    /// The shops don't share what's on their shelves, so this is what such a shop normally sells, not today's stock:
+    /// everyday things are in all three, and a small shop like ALDI rarely has the special ones.
+    /// Empty = Umbra doesn't know the word, and says so.
+    public static func usuallySelling(_ name: String) -> [Shop] {
+        let word = key(name)
+        if special.contains(word) { return [.colruyt, .albertHeijn] }
+        return known.contains(word) ? allCases : []
     }
+
+    /// "slagroom (room 35%)" and "Slagroom" are the same thing on the shelf.
+    private static func key(_ name: String) -> String {
+        let text = name.prefix { $0 != "(" && $0 != "," }
+        return RecipeBox.fold(String(text)).trimmingCharacters(in: .whitespaces)
+    }
+
+    private static let known: Set<String> = Set(DutchNames.table.values.flatMap { $0.split(separator: "|") }.map { key(String($0)) })
+
+    /// Known words that a small shop usually doesn't have.
+    static let special: Set<String> = Set([
+        "bimi", "portobello", "oesterzwam", "oesterzwammen", "kalamata-olijf", "kalamata-olijven", "citroengras", "mierikswortel",
+        "waterkers", "artisjok", "artisjokken", "pastinaak", "pastinaken", "raap", "rapen", "knolselder", "savooiekool", "Chinese kool",
+        "paksoi", "shiitake", "taugé", "dragon", "salie", "zoutvlokken", "steranijs", "piment", "kardemom", "venkelzaad", "mosterdzaad",
+        "korianderzaad", "komijnzaad", "za'atar", "sumak", "saffraan", "vanillestokje", "vanillestokjes", "garam masala", "rode currypasta",
+        "groene currypasta", "currypasta", "lamsgehakt", "kalfsvlees", "kalkoengehakt", "kippengehakt", "flank steak", "buikspek",
+        "varkensschouder", "zeebaars", "schelvis", "inktvis", "sint-jakobsvrucht", "sint-jakobsvruchten", "krab", "ghee", "burrata",
+        "pecorino", "speltmeel", "rijstmeel", "havermeel", "kokosmeel", "aardappelzetmeel", "broodbloem", "verse gist", "kokosbloesemsuiker",
+        "melasse", "sushirijst", "wilde rijst", "parelgort", "orzo", "udon", "ramennoedels", "rijstnoedels", "eiernoedels", "maïstortilla",
+        "maïstortilla's", "panko", "filodeeg", "cannellinibonen", "boterboon", "boterbonen", "edamame", "stevige tofu", "tempeh",
+        "San Marzano-tomaten", "geroosterde sesamolie", "sesamolie", "avocado-olie", "koolzaadolie", "rijstazijn", "tamari", "vissaus",
+        "oestersaus", "hoisinsaus", "gochujang", "miso", "misopasta", "mirin", "sake", "worcestershiresaus", "Japanse mayonaise",
+        "harissa", "tahin", "amandelpasta", "liquid smoke", "macadamianoot", "macadamianoten", "pecannoot", "pecannoten", "zwart sesamzaad",
+        "wit sesamzaad", "hennepzaad", "kokosvlokken", "matcha", "wei-eiwit", "edelgistvlokken", "medjool dadel", "medjool dadels",
+        "granaatappelpit", "granaatappelpitjes", "teriyakisaus", "sriracha"
+    ].map(key))
 }
 
 /// One line on the shopping list.
@@ -75,13 +85,6 @@ public struct ShoppingItem: Codable, Equatable, Identifiable, Hashable, Sendable
 
     public var amountText: String {
         amounts.map { Ingredient(quantity: $0.quantity, unit: $0.unit, name: "").amountText() }.filter { !$0.isEmpty }.joined(separator: " + ")
-    }
-
-    /// Words for a shop's search box: "selder (selderij), fijn" → "selder".
-    public var searchTerm: String {
-        var text = name
-        for stop in ["(", ",", "/", " of ", " or "] { if let cut = text.range(of: stop) { text = String(text[..<cut.lowerBound]) } }
-        return text.split(separator: " ").prefix(4).joined(separator: " ")
     }
 }
 
@@ -133,10 +136,5 @@ public enum ShoppingList {
         let clean = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !clean.isEmpty else { return list }
         return adding([IngredientParser.parse(clean) ?? Ingredient(name: clean)], from: nil, to: list) { _ in nil }
-    }
-
-    /// The list as text, to send to someone.
-    public static func text(_ list: [ShoppingItem]) -> String {
-        list.filter { !$0.done }.map { ["-", $0.amountText, $0.name].filter { !$0.isEmpty }.joined(separator: " ") }.joined(separator: "\n")
     }
 }

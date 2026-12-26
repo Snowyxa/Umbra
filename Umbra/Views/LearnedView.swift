@@ -29,6 +29,8 @@ struct LearnedView: View {
 
                     RowDivider()
                     ToggleRow(title: "Morning check-in", isOn: $model.settings.checkInEnabled, id: "checkInToggle")
+                    ToggleRow(title: "Menstrual cycle", isOn: $model.settings.cycleEnabled, id: "cycleToggle")
+                    Text("Shows a card in Health with your cycle day and phase. Off hides it; your dates stay.").settingNote()
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, 24)

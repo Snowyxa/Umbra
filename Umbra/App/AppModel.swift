@@ -28,6 +28,9 @@ final class AppModel {
     private var storedWeighIns: [WeighIn]
     private var storedCare: TrainingCare
     private var storedJournal: Journal
+    private var storedStrengthLog: StrengthLog
+    private var storedWeeklyGoals: WeeklyGoals
+    private var storedCycle: CycleLog
     /// The guided body check on screen (opened from the injury log or by the Coach).
     var openCheck: BodyCheck?
     /// Steps from the iPhone (calories on days the band wasn't connected).
@@ -84,6 +87,22 @@ final class AppModel {
     var journal: Journal {
         get { storedJournal }
         set { storedJournal = newValue; if !Self.isUITesting { save(newValue, key: Keys.journal) } }
+    }
+
+    /// The weights you lifted.
+    var strengthLog: StrengthLog {
+        get { storedStrengthLog }
+        set { storedStrengthLog = newValue; if !Self.isUITesting { save(newValue, key: Keys.strengthLog) } }
+    }
+
+    var weeklyGoals: WeeklyGoals {
+        get { storedWeeklyGoals }
+        set { storedWeeklyGoals = newValue; if !Self.isUITesting { save(newValue, key: Keys.weeklyGoals) } }
+    }
+
+    var cycle: CycleLog {
+        get { storedCycle }
+        set { storedCycle = newValue; if !Self.isUITesting { save(newValue, key: Keys.cycle) } }
     }
 
     /// What Umbra has learned about you, for its page.
@@ -188,6 +207,9 @@ final class AppModel {
         static let weighIns = "umbra.weighIns"
         static let care = "umbra.trainingCare"
         static let journal = "umbra.journal"
+        static let strengthLog = "umbra.strengthLog"
+        static let weeklyGoals = "umbra.weeklyGoals"
+        static let cycle = "umbra.cycle"
         /// The last day whose page was turned to.
         static let startedDay = "umbra.startedDay"
     }
@@ -234,6 +256,9 @@ final class AppModel {
         storedWeighIns = Self.isUITesting ? Self.demoWeighIns : (Self.load([WeighIn].self, key: Keys.weighIns) ?? [])
         storedCare = Self.isUITesting ? TrainingCare() : (Self.load(TrainingCare.self, key: Keys.care) ?? TrainingCare())
         storedJournal = Self.isUITesting ? Journal() : (Self.load(Journal.self, key: Keys.journal) ?? Journal())
+        storedStrengthLog = Self.isUITesting ? StrengthLog() : (Self.load(StrengthLog.self, key: Keys.strengthLog) ?? StrengthLog())
+        storedWeeklyGoals = Self.isUITesting ? WeeklyGoals() : (Self.load(WeeklyGoals.self, key: Keys.weeklyGoals) ?? WeeklyGoals())
+        storedCycle = Self.isUITesting ? CycleLog() : (Self.load(CycleLog.self, key: Keys.cycle) ?? CycleLog())
         if Self.isUITesting { readings.eraseAll() }
         recordedDays = readings.recordedDays()
 
@@ -1001,23 +1026,27 @@ final class AppModel {
     /// Umbra Age from your recorded days (last 180). Nil until 21 nights are recorded.
     var umbraAge: UmbraAge.Result? { umbraAgeNow.result }
 
-    /// The age, and how many nights there are for it.
-    private var umbraAgeNow: (result: UmbraAge.Result?, nights: Int) {
+    /// Your last month against your last half year. Nil until there are 21 nights in both.
+    var paceOfAging: PaceOfAging.Result? { umbraAgeNow.pace }
+
+    /// The age, how fast it goes, and how many nights there are for it.
+    private var umbraAgeNow: (result: UmbraAge.Result?, pace: PaceOfAging.Result?, nights: Int) {
         // Cheap to read: worked out again at most every 10 minutes, or when days are added.
         let key = "\(today)-\(recordedDays.count)-\(Int(Date().timeIntervalSince1970 / 600))"
-        if let cached = umbraAgeCache, cached.key == key { return (cached.result, cached.nights) }
+        if let cached = umbraAgeCache, cached.key == key { return (cached.result, cached.pace, cached.nights) }
         let now = computeUmbraAge()
-        umbraAgeCache = (key, now.result, now.nights)
+        umbraAgeCache = (key, now.result, now.pace, now.nights)
         return now
     }
 
-    @ObservationIgnored private var umbraAgeCache: (key: String, result: UmbraAge.Result?, nights: Int)?
+    @ObservationIgnored private var umbraAgeCache: (key: String, result: UmbraAge.Result?, pace: PaceOfAging.Result?, nights: Int)?
 
-    private func computeUmbraAge() -> (result: UmbraAge.Result?, nights: Int) {
+    private func computeUmbraAge() -> (result: UmbraAge.Result?, pace: PaceOfAging.Result?, nights: Int) {
         let days = recordedDays.filter { $0 <= today }.sorted().suffix(UmbraAge.windowDays).compactMap { summary(for: $0) }
         let now = Date()
-        return (UmbraAge.calculate(days: days, age: Double(profile.age(on: now, calendar: calendar)),
-                                   sex: profile.sex, now: now, calendar: calendar), UmbraAge.nights(in: days))
+        let age = Double(profile.age(on: now, calendar: calendar))
+        return (UmbraAge.calculate(days: days, age: age, sex: profile.sex, now: now, calendar: calendar),
+                PaceOfAging.calculate(days: days, age: age, sex: profile.sex, now: now, calendar: calendar), UmbraAge.nights(in: days))
     }
 
     var healthState: HealthState {
@@ -1116,6 +1145,7 @@ final class AppModel {
         raw.flush()
         saveDayFiles()
         saveFinishedDays()
+        updateWidget()
     }
 
     /// Re-reads every raw day file and adds what it finds to the heart readings. Safe to run any time:

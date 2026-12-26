@@ -38,6 +38,7 @@ final class KitchenUITests: UmbraUITestCase {
         swipeUp(to: element("addToShopping"))
         element("addToShopping").tap()
         open("addToShopping", expect: "tick-rijst")
+        XCTAssertTrue(element("shops-rijst").label.contains("Colruyt"), "It says where you find it")
         element("tick-rijst").tap()
         XCTAssertTrue(appears(element("clearBought")), "Ticked things move to the basket")
         screenshot("12c-shopping")

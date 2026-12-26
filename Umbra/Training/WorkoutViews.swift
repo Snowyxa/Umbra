@@ -54,6 +54,13 @@ struct WorkoutView: View {
                                     if startedAt == nil { startedAt = Date() }
                                     doneSets[movement.id] = value
                                 }))
+                            if let lift = LiftLibrary.lift(movement.id), (doneSets[movement.id] ?? 0) < movement.sets {
+                                SetEntry(lift: lift, rest: movement.restSeconds) {
+                                    if startedAt == nil { startedAt = Date() }
+                                    withAnimation(.snappy) { doneSets[movement.id, default: 0] += 1 }
+                                }
+                                .padding(.bottom, 14)
+                            }
                             if (doneSets[movement.id] ?? 0) >= movement.sets {
                                 FeelingRow(feeling: feelings[movement.id], change: changes[movement.id]) { feeling in
                                     feelings[movement.id] = feeling
