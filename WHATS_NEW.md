@@ -7,8 +7,9 @@ short, what changed for them, no code words.
 
 NEW
 • Orb: a loose cloud of dots while Umbra learns you. Once your age is known it closes into a smooth ball.
-• Year rings: like a tree. First a ring for every night, then a ring for every year of your Umbra Age (from 31 on, one ring is two years).
-• Both turn green when you're younger than your real age, and amber when you're older. The first time, you see it change.
+• Corona: a solar eclipse around your age. Every night lights more of the ring. Once your age is known the rays burst out.
+• Both get green dots when you're younger than your real age, and amber ones when you're older. The first time, you see it change.
+• All four designs wear the colours of your theme, also of a theme you made yourself.
 • Pick one in Profile → Settings → Appearance → Health animation.
 
 BETTER

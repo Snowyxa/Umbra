@@ -15,9 +15,9 @@ final class VortexTests: XCTestCase {
     func testAFrameTakesFewStrokesOfPaint() {
         for style in VortexStyle.allCases {
             for look in [look(), look(20)] {
-                let used = frame(style, look).layers.filter { !$0.dots.isEmpty || !$0.lines.isEmpty }
+                let used = frame(style, look).layers.filter { !$0.dots.isEmpty }
                 XCTAssertFalse(used.isEmpty)
-                XCTAssertLessThanOrEqual(used.count, VortexFrame.levels * 2)
+                XCTAssertLessThanOrEqual(used.count, VortexFrame.levels * 3)
                 XCTAssertEqual(used.map(\.opacity), used.map(\.opacity).sorted(), "Dim first")
             }
         }
@@ -29,8 +29,7 @@ final class VortexTests: XCTestCase {
                 for tilt in [40.0, 60, 80] {
                     for time in stride(from: 0.0, to: 60, by: 7) {
                         for layer in frame(style, look, time: time, tilt: tilt).layers {
-                            let points = layer.dots.map { ($0.x, $0.y) } + layer.lines.flatMap { $0.points.map { ($0.x, $0.y) } }
-                            XCTAssertTrue(points.allSatisfy { (-2...332).contains($0.0) && (-2...302).contains($0.1) }, "\(style) \(tilt)")
+                            XCTAssertTrue(layer.dots.allSatisfy { (-2...332).contains($0.x) && (-2...302).contains($0.y) }, "\(style) \(tilt)")
                         }
                     }
                 }
@@ -57,16 +56,31 @@ final class VortexTests: XCTestCase {
     }
 
     func testNewDesignsLookDifferentOnceTheAgeIsKnown() {
-        for style in [VortexStyle.orb, .rings] {
+        for style in [VortexStyle.orb, .corona] {
             XCTAssertNotEqual(frame(style, look()).layers, frame(style, look(20)).layers)
         }
     }
 
-    func testARingForEveryNightThenForEveryYear() {
-        func lines(_ look: AgeLook) -> Int { frame(.rings, look).layers.reduce(0) { $0 + $1.lines.count } }
-        XCTAssertEqual(lines(look()), 21)
-        XCTAssertEqual(lines(look(22.6)), 23)
-        XCTAssertEqual(lines(look(45)), 23, "Two years a ring")
+    func testEveryDesignUsesAllColoursOfTheTheme() {
+        for style in VortexStyle.allCases {
+            let tones = Set(frame(style, look(20)).layers.filter { !$0.dots.isEmpty }.map(\.tone))
+            XCTAssertEqual(tones, Set(VortexFrame.Tone.allCases), "\(style)")
+        }
+    }
+
+    func testEveryNightLightsMoreOfTheCorona() {
+        func brightDots(_ look: AgeLook) -> Int { frame(.corona, look).layers.filter { $0.opacity > 0.5 }.reduce(0) { $0 + $1.dots.count } }
+        XCTAssertLessThan(brightDots(look(nil, nights: 2)), brightDots(look(nil, nights: 10)))
+        XCTAssertLessThan(brightDots(look(nil, nights: 10)), brightDots(look(nil, nights: 20)))
+        XCTAssertLessThan(brightDots(look(nil, nights: 20)), brightDots(look(20, nights: 21)))
+    }
+
+    func testTheCoronaLeavesTheWordsFree() {
+        for time in stride(from: 0.0, to: 60, by: 7) {
+            for dot in frame(.corona, look(20), time: time, tilt: 80).layers.flatMap(\.dots) {
+                XCTAssertFalse(abs(dot.x - 165) < 75 && abs(dot.y - 150) < 32)
+            }
+        }
     }
 
     func testAnUnknownStyleKeepsTheOtherSettings() throws {

@@ -116,7 +116,7 @@ struct HealthView: View {
 }
 
 /// The page's eye-catcher around Umbra Age, like WHOOP's Healthspan: four designs (Profile → Appearance, see `Vortex`).
-/// The orb and the year rings change shape and colour once your age is known.
+/// All of them wear the colours of your theme. The orb and the corona change once your age is known.
 /// It moves by itself and follows nothing: heart rate lives in the Health Monitor.
 private struct AgeVortex: View {
     let age: HealthState.Calibration
@@ -138,13 +138,13 @@ private struct AgeVortex: View {
 
     var body: some View {
         let style = model.settings.vortexStyle
-        let changes = style == .orb || style == .rings
+        let changes = style == .orb || style == .corona
         let tilt = model.settings.vortexTilt * .pi / 180
         let look = AgeLook(result: result, calibration: age)
         let isStill = reduceMotion || !moves
         let waits = changes && result != nil && !isRevealed && !reduceMotion && !AppModel.isUITesting
         let start = revealStart
-        let paint = VortexPaint(from: Theme.accent, to: changes ? Self.color(look.verdict) : Theme.accent, bright: Theme.paper)
+        let paint = VortexPaint(main: Theme.accent, second: Theme.indigo, verdict: changes ? Self.color(look.verdict) : Theme.indigo, bright: Theme.paper)
         ZStack {
             TimelineView(.animation(minimumInterval: PowerSaver.interval(perSecond: 30), paused: isStill || !isOnScreen)) { timeline in
                 let now = timeline.date
@@ -194,7 +194,7 @@ private struct AgeVortex: View {
 
     private static func color(_ verdict: AgeLook.Verdict) -> Color {
         switch verdict {
-        case .calibrating, .same: return Theme.accent
+        case .calibrating, .same: return Theme.indigo
         case .younger: return Theme.connected
         case .older: return Theme.amber
         }
@@ -203,33 +203,27 @@ private struct AgeVortex: View {
 
 /// Paints a `VortexFrame`: one stroke of paint per layer.
 private struct VortexPaint: Sendable {
-    /// The colour while Umbra learns you, and the one once your age is known.
-    let from, to, bright: Color
+    /// The theme's own colours. Once your age is known, `verdict` takes the place of the second one.
+    let main, second, verdict, bright: Color
 
     nonisolated func draw(_ frame: VortexFrame, in context: GraphicsContext, change: Double) {
-        let main = change >= 1 ? to : mixed(change, in: context.environment)
-        for layer in frame.layers {
-            let color = (layer.isBright ? bright : main).opacity(layer.opacity)
-            if !layer.dots.isEmpty {
-                var path = Path()
-                for dot in layer.dots {
-                    path.addEllipse(in: CGRect(x: dot.x - dot.diameter / 2, y: dot.y - dot.diameter / 2, width: dot.diameter, height: dot.diameter))
-                }
-                context.fill(path, with: .color(color))
+        let second = change >= 1 ? verdict : mixed(change, in: context.environment)
+        for layer in frame.layers where !layer.dots.isEmpty {
+            var path = Path()
+            for dot in layer.dots {
+                path.addEllipse(in: CGRect(x: dot.x - dot.diameter / 2, y: dot.y - dot.diameter / 2, width: dot.diameter, height: dot.diameter))
             }
-            if !layer.lines.isEmpty {
-                var path = Path()
-                for line in layer.lines {
-                    path.addLines(line.points.map { CGPoint(x: $0.x, y: $0.y) })
-                    path.closeSubpath()
-                }
-                context.stroke(path, with: .color(color), lineWidth: layer.lineWidth)
+            let color = switch layer.tone {
+            case .main: main
+            case .second: second
+            case .bright: bright
             }
+            context.fill(path, with: .color(color.opacity(layer.opacity)))
         }
     }
 
     private nonisolated func mixed(_ amount: Double, in environment: EnvironmentValues) -> Color {
-        let a = from.resolve(in: environment), b = to.resolve(in: environment), t = Float(amount)
+        let a = second.resolve(in: environment), b = verdict.resolve(in: environment), t = Float(amount)
         return Color(Color.Resolved(red: a.red + (b.red - a.red) * t, green: a.green + (b.green - a.green) * t,
                                     blue: a.blue + (b.blue - a.blue) * t))
     }

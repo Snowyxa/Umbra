@@ -124,7 +124,7 @@ A day runs from one night to the next, like WHOOP's.
 - Live heart rate brings today up to date once a minute. That happens in the background (`DayWork`): the old numbers stay
   on screen until the new ones are ready.
 - The animation around Umbra Age (`Vortex`) follows nothing: not your heart rate, not the band. Dots with about the same
-  brightness are painted together, away from the screen's own thread. The orb and the year rings change once your age is known.
+  brightness are painted together, away from the screen's own thread. All colours come from your theme. The orb and the corona change once your age is known.
 
 ## Alarm
 

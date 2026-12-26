@@ -8,15 +8,15 @@ public enum VortexStyle: String, Codable, CaseIterable, Sendable {
     case stellarator
     /// A ball of dots: a loose cloud while Umbra learns you, a smooth ball once your age is known.
     case orb
-    /// Like a tree: a ring for every night while Umbra learns you, then a ring for every year.
-    case rings
+    /// A solar eclipse: every night lights more of the ring, and once your age is known the rays burst out.
+    case corona
 
     public var title: String {
         switch self {
         case .galaxy: return "Vortex"
         case .stellarator: return "Stellarator"
         case .orb: return "Orb"
-        case .rings: return "Year rings"
+        case .corona: return "Corona"
         }
     }
 }
@@ -56,26 +56,29 @@ public struct AgeLook: Equatable, Sendable {
 /// One moment of the animation, ready to paint.
 ///
 /// Painting 600 dots one by one, 30 times a second, is what made it stutter. So dots with about the same brightness
-/// share a layer, and a whole layer is one stroke of paint: at most `2 × levels` of them, however many dots there are.
+/// share a layer, and a whole layer is one stroke of paint: at most `3 × levels` of them, however many dots there are.
 public struct VortexFrame: Sendable {
     public struct Dot: Equatable, Sendable {
         public var x, y, diameter: Double
     }
 
-    public struct Line: Equatable, Sendable {
-        /// x and y of each corner. The line is closed.
-        public var points: [(x: Double, y: Double)]
+    /// Which of the theme's colours a dot gets, so every theme has its own mix.
+    public enum Tone: Int, CaseIterable, Sendable {
+        /// The theme's accent.
+        case main
+        /// The theme's second colour. Once your age is known: green or amber (orb and corona).
+        case second
+        /// The text colour, for a few sparks.
+        case bright
 
-        public static func == (a: Line, b: Line) -> Bool { a.points.elementsEqual(b.points) { $0 == $1 } }
+        /// Random 0 ..< 1 → about half main, a third second, the rest sparks.
+        init(_ random: Double) { self = random < 0.5 ? .main : random < 0.84 ? .second : .bright }
     }
 
     public struct Layer: Equatable, Sendable {
-        /// In the text colour instead of the animation's own colour.
-        public var isBright: Bool
+        public var tone: Tone
         public var opacity: Double
         public var dots: [Dot] = []
-        public var lines: [Line] = []
-        public var lineWidth = 0.0
     }
 
     public static let levels = 8
@@ -84,24 +87,16 @@ public struct VortexFrame: Sendable {
     public internal(set) var layers: [Layer]
 
     init() {
-        layers = (0..<Self.levels * 2).map { Layer(isBright: $0 % 2 == 1, opacity: (Double($0 / 2) + 0.5) / Double(Self.levels)) }
+        layers = (0..<Self.levels).flatMap { level in
+            Tone.allCases.map { Layer(tone: $0, opacity: (Double(level) + 0.5) / Double(Self.levels)) }
+        }
     }
 
-    private func layer(_ opacity: Double, bright: Bool) -> Int {
-        min(Self.levels - 1, max(0, Int(opacity * Double(Self.levels)))) * 2 + (bright ? 1 : 0)
-    }
-
-    mutating func add(_ dot: Dot, opacity: Double, bright: Bool) {
+    mutating func add(_ dot: Dot, opacity: Double, tone: Tone) {
         // Too faint to see.
         guard opacity > 0.03, dot.diameter > 0 else { return }
-        layers[layer(opacity, bright: bright)].dots.append(dot)
-    }
-
-    mutating func add(_ line: Line, width: Double, opacity: Double, bright: Bool) {
-        guard opacity > 0.03 else { return }
-        let index = layer(opacity, bright: bright)
-        layers[index].lines.append(line)
-        layers[index].lineWidth = width
+        let level = min(Self.levels - 1, Int(opacity * Double(Self.levels)))
+        layers[level * Tone.allCases.count + tone.rawValue].dots.append(dot)
     }
 }
 
@@ -121,7 +116,7 @@ public enum Vortex {
         case .galaxy: galaxy(&frame, view, time)
         case .stellarator: stellarator(&frame, view, time)
         case .orb: orb(&frame, view, time, formed: formed)
-        case .rings: rings(&frame, view, time, look: look, formed: formed)
+        case .corona: corona(&frame, view, time, look: look, formed: formed)
         }
         return frame
     }
@@ -157,17 +152,17 @@ public enum Vortex {
 
         /// `glow` 0…1 sets brightness and size.
         func paint(_ frame: inout VortexFrame, _ x: Double, _ y: Double, _ z: Double, radius: Double,
-                   size: Double, glow: Double, bright: Bool) {
+                   size: Double, glow: Double, tone: VortexFrame.Tone) {
             let point = project(x, y, z, radius: radius)
             let nearness = min(1, max(0, (point.depth + 1) / 2))   // 0 far … 1 near
             frame.add(.init(x: point.x, y: point.y, diameter: size * (0.6 + 0.6 * glow) * point.scale),
-                      opacity: (0.12 + 0.88 * glow) * (0.35 + 0.65 * nearness) * clearing(point.x, point.y), bright: bright)
+                      opacity: (0.12 + 0.88 * glow) * (0.35 + 0.65 * nearness) * clearing(point.x, point.y), tone: tone)
         }
     }
 
     // MARK: - Vortex
 
-    private struct Star { var r, angle, height, size: Double; var bright: Bool }
+    private struct Star { var r, angle, height, size: Double; var tone: VortexFrame.Tone }
 
     /// 3 spiral arms plus loose dust, seeded so the picture is the same every time.
     /// The disc is thicker near the middle, like a real galaxy's bulge.
@@ -178,7 +173,7 @@ public enum Vortex {
             let r = 0.12 + 0.88 * random.next().squareRoot()
             let spread = (random.next() - 0.5) * (index % 6 == 0 ? 1.4 : 0.35)
             let height = (random.next() - 0.5) * 0.28 * (1.1 - r)
-            return Star(r: r, angle: arm + r * 4.2 + spread, height: height, size: 1 + 2.3 * random.next(), bright: random.next() > 0.75)
+            return Star(r: r, angle: arm + r * 4.2 + spread, height: height, size: 1 + 2.3 * random.next(), tone: .init(random.next()))
         }
     }()
 
@@ -188,20 +183,20 @@ public enum Vortex {
             let angle = star.angle + time * spin
             // Brightest halfway out, fading at the hole in the middle and at the rim.
             view.paint(&frame, cos(angle) * star.r, sin(angle) * star.r, star.height, radius: view.wide * 0.4,
-                       size: star.size, glow: sin(.pi * min(1, (star.r - 0.1) / 0.9)), bright: star.bright)
+                       size: star.size, glow: sin(.pi * min(1, (star.r - 0.1) / 0.9)), tone: star.tone)
         }
     }
 
     // MARK: - Stellarator
 
     /// Rides a field line: `phi` around the ring, `theta` around the tube.
-    private struct Particle { var phi, theta, depthIn, size: Double; var bright: Bool }
+    private struct Particle { var phi, theta, depthIn, size: Double; var tone: VortexFrame.Tone }
 
     private static let particles: [Particle] = {
         var random = SplitMix(seed: 11)
         return (0..<460).map { _ in
             Particle(phi: random.next() * 2 * .pi, theta: random.next() * 2 * .pi, depthIn: 0.55 + 0.45 * random.next().squareRoot(),
-                     size: 0.9 + 2.2 * random.next(), bright: random.next() > 0.75)
+                     size: 0.9 + 2.2 * random.next(), tone: .init(random.next()))
         }
     }()
 
@@ -224,14 +219,14 @@ public enum Vortex {
             // A wide ring (room for the words) whose radius wobbles 5 times, and that rises and dips.
             let ring = 0.86 + 0.07 * cos(n) + u * c - v * s
             view.paint(&frame, cos(phi) * ring, sin(phi) * ring, 0.1 * sin(n) + u * s + v * c, radius: view.wide * 0.35,
-                       size: particle.size, glow: 0.35 + 0.65 * particle.depthIn * particle.depthIn, bright: particle.bright)
+                       size: particle.size, glow: 0.35 + 0.65 * particle.depthIn * particle.depthIn, tone: particle.tone)
         }
     }
 
     // MARK: - Orb
 
     /// A place on the ball, and where the dot drifts while the ball isn't one yet.
-    private struct Speck { var x, y, z, out, phase, size: Double; var bright: Bool }
+    private struct Speck { var x, y, z, out, phase, size: Double; var tone: VortexFrame.Tone }
 
     private static let specks: [Speck] = {
         var random = SplitMix(seed: 23)
@@ -241,7 +236,7 @@ public enum Vortex {
             let z = 1 - 2 * (Double(index) + 0.5) / Double(count)
             let r = (1 - z * z).squareRoot(), angle = Double(index) * 2.399963
             return Speck(x: cos(angle) * r, y: sin(angle) * r, z: z, out: random.next(), phase: random.next() * 2 * .pi,
-                         size: 1.3 + 1.5 * random.next(), bright: random.next() > 0.8)
+                         size: 1.3 + 1.5 * random.next(), tone: .init(random.next()))
         }
     }()
 
@@ -255,51 +250,70 @@ public enum Vortex {
             let r = 1 + swell + drift
             let glow = (0.45 + 0.4 * formed) * (1 - 0.45 * loose * speck.out) + 3 * swell
             view.paint(&frame, (speck.x * c - speck.y * s) * r, (speck.x * s + speck.y * c) * r, speck.z * r, radius: view.side * 0.35,
-                       size: speck.size, glow: min(1, max(0, glow)), bright: speck.bright)
+                       size: speck.size, glow: min(1, max(0, glow)), tone: speck.tone)
         }
     }
 
-    // MARK: - Year rings
+    // MARK: - Corona
 
-    /// A ring for every night so far, or for every year of your Umbra Age. Above 30 a ring is two years: they'd run together.
-    static func ringCount(_ look: AgeLook) -> Int {
-        guard let age = look.age else { return look.nightsNeeded }
-        let years = max(1, Int(age.rounded()))
-        return years > 30 ? min(45, (years + 1) / 2) : years
+    /// A straight ray: dots on their way from the edge of the dark moon outwards, one behind the other.
+    private struct Ray { var angle, length, start, speed, size: Double; var tone: VortexFrame.Tone }
+
+    private static let rays: [Ray] = {
+        var random = SplitMix(seed: 31)
+        let count = 80
+        return (0..<count).map { index in
+            // Long and short take turns, like the drawing of a sun.
+            let isLong = index % 2 == 0
+            return Ray(angle: Double(index) / Double(count) * 2 * .pi, length: (isLong ? 0.75 : 0.4) + 0.25 * random.next(),
+                       start: random.next(), speed: 0.035 + 0.02 * random.next(), size: isLong ? 3.0 : 2.3, tone: .init(random.next()))
+        }
+    }()
+    private static let dotsPerRay = 6
+
+    /// Dots in the bright edge itself.
+    private static let edge = 130
+
+    /// How far the light reaches: longer and shorter parts that slowly wander around.
+    private static func reach(_ angle: Double, _ time: TimeInterval) -> Double {
+        0.42 + 0.1 * sin(4 * angle + time * 0.15)
     }
 
-    /// Corners per ring: enough to look round.
-    private static let corners = 72
+    private static func corona(_ frame: inout VortexFrame, _ view: View, _ time: TimeInterval, look: AgeLook, formed: Double) {
+        // As good as flat towards you: the dark moon has to stay around the words.
+        let view = View(centerX: view.centerX, centerY: view.centerY, side: view.side, wide: view.wide, tilt: view.tilt * 0.15)
+        let radius = view.side * 0.285
+        // Every night lights more of the ring, clockwise from the top.
+        let lit = look.age == nil ? min(1, Double(look.nights) / Double(look.nightsNeeded)) : 1
+        func isLit(_ angle: Double) -> Bool {
+            let turn = (angle / (2 * .pi) + 0.25).truncatingRemainder(dividingBy: 1)
+            return (turn < 0 ? turn + 1 : turn) < lit
+        }
+        func add(_ angle: Double, _ distance: Double, size: Double, opacity: Double, tone: VortexFrame.Tone) {
+            let point = view.project(cos(angle) * distance, sin(angle) * distance, 0, radius: radius)
+            frame.add(.init(x: point.x, y: point.y, diameter: size * point.scale), opacity: min(1, opacity), tone: tone)
+        }
 
-    private static func rings(_ frame: inout VortexFrame, _ view: View, _ time: TimeInterval, look: AgeLook, formed: Double) {
-        // Flatter than the others: the rings have to stay around the words.
-        let view = View(centerX: view.centerX, centerY: view.centerY, side: view.side, wide: view.wide, tilt: view.tilt * 0.5)
-        let count = ringCount(look), isKnown = look.age != nil
-        let step = 0.42 / Double(max(12, count))
-        // Rough like young wood while learning, calm when it's known.
-        let rough = 0.034 - 0.02 * formed
-        for ring in 0..<count {
-            let i = Double(ring)
-            // Once known they grow from the inside out while it changes.
-            let grown = isKnown ? min(1, max(0, formed * Double(count + 4) - i) / 4) : 1
-            guard grown > 0 else { continue }
-            let base = 0.58 + step * (i + 0.5)
-            var points: [(x: Double, y: Double)] = []
-            points.reserveCapacity(corners)
-            for corner in 0..<corners {
-                let angle = Double(corner) / Double(corners) * 2 * .pi
-                // Neighbours wobble almost the same, like in a real tree.
-                let wobble = sin(3 * angle + i * 0.16 + time * 0.22) + 0.6 * sin(5 * angle - i * 0.11 - time * 0.16)
-                let r = base + rough * wobble
-                let point = view.project(cos(angle) * r, sin(angle) * r, 0, radius: view.side * 0.43)
-                points.append((point.x, point.y))
+        for ray in rays {
+            let on = isLit(ray.angle)
+            let length = reach(ray.angle, time) * ray.length * (on ? 0.5 + 0.5 * formed : 0.35)
+            for step in 0..<dotsPerRay {
+                let way = (ray.start + time * ray.speed + Double(step) / Double(dotsPerRay)).truncatingRemainder(dividingBy: 1)
+                // Bright at the edge, gone at the end of its way. It also fades in, so nothing pops up.
+                let fade = (1 - way * way) * min(1, way * 10)
+                add(ray.angle, 1.05 + length * way, size: ray.size * (1 - 0.6 * way),
+                    opacity: fade * (on ? 0.5 + 0.5 * formed : 0.16), tone: ray.tone)
             }
-            // Light travels outwards, one ring at a time.
-            let light = 0.5 + 0.5 * sin(i * 0.55 - time * 1.3)
-            let recorded = isKnown || ring < look.nights
-            // A night still to come is only a faint line.
-            let opacity = recorded ? (0.38 + 0.6 * light * light) * grown : 0.1
-            frame.add(.init(points: points), width: recorded ? 1.3 : 0.7, opacity: opacity, bright: isKnown && ring == count - 1)
+        }
+        for index in 0..<edge {
+            let angle = Double(index) / Double(edge) * 2 * .pi
+            let on = isLit(angle)
+            add(angle, 1, size: on ? 1.9 : 1.2, opacity: on ? 0.75 + 0.2 * formed : 0.16, tone: index % 3 == 0 ? .second : .main)
+        }
+        // The "diamond" of a real eclipse. It marks tonight's place; once your age is known it travels around.
+        let diamond = -.pi / 2 + (look.age == nil ? lit * 2 * .pi : time * 0.12)
+        for (size, opacity) in [(15.0, 0.1), (9.5, 0.3), (5.5, 1.0)] {
+            add(diamond, 1, size: size * (1 + 0.08 * sin(time * 1.4)), opacity: opacity, tone: .bright)
         }
     }
 }

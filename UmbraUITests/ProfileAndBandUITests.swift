@@ -66,10 +66,10 @@ final class ProfileAndBandUITests: UmbraUITestCase {
         screenshot("22b-coach-animals")
         // Another design around Umbra Age (see 23-pearl-health).
         tapScrolling("vortexPicker")
-        let rings = app.buttons["Year rings"]
-        XCTAssertTrue(appears(rings))
-        rings.tap()
-        XCTAssertTrue(appears(text(containing: "Year rings")), "The new design is picked")
+        let corona = app.buttons["Corona"]
+        XCTAssertTrue(appears(corona))
+        corona.tap()
+        XCTAssertTrue(appears(text(containing: "Corona")), "The new design is picked")
         close("closeSettingsPage")
 
         // Switching Kitchen off takes its tab away.
