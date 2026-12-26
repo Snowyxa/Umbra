@@ -23,7 +23,7 @@
 </p>
 
 <!-- scripts/check_readme.sh checks the line below. -->
-<!-- covers: Your gym day, step by step -->
+<!-- covers: Smoother, with two new Umbra Age designs -->
 ## What it does
 
 - **Home:** your sleep, recovery and strain

@@ -70,7 +70,7 @@ final class HealthStateTests: XCTestCase {
     }
 
     func testCalibratesForTheFirstWeek() {
-        let state = HealthState.make(liveHeartRate: nil, today: day(4, spo2: nil),
+        let state = HealthState.make(today: day(4, spo2: nil),
                                      history: [day(1, spo2: nil), day(2, spo2: nil), day(3, spo2: nil)],
                                      umbraAgeNights: 4, minuteNow: 600, uses24Hour: true)
         XCTAssertEqual(state.monitorSummary, "4 of 7 nights")
@@ -85,57 +85,54 @@ final class HealthStateTests: XCTestCase {
     }
 
     func testSevenNightsUnlockTheMonitorAndADayWithoutSleepDoesNotCount() {
-        XCTAssertTrue(HealthState.make(liveHeartRate: nil, today: day(7), history: Array(steadyWeek.prefix(6)), minuteNow: 600, uses24Hour: true).monitor.isDone)
-        let awake = HealthState.make(liveHeartRate: nil, today: day(7, rhr: nil), history: Array(steadyWeek.prefix(6)), minuteNow: 600, uses24Hour: true)
+        XCTAssertTrue(HealthState.make(today: day(7), history: Array(steadyWeek.prefix(6)), minuteNow: 600, uses24Hour: true).monitor.isDone)
+        let awake = HealthState.make(today: day(7, rhr: nil), history: Array(steadyWeek.prefix(6)), minuteNow: 600, uses24Hour: true)
         XCTAssertEqual(awake.monitor.text, "6 of 7 nights")
     }
 
     func testANormalNightIsWithinRange() {
-        let state = HealthState.make(liveHeartRate: 61, today: day(8), history: steadyWeek, minuteNow: 600, uses24Hour: true)
+        let state = HealthState.make(today: day(8), history: steadyWeek, minuteNow: 600, uses24Hour: true)
         XCTAssertEqual(state.metrics.map(\.title), ["RESP", "SPO₂", "RHR", "HRV", "TEMP"])
         XCTAssertTrue(state.metrics.allSatisfy { $0.status == .inRange })
         XCTAssertEqual(state.monitorSummary, "5/5 within range")
-        XCTAssertEqual(state.heartRate, "61")
-        XCTAssertTrue(state.isLive)
     }
 
     func testAnUnusualValueIsFlagged() {
-        let state = HealthState.make(liveHeartRate: nil, today: day(8, resp: 18.0, rhr: 45), history: steadyWeek, minuteNow: 600, uses24Hour: true)
+        let state = HealthState.make(today: day(8, resp: 18.0, rhr: 45), history: steadyWeek, minuteNow: 600, uses24Hour: true)
         XCTAssertEqual(state.metrics[0].status, .high)
         XCTAssertEqual(state.metrics[0].value, "18.0")
         XCTAssertEqual(state.metrics[2].status, .low)
         XCTAssertEqual(state.monitorSummary, "3/5 within range")
-        XCTAssertEqual(state.heartRate, Format.missing)
     }
 
     func testSkinTemperatureIsShownAsADifferenceFromBaseline() {
-        let small = HealthState.make(liveHeartRate: nil, today: day(8, temp: 34.2), history: steadyWeek, minuteNow: 600, uses24Hour: true)
+        let small = HealthState.make(today: day(8, temp: 34.2), history: steadyWeek, minuteNow: 600, uses24Hour: true)
         XCTAssertEqual(small.metrics[4].value, "+0.2")
         XCTAssertEqual(small.metrics[4].status, .inRange)
         XCTAssertEqual(small.metrics[4].range, "From your baseline 34.0°C")
 
-        let fever = HealthState.make(liveHeartRate: nil, today: day(8, temp: 34.6), history: steadyWeek, minuteNow: 600, uses24Hour: true)
+        let fever = HealthState.make(today: day(8, temp: 34.6), history: steadyWeek, minuteNow: 600, uses24Hour: true)
         XCTAssertEqual(fever.metrics[4].value, "+0.6")
         XCTAssertEqual(fever.metrics[4].status, .high)
 
-        let cool = HealthState.make(liveHeartRate: nil, today: day(8, temp: 33.9), history: steadyWeek, minuteNow: 600, uses24Hour: true)
+        let cool = HealthState.make(today: day(8, temp: 33.9), history: steadyWeek, minuteNow: 600, uses24Hour: true)
         XCTAssertEqual(cool.metrics[4].value, "-0.1")
     }
 
     func testAMissingNumberSaysSo() {
-        let state = HealthState.make(liveHeartRate: nil, today: day(8, spo2: nil), history: steadyWeek, minuteNow: 600, uses24Hour: true)
+        let state = HealthState.make(today: day(8, spo2: nil), history: steadyWeek, minuteNow: 600, uses24Hour: true)
         XCTAssertEqual(state.metrics[1].status, .noReading)
         XCTAssertEqual(state.monitorSummary, "4/4 within range")
     }
 
     func testStressShowsTheLatestReadingUpToNow() {
         let points = [StressPoint(minuteOfDay: 600, value: 0.5), StressPoint(minuteOfDay: 1200, value: 1.6), StressPoint(minuteOfDay: 1300, value: 2.5)]
-        let state = HealthState.make(liveHeartRate: nil, today: day(8, stress: points), history: steadyWeek, minuteNow: 1250, uses24Hour: true)
+        let state = HealthState.make(today: day(8, stress: points), history: steadyWeek, minuteNow: 1250, uses24Hour: true)
         XCTAssertEqual(state.stress.value, "1.6")
         XCTAssertEqual(state.stress.level, "Medium")
         XCTAssertEqual(state.stress.time, "20:00")
 
-        let twelve = HealthState.make(liveHeartRate: nil, today: day(8, stress: points), history: steadyWeek, minuteNow: 1250, uses24Hour: false)
+        let twelve = HealthState.make(today: day(8, stress: points), history: steadyWeek, minuteNow: 1250, uses24Hour: false)
         XCTAssertEqual(twelve.stress.time, "8:00 PM")
     }
 

@@ -2,7 +2,7 @@ import SwiftUI
 import UmbraKit
 
 /// The tabs and the floating bar at the bottom. Kitchen only shows when it's switched on.
-/// Each tab stays alive when you switch away, so it keeps its scroll position.
+/// A tab is built the first time you open it, so Umbra starts lighter. After that it stays alive and keeps its scroll position.
 /// The bar follows Apple's guidelines. It stays on pages you open with a back arrow (`navigationDestination`), so you
 /// always know where you are. If you want, it slides away while you scroll down (`hidesBarOnScroll`). Pages for one task, with an X (`fullScreenCover`), cover it.
 /// The Coach isn't a tab: the animal at the end of the bar opens the chat over the tab you're on.
@@ -26,6 +26,7 @@ struct RootView: View {
 
     @Environment(AppModel.self) private var model
     @State private var tab: Tab = .home
+    @State private var opened: Set<Tab> = [.home]
     @State private var isTyping = false
 
     var body: some View {
@@ -65,6 +66,7 @@ struct RootView: View {
         }
         .fullScreenCover(item: $model.openCheck) { BodyCheckView(check: $0) }
         .onChange(of: tab, initial: true) { _, now in
+            opened.insert(now)
             model.visibleTab = now
             model.band.showsLive = now == .home || now == .health
             model.barIsHidden = false
@@ -81,10 +83,13 @@ struct RootView: View {
         .background(Theme.ink.ignoresSafeArea())
     }
 
+    @ViewBuilder
     private func page(_ kind: Tab, _ content: some View) -> some View {
-        content
-            .opacity(tab == kind ? 1 : 0)
-            .allowsHitTesting(tab == kind)
+        if tab == kind || opened.contains(kind) {
+            content
+                .opacity(tab == kind ? 1 : 0)
+                .allowsHitTesting(tab == kind)
+        }
     }
 }
 

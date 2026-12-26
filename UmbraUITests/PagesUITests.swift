@@ -24,7 +24,7 @@ final class PagesUITests: UmbraUITestCase {
     }
 
     func testHealthPages() {
-        open("tab-health", expect: "heartRateCard")
+        open("tab-health", expect: "umbraAge")
         XCTAssertTrue(element("stressMonitorCard").exists)
         screenshot("09-health")
 

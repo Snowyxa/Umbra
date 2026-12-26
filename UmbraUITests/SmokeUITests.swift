@@ -11,7 +11,7 @@ final class SmokeUITests: UmbraUITestCase {
         open("ring-SLEEP", expect: "sleepStages")
         close("closeDetail")
 
-        open("tab-health", expect: "heartRateCard")
+        open("tab-health", expect: "umbraAge")
         open("tab-training", expect: "trainingHeadline")
         open("tab-kitchen", expect: "recipe-Crispy Chicken Rice Bowl")
         open("coachBubble", expect: "companionInput")

@@ -64,6 +64,12 @@ final class ProfileAndBandUITests: UmbraUITestCase {
         tapScrolling("animal-panda")
         XCTAssertTrue(element("animal-panda").isSelected, "The panda is picked")
         screenshot("22b-coach-animals")
+        // Another design around Umbra Age (see 23-pearl-health).
+        tapScrolling("vortexPicker")
+        let rings = app.buttons["Year rings"]
+        XCTAssertTrue(appears(rings))
+        rings.tap()
+        XCTAssertTrue(appears(text(containing: "Year rings")), "The new design is picked")
         close("closeSettingsPage")
 
         // Switching Kitchen off takes its tab away.
@@ -76,7 +82,7 @@ final class ProfileAndBandUITests: UmbraUITestCase {
         XCTAssertTrue(waitForGone(element("tab-kitchen")), "No Kitchen tab when it's off")
         close("closeSettingsPage")
         close("closeProfile")
-        open("tab-health", expect: "heartRateCard")
+        open("tab-health", expect: "umbraAge")
         screenshot("23-pearl-health")
     }
 

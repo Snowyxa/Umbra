@@ -3,6 +3,19 @@
 The newest part is shown in SideStore with the update. Write it for the person using the app:
 short, what changed for them, no code words.
 
+## Smoother, with two new Umbra Age designs
+
+NEW
+• Orb: a loose cloud of dots while Umbra learns you. Once your age is known it closes into a smooth ball.
+• Year rings: like a tree. First a ring for every night, then a ring for every year of your Umbra Age (from 31 on, one ring is two years).
+• Both turn green when you're younger than your real age, and amber when you're older. The first time, you see it change.
+• Pick one in Profile → Settings → Appearance → Health animation.
+
+BETTER
+• The Health animation is much lighter to draw, and no longer waits for your band: it always moves.
+• New numbers from your band are worked out in the background, so scrolling doesn't stutter every minute.
+• Umbra opens lighter: a page is only made when you open it.
+
 ## Your gym day, step by step
 
 NEW

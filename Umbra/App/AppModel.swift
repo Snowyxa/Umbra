@@ -518,7 +518,7 @@ final class AppModel {
 
     private func saveFinishedDays() {
         // Not while new data is still being worked in: the numbers would be older than the files.
-        guard !Self.isUITesting, pendingDays.isEmpty, !isReadingRaw, cacheContext == dayContext, let context = cacheContext else { return }
+        guard !Self.isUITesting, pendingDays.isEmpty, !isRefreshing, !isReadingRaw, cacheContext == dayContext, let context = cacheContext else { return }
         let hearts = readings.sizes(), motions = body.sizes()
         let days = SavedDays(context: context, summaries: summaryCache, recorded: recordedDays, changedFrom: changedFrom,
                              now: Date(), calendar: calendar, stamp: { self.dayStamp($0, hearts: hearts, motions: motions) })
@@ -589,7 +589,7 @@ final class AppModel {
         markTracked([day])
         if now.timeIntervalSince(lastLiveRefresh) > 60 {
             lastLiveRefresh = now
-            invalidate([day])
+            Task { await refresh([day]) }
         }
         notices.dataArrived(now: now)
         checkMorningNotice()
@@ -641,7 +641,7 @@ final class AppModel {
             let days = self.pendingDays
             self.pendingDays.removeAll()
             self.pendingRebuild = nil
-            self.invalidate(Array(days))
+            await self.refresh(Array(days))
             // Last night may just have come in.
             if DayKey(Date(), calendar: self.calendar) != self.today { self.refreshToday() }
             self.checkMorningNotice()
@@ -671,13 +671,10 @@ final class AppModel {
         return demo
     }
 
-    private func realSummary(for day: DayKey) -> DaySummary? {
-        let dayStart = day.startDate(in: calendar)
-        let windowStart = dayStart.addingTimeInterval(-12 * 3600)
-        let dayEnd = calendar.date(byAdding: .day, value: 1, to: dayStart) ?? dayStart
+    private func realSummary(for day: DayKey) -> DaySummary? { work(for: day).summary() }
+
+    private func work(for day: DayKey) -> DayWork {
         let now = Date()
-        // Into the next day, to see when you went to bed: that's where this day ends.
-        let searchEnd = min(dayEnd.addingTimeInterval(DayWindow.hoursIntoNextDay * 3600), now)
         // Up to 30 earlier real days, newest first: recovery's "your normal" is your last 30 nights.
         // Each of those can need its own earlier days (after an update). So this comes before reading this day's
         // seconds, and the oldest goes first: otherwise months of raw data would be in memory at the same time.
@@ -688,63 +685,57 @@ final class AppModel {
             history.append(found)
         }
         history.reverse()
+        return DayWork(day: day, now: now, isOpen: day == today && day < DayKey(now, calendar: calendar), history: history,
+                       profile: profile, baselineSleepHours: settings.baselineSleepHours, steps: steps.steps[day],
+                       journal: journal, log: activityLog, plan: weekPlan, calendar: calendar, readings: readings, body: body)
+    }
 
-        let dayReadings = readings.readings(from: windowStart, to: searchEnd)
-        let minutes = MinuteHeartRate.from(dayReadings)
-        let bodySamples = body.samples(from: windowStart, to: searchEnd)
-
-        // The middle of your last week: one odd night doesn't shift what counts as sleep.
-        let resting = Statistics.percentile(Array(history.compactMap(\.restingHeartRate).prefix(7)), 0.5)
-            ?? Statistics.percentile(minutes.map(\.bpm), 0.05)
-            ?? 60
-        var detectorSettings = ActivityDetector.Settings(
-            restingHeartRate: resting,
-            maxHeartRate: profile.maxHeartRate(on: now, calendar: calendar),
-            sex: profile.sex
-        )
-        detectorSettings.habits = SleepHabits.learn(history, calendar: calendar)
-        // With the band's motion, so lying awake on your phone isn't logged as sleep.
-        let pieces = ActivityDetector.detect(MinuteHeartRate.withMotion(minutes, body: bodySamples), settings: detectorSettings, calendar: calendar)
-        let activities = activityLog.merged(with: pieces, minutes: minutes, settings: detectorSettings) { sessions in
-            let found = sessions.map { activity -> ActivitySummary in
-                guard !activity.kind.isRest else { return activity }
-                var copy = activity
-                copy.averageMotion = ActivityLabeler.motion(from: activity.start, to: activity.end, body: bodySamples)
-                return copy
+    /// New data for these days. While you're looking, they're worked out in the background and then swapped in: the old
+    /// numbers stay on screen for that moment, and nothing stutters. Oldest first, because a day builds on the ones before.
+    private func refresh(_ days: [DayKey]) async {
+        // Many days at once (a long gap), nobody looking, or already busy: worked out when a screen asks for them.
+        guard !band.isQuiet, !Self.isUITesting, !isRefreshing, days.count <= 4 else { return invalidate(days) }
+        isRefreshing = true
+        defer { isRefreshing = false }
+        let started = cacheChanges
+        for day in changed(by: days).sorted() {
+            // Nobody asked for it yet, or it isn't on screen: worked out when it's needed.
+            guard day <= today, summaryCache.keys.contains(day), hasRealData(day) else {
+                summaryCache[day] = nil
+                continue
             }
-            // Name detected workouts (tennis, gym…) from the ones you labelled before and your week plan.
-            return ActivityLabeler.label(
-                found,
-                examples: activityLog.manual, plan: weekPlan,
-                settings: .init(restingHeartRate: resting, maxHeartRate: detectorSettings.maxHeartRate),
-                calendar: calendar
-            )
+            let work = self.work(for: day)
+            let value = await Task.detached(priority: .userInitiated) { work.summary() }.value
+            // Something else changed meanwhile (you edited a workout, the day turned): this may be too old.
+            guard started == cacheChanges else { return invalidate(days) }
+            summaryCache[day] = value
         }
-        var inputs = DayBuilder.Inputs(
-            day: day, minutes: minutes, samples: dayReadings, activities: activities,
-            profile: profile, baselineSleepHours: settings.baselineSleepHours, history: history, now: now,
-            steps: steps.steps[day]
-        )
-        inputs.body = bodySamples
-        inputs.journal = journal
-        inputs.window = DayWindow.make(day: day, activities: activities,
-                                       isOpen: day == today && day < DayKey(now, calendar: calendar), calendar: calendar)
-        return DayBuilder.build(inputs, calendar: calendar)
+        screensChanged()
+    }
+    @ObservationIgnored private var isRefreshing = false
+    /// Goes up with every change to the numbers.
+    @ObservationIgnored private var cacheChanges = 0
+
+    /// Every day whose numbers can move when these days get new data.
+    private func changed(by days: [DayKey]) -> Set<DayKey> {
+        var result = Set<DayKey>()
+        for day in days {
+            if SavedDays.isSettled(day, now: Date(), calendar: calendar) { changedFrom = min(changedFrom ?? day, day) }
+            result.formUnion([day, day.adding(days: 1, calendar: calendar)])
+            // The day before ends at this day's bedtime. One more live minute of today can't change that.
+            if day != today || days.count > 1 { result.insert(day.adding(days: -1, calendar: calendar)) }
+        }
+        return result
     }
 
     private func invalidate(_ days: [DayKey]) {
-        for day in days {
-            if SavedDays.isSettled(day, now: Date(), calendar: calendar) { changedFrom = min(changedFrom ?? day, day) }
-            summaryCache[day] = nil
-            summaryCache[day.adding(days: 1, calendar: calendar)] = nil
-            // The day before ends at this day's bedtime. One more live minute of today can't change that.
-            if day != today || days.count > 1 { summaryCache[day.adding(days: -1, calendar: calendar)] = nil }
-        }
+        for day in changed(by: days) { summaryCache[day] = nil }
         screensChanged()
     }
 
     /// In the background nothing is redrawn or worked out: the screens catch up when Umbra comes back.
     private func screensChanged() {
+        cacheChanges += 1
         if band.isQuiet { staleScreens = true } else { dataVersion += 1 }
     }
 
@@ -1064,7 +1055,6 @@ final class AppModel {
             summary(for: today.adding(days: -offset, calendar: calendar))
         }
         return HealthState.make(
-            liveHeartRate: band.isLive ? band.latestHeartRate : nil,
             today: summary(for: today),
             history: history,
             // Demo days count as a fully calibrated month.

@@ -113,14 +113,6 @@ private extension String {
     }
 }
 
-/// The Health page's dot animation: a spiral galaxy, or a stellarator (a twisted fusion ring).
-public enum VortexStyle: String, Codable, CaseIterable, Sendable {
-    case galaxy
-    case stellarator
-
-    public var title: String { self == .galaxy ? "Vortex" : "Stellarator" }
-}
-
 /// How see-through the bar at the bottom is, from not at all to very.
 public enum BarGlass: String, Codable, CaseIterable, Sendable {
     case solid, tinted, glass, clear
@@ -232,7 +224,7 @@ public struct AppSettings: Codable, Equatable, Sendable {
         theme = (try? container.decodeIfPresent(AppTheme.self, forKey: .theme)) ?? defaults.theme
         customThemes = (try? container.decodeIfPresent([CustomTheme].self, forKey: .customThemes)) ?? defaults.customThemes
         customThemeID = try? container.decodeIfPresent(String.self, forKey: .customThemeID)
-        vortexStyle = try container.decodeIfPresent(VortexStyle.self, forKey: .vortexStyle) ?? defaults.vortexStyle
+        vortexStyle = (try? container.decodeIfPresent(VortexStyle.self, forKey: .vortexStyle)) ?? defaults.vortexStyle
         vortexTilt = min(max(try container.decodeIfPresent(Double.self, forKey: .vortexTilt) ?? defaults.vortexTilt,
                              Self.vortexTiltRange.lowerBound), Self.vortexTiltRange.upperBound)
         // Read as plain names, so a metric from a newer version never wipes the list.

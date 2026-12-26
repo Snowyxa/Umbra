@@ -32,7 +32,7 @@ final class CalibrationTests: XCTestCase {
     func testStressIsHiddenUntilFourNights() {
         func stress(_ nights: Int) -> HealthState.Stress {
             let day = DaySummary(day: today, stress: [StressPoint(minuteOfDay: 600, value: 1.6)], nights: nights)
-            return HealthState.make(liveHeartRate: nil, today: day, history: [], minuteNow: 700, uses24Hour: true).stress
+            return HealthState.make(today: day, history: [], minuteNow: 700, uses24Hour: true).stress
         }
         XCTAssertEqual(stress(3).time, "3 of 4 nights")
         XCTAssertNil(stress(3).score)

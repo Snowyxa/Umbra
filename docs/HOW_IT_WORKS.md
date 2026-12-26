@@ -117,6 +117,14 @@ A day runs from one night to the next, like WHOOP's.
 - Finished days (up to six months) are worked out once and saved. A day is worked out again when its data,
   steps or activities change, and so are the days after it, because they are compared with it.
 - An update of the app or a change to your profile works out every day again.
+- A tab is made the first time you open it, and then stays.
+
+## While you're looking
+
+- Live heart rate brings today up to date once a minute. That happens in the background (`DayWork`): the old numbers stay
+  on screen until the new ones are ready.
+- The animation around Umbra Age (`Vortex`) follows nothing: not your heart rate, not the band. Dots with about the same
+  brightness are painted together, away from the screen's own thread. The orb and the year rings change once your age is known.
 
 ## Alarm
 

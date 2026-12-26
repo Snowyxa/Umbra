@@ -32,10 +32,6 @@ final class BandManager: NSObject {
 
     /// The live number. Kept apart from `status`, so a heartbeat only redraws what shows it.
     private(set) var liveHeartRate: Int?
-    /// Heart rate is coming in. Changes a few times a day, not every second.
-    private(set) var isLive = false
-    /// The newest number, for screens that don't have to redraw with every beat.
-    @ObservationIgnored private(set) var latestHeartRate: Int?
 
     /// Umbra is in the background: everything is still saved, but nothing on screen is kept up to date.
     @ObservationIgnored var isQuiet = false {
@@ -78,9 +74,7 @@ final class BandManager: NSObject {
     @ObservationIgnored private var latestSync: Date?
 
     private func clearLive() {
-        latestHeartRate = nil
         if liveHeartRate != nil { liveHeartRate = nil }
-        if isLive { isLive = false }
     }
 
     /// Called for every heart-rate reading (bpm, beat gaps in ms).
@@ -972,10 +966,6 @@ final class BandManager: NSObject {
             if liveHeartRate != bpm { liveHeartRate = bpm }
             if liveSource != source { liveSource = source }
             recentLive.append(LivePoint(time: now, bpm: bpm))
-        }
-        if isMain {
-            latestHeartRate = bpm
-            if !isLive { isLive = true }
         }
         if let first = recentLive.first, now.timeIntervalSince(first.time) > Self.liveWindow {
             recentLive.removeAll { now.timeIntervalSince($0.time) > Self.liveWindow }

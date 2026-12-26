@@ -1,6 +1,6 @@
 import Foundation
 
-/// The Health tab: live heart rate, calibration progress, the Health Monitor and the Stress Monitor.
+/// The Health tab: calibration progress, the Health Monitor and the Stress Monitor.
 public struct HealthState: Equatable, Sendable {
     public enum MetricStatus: Equatable, Sendable {
         /// Not enough nights yet to know what's normal for you.
@@ -49,8 +49,6 @@ public struct HealthState: Equatable, Sendable {
     /// A value more than this many standard deviations from your normal is flagged.
     public static let flagDeviations = 2.0
 
-    public var heartRate: String
-    public var isLive: Bool
     public var monitor: Calibration
     public var umbraAge: Calibration
     public var metrics: [Metric]
@@ -65,7 +63,6 @@ public struct HealthState: Equatable, Sendable {
     ///   - umbraAgeNights: nights recorded in the long run (the history here is only a month).
     ///   - minuteNow: minutes since midnight, so today's stress stops at "now".
     public static func make(
-        liveHeartRate: Int?,
         today: DaySummary?,
         history: [DaySummary],
         umbraAgeNights: Int = 0,
@@ -105,8 +102,6 @@ public struct HealthState: Equatable, Sendable {
         }
 
         return HealthState(
-            heartRate: liveHeartRate.map(String.init) ?? Format.missing,
-            isLive: liveHeartRate != nil,
             monitor: monitor,
             umbraAge: umbraAge,
             metrics: metrics,

@@ -1,7 +1,7 @@
 import SwiftUI
 import UmbraKit
 
-/// The Health tab: heart rate, how far calibration is, the Health Monitor and the Stress Monitor.
+/// The Health tab: Umbra Age, how far calibration is, the Health Monitor and the Stress Monitor.
 struct HealthView: View {
     @Environment(AppModel.self) private var model
     @State private var showMonitor = false
@@ -12,6 +12,8 @@ struct HealthView: View {
 
     var body: some View {
         let state = model.healthState
+        let result = model.umbraAge
+        let cardio = model.cardioPlan
         // Only while this page can really be seen: not on another tab, and not under a page or the Coach.
         // Still in UI tests: a never-ending animation makes every tap wait for the screen to settle.
         let moves = !AppModel.isUITesting && model.visibleTab == .health && !model.coachOpen
@@ -26,9 +28,9 @@ struct HealthView: View {
                         .foregroundStyle(Theme.paper)
                         .padding(.top, 14)
 
-                    HeartVortex(state: state, moves: moves)
+                    AgeVortex(age: state.umbraAge, result: result, moves: moves)
 
-                    if let result = model.umbraAge {
+                    if let result {
                         UmbraAgeCard(result: result, pace: model.paceOfAging)
                     } else if !state.umbraAge.isDone {
                         CalibrationCard(calibration: state.umbraAge, moves: moves)
@@ -71,8 +73,8 @@ struct HealthView: View {
                     // A plain row: the number, and behind it how to raise it.
                     Button { showCardio = true } label: {
                         TrainingRow(symbol: "lungs", title: "VO₂ max",
-                                    detail: model.cardioPlan.value.map { "\($0) · how to raise it" }
-                                        ?? "Calibrating: \(model.cardioPlan.calibration.text) · how to raise it",
+                                    detail: cardio.value.map { "\($0) · how to raise it" }
+                                        ?? "Calibrating: \(cardio.calibration.text) · how to raise it",
                                     done: false)
                     }
                     .buttonStyle(.plain)
@@ -113,21 +115,20 @@ struct HealthView: View {
     }
 }
 
-/// The page's eye-catcher: a 3D cloud of dots around Umbra Age, like WHOOP's Healthspan.
-/// Two shapes (Profile → Appearance): a spiral galaxy sloped towards you, or a stellarator,
-/// the twisted ring of a fusion reactor, with dots flowing along its field lines.
-/// Real perspective: near dots are bigger and brighter, far dots small and dim, drawn back to front.
-/// The motion is one steady, smooth flow (no beat pulse); heart rate lives in the Health Monitor.
-private struct HeartVortex: View {
-    let state: HealthState
+/// The page's eye-catcher around Umbra Age, like WHOOP's Healthspan: four designs (Profile → Appearance, see `Vortex`).
+/// The orb and the year rings change shape and colour once your age is known.
+/// It moves by itself and follows nothing: heart rate lives in the Health Monitor.
+private struct AgeVortex: View {
+    let age: HealthState.Calibration
+    let result: UmbraAge.Result?
     let moves: Bool
     @Environment(AppModel.self) private var model
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// Scrolled out of sight it stands still: drawing 30 times a second for nobody costs battery.
     @State private var isOnScreen = true
-
-    private var age: HealthState.Calibration { state.umbraAge }
-    private var result: UmbraAge.Result? { model.umbraAge }
+    /// The change to "your age is known" plays once, the first time you see it.
+    @AppStorage("umbra.ageRevealed") private var isRevealed = false
+    @State private var revealStart: Date?
 
     static func differenceText(_ years: Double) -> String {
         let rounded = (abs(years) * 10).rounded() / 10
@@ -137,192 +138,100 @@ private struct HeartVortex: View {
 
     var body: some View {
         let style = model.settings.vortexStyle
+        let changes = style == .orb || style == .rings
         let tilt = model.settings.vortexTilt * .pi / 180
-        VStack(spacing: 14) {
-            ZStack {
-                TimelineView(.animation(minimumInterval: PowerSaver.interval(perSecond: 30), paused: reduceMotion || !isOnScreen || !moves)) { timeline in
-                    Canvas { context, size in
-                        let time = timeline.date.timeIntervalSinceReferenceDate
-                        switch style {
-                        case .galaxy: Self.drawGalaxy(in: &context, size: size, time: time, tilt: tilt, live: state.isLive)
-                        case .stellarator: Self.drawStellarator(in: &context, size: size, time: time, tilt: tilt, live: state.isLive)
-                        }
-                    }
+        let look = AgeLook(result: result, calibration: age)
+        let isStill = reduceMotion || !moves
+        let waits = changes && result != nil && !isRevealed && !reduceMotion && !AppModel.isUITesting
+        let start = revealStart
+        let paint = VortexPaint(from: Theme.accent, to: changes ? Self.color(look.verdict) : Theme.accent, bright: Theme.paper)
+        ZStack {
+            TimelineView(.animation(minimumInterval: PowerSaver.interval(perSecond: 30), paused: isStill || !isOnScreen)) { timeline in
+                let now = timeline.date
+                // Worked out and painted away from the screen's own thread, so scrolling never waits for it.
+                Canvas(rendersAsynchronously: true) { context, size in
+                    let since = waits ? start.map { now.timeIntervalSince($0) } ?? 0 : nil
+                    let frame = Vortex.frame(style, width: size.width, height: size.height, time: now.timeIntervalSinceReferenceDate,
+                                             tilt: tilt, look: look, formed: look.formed(sinceReveal: since))
+                    paint.draw(frame, in: context, change: since.map { min(1, max(0, $0 / AgeLook.revealSeconds)) } ?? 1)
                 }
-                // A soft dark pool behind the words (no edge), so they always read over the dots.
-                Ellipse()
-                    .fill(RadialGradient(colors: [Theme.ink.opacity(0.92), Theme.ink.opacity(0.6), Theme.ink.opacity(0)],
-                                         center: .center, startRadius: 0, endRadius: 110))
-                    .frame(width: 240, height: 140)
-                    .allowsHitTesting(false)
-                VStack(spacing: 4) {
-                    Text("UMBRA AGE")
-                        .font(.umbraWide(11))
-                        .tracking(2)
-                        .foregroundStyle(Theme.mist)
-                    Text(result.map { String(format: "%.1f", $0.age) } ?? "Calculating")
-                        .font(result == nil ? Font.umbraWide(24, .semibold) : Font.umbraNumber(44))
-                        .foregroundStyle(Theme.paper)
-                    Text(result.map { Self.differenceText($0.difference) } ?? age.text)
-                        .font(.footnote)
-                        .foregroundStyle(Theme.mist)
-                        .contentTransition(.numericText())
-                }
-                .shadow(color: Theme.ink, radius: 6)
             }
-            .frame(width: 330, height: 300)
-            .frame(maxWidth: .infinity)
-
-            Text(state.isLive ? "Live from your band" : "Connect your band to bring it to life")
-                .font(.footnote)
-                .foregroundStyle(Theme.mist)
+            // A soft dark pool behind the words (no edge), so they always read over the dots.
+            Ellipse()
+                .fill(RadialGradient(colors: [Theme.ink.opacity(0.92), Theme.ink.opacity(0.6), Theme.ink.opacity(0)],
+                                     center: .center, startRadius: 0, endRadius: 110))
+                .frame(width: 240, height: 140)
+                .allowsHitTesting(false)
+            VStack(spacing: 4) {
+                Text("UMBRA AGE")
+                    .font(.umbraWide(11))
+                    .tracking(2)
+                    .foregroundStyle(Theme.mist)
+                Text(result.map { String(format: "%.1f", $0.age) } ?? "Calculating")
+                    .font(result == nil ? Font.umbraWide(24, .semibold) : Font.umbraNumber(44))
+                    .foregroundStyle(Theme.paper)
+                Text(result.map { Self.differenceText($0.difference) } ?? age.text)
+                    .font(.footnote)
+                    .foregroundStyle(Theme.mist)
+                    .contentTransition(.numericText())
+            }
         }
+        .frame(width: 330, height: 300)
+        .frame(maxWidth: .infinity)
         .padding(.vertical, 8)
         .onGeometryChange(for: Bool.self) { $0.frame(in: .global).maxY > 0 } action: { isOnScreen = $0 }
+        .task(id: waits && moves) {
+            guard waits, moves else { return }
+            revealStart = Date()
+            try? await Task.sleep(for: .seconds(AgeLook.revealSeconds))
+            // Went away halfway: it plays again next time.
+            if !Task.isCancelled { isRevealed = true }
+        }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(result.map { "Umbra Age \(String(format: "%.1f", $0.age)), \(Self.differenceText($0.difference))" } ?? "Umbra Age: calculating, \(age.text)")
-        .accessibilityIdentifier("heartRateCard")
+        .accessibilityIdentifier("umbraAge")
     }
 
-    private struct Dot {
-        var r: Double, angle: Double, height: Double, size: Double, shade: Double
-    }
-
-    /// 3 spiral arms plus loose dust, seeded so the picture is the same every time.
-    /// The disc is thicker near the middle, like a real galaxy's bulge.
-    private static let dots: [Dot] = {
-        var generator = SplitMix(seed: 7)
-        return (0..<520).map { index in
-            let arm = Double(index % 3) * (2 * .pi / 3)
-            let r = 0.12 + 0.88 * generator.next().squareRoot()
-            let spread = (generator.next() - 0.5) * (index % 6 == 0 ? 1.4 : 0.35)
-            let height = (generator.next() - 0.5) * 0.28 * (1.1 - r)
-            return Dot(r: r, angle: arm + r * 4.2 + spread, height: height,
-                       size: 0.9 + 2.2 * generator.next(), shade: generator.next())
+    private static func color(_ verdict: AgeLook.Verdict) -> Color {
+        switch verdict {
+        case .calibrating, .same: return Theme.accent
+        case .younger: return Theme.connected
+        case .older: return Theme.amber
         }
-    }()
-
-    /// Viewer distance in radii: smaller = stronger perspective.
-    private static let camera = 2.8
-    /// One steady spin, about 10% faster than the old resting speed. Never changes, so it never jumps.
-    private static let spin = 0.31
-    /// The slope you set (Profile → Settings → Appearance), with a very slow, small sway.
-    private static func sway(_ tilt: Double, _ time: TimeInterval) -> Double { tilt + 0.03 * sin(time * 0.12) }
-
-    /// Dots right behind the words fade, so the middle stays clear.
-    private static func clearing(_ point: CGPoint, _ center: CGPoint) -> Double {
-        let dx = (point.x - center.x) / 105, dy = (point.y - center.y) / 52
-        let d = (dx * dx + dy * dy).squareRoot()
-        return min(1, max(0.08, (d - 0.55) / 0.6))
-    }
-
-    /// Point (x, y on the floor plane, z up) → screen point and depth (+ = nearer).
-    private static func project(x: Double, y: Double, z: Double, tilt: Double, center: CGPoint, radius: Double) -> (CGPoint, Double, Double) {
-        let screenY = y * cos(tilt) - z * sin(tilt)
-        let depth = y * sin(tilt) + z * cos(tilt)
-        let scale = camera / (camera - depth)
-        return (CGPoint(x: center.x + x * scale * radius, y: center.y + screenY * scale * radius), depth, scale)
-    }
-
-    private struct Projected {
-        var point: CGPoint, depth: Double, scale: Double, size: Double, glow: Double, shade: Double
-    }
-
-    /// Draws dots far to near. `glow` 0…1 sets brightness and size.
-    private static func paint(_ items: inout [Projected], in context: inout GraphicsContext, center: CGPoint, live: Bool) {
-        items.sort { $0.depth < $1.depth }
-        let paper = Theme.paper, accent = Theme.accent
-        for item in items {
-            let clear = clearing(item.point, center)
-            let nearness = min(1, max(0, (item.depth + 1) / 2))   // 0 far … 1 near
-            let alpha = (0.12 + 0.88 * item.glow) * (0.35 + 0.65 * nearness) * (live ? 1 : 0.6) * clear
-            let d = item.size * (0.6 + 0.6 * item.glow) * item.scale
-            let color = item.shade > 0.75 ? paper : accent
-            context.fill(Path(ellipseIn: CGRect(x: item.point.x - d / 2, y: item.point.y - d / 2, width: d, height: d)),
-                         with: .color(color.opacity(min(1, alpha))))
-        }
-    }
-
-    private static func drawGalaxy(in context: inout GraphicsContext, size: CGSize, time: TimeInterval, tilt: Double, live: Bool) {
-        let center = CGPoint(x: size.width / 2, y: size.height / 2)
-        let radius = min(size.width, size.height * 1.6) / 2 * 0.8
-        let slope = sway(tilt, time)
-        var items: [Projected] = []
-        items.reserveCapacity(dots.count)
-        for dot in dots {
-            // The whole disc turns as one at a constant speed, so the arms keep their shape.
-            let angle = dot.angle + time * spin
-            let (point, depth, scale) = project(x: cos(angle) * dot.r, y: sin(angle) * dot.r, z: dot.height,
-                                                tilt: slope, center: center, radius: radius)
-            // Brightest halfway out, fading at the hole in the middle and at the rim.
-            let glow = sin(.pi * min(1, (dot.r - 0.1) / 0.9))
-            items.append(Projected(point: point, depth: depth, scale: scale, size: dot.size, glow: glow, shade: dot.shade))
-        }
-        paint(&items, in: &context, center: center, live: live)
-    }
-
-    /// Each dot rides a field line: `phi` around the ring, `theta` around the tube.
-    private struct FieldDot {
-        var phi: Double, theta: Double, depthIn: Double, size: Double, shade: Double
-    }
-
-    private static let fieldDots: [FieldDot] = {
-        var generator = SplitMix(seed: 11)
-        return (0..<620).map { _ in
-            FieldDot(phi: generator.next() * 2 * .pi, theta: generator.next() * 2 * .pi,
-                     depthIn: 0.55 + 0.45 * generator.next().squareRoot(),
-                     size: 0.8 + 2.0 * generator.next(), shade: generator.next())
-        }
-    }()
-
-    /// Five field periods, like Wendelstein 7-X: the ring wobbles in and out and up and down,
-    /// and its bean-shaped cross-section turns as you go around.
-    private static let periods = 5.0
-    /// How far a field line turns around the tube per trip around the ring (the "twist").
-    private static let iota = 0.9
-
-    private static func drawStellarator(in context: inout GraphicsContext, size: CGSize, time: TimeInterval, tilt: Double, live: Bool) {
-        let center = CGPoint(x: size.width / 2, y: size.height / 2)
-        let radius = min(size.width, size.height * 1.6) / 2 * 0.7
-        let slope = sway(tilt, time)
-        let flow = time * spin * 0.9        // along the ring, steady
-        var items: [Projected] = []
-        items.reserveCapacity(fieldDots.count)
-        for dot in fieldDots {
-            let phi = dot.phi + flow
-            // Following the field line: going around the ring also turns you around the tube.
-            let theta = dot.theta + iota * flow * 2
-            let n = periods * phi
-            let major = 0.86 + 0.07 * cos(n)   // a wide ring (room for the words) whose radius wobbles 5 times
-            let lift = 0.1 * sin(n)            // and rises and dips
-            // The cross-section: an ellipse that rotates half a turn per period.
-            let turn = n / 2
-            let a = 0.2 * dot.depthIn, b = 0.11 * dot.depthIn
-            let u = a * cos(theta), v = b * sin(theta)
-            let radial = u * cos(turn) - v * sin(turn)
-            let vertical = u * sin(turn) + v * cos(turn)
-            let ringR = major + radial
-            let (point, depth, scale) = project(x: cos(phi) * ringR, y: sin(phi) * ringR, z: lift + vertical,
-                                                tilt: slope, center: center, radius: radius)
-            // Outer edge of the plasma tube glows brightest.
-            let glow = 0.35 + 0.65 * dot.depthIn * dot.depthIn
-            items.append(Projected(point: point, depth: depth, scale: scale, size: dot.size, glow: glow, shade: dot.shade))
-        }
-        paint(&items, in: &context, center: center, live: live)
     }
 }
 
-/// Tiny seeded random numbers (0 ..< 1), so the vortex looks the same every time.
-private struct SplitMix {
-    var state: UInt64
-    init(seed: UInt64) { state = seed }
-    mutating func next() -> Double {
-        state &+= 0x9E3779B97F4A7C15
-        var z = state
-        z = (z ^ (z >> 30)) &* 0xBF58476D1CE4E5B9
-        z = (z ^ (z >> 27)) &* 0x94D049BB133111EB
-        z ^= z >> 31
-        return Double(z >> 11) / Double(1 << 53)
+/// Paints a `VortexFrame`: one stroke of paint per layer.
+private struct VortexPaint: Sendable {
+    /// The colour while Umbra learns you, and the one once your age is known.
+    let from, to, bright: Color
+
+    nonisolated func draw(_ frame: VortexFrame, in context: GraphicsContext, change: Double) {
+        let main = change >= 1 ? to : mixed(change, in: context.environment)
+        for layer in frame.layers {
+            let color = (layer.isBright ? bright : main).opacity(layer.opacity)
+            if !layer.dots.isEmpty {
+                var path = Path()
+                for dot in layer.dots {
+                    path.addEllipse(in: CGRect(x: dot.x - dot.diameter / 2, y: dot.y - dot.diameter / 2, width: dot.diameter, height: dot.diameter))
+                }
+                context.fill(path, with: .color(color))
+            }
+            if !layer.lines.isEmpty {
+                var path = Path()
+                for line in layer.lines {
+                    path.addLines(line.points.map { CGPoint(x: $0.x, y: $0.y) })
+                    path.closeSubpath()
+                }
+                context.stroke(path, with: .color(color), lineWidth: layer.lineWidth)
+            }
+        }
+    }
+
+    private nonisolated func mixed(_ amount: Double, in environment: EnvironmentValues) -> Color {
+        let a = from.resolve(in: environment), b = to.resolve(in: environment), t = Float(amount)
+        return Color(Color.Resolved(red: a.red + (b.red - a.red) * t, green: a.green + (b.green - a.green) * t,
+                                    blue: a.blue + (b.blue - a.blue) * t))
     }
 }
 
@@ -366,16 +275,21 @@ private struct CalibrationRing: View {
             let t = timeline.date.timeIntervalSinceReferenceDate
             let breathe = 0.5 + 0.5 * sin(t * 1.4)
             ZStack {
+                // Soft by its gradient and wide lines: a real blur or shadow is worked out again for every picture.
                 Circle()
-                    .fill(Theme.accent.opacity(0.10 + 0.10 * breathe))
-                    .blur(radius: 14)
+                    .fill(RadialGradient(colors: [Theme.accent.opacity(0.22), Theme.accent.opacity(0)], center: .center, startRadius: 14, endRadius: 50))
+                    .padding(-12)
+                    .opacity(0.5 + 0.5 * breathe)
                 Circle()
                     .stroke(Theme.hairline, lineWidth: 5)
                 Circle()
                     .trim(from: 0, to: max(0.02, progress))
+                    .stroke(Theme.accent.opacity(0.12 + 0.14 * breathe), style: StrokeStyle(lineWidth: 12, lineCap: .round))
+                    .rotationEffect(.degrees(-90))
+                Circle()
+                    .trim(from: 0, to: max(0.02, progress))
                     .stroke(Theme.accent, style: StrokeStyle(lineWidth: 5, lineCap: .round))
                     .rotationEffect(.degrees(-90))
-                    .shadow(color: Theme.accent.opacity(0.4 + 0.4 * breathe), radius: 6)
                 Circle()
                     .trim(from: 0, to: 0.12)
                     .stroke(AngularGradient(colors: [Theme.paper.opacity(0), Theme.paper.opacity(0.8)], center: .center,
@@ -405,7 +319,6 @@ private struct PixelNights: View {
                     Rectangle()
                         .fill(color(index, blinkOn: blinkOn))
                         .frame(height: 8)
-                        .shadow(color: index < recorded ? Theme.accent.opacity(0.6) : .clear, radius: 3)
                 }
             }
         }
