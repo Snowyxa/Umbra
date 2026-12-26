@@ -56,8 +56,8 @@ final class VortexTests: XCTestCase {
     }
 
     func testNewDesignsLookDifferentOnceTheAgeIsKnown() {
-        for style in [VortexStyle.orb, .corona] {
-            XCTAssertNotEqual(frame(style, look()).layers, frame(style, look(20)).layers)
+        for style in VortexStyle.allCases where style.changesWithAge {
+            XCTAssertNotEqual(frame(style, look()).layers, frame(style, look(20)).layers, "\(style)")
         }
     }
 
@@ -68,18 +68,26 @@ final class VortexTests: XCTestCase {
         }
     }
 
-    func testEveryNightLightsMoreOfTheCorona() {
-        func brightDots(_ look: AgeLook) -> Int { frame(.corona, look).layers.filter { $0.opacity > 0.5 }.reduce(0) { $0 + $1.dots.count } }
-        XCTAssertLessThan(brightDots(look(nil, nights: 2)), brightDots(look(nil, nights: 10)))
-        XCTAssertLessThan(brightDots(look(nil, nights: 10)), brightDots(look(nil, nights: 20)))
-        XCTAssertLessThan(brightDots(look(nil, nights: 20)), brightDots(look(20, nights: 21)))
+    func testEnoughDotsToSeeTheShapeAndFewEnoughToStayLight() {
+        for style in VortexStyle.allCases {
+            let dots = frame(style, look(20)).layers.reduce(0) { $0 + $1.dots.count }
+            XCTAssertTrue((600...1300).contains(dots), "\(style) has \(dots)")
+        }
     }
 
-    func testTheCoronaLeavesTheWordsFree() {
-        for time in stride(from: 0.0, to: 60, by: 7) {
-            for dot in frame(.corona, look(20), time: time, tilt: 80).layers.flatMap(\.dots) {
-                XCTAssertFalse(abs(dot.x - 165) < 75 && abs(dot.y - 150) < 32)
-            }
+    func testEveryNightAddsLight() {
+        func light(_ style: VortexStyle, _ nights: Int) -> Double {
+            frame(style, look(nil, nights: nights)).layers.reduce(0) { $0 + $1.opacity * Double($1.dots.count) }
+        }
+        for style in [VortexStyle.helix, .orbits, .bloom] {
+            XCTAssertLessThan(light(style, 2), light(style, 11), "\(style)")
+            XCTAssertLessThan(light(style, 11), light(style, 20), "\(style)")
+        }
+    }
+
+    func testEverythingMoves() {
+        for style in VortexStyle.allCases {
+            XCTAssertNotEqual(frame(style, look(20), time: 10).layers, frame(style, look(20), time: 10.5).layers, "\(style)")
         }
     }
 

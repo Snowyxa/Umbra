@@ -115,8 +115,8 @@ struct HealthView: View {
     }
 }
 
-/// The page's eye-catcher around Umbra Age, like WHOOP's Healthspan: four designs (Profile → Appearance, see `Vortex`).
-/// All of them wear the colours of your theme. The orb and the corona change once your age is known.
+/// The page's eye-catcher around Umbra Age, like WHOOP's Healthspan: seven designs (Profile → Appearance, see `Vortex`).
+/// All of them wear the colours of your theme. Most change once your age is known.
 /// It moves by itself and follows nothing: heart rate lives in the Health Monitor.
 private struct AgeVortex: View {
     let age: HealthState.Calibration
@@ -138,7 +138,7 @@ private struct AgeVortex: View {
 
     var body: some View {
         let style = model.settings.vortexStyle
-        let changes = style == .orb || style == .corona
+        let changes = style.changesWithAge
         let tilt = model.settings.vortexTilt * .pi / 180
         let look = AgeLook(result: result, calibration: age)
         let isStill = reduceMotion || !moves

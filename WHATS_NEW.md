@@ -3,16 +3,17 @@
 The newest part is shown in SideStore with the update. Write it for the person using the app:
 short, what changed for them, no code words.
 
-## Smoother, with two new Umbra Age designs
+## Smoother, with new Umbra Age designs
 
 NEW
-• Orb: a loose cloud of dots while Umbra learns you. Once your age is known it closes into a smooth ball.
-• Corona: a solar eclipse around your age. Every night lights more of the ring. Once your age is known the rays burst out.
-• Both get green dots when you're younger than your real age, and amber ones when you're older. The first time, you see it change.
-• All four designs wear the colours of your theme, also of a theme you made yourself.
+• Five new animations around your Umbra Age: Orb, Helix, Ripple, Orbits and Bloom.
+• They change once your age is known. The bud of Bloom opens, for example, and Orb closes from a loose cloud into a ball. The first time, you see it happen.
+• They get green dots when you're younger than your real age, and amber ones when you're older.
+• All designs wear the colours of your theme, also of a theme you made yourself.
 • Pick one in Profile → Settings → Appearance → Health animation.
 
 BETTER
+• The stellarator and the vortex have more dots, so you see their shape better.
 • The Health animation is much lighter to draw, and no longer waits for your band: it always moves.
 • New numbers from your band are worked out in the background, so scrolling doesn't stutter every minute.
 • Umbra opens lighter: a page is only made when you open it.

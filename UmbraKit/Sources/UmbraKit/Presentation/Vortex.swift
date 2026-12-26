@@ -8,17 +8,29 @@ public enum VortexStyle: String, Codable, CaseIterable, Sendable {
     case stellarator
     /// A ball of dots: a loose cloud while Umbra learns you, a smooth ball once your age is known.
     case orb
-    /// A solar eclipse: every night lights more of the ring, and once your age is known the rays burst out.
-    case corona
+    /// A turning ring of DNA: every night adds steps between the two strands.
+    case helix
+    /// Water: choppy while Umbra learns you, calm round waves once your age is known.
+    case ripple
+    /// Comets around your age: more orbits light up as the nights add up.
+    case orbits
+    /// A flower: a bud that opens once your age is known.
+    case bloom
 
     public var title: String {
         switch self {
         case .galaxy: return "Vortex"
         case .stellarator: return "Stellarator"
         case .orb: return "Orb"
-        case .corona: return "Corona"
+        case .helix: return "Helix"
+        case .ripple: return "Ripple"
+        case .orbits: return "Orbits"
+        case .bloom: return "Bloom"
         }
     }
+
+    /// Looks different once your age is known, with green or amber in it.
+    public var changesWithAge: Bool { self != .galaxy && self != .stellarator }
 }
 
 /// What the animation knows about your Umbra Age.
@@ -40,12 +52,15 @@ public struct AgeLook: Equatable, Sendable {
         verdict = difference < 0 ? .younger : difference > 0 ? .older : .same
     }
 
+    /// The part of the nights that's in, 0…1.
+    public var learned: Double { age != nil ? 1 : min(1, max(0, Double(nights) / Double(nightsNeeded))) }
+
     /// How long the change takes when your age shows for the first time.
     public static let revealSeconds = 3.0
 
     /// 0 = nothing known, 1 = your age is known. Every night brings it a little closer; `sinceReveal` plays the change.
     public func formed(sinceReveal seconds: TimeInterval? = nil) -> Double {
-        let learning = 0.4 * min(1, max(0, Double(nights) / Double(nightsNeeded)))
+        let learning = 0.4 * learned
         guard verdict != .calibrating else { return learning }
         guard let seconds, seconds < Self.revealSeconds else { return 1 }
         let t = max(0, seconds) / Self.revealSeconds
@@ -55,7 +70,7 @@ public struct AgeLook: Equatable, Sendable {
 
 /// One moment of the animation, ready to paint.
 ///
-/// Painting 600 dots one by one, 30 times a second, is what made it stutter. So dots with about the same brightness
+/// Painting hundreds of dots one by one, 30 times a second, is what made it stutter. So dots with about the same brightness
 /// share a layer, and a whole layer is one stroke of paint: at most `3 × levels` of them, however many dots there are.
 public struct VortexFrame: Sendable {
     public struct Dot: Equatable, Sendable {
@@ -66,7 +81,7 @@ public struct VortexFrame: Sendable {
     public enum Tone: Int, CaseIterable, Sendable {
         /// The theme's accent.
         case main
-        /// The theme's second colour. Once your age is known: green or amber (orb and corona).
+        /// The theme's second colour. Once your age is known: green or amber (`changesWithAge`).
         case second
         /// The text colour, for a few sparks.
         case bright
@@ -116,7 +131,10 @@ public enum Vortex {
         case .galaxy: galaxy(&frame, view, time)
         case .stellarator: stellarator(&frame, view, time)
         case .orb: orb(&frame, view, time, formed: formed)
-        case .corona: corona(&frame, view, time, look: look, formed: formed)
+        case .helix: helix(&frame, view, time, learned: look.learned, formed: formed)
+        case .ripple: ripple(&frame, view, time, formed: formed)
+        case .orbits: orbits(&frame, view, time, learned: look.learned, formed: formed)
+        case .bloom: bloom(&frame, view, time, learned: look.learned, formed: formed)
         }
         return frame
     }
@@ -156,7 +174,7 @@ public enum Vortex {
             let point = project(x, y, z, radius: radius)
             let nearness = min(1, max(0, (point.depth + 1) / 2))   // 0 far … 1 near
             frame.add(.init(x: point.x, y: point.y, diameter: size * (0.6 + 0.6 * glow) * point.scale),
-                      opacity: (0.12 + 0.88 * glow) * (0.35 + 0.65 * nearness) * clearing(point.x, point.y), tone: tone)
+                      opacity: (0.12 + 0.88 * glow) * (0.45 + 0.55 * nearness) * clearing(point.x, point.y), tone: tone)
         }
     }
 
@@ -168,12 +186,12 @@ public enum Vortex {
     /// The disc is thicker near the middle, like a real galaxy's bulge.
     private static let stars: [Star] = {
         var random = SplitMix(seed: 7)
-        return (0..<420).map { index in
+        return (0..<900).map { index in
             let arm = Double(index % 3) * (2 * .pi / 3)
             let r = 0.12 + 0.88 * random.next().squareRoot()
-            let spread = (random.next() - 0.5) * (index % 6 == 0 ? 1.4 : 0.35)
+            let spread = (random.next() - 0.5) * (index % 8 == 0 ? 1.4 : 0.32)
             let height = (random.next() - 0.5) * 0.28 * (1.1 - r)
-            return Star(r: r, angle: arm + r * 4.2 + spread, height: height, size: 1 + 2.3 * random.next(), tone: .init(random.next()))
+            return Star(r: r, angle: arm + r * 4.2 + spread, height: height, size: 0.9 + 1.9 * random.next(), tone: .init(random.next()))
         }
     }()
 
@@ -189,14 +207,18 @@ public enum Vortex {
 
     // MARK: - Stellarator
 
-    /// Rides a field line: `phi` around the ring, `theta` around the tube.
-    private struct Particle { var phi, theta, depthIn, size: Double; var tone: VortexFrame.Tone }
+    /// A dot on a field line: `phi` around the ring, `theta` around the tube.
+    private struct Particle { var phi, theta, size: Double; var tone: VortexFrame.Tone }
 
+    /// 20 field lines with 60 dots each. On neat lines you see the twisted shape, loose dots are only a cloud.
     private static let particles: [Particle] = {
         var random = SplitMix(seed: 11)
-        return (0..<460).map { _ in
-            Particle(phi: random.next() * 2 * .pi, theta: random.next() * 2 * .pi, depthIn: 0.55 + 0.45 * random.next().squareRoot(),
-                     size: 0.9 + 2.2 * random.next(), tone: .init(random.next()))
+        return (0..<20).flatMap { line in
+            (0..<60).map { place in
+                let phi = Double(place) / 60 * 2 * .pi
+                return Particle(phi: phi, theta: Double(line) / 20 * 2 * .pi + 2 * iota * phi, size: 1.5 + 0.8 * random.next(),
+                                tone: random.next() > 0.93 ? .bright : line % 5 < 3 ? .main : .second)
+            }
         }
     }()
 
@@ -214,12 +236,12 @@ public enum Vortex {
             let theta = particle.theta + iota * flow * 2
             let n = periods * phi
             // The cross-section: an ellipse that turns half around per period.
-            let u = 0.2 * particle.depthIn * cos(theta), v = 0.11 * particle.depthIn * sin(theta)
+            let u = 0.21 * cos(theta), v = 0.11 * sin(theta)
             let c = cos(n / 2), s = sin(n / 2)
             // A wide ring (room for the words) whose radius wobbles 5 times, and that rises and dips.
             let ring = 0.86 + 0.07 * cos(n) + u * c - v * s
             view.paint(&frame, cos(phi) * ring, sin(phi) * ring, 0.1 * sin(n) + u * s + v * c, radius: view.wide * 0.35,
-                       size: particle.size, glow: 0.35 + 0.65 * particle.depthIn * particle.depthIn, tone: particle.tone)
+                       size: particle.size, glow: 0.9, tone: particle.tone)
         }
     }
 
@@ -230,13 +252,13 @@ public enum Vortex {
 
     private static let specks: [Speck] = {
         var random = SplitMix(seed: 23)
-        let count = 440
+        let count = 700
         return (0..<count).map { index in
             // Evenly spread over the ball (a Fibonacci sphere).
             let z = 1 - 2 * (Double(index) + 0.5) / Double(count)
             let r = (1 - z * z).squareRoot(), angle = Double(index) * 2.399963
             return Speck(x: cos(angle) * r, y: sin(angle) * r, z: z, out: random.next(), phase: random.next() * 2 * .pi,
-                         size: 1.3 + 1.5 * random.next(), tone: .init(random.next()))
+                         size: 1.2 + 1.2 * random.next(), tone: .init(random.next()))
         }
     }()
 
@@ -254,66 +276,117 @@ public enum Vortex {
         }
     }
 
-    // MARK: - Corona
+    // MARK: - Helix
 
-    /// A straight ray: dots on their way from the edge of the dark moon outwards, one behind the other.
-    private struct Ray { var angle, length, start, speed, size: Double; var tone: VortexFrame.Tone }
-
-    private static let rays: [Ray] = {
-        var random = SplitMix(seed: 31)
-        let count = 80
-        return (0..<count).map { index in
-            // Long and short take turns, like the drawing of a sun.
-            let isLong = index % 2 == 0
-            return Ray(angle: Double(index) / Double(count) * 2 * .pi, length: (isLong ? 0.75 : 0.4) + 0.25 * random.next(),
-                       start: random.next(), speed: 0.035 + 0.02 * random.next(), size: isLong ? 3.0 : 2.3, tone: .init(random.next()))
+    private static func helix(_ frame: inout VortexFrame, _ view: View, _ time: TimeInterval, learned: Double, formed: Double) {
+        let radius = view.wide * 0.36, ring = 0.88, tube = 0.2 - 0.03 * (1 - formed)
+        let strandDots = 340, steps = 63, twist = 7.0
+        func add(_ phi: Double, _ theta: Double, _ out: Double, size: Double, glow: Double, tone: VortexFrame.Tone) {
+            let r = ring + out * cos(theta)
+            view.paint(&frame, cos(phi) * r, sin(phi) * r, out * sin(theta), radius: radius, size: size, glow: glow, tone: tone)
         }
-    }()
-    private static let dotsPerRay = 6
-
-    /// Dots in the bright edge itself.
-    private static let edge = 130
-
-    /// How far the light reaches: longer and shorter parts that slowly wander around.
-    private static func reach(_ angle: Double, _ time: TimeInterval) -> Double {
-        0.42 + 0.1 * sin(4 * angle + time * 0.15)
-    }
-
-    private static func corona(_ frame: inout VortexFrame, _ view: View, _ time: TimeInterval, look: AgeLook, formed: Double) {
-        // As good as flat towards you: the dark moon has to stay around the words.
-        let view = View(centerX: view.centerX, centerY: view.centerY, side: view.side, wide: view.wide, tilt: view.tilt * 0.15)
-        let radius = view.side * 0.285
-        // Every night lights more of the ring, clockwise from the top.
-        let lit = look.age == nil ? min(1, Double(look.nights) / Double(look.nightsNeeded)) : 1
-        func isLit(_ angle: Double) -> Bool {
-            let turn = (angle / (2 * .pi) + 0.25).truncatingRemainder(dividingBy: 1)
-            return (turn < 0 ? turn + 1 : turn) < lit
-        }
-        func add(_ angle: Double, _ distance: Double, size: Double, opacity: Double, tone: VortexFrame.Tone) {
-            let point = view.project(cos(angle) * distance, sin(angle) * distance, 0, radius: radius)
-            frame.add(.init(x: point.x, y: point.y, diameter: size * point.scale), opacity: min(1, opacity), tone: tone)
-        }
-
-        for ray in rays {
-            let on = isLit(ray.angle)
-            let length = reach(ray.angle, time) * ray.length * (on ? 0.5 + 0.5 * formed : 0.35)
-            for step in 0..<dotsPerRay {
-                let way = (ray.start + time * ray.speed + Double(step) / Double(dotsPerRay)).truncatingRemainder(dividingBy: 1)
-                // Bright at the edge, gone at the end of its way. It also fades in, so nothing pops up.
-                let fade = (1 - way * way) * min(1, way * 10)
-                add(ray.angle, 1.05 + length * way, size: ray.size * (1 - 0.6 * way),
-                    opacity: fade * (on ? 0.5 + 0.5 * formed : 0.16), tone: ray.tone)
+        // It travels around the ring while the strands turn around each other.
+        let travel = time * 0.1, turn = time * 0.7
+        for index in 0..<strandDots {
+            let phi = Double(index) / Double(strandDots) * 2 * .pi
+            // Still learning: the strands shiver.
+            let shiver = (1 - formed) * 0.03 * sin(Double(index) * 2.4 + time * 2)
+            for strand in 0..<2 {
+                add(phi + travel, twist * phi + turn + Double(strand) * .pi, tube + shiver, size: 2.4, glow: 0.6 + 0.4 * formed,
+                    tone: strand == 0 ? .main : .second)
             }
         }
-        for index in 0..<edge {
-            let angle = Double(index) / Double(edge) * 2 * .pi
-            let on = isLit(angle)
-            add(angle, 1, size: on ? 1.9 : 1.2, opacity: on ? 0.75 + 0.2 * formed : 0.16, tone: index % 3 == 0 ? .second : .main)
+        for step in 0..<steps where Double(step) < learned * Double(steps) {
+            let phi = Double(step) / Double(steps) * 2 * .pi
+            for place in -2...2 {
+                add(phi + travel, twist * phi + turn, tube * Double(place) / 3, size: 1.7, glow: 0.35 + 0.5 * formed, tone: .bright)
+            }
         }
-        // The "diamond" of a real eclipse. It marks tonight's place; once your age is known it travels around.
-        let diamond = -.pi / 2 + (look.age == nil ? lit * 2 * .pi : time * 0.12)
-        for (size, opacity) in [(15.0, 0.1), (9.5, 0.3), (5.5, 1.0)] {
-            add(diamond, 1, size: size * (1 + 0.08 * sin(time * 1.4)), opacity: opacity, tone: .bright)
+    }
+
+    // MARK: - Ripple
+
+    private static func ripple(_ frame: inout VortexFrame, _ view: View, _ time: TimeInterval, formed: Double) {
+        for ring in 4...20 {
+            let r = Double(ring) / 20, count = ring * 5
+            for index in 0..<count {
+                let angle = (Double(index) + (ring % 2 == 0 ? 0.5 : 0)) / Double(count) * 2 * .pi
+                let x = cos(angle) * r, y = sin(angle) * r
+                // Round waves from the middle outwards, against small waves from everywhere.
+                let round = sin(11 * r - time * 1.7)
+                let choppy = 0.5 * sin(7 * x + time * 1.5) + 0.5 * sin(9 * y - 5 * x + time * 1.1)
+                let wave = round * formed + choppy * (1 - formed)
+                let crest = 0.5 + 0.5 * wave
+                view.paint(&frame, x, y, (0.05 + 0.08 * formed) * wave, radius: view.wide * 0.41, size: 1.4 + 1.6 * crest,
+                           glow: (0.2 + 0.8 * crest * crest) * (0.6 + 0.4 * formed),
+                           tone: crest > 0.95 ? .bright : crest > 0.55 ? .second : .main)
+            }
+        }
+    }
+
+    // MARK: - Orbits
+
+    private static func orbits(_ frame: inout VortexFrame, _ view: View, _ time: TimeInterval, learned: Double, formed: Double) {
+        // Its own slope is small: the orbits are tilted themselves.
+        let view = View(centerX: view.centerX, centerY: view.centerY, side: view.side, wide: view.wide, tilt: view.tilt * 0.25)
+        let count = 6, radius = view.side * 0.41
+        for orbit in 0..<count {
+            let isLit = Double(orbit) < (learned * Double(count)).rounded(.up)
+            let lean = 0.95 + 0.12 * sin(time * 0.2 + Double(orbit))
+            let around = Double(orbit) / Double(count) * 2 * .pi + time * 0.05
+            let size = 1 - 0.05 * Double(orbit % 3)
+            func add(_ angle: Double, dot: Double, glow: Double, tone: VortexFrame.Tone) {
+                // A circle, leaned over, then turned to its own side.
+                let u = cos(angle) * size, v = sin(angle) * size
+                let flat = v * cos(lean), up = v * sin(lean)
+                view.paint(&frame, u * cos(around) - flat * sin(around), u * sin(around) + flat * cos(around), up, radius: radius,
+                           size: dot, glow: glow, tone: tone)
+            }
+            for index in 0..<90 {
+                add(Double(index) / 90 * 2 * .pi, dot: 1.4, glow: isLit ? 0.16 + 0.1 * formed : 0.02, tone: .main)
+            }
+            guard isLit else { continue }
+            // Two comets on every orbit, half a round apart. The tail grows once your age is known.
+            let speed = (0.75 + 0.09 * Double(orbit)) * (orbit % 2 == 0 ? 1 : -1)
+            let tail = 14 + Int(24 * formed)
+            for comet in 0..<2 {
+                let head = time * speed + Double(comet) * .pi + Double(orbit) * 1.3
+                for index in 0..<tail {
+                    let along = 1 - Double(index) / Double(tail)
+                    add(head - Double(index) * 0.036 * (speed > 0 ? 1 : -1), dot: 1.2 + 3.4 * along, glow: 0.15 + 0.85 * along * along,
+                        tone: index < 2 ? .bright : (orbit + comet) % 2 == 0 ? .main : .second)
+                }
+            }
+        }
+    }
+
+    // MARK: - Bloom
+
+    private static func bloom(_ frame: inout VortexFrame, _ view: View, _ time: TimeInterval, learned: Double, formed: Double) {
+        let view = View(centerX: view.centerX, centerY: view.centerY, side: view.side, wide: view.wide, tilt: view.tilt * 0.4)
+        let radius = view.side * 0.34, petals = 8
+        for layer in 0..<3 {
+            let length = [0.86, 0.62, 0.4][layer] * (0.3 + 0.7 * formed)
+            // How far the petals stand up: a bud, then open. Open it keeps breathing, the inner petals a bit later.
+            let lift = 1.15 - 0.95 * formed + 0.17 * Double(layer) + (0.05 + 0.12 * formed) * sin(time * 0.9 - 0.7 * Double(layer))
+            for petal in 0..<petals {
+                let middle = (Double(petal) + (layer == 1 ? 0.5 : 0)) / Double(petals) * 2 * .pi + time * 0.12
+                let isLit = Double(layer * petals + petal) < learned * Double(3 * petals)
+                func add(_ along: Double, _ side: Double, size: Double, glow: Double, tone: VortexFrame.Tone) {
+                    // Curls outwards towards the tip.
+                    let bend = lift * (1 - 0.45 * along)
+                    let r = 0.34 + length * along * cos(bend), z = length * along * sin(bend) - 0.15
+                    let angle = middle + side * 0.42 * sin(.pi * pow(along, 0.8)) / (0.6 + r * 0.7)
+                    view.paint(&frame, cos(angle) * r, sin(angle) * r, z, radius: radius, size: size,
+                               glow: isLit ? glow * (0.75 + 0.25 * formed) : 0.08, tone: tone)
+                }
+                for index in 0...20 {
+                    let along = Double(index) / 20
+                    add(along, 1, size: 2.1, glow: 0.6 + 0.4 * along, tone: layer == 1 ? .second : .main)
+                    add(along, -1, size: 2.1, glow: 0.6 + 0.4 * along, tone: layer == 1 ? .second : .main)
+                    if index % 3 == 2 { add(along, 0, size: 1.6, glow: 0.5, tone: index == 20 ? .bright : .second) }
+                }
+            }
         }
     }
 }

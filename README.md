@@ -23,7 +23,7 @@
 </p>
 
 <!-- scripts/check_readme.sh checks the line below. -->
-<!-- covers: Smoother, with two new Umbra Age designs -->
+<!-- covers: Smoother, with new Umbra Age designs -->
 ## What it does
 
 - **Home:** your sleep, recovery and strain
