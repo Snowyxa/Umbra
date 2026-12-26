@@ -40,10 +40,9 @@ final class BodyTrendTests: XCTestCase {
     func testWeeksAddUpTrainingAndCompareWeight() {
         let list = [weighIn(15, 79), weighIn(8, 80), weighIn(1, 80.5), weighIn(0, 81.5)]
         let weeks = BodyTrend.weeks(list, today: today, count: 3, calendar: calendar,
-                                    trainingMinutes: { _ in 30 }, meals: { $0 == self.today ? 2 : 0 })
+                                    trainingMinutes: { _ in 30 })
         XCTAssertEqual(weeks.count, 3)
         XCTAssertEqual(weeks.map(\.trainingMinutes), [210, 210, 210])
-        XCTAssertEqual(weeks.map(\.meals), [0, 0, 2])
         XCTAssertEqual(weeks.map(\.weightKg), [79, 80, 81])
         XCTAssertEqual(weeks.map(\.weightChange), [nil, 1, 1])
         XCTAssertEqual(weeks.last?.start, today.adding(days: -6, calendar: calendar))
@@ -51,13 +50,13 @@ final class BodyTrendTests: XCTestCase {
 
     func testChangeSkipsWeeksWithoutAWeighIn() {
         let weeks = BodyTrend.weeks([weighIn(15, 79), weighIn(0, 80)], today: today, count: 3, calendar: calendar,
-                                    trainingMinutes: { _ in 0 }, meals: { _ in 0 })
+                                    trainingMinutes: { _ in 0 })
         XCTAssertEqual(weeks.map(\.weightChange), [nil, nil, 1])
     }
 
     func testComparisonNeedsTwoWeeksOfEach() {
         func week(_ index: Int, _ minutes: Int, _ change: Double?) -> BodyTrend.Week {
-            .init(start: today.adding(days: index * 7, calendar: calendar), trainingMinutes: minutes, meals: 0, weightChange: change)
+            .init(start: today.adding(days: index * 7, calendar: calendar), trainingMinutes: minutes, weightChange: change)
         }
         XCTAssertNil(BodyTrend.comparison([week(0, 300, 0.2), week(1, 60, -0.1), week(2, 60, -0.3)]))
         let result = BodyTrend.comparison([week(0, 300, 0.25), week(1, 300, 0.75), week(2, 100, -0.25), week(3, 100, 0.25), week(4, 900, nil)])

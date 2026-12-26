@@ -2,13 +2,12 @@ import Foundation
 import Observation
 import RecipeKit
 
-/// Everything the Kitchen tab shows: saved recipes and the meals you ate.
+/// Everything the Kitchen tab shows: your saved recipes.
 /// Files live in the shared folder, so recipes saved from the Share sheet show up here.
 @MainActor
 @Observable
 final class KitchenModel {
     private(set) var recipes: [Recipe] = []
-    private(set) var meals: [MealEntry] = []
     private(set) var folders: [RecipeFolder] = []
     private(set) var shopping: [ShoppingItem] = []
     /// The shops you go to, in your order.
@@ -63,8 +62,6 @@ final class KitchenModel {
         if loaded != recipes { recipes = loaded }
         let loadedFolders = RecipeBox.ordered(file.folders())
         if loadedFolders != folders { folders = loadedFolders }
-        let loadedMeals = file.meals()
-        if loadedMeals != meals { meals = loadedMeals }
         let loadedShopping = file.shopping()
         if loadedShopping != shopping { shopping = loadedShopping }
         let waiting = file.inbox.items()
@@ -326,26 +323,5 @@ final class KitchenModel {
         file.removeImages(of: recipe)
         file.updateRecipes { $0.removeAll { $0.id == recipe.id } }
         reload()
-    }
-
-    // MARK: Meals ("I ate this")
-
-    func logMeal(_ recipe: Recipe, servings: Double = 1, at date: Date = Date()) {
-        let entry = MealEntry(recipeID: recipe.id, title: recipe.title, imageFile: recipe.imageFile, eatenAt: date, servings: servings)
-        file.updateMeals { $0.append(entry) }
-        reload()
-    }
-
-    func removeMeal(_ meal: MealEntry) {
-        file.updateMeals { $0.removeAll { $0.id == meal.id } }
-        reload()
-    }
-
-    func meals(on day: Date) -> [MealEntry] {
-        MealEntry.entries(meals, on: day, calendar: calendar)
-    }
-
-    func ateToday(_ recipe: Recipe) -> Bool {
-        meals(on: Date()).contains { $0.recipeID == recipe.id }
     }
 }

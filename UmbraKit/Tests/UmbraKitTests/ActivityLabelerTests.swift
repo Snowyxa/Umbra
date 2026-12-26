@@ -55,6 +55,27 @@ final class ActivityLabelerTests: XCTestCase {
         XCTAssertEqual(label([saturdayTennis[0]], plan: plan), .activity)
     }
 
+    func testGuessesBestFirst() {
+        let runs = saturdayTennis.prefix(1).map { var copy = $0; copy.kind = .running; return copy }
+        let guesses = ActivityLabeler.guesses(for: detectedSaturday, examples: saturdayTennis + runs, plan: .empty, settings: settings, calendar: calendar)
+        XCTAssertEqual(guesses.map(\.kind), [.tennis, .running])
+        XCTAssertGreaterThan(guesses[0].confidence, guesses[1].confidence)
+    }
+
+    /// The answers you give are the examples: two boxing evenings, and the third is named by itself.
+    func testLearnsAnyActivityFromYourAnswers() {
+        var log = ActivityLog()
+        let sessions = [3, 10, 17].map { session(.activity, day: $0, hour: 19, minutes: 60, average: 150, max: 185, auto: true) }
+        for found in sessions.prefix(2) {
+            var named = found
+            named.kind = .boxing
+            log.update(found, to: named)
+        }
+        let third = ActivityLabeler.label([sessions[2]], examples: log.manual, plan: .empty, settings: settings, calendar: calendar)[0]
+        XCTAssertEqual(third.kind, .boxing)
+        XCTAssertEqual(log.merged(with: Array(sessions.prefix(2))).map(\.kind), [.boxing, .boxing], "The found ones don't come back")
+    }
+
     func testMixedHistoryStaysGeneric() {
         let running = saturdayTennis.map { var copy = $0; copy.kind = .running; return copy }
         XCTAssertEqual(label(saturdayTennis + running), .activity)

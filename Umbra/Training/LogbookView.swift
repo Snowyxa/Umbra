@@ -34,7 +34,7 @@ struct WeekBlock: View {
                 VStack(spacing: 0) {
                     ForEach(week.workouts) { workout in
                         Button { open(workout) } label: {
-                            TrainingRow(symbol: ActivityLook.icon(workout.kind), title: workout.kind.logTitle, detail: detail(workout), done: false)
+                            TrainingRow(symbol: workout.kind.symbol, title: workout.kind.logTitle, detail: detail(workout), done: false)
                         }
                         .buttonStyle(.plain)
                         .accessibilityIdentifier("logged-\(workout.kind.rawValue)")
@@ -78,7 +78,7 @@ struct WeekBlock: View {
                 }
                 .frame(maxWidth: .infinity)
                 .accessibilityElement(children: .ignore)
-                .accessibilityLabel("\(WeekPlan.name(weekday)): \(minutes > 0 ? TrainedWeek.length(minutes) : "nothing logged")")
+                .accessibilityLabel("\(WeekPlan.name(weekday)): \(minutes > 0 ? TrainedWeek.length(minutes) : "no workouts")")
             }
         }
         .frame(height: Self.barHeight + 28, alignment: .bottom)
@@ -95,6 +95,7 @@ struct WeekBlock: View {
     private func detail(_ workout: ActivitySummary) -> String {
         let day = WeekPlan.name(WeekPlan.weekday(of: workout.start, calendar: model.calendar))
         var parts = [day, TrainedWeek.length(workout.durationMinutes)]
+        if let focus = workout.focus, !focus.isEmpty { parts.insert(focus.map(\.title).joined(separator: ", "), at: 1) }
         if workout.averageHeartRate > 0 { parts.append("strain \(Format.oneDecimal(workout.strain))") }
         return parts.joined(separator: " · ")
     }
@@ -135,88 +136,5 @@ extension ActivitySummary.Kind {
         case .activity: return "Something else"
         default: return title
         }
-    }
-}
-
-// MARK: - Logging one
-
-/// One page: what, how long, when it ended. It opens on what you do most, with your usual length, so often you only
-/// tap Save. Umbra fills in heart rate and strain from the band.
-struct LogWorkoutSheet: View {
-    let kinds: [ActivitySummary.Kind]
-    @State private var kind: ActivitySummary.Kind = .weightlifting
-    @State private var minutes = 60
-    @State private var pickedLength = false
-    @State private var showsAll = false
-    @State private var end = Date()
-    @Environment(AppModel.self) private var model
-    @Environment(\.dismiss) private var dismiss
-
-    /// The usual lengths, plus the one Umbra suggests.
-    private var lengths: [Int] { Set([30, 45, 60, 90, 120, minutes, model.suggestedMinutes(for: kind)]).sorted() }
-
-    var body: some View {
-        VStack(spacing: 0) {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 32) {
-                    VStack(alignment: .leading, spacing: 14) {
-                        question("What did you do?")
-                        Chips(items: showsAll ? kinds : Array(kinds.prefix(4)), isOn: { $0 == kind }, title: \.logTitle) { choose($0) }
-                        if !showsAll {
-                            Button("More sports") { withAnimation(.snappy) { showsAll = true } }
-                                .font(.umbraWide(14, .semibold))
-                                .foregroundStyle(Theme.accent)
-                                .buttonStyle(.plain)
-                                .accessibilityIdentifier("moreSports")
-                        }
-                    }
-                    VStack(alignment: .leading, spacing: 14) {
-                        question("How long?")
-                        Chips(items: lengths, isOn: { $0 == minutes }, title: { TrainedWeek.length($0) }) {
-                            minutes = $0
-                            pickedLength = true
-                        }
-                    }
-                    HStack {
-                        question("Finished at")
-                        Spacer()
-                        DatePicker("Finished at", selection: $end, in: ...Date())
-                            .labelsHidden()
-                            .colorScheme(Theme.colorScheme)
-                    }
-                }
-                .padding(.top, 34)
-                .padding(.bottom, 16)
-            }
-            .scrollIndicators(.hidden)
-            Button {
-                model.logWorkout(kind, minutes: minutes, end: end)
-                UINotificationFeedbackGenerator().notificationOccurred(.success)
-                dismiss()
-            } label: {
-                Text("Save")
-                    .font(.umbraWide(16, .semibold))
-                    .foregroundStyle(Theme.ink)
-                    .frame(maxWidth: .infinity)
-                    .frame(height: 54)
-                    .background(Theme.accent, in: Capsule())
-            }
-            .accessibilityIdentifier("saveWorkout")
-        }
-        .padding(.horizontal, 24)
-        .padding(.bottom, 16)
-        .onAppear { choose(kinds.first ?? .weightlifting) }
-    }
-
-    private func question(_ text: String) -> some View {
-        Text(text)
-            .font(.umbraWide(16, .semibold))
-            .foregroundStyle(Theme.paper)
-    }
-
-    /// A length you picked yourself stays when you change the sport.
-    private func choose(_ new: ActivitySummary.Kind) {
-        kind = new
-        if !pickedLength { minutes = model.suggestedMinutes(for: new) }
     }
 }

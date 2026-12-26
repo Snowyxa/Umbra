@@ -153,27 +153,6 @@ struct ActivitiesCard: View {
 
 /// Icon and colour for each kind of activity.
 enum ActivityLook {
-    static func icon(_ kind: ActivitySummary.Kind) -> String {
-        switch kind {
-        case .sleep: return "moon.fill"
-        case .nap: return "powersleep"
-        case .tennis, .padel: return "figure.tennis"
-        case .weightlifting: return "dumbbell.fill"
-        case .running: return "figure.run"
-        case .walking: return "figure.walk"
-        case .biking: return "bicycle"
-        case .cycling: return "figure.outdoor.cycle"
-        case .swimming: return "figure.pool.swim"
-        case .hiking: return "figure.hiking"
-        case .football: return "figure.soccer"
-        case .basketball: return "figure.basketball"
-        case .volleyball: return "figure.volleyball"
-        case .yoga: return "figure.yoga"
-        case .stretching: return "figure.flexibility"
-        case .activity: return "figure.mixed.cardio"
-        }
-    }
-
     static func color(_ kind: ActivitySummary.Kind) -> Color {
         kind.isRest ? Theme.moon : Theme.accent
     }
@@ -193,7 +172,7 @@ private struct ActivityRow: View {
     var body: some View {
         HStack(spacing: 14) {
             HStack(spacing: 8) {
-                Image(systemName: ActivityLook.icon(activity.kind))
+                Image(systemName: activity.kind.symbol)
                     .font(.system(size: 15, weight: .semibold))
                 Text(ActivityLook.duration(activity))
                     .font(.umbraNumber(18))

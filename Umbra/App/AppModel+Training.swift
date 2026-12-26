@@ -79,17 +79,42 @@ extension AppModel {
 
     func monday(weeksAgo: Int) -> DayKey { today.adding(days: 1 - todayWeekday - 7 * weeksAgo, calendar: calendar) }
 
-    /// Every sport, the ones you do most first.
-    var workoutKinds: [ActivitySummary.Kind] { WorkoutShortcuts.all(logged: activityLog.manual, plan: weekPlan) }
+    /// What you do most, for the top of the list of activities.
+    var usualKinds: [ActivitySummary.Kind] { WorkoutShortcuts.kinds(logged: activityLog.manual, plan: weekPlan, count: 6) }
 
-    func suggestedMinutes(for kind: ActivitySummary.Kind) -> Int {
-        WorkoutShortcuts.minutes(for: kind, logged: activityLog.manual, today: weekPlan.sessions(on: todayWeekday))
+    /// Workouts of today and yesterday, newest first: later you don't remember what it was.
+    private var latestWorkouts: [ActivitySummary] {
+        [today, today.adding(days: -1, calendar: calendar)].flatMap { day in
+            (summary(for: day)?.activities ?? []).filter(TrainedWeek.isWorkout).sorted { $0.start > $1.start }
+        }
     }
 
-    func logWorkout(_ kind: ActivitySummary.Kind, minutes: Int, end: Date) {
-        _ = addActivity(kind: kind, start: end.addingTimeInterval(-Double(minutes) * 60), end: end)
-        AppLog.info("Logged \(kind.rawValue) (\(minutes) min)", "training")
+    /// The question at the top of Training: a workout Umbra couldn't name, or a gym session without its muscles.
+    var workoutToAskAbout: ActivitySummary? {
+        latestWorkouts.first { $0.wasAutoDetected && $0.kind == .activity || $0.kind.isLifting && $0.focus == nil }
     }
+
+    /// Three guesses for a workout without a name: what looked like it before, then what you do most.
+    func guesses(for workout: ActivitySummary) -> [ActivitySummary.Kind] {
+        let settings = ActivityLabeler.Settings(restingHeartRate: summary(for: today)?.restingHeartRate ?? 60,
+                                                maxHeartRate: profile.maxHeartRate(on: Date(), calendar: calendar))
+        let similar = ActivityLabeler.guesses(for: workout, examples: activityLog.manual, plan: weekPlan, settings: settings, calendar: calendar)
+            .map(\.kind)
+        return Array((similar + usualKinds.filter { !similar.contains($0) }).prefix(3))
+    }
+
+    /// Your answer makes a found workout your own entry, so Umbra learns from it.
+    func name(_ workout: ActivitySummary, _ kind: ActivitySummary.Kind) {
+        updateActivity(workout, kind: kind, start: workout.start, end: workout.end)
+        AppLog.info("Named a workout \(kind.rawValue)", "training")
+    }
+
+    func mark(_ workout: ActivitySummary, _ focus: [GymFocus]) {
+        updateActivity(workout, kind: workout.kind, start: workout.start, end: workout.end, focus: focus)
+    }
+
+    /// Per part you ever marked: how long ago you trained it.
+    var lastTrained: [GymFocus.LastTime] { GymFocus.lastTimes(activityLog.manual, today: today, calendar: calendar) }
 
     /// Resting burn per day and how it was worked out.
     var restingBurn: (kcal: Double, method: Energy.RestingMethod) {
@@ -121,7 +146,7 @@ extension AppModel {
         log.entries.append(.init(date: logDate(end), kind: .gym, title: workout.title, minutes: minutes, isStretch: false))
         trainingLog = log
         if end.timeIntervalSince(start) >= 300 {
-            _ = addActivity(kind: .weightlifting, start: start, end: end)
+            _ = addActivity(kind: .weightlifting, start: start, end: end, focus: GymFocus.trained(by: workout.id))
         }
         AppLog.info("Finished workout \(workout.id) (\(minutes) min)", "training")
     }
@@ -172,6 +197,9 @@ extension AppModel {
         let cardio = cardioPlan
         if let value = cardio.value {
             lines.append("VO2 max (estimate): \(value), middle for their age \(cardio.average). To raise it: 4 x 4 min at \(cardio.steps[1].heartRate.lowerBound)-\(cardio.steps[1].heartRate.upperBound) bpm with 3 easy min between, once or twice a week. Today: \(cardio.today)")
+        }
+        if !lastTrained.isEmpty {
+            lines.append("Gym, last trained: " + lastTrained.map { "\($0.focus.title.lowercased()) \($0.text)" }.joined(separator: ", "))
         }
         lines.append(careReport)
         lines.append("Usual week:\n" + weekPlan.text)

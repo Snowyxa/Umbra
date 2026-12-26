@@ -25,6 +25,7 @@ struct ActivityEditorView: View {
     @State private var kind: ActivitySummary.Kind = .activity
     @State private var start = Date()
     @State private var end = Date()
+    @State private var focus: Set<GymFocus> = []
     @State private var pickingKind = false
     @State private var confirmDelete = false
     @State private var loaded = false
@@ -48,7 +49,7 @@ struct ActivityEditorView: View {
                         HStack(spacing: 12) {
                             Image(systemName: "waveform.path.ecg")
                                 .foregroundStyle(Theme.accent)
-                            Text("Umbra found this from your heart rate. Fix what's wrong and it becomes your own entry.")
+                            Text("Umbra found this from your heart rate. Fix what's wrong and it learns from it.")
                                 .font(.umbraWide(13, .medium))
                                 .foregroundStyle(Theme.paper)
                         }
@@ -59,7 +60,7 @@ struct ActivityEditorView: View {
 
                     Button { pickingKind = true } label: {
                         HStack(spacing: 16) {
-                            Image(systemName: ActivityLook.icon(kind))
+                            Image(systemName: kind.symbol)
                                 .font(.system(size: 22))
                                 .foregroundStyle(ActivityLook.color(kind))
                                 .frame(width: 32)
@@ -78,6 +79,12 @@ struct ActivityEditorView: View {
                     .buttonStyle(.plain)
                     .padding(.top, 24)
                     .accessibilityIdentifier("selectActivity")
+
+                    if kind.isLifting {
+                        SectionTitle(text: "WHAT DID YOU TRAIN?").padding(.top, 36)
+                        Chips(items: GymFocus.allCases, isOn: focus.contains, title: \.title) { focus.toggle($0) }
+                            .padding(.top, 8)
+                    }
 
                     SectionTitle(text: "TIME").padding(.top, 36)
                     TimeRow(title: "Start time", date: $start)
@@ -152,7 +159,7 @@ struct ActivityEditorView: View {
         .onAppear(perform: load)
         .sheet(isPresented: $pickingKind) {
             KindPicker(selection: $kind)
-                .presentationDetents([.medium, .large])
+                .presentationDetents([.large])
                 .presentationDragIndicator(.visible)
                 .presentationBackground(Theme.card)
         }
@@ -174,6 +181,7 @@ struct ActivityEditorView: View {
             kind = activity.kind
             start = activity.start
             end = activity.end
+            focus = Set(activity.focus ?? [])
             review = model.review(of: activity)
         case .new(let day):
             // Default: the last hour today (from midnight at the latest), or 18:00–19:00 on an earlier day.
@@ -190,10 +198,12 @@ struct ActivityEditorView: View {
     }
 
     private func save() {
+        let trained = GymFocus.allCases.filter(focus.contains)
         if let original {
-            model.updateActivity(original, kind: kind, start: start, end: end)
+            // Nothing picked and nothing marked before: Training can still ask.
+            model.updateActivity(original, kind: kind, start: start, end: end, focus: trained.isEmpty && original.focus == nil ? nil : trained)
         } else {
-            model.addActivity(kind: kind, start: start, end: end)
+            model.addActivity(kind: kind, start: start, end: end, focus: trained.isEmpty ? nil : trained)
         }
         finish()
     }
@@ -248,48 +258,93 @@ private struct StatLine: View {
     }
 }
 
-/// A grid of activity kinds.
+/// Every activity: yours first, then by group, with a search field on top.
 private struct KindPicker: View {
     @Binding var selection: ActivitySummary.Kind
+    @State private var search = ""
+    @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
 
+    private struct Part: Identifiable {
+        let title: String
+        let kinds: [ActivitySummary.Kind]
+        var id: String { title }
+    }
+
+    private var parts: [Part] {
+        if !search.trimmingCharacters(in: .whitespaces).isEmpty {
+            return [Part(title: "Found", kinds: ActivitySummary.Kind.search(search))]
+        }
+        let yours = model.usualKinds + [.sleep, .nap, .activity]
+        return [Part(title: "Yours", kinds: yours)] + ActivitySummary.Kind.Group.allCases.map { group in
+            Part(title: group.title, kinds: ActivitySummary.Kind.allCases.filter { $0.group == group && !yours.contains($0) })
+        }
+        .filter { !$0.kinds.isEmpty }
+    }
+
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 18) {
-                Text("What did you do?")
-                    .font(.umbraWide(18, .semibold))
+        VStack(alignment: .leading, spacing: 16) {
+            Text("What did you do?")
+                .font(.umbraWide(18, .semibold))
+                .foregroundStyle(Theme.paper)
+                .padding(.top, 28)
+            HStack(spacing: 10) {
+                Image(systemName: "magnifyingglass").foregroundStyle(Theme.mist)
+                TextField("Search", text: $search)
+                    .font(.umbraWide(15, .medium))
                     .foregroundStyle(Theme.paper)
-                    .padding(.top, 28)
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 100), spacing: 12)], spacing: 12) {
-                    ForEach(ActivitySummary.Kind.pickable, id: \.self) { kind in
-                        Button {
-                            selection = kind
-                            dismiss()
-                        } label: {
-                            VStack(spacing: 8) {
-                                Image(systemName: ActivityLook.icon(kind))
-                                    .font(.system(size: 22))
-                                    .foregroundStyle(ActivityLook.color(kind))
-                                Text(kind.title)
-                                    .font(.umbraWide(12, .semibold))
-                                    .foregroundStyle(Theme.paper)
-                                    .lineLimit(1)
-                                    .minimumScaleFactor(0.8)
-                            }
-                            .frame(maxWidth: .infinity)
-                            .frame(height: 84)
-                            .background(selection == kind ? Theme.accent.opacity(0.22) : Theme.cardRaised,
-                                        in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-                            .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous)
-                                .stroke(selection == kind ? Theme.accent : Color.clear, lineWidth: 1.5))
+                    .autocorrectionDisabled()
+                    .accessibilityIdentifier("kindSearch")
+            }
+            .padding(.horizontal, 16)
+            .frame(height: 46)
+            .background(Theme.cardRaised, in: Capsule())
+            ScrollView {
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 100), spacing: 12)], alignment: .leading, spacing: 12) {
+                    ForEach(parts) { part in
+                        Section {
+                            ForEach(part.kinds, id: \.self) { tile($0) }
+                        } header: {
+                            Text(part.title)
+                                .font(.umbraWide(13, .semibold))
+                                .foregroundStyle(Theme.mist)
+                                .padding(.top, 10)
                         }
-                        .buttonStyle(.plain)
-                        .accessibilityIdentifier("kind-\(kind.rawValue)")
                     }
                 }
+                .padding(.bottom, 24)
             }
-            .padding(.horizontal, 24)
-            .padding(.bottom, 24)
+            .scrollDismissesKeyboard(.immediately)
         }
+        .padding(.horizontal, 24)
+    }
+
+    private func tile(_ kind: ActivitySummary.Kind) -> some View {
+        Button {
+            selection = kind
+            dismiss()
+        } label: {
+            VStack(spacing: 8) {
+                Image(systemName: kind.symbol)
+                    .font(.system(size: 22))
+                    .foregroundStyle(ActivityLook.color(kind))
+                    .frame(height: 26)
+                Text(kind.title)
+                    .font(.umbraWide(12, .semibold))
+                    .foregroundStyle(Theme.paper)
+                    .lineLimit(2)
+                    .multilineTextAlignment(.center)
+                    .minimumScaleFactor(0.8)
+            }
+            .padding(.horizontal, 6)
+            .frame(maxWidth: .infinity)
+            .frame(height: 88)
+            .background(selection == kind ? Theme.accent.opacity(0.22) : Theme.cardRaised,
+                        in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .stroke(selection == kind ? Theme.accent : Color.clear, lineWidth: 1.5))
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("kind-\(kind.rawValue)")
     }
 }

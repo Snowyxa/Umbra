@@ -204,7 +204,7 @@ public enum StretchLibrary {
     ]
 
     public static let routines: [StretchRoutine] = [
-        StretchRoutine(id: "wake-up", title: "Wake up", subtitle: "Loosen up after sleep", symbol: "sun.max",
+        StretchRoutine(id: "daily", title: "Daily stretch", subtitle: "Stay flexible all over", symbol: "sun.max",
                        stretchIDs: ["cat-cow", "child-pose", "worlds-greatest", "forward-fold", "neck-side", "doorway-chest"]),
         StretchRoutine(id: "post-tennis", title: "After tennis", subtitle: "Shoulder, forearm, hips and calves", symbol: "figure.tennis",
                        stretchIDs: ["cross-body", "sleeper", "wrist-flexor", "hip-flexor", "adductor-side-lunge", "calf-wall", "figure-four"]),
@@ -223,8 +223,6 @@ public enum StretchLibrary {
                                     "hamstring-standing", "quad-standing", "calf-wall", "supine-twist"]),
         StretchRoutine(id: "rest-day", title: "Rest-day mobility", subtitle: "Move everything gently", symbol: "figure.cooldown",
                        stretchIDs: ["cat-cow", "deep-squat", "ankle-rocks", "open-book", "frog", "figure-four", "legs-up-wall"]),
-        StretchRoutine(id: "wind-down", title: "Wind down", subtitle: "Slow stretches before sleep", symbol: "moon",
-                       stretchIDs: ["child-pose", "supine-twist", "figure-four", "legs-up-wall", "box-breathing"]),
         StretchRoutine(id: "desk-reset", title: "Desk reset", subtitle: "After studying or sitting", symbol: "laptopcomputer",
                        stretchIDs: ["chin-tuck", "neck-side", "doorway-chest", "hip-flexor", "forward-fold"]),
         StretchRoutine(id: "warmup-tennis", title: "Tennis warm-up", subtitle: "Moving, before you play", symbol: "figure.tennis",
@@ -248,7 +246,7 @@ public enum StretchLibrary {
                 : lower.contains("hamstring") ? .hamstrings : lower.contains("calf") ? .calves : lower.contains("neck") ? .neck : nil)
         let byWords = routines.filter { lower.contains($0.title.lowercased()) || lower.contains($0.id) }
         if !byWords.isEmpty { return byWords }
-        if lower.contains("sleep") || lower.contains("bed") { return [routine("wind-down")!] }
+        if lower.contains("sleep") || lower.contains("bed") { return [routine("rest-day")!] }
         if lower.contains("tennis") { return [routine("post-tennis")!, routine("warmup-tennis")!] }
         if lower.contains("volley") { return [routine("post-volleyball")!, routine("warmup-volleyball")!] }
         guard let area else { return [] }

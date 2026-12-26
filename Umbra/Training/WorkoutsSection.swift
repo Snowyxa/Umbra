@@ -1,12 +1,12 @@
 import SwiftUI
 import UmbraKit
 
-/// Training → Workouts: how hard today can be → one button to log → the guided gym workouts → your week → your plan.
+/// Training → Workouts: how hard today can be → the guided gym workouts → your week → your plan. Umbra finds workouts by itself;
+/// after one it may ask what it was, or what you trained in the gym.
 /// Everything is on this page, so nothing hides in a menu behind a menu.
 struct WorkoutsSection: View {
     @Environment(AppModel.self) private var model
     @State private var sport: PlannedSession?
-    @State private var logging = false
     @State private var editing: ActivityEditorView.Target?
 
     var body: some View {
@@ -14,9 +14,13 @@ struct WorkoutsSection: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 40) {
                 today(day)
-                logButton
+                if let workout = model.workoutToAskAbout {
+                    AskBlock(workout: workout) { editing = .existing(workout) }
+                        .id(workout.id + workout.kind.rawValue)
+                }
                 GymBlock()
                 WeekBlock(weeksAgo: 0, showsBars: true) { editing = .existing($0) }
+                LastTrainedBlock()
                 PlanBlock()
             }
             .padding(.horizontal, 20)
@@ -25,13 +29,6 @@ struct WorkoutsSection: View {
         }
         .scrollIndicators(.hidden)
         .hidesBarOnScroll()
-        .sheet(isPresented: $logging) {
-            LogWorkoutSheet(kinds: model.workoutKinds)
-                .presentationDetents([.fraction(0.72), .large])
-                .presentationDragIndicator(.visible)
-                .presentationBackground(Theme.card)
-                .presentationCornerRadius(24)
-        }
         .sheet(item: $sport) { session in
             SportSessionSheet(session: session, day: day)
                 .presentationDetents([.medium])
@@ -103,20 +100,86 @@ struct WorkoutsSection: View {
             EmptyView()
         }
     }
+}
 
-    // MARK: Log
+// MARK: - After a workout
 
-    private var logButton: some View {
-        Button { logging = true } label: {
-            Text("Log a workout")
-                .font(.umbraWide(16, .semibold))
-                .foregroundStyle(Theme.ink)
-                .frame(maxWidth: .infinity)
-                .frame(height: 56)
-                .background(Theme.accent, in: Capsule())
+/// "What was this workout?" when Umbra isn't sure, and "What did you train?" after the gym. One question at a time.
+private struct AskBlock: View {
+    let workout: ActivitySummary
+    /// Opens the workout, to pick another activity or fix the times.
+    let edit: () -> Void
+    @State private var focus: Set<GymFocus> = []
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            VStack(alignment: .leading, spacing: 5) {
+                Text(workout.kind.isLifting ? "What did you train?" : "What was this workout?")
+                    .font(.umbraWide(17, .semibold))
+                    .foregroundStyle(Theme.paper)
+                    .accessibilityIdentifier("workoutQuestion")
+                Text(when)
+                    .font(.umbraWide(13, .medium))
+                    .foregroundStyle(Theme.mist)
+            }
+            if workout.kind.isLifting {
+                Chips(items: GymFocus.allCases, isOn: focus.contains, title: \.title) { focus.toggle($0) }
+                if !focus.isEmpty {
+                    Button { withAnimation(.snappy) { model.mark(workout, GymFocus.allCases.filter(focus.contains)) } } label: {
+                        Text("Save")
+                            .font(.umbraWide(15, .semibold))
+                            .foregroundStyle(Theme.ink)
+                            .frame(maxWidth: .infinity)
+                            .frame(height: 48)
+                            .background(Theme.accent, in: Capsule())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("saveFocus")
+                }
+            } else {
+                Chips(items: model.guesses(for: workout), isOn: { _ in false }, title: \.logTitle) { model.name(workout, $0) }
+                Button("Something else", action: edit)
+                    .font(.umbraWide(14, .semibold))
+                    .foregroundStyle(Theme.accent)
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("nameWorkout")
+            }
         }
-        .buttonStyle(.plain)
-        .accessibilityIdentifier("logWorkout")
+        .padding(18)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Theme.card, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+    }
+
+    private var when: String {
+        let day = workout.day(calendar: model.calendar) == model.today ? "Today" : "Yesterday"
+        return "\(day), \(model.timeRange(workout.start, workout.end)) · \(TrainedWeek.length(workout.durationMinutes))"
+    }
+}
+
+/// "Chest · 3 days ago", the longest ago first. Only for what you marked at least once.
+private struct LastTrainedBlock: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        let times = model.lastTrained
+        if !times.isEmpty {
+            VStack(alignment: .leading, spacing: 14) {
+                Text("Last trained")
+                    .font(.umbraWide(17, .semibold))
+                    .foregroundStyle(Theme.paper)
+                ForEach(times) { time in
+                    HStack {
+                        Text(time.focus.title).foregroundStyle(Theme.paper)
+                        Spacer()
+                        Text(time.text).foregroundStyle(Theme.mist)
+                    }
+                    .font(.umbraWide(15, .medium))
+                    .accessibilityElement(children: .combine)
+                    .accessibilityIdentifier("last-\(time.focus.rawValue)")
+                }
+            }
+        }
     }
 }
 

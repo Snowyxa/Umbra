@@ -99,27 +99,7 @@ final class RecipeBoxTests: XCTestCase {
     }
 }
 
-final class MealAndBuilderTests: XCTestCase {
-    var calendar: Calendar = {
-        var c = Calendar(identifier: .gregorian)
-        c.timeZone = TimeZone(identifier: "Europe/Brussels")!
-        return c
-    }()
-
-    func date(_ day: Int, _ hour: Int) -> Date {
-        calendar.date(from: DateComponents(year: 2026, month: 12, day: day, hour: hour))!
-    }
-
-    func testEntriesOnADay() {
-        let entries = [
-            MealEntry(recipeID: nil, title: "Late dinner", imageFile: nil, eatenAt: date(16, 21), servings: 1),
-            MealEntry(recipeID: UUID(), title: "Oats", imageFile: "oats.jpg", eatenAt: date(16, 8), servings: 1),
-            MealEntry(recipeID: nil, title: "Yesterday", imageFile: nil, eatenAt: date(15, 12), servings: 2)
-        ]
-        XCTAssertEqual(MealEntry.entries(entries, on: date(16, 12), calendar: calendar).map(\.title), ["Oats", "Late dinner"])
-        XCTAssertTrue(MealEntry.entries(entries, on: date(17, 12), calendar: calendar).isEmpty)
-    }
-
+final class BuilderTests: XCTestCase {
     func testBuilderFillsEverything() {
         let draft = CaptionParser.parse("""
         Chicken katsu curry

@@ -64,7 +64,10 @@ public struct SavedDays: Codable, Equatable, Sendable {
         let start = day.adding(days: -1, calendar: calendar).startDate(in: calendar)
         let end = day.adding(days: 2, calendar: calendar).startDate(in: calendar)
         func text(_ from: Date, _ to: Date) -> String { "\(from.timeIntervalSince1970)-\(to.timeIntervalSince1970)" }
-        let own = log.manual.filter { $0.end > start && $0.start < end }.map { "\($0.id) \($0.kind.rawValue) \(text($0.start, $0.end))" }
+        let own = log.manual.filter { $0.end > start && $0.start < end }.map { entry in
+            "\(entry.id) \(entry.kind.rawValue) \(text(entry.start, entry.end))"
+                + (entry.focus.map { " " + $0.map(\.rawValue).joined(separator: "+") } ?? "")
+        }
         let removed = log.dismissed.filter { $0.end > start && $0.start < end }.map { text($0.start, $0.end) }
         return (own.sorted() + ["|"] + removed.sorted()).joined(separator: ",")
     }

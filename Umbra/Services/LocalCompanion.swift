@@ -141,7 +141,7 @@ final class LocalCompanion {
 
     // MARK: Tools
 
-    private static let kinds = "sleep, nap, tennis, padel, weightlifting, running, walking, biking, cycling, swimming, hiking, football, basketball, yoga, stretching, activity"
+    private static let kinds = "sleep, nap, tennis, padel, weightlifting, running, walking, biking, cycling, swimming, hiking, football, basketball, yoga, stretching, activity, or the name of another sport"
 
     /// The tools for what the message is about. Today's numbers and training are already in the instructions,
     /// so there is no tool for those.

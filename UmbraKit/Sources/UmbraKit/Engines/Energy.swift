@@ -111,31 +111,9 @@ public enum Energy {
         return vo2 * weightKg / 1000 * 5
     }
 
-    /// How hard an activity is, in METs (1 MET = sitting still), from the Compendium of Physical Activities.
-    public static func met(for kind: ActivitySummary.Kind) -> Double {
-        switch kind {
-        case .sleep, .nap: return 0.95
-        case .tennis: return 7.3
-        case .padel: return 6.0
-        case .volleyball: return 6.0
-        case .weightlifting: return 5.0
-        case .running: return 9.0
-        case .walking: return 3.5
-        case .biking: return 4.0
-        case .cycling: return 7.0
-        case .swimming: return 7.0
-        case .hiking: return 6.0
-        case .football: return 7.0
-        case .basketball: return 6.5
-        case .yoga: return 2.5
-        case .stretching: return 2.3
-        case .activity: return 4.0
-        }
-    }
-
     /// kcal for an activity from its MET value (1 MET ≈ 1 kcal per kg per hour).
     public static func metCalories(kind: ActivitySummary.Kind, minutes: Double, weightKg: Double) -> Double {
-        met(for: kind) * weightKg * minutes / 60
+        kind.met * weightKg * minutes / 60
     }
 
     /// Extra kcal from walking steps, on top of resting burn: about 0.5 kcal per kg per km,
