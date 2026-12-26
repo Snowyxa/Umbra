@@ -49,11 +49,15 @@ final class ProfileAndBandUITests: UmbraUITestCase {
         XCTAssertTrue(holds("value == '1'", for: hides, timeout: 3))
         let from = hides.frame.minY
         app.swipeUp()
-        let isGone = waitForGone(element("tab-home"))
-        XCTAssertTrue(isGone, "Scrolling down hides the bar. The page went from \(from) to \(hides.exists ? "\(hides.frame.minY)" : "out of sight"), "
-            + "the switch says \(hides.exists ? "\(hides.value ?? "?")" : "?"), the bar is at \(isGone ? "-" : "\(element("tab-home").frame)")")
+        // It slides below the edge of the screen. iOS 26 still lists it there, so look at where it is, not whether it exists.
+        let bar = element("tab-home"), bottom = app.windows.firstMatch.frame.maxY
+        func isOnScreen(_ wanted: Bool) -> Bool {
+            for _ in 0..<8 where (bar.exists && bar.frame.minY < bottom) != wanted { RunLoop.current.run(until: Date().addingTimeInterval(0.3)) }
+            return (bar.exists && bar.frame.minY < bottom) == wanted
+        }
+        XCTAssertTrue(isOnScreen(false), "Scrolling down hides the bar. The page went from \(from) to \(hides.exists ? "\(hides.frame.minY)" : "out of sight")")
         app.swipeDown()
-        XCTAssertTrue(appears(element("tab-home")), "Scrolling up brings it back")
+        XCTAssertTrue(isOnScreen(true), "Scrolling up brings it back")
         tapScrolling("barHidesToggle")
         if !holds("value == '0'", for: hides, timeout: 3) { hides.coordinate(withNormalizedOffset: CGVector(dx: 0.8, dy: 0.5)).tap() }
         // Another animal for the Coach; it shows in the tab bar too (see 23-pearl-health).
