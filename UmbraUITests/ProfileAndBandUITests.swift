@@ -47,8 +47,11 @@ final class ProfileAndBandUITests: UmbraUITestCase {
         let hides = element("barHidesToggle")
         if !holds("value == '1'", for: hides, timeout: 3) { hides.coordinate(withNormalizedOffset: CGVector(dx: 0.8, dy: 0.5)).tap() }
         XCTAssertTrue(holds("value == '1'", for: hides, timeout: 3))
+        let from = hides.frame.minY
         app.swipeUp()
-        XCTAssertTrue(waitForGone(element("tab-home")), "Scrolling down hides the bar")
+        let isGone = waitForGone(element("tab-home"))
+        XCTAssertTrue(isGone, "Scrolling down hides the bar. The page went from \(from) to \(hides.exists ? "\(hides.frame.minY)" : "out of sight"), "
+            + "the switch says \(hides.exists ? "\(hides.value ?? "?")" : "?"), the bar is at \(isGone ? "-" : "\(element("tab-home").frame)")")
         app.swipeDown()
         XCTAssertTrue(appears(element("tab-home")), "Scrolling up brings it back")
         tapScrolling("barHidesToggle")

@@ -88,7 +88,10 @@ class UmbraUITestCase: XCTestCase {
         // The tab bar and its shadow take the bottom ~130 pt; the header (with Training's switch) the top ~170 pt.
         let top: CGFloat = 170, bottom = screen.maxY - 130
         var frame = target.frame
-        func isClear() -> Bool { frame.minY > top && frame.maxY < bottom }
+        // The first row of a short header page sits above that line and can't come any lower. Then it's fine
+        // where it is, as long as it can be tapped.
+        var isAtPageTop = false
+        func isClear() -> Bool { (frame.minY > top && frame.maxY < bottom) || isAtPageTop }
         // Where it was after every drag, so a failure says whether the page moved at all.
         var path = [frame]
         // A page can slide on after a drag. When it shot past, the next drag is half as strong.
@@ -105,8 +108,10 @@ class UmbraUITestCase: XCTestCase {
             let start = window.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: distance > 0 ? 0.7 : 0.25))
             start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -distance)),
                         withVelocity: .fast, thenHoldForDuration: 0.1)
+            let before = frame
             frame = target.frame
             path.append(frame)
+            isAtPageTop = missing < 0 && frame.minY <= top && abs(frame.minY - before.minY) < 1 && target.isHittable
         }
         XCTAssertTrue(isClear(), "\(identifier) is on screen and clear of the tab bar (between \(top) and \(bottom)). Top and height after each drag: "
             + path.map { "\(Int($0.minY))+\(Int($0.height))" }.joined(separator: ", "))

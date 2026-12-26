@@ -58,6 +58,8 @@ final class CoachUITests: UmbraUITestCase {
         for (order, answer) in [("Turn off Kitchen", "Kitchen is off now"), ("Undo", "back to how it was")] {
             input.tap()
             input.typeText(order)
+            // A slow Mac may still be typing: sending now would send half a word.
+            XCTAssertTrue(holds("value == '\(order)'", for: input), "Typed. " + chatNow())
             element("companionSend").tap()
             XCTAssertTrue(appears(text(containing: answer)), order + ". " + chatNow())
         }
