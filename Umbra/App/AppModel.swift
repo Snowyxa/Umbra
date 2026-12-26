@@ -36,7 +36,7 @@ final class AppModel {
     /// Bumped whenever recorded data or activities change, so screens read the numbers again.
     private(set) var dataVersion = 0
     @ObservationIgnored private var summaryCache: [DayKey: DaySummary?] = [:]
-    /// Recipes and meals. Hidden when the Kitchen switch is off, but never deleted.
+    /// Your recipes. Hidden when the Kitchen switch is off, but never deleted.
     let kitchen: KitchenModel
     /// Your own profile picture for the header button (or the default monogram).
     let profilePhoto = ProfilePhotoStore()
@@ -771,15 +771,18 @@ final class AppModel {
     }
 
     @discardableResult
-    func addActivity(kind: ActivitySummary.Kind, start: Date, end: Date) -> ActivitySummary {
-        let activity = makeActivity(kind: kind, start: start, end: end)
+    func addActivity(kind: ActivitySummary.Kind, start: Date, end: Date, focus: [GymFocus]? = nil) -> ActivitySummary {
+        var activity = makeActivity(kind: kind, start: start, end: end)
+        activity.focus = kind.isLifting ? focus : nil
         activityLog.add(activity)
         invalidate([DayKey(start, calendar: calendar), DayKey(end, calendar: calendar)])
         return activity
     }
 
-    func updateActivity(_ original: ActivitySummary, kind: ActivitySummary.Kind, start: Date, end: Date) {
-        let edited = makeActivity(id: original.id, kind: kind, start: start, end: end)
+    /// Without `focus` the muscles you marked before stay.
+    func updateActivity(_ original: ActivitySummary, kind: ActivitySummary.Kind, start: Date, end: Date, focus: [GymFocus]? = nil) {
+        var edited = makeActivity(id: original.id, kind: kind, start: start, end: end)
+        edited.focus = kind.isLifting ? focus ?? original.focus : nil
         activityLog.update(original, to: edited)
         invalidate([DayKey(original.start, calendar: calendar), DayKey(original.end, calendar: calendar),
                     DayKey(start, calendar: calendar), DayKey(end, calendar: calendar)])

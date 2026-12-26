@@ -60,7 +60,7 @@ final class EnergyTests: XCTestCase {
     func testStepsAndMET() {
         XCTAssertEqual(Energy.stepCalories(steps: 10000, weightKg: 75, heightCm: 180), 280.1, accuracy: 0.1)
         XCTAssertEqual(Energy.metCalories(kind: .tennis, minutes: 60, weightKg: 75), 547.5, accuracy: 1e-9)
-        XCTAssertGreaterThan(Energy.met(for: .volleyball), Energy.met(for: .stretching))
+        XCTAssertGreaterThan(ActivitySummary.Kind.volleyball.met, ActivitySummary.Kind.stretching.met)
     }
 
     func testOldSavedProfileStillLoads() throws {
@@ -121,7 +121,7 @@ final class TrainingTests: XCTestCase {
     }
 
     func testRoutineClockKeepsTheChangeOverTime() throws {
-        let routine = try XCTUnwrap(StretchLibrary.routine("wake-up"))
+        let routine = try XCTUnwrap(StretchLibrary.routine("daily"))
         let clock = RoutineClock(routine: routine)
         XCTAssertEqual(clock.state(at: 0).phase, .getReady(step: 0))
         XCTAssertEqual(clock.state(at: 4.9).phase, .getReady(step: 0))
@@ -134,7 +134,7 @@ final class TrainingTests: XCTestCase {
 
     func testFindsRoutinesForAProblem() {
         XCTAssertEqual(StretchLibrary.find("my hips are tight").first?.id, "hips")
-        XCTAssertEqual(StretchLibrary.find("can't sleep").first?.id, "wind-down")
+        XCTAssertEqual(StretchLibrary.find("can't sleep").first?.id, "rest-day")
         XCTAssertTrue(StretchLibrary.find("after tennis").contains { $0.id == "post-tennis" })
         XCTAssertFalse(StretchLibrary.find("shoulder").isEmpty)
     }
@@ -204,7 +204,7 @@ final class TrainingTests: XCTestCase {
     func testStretchStreakAndConsistency() {
         let today = DayKey(year: 2026, month: 12, day: 18)
         func entry(_ day: Int) -> TrainingLog.Entry {
-            .init(date: TestSupport.date(2026, 12, day, 20, 0), kind: .mobility, title: "Wind down", minutes: 6, isStretch: true)
+            .init(date: TestSupport.date(2026, 12, day, 20, 0), kind: .mobility, title: "Full body", minutes: 6, isStretch: true)
         }
         let log = TrainingLog(entries: [entry(15), entry(16), entry(17)])
         XCTAssertEqual(log.stretchStreak(today: today, calendar: calendar), 3, "Today is still open")

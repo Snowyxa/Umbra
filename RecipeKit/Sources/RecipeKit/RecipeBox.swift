@@ -46,31 +46,6 @@ public enum RecipeBox {
     }
 }
 
-/// A meal logged with "I ate this".
-public struct MealEntry: Codable, Equatable, Identifiable, Hashable, Sendable {
-    public var id: UUID
-    /// The saved recipe it came from, if any.
-    public var recipeID: UUID?
-    public var title: String
-    public var imageFile: String?
-    public var eatenAt: Date
-    public var servings: Double
-
-    public init(id: UUID = UUID(), recipeID: UUID?, title: String, imageFile: String?, eatenAt: Date, servings: Double) {
-        self.id = id
-        self.recipeID = recipeID
-        self.title = title
-        self.imageFile = imageFile
-        self.eatenAt = eatenAt
-        self.servings = servings
-    }
-
-    /// The meals eaten on that calendar day, earliest first.
-    public static func entries(_ entries: [MealEntry], on day: Date, calendar: Calendar) -> [MealEntry] {
-        entries.filter { calendar.isDate($0.eatenAt, inSameDayAs: day) }.sorted { $0.eatenAt < $1.eatenAt }
-    }
-}
-
 /// Makes a saved recipe from a parsed draft and where it came from.
 public enum RecipeBuilder {
     public static func make(from draft: RecipeDraft, caption: String, sourceURL: String?, platform: RecipePlatform,

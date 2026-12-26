@@ -95,9 +95,9 @@ public enum ActivityLabeler {
         return exp(-distance / 2) * sameDay
     }
 
-    /// The best guess and how sure it is (0–1), or nil when nothing votes.
-    public static func guess(for activity: ActivitySummary, examples: [ActivitySummary], plan: WeekPlan,
-                             settings: Settings, calendar: Calendar) -> (kind: ActivitySummary.Kind, confidence: Double)? {
+    /// Every kind that got votes with how sure it is (0–1), the best first.
+    public static func guesses(for activity: ActivitySummary, examples: [ActivitySummary], plan: WeekPlan,
+                             settings: Settings, calendar: Calendar) -> [(kind: ActivitySummary.Kind, confidence: Double)] {
         let target = features(of: activity, settings: settings, calendar: calendar)
         var votes: [ActivitySummary.Kind: Double] = [:]
 
@@ -118,9 +118,8 @@ public enum ActivityLabeler {
             }
         }
 
-        guard let best = votes.max(by: { $0.value < $1.value }), best.value > 0 else { return nil }
         let total = votes.values.reduce(0, +) + settings.unknownWeight
-        return (best.key, best.value / total)
+        return votes.filter { $0.value > 0 }.sorted { $0.value > $1.value }.map { ($0.key, $0.value / total) }
     }
 
     /// Names generic detected workouts when sure enough; everything else is left alone.
@@ -128,7 +127,7 @@ public enum ActivityLabeler {
                              settings: Settings, calendar: Calendar) -> [ActivitySummary] {
         detected.map { activity in
             guard activity.wasAutoDetected, activity.kind == .activity,
-                  let guess = guess(for: activity, examples: examples, plan: plan, settings: settings, calendar: calendar),
+                  let guess = guesses(for: activity, examples: examples, plan: plan, settings: settings, calendar: calendar).first,
                   guess.confidence >= settings.minimumConfidence else {
                 return activity
             }

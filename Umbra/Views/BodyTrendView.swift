@@ -262,7 +262,7 @@ struct BodyTrendView: View {
                 }
                 .padding(.vertical, 11)
                 .accessibilityElement(children: .ignore)
-                .accessibilityLabel("Week of \(shortDate(week.start)), \(week.trainingMinutes) minutes of training, \(week.meals) meals logged, weight \(week.weightChange.map(BodyText.signed) ?? "unknown")")
+                .accessibilityLabel("Week of \(shortDate(week.start)), \(week.trainingMinutes) minutes of training, weight \(week.weightChange.map(BodyText.signed) ?? "unknown")")
             }
             Text(insight(weeks))
                 .font(.umbraWide(13, .medium))
@@ -273,12 +273,10 @@ struct BodyTrendView: View {
     }
 
     private func insight(_ weeks: [BodyTrend.Week]) -> String {
-        let meals = weeks.last.map(\.meals) ?? 0
-        let mealText = meals > 0 ? " You logged \(meals) \(meals == 1 ? "meal" : "meals") from Kitchen this week." : ""
         guard let result = BodyTrend.comparison(weeks) else {
-            return "After about 5 weeks with a weigh-in, Umbra compares your busy training weeks with the quiet ones." + mealText
+            return "After about 5 weeks with a weigh-in, Umbra compares your busy training weeks with the quiet ones."
         }
-        return "In weeks with more than \(Format.hoursMinutes(Double(result.averageMinutes) / 60)) h of training your weight changed \(BodyText.signed(result.busyWeeks)) kg on average, in quieter weeks \(BodyText.signed(result.lightWeeks)) kg." + mealText
+        return "In weeks with more than \(Format.hoursMinutes(Double(result.averageMinutes) / 60)) h of training your weight changed \(BodyText.signed(result.busyWeeks)) kg on average, in quieter weeks \(BodyText.signed(result.lightWeeks)) kg."
     }
 
     private func shortDate(_ day: DayKey) -> String {

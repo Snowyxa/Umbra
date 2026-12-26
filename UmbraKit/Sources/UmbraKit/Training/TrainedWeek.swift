@@ -9,13 +9,12 @@ public struct TrainedWeek: Equatable, Sendable {
         days = activities.mapValues { list in list.filter(Self.isWorkout).sorted { $0.start < $1.start } }
     }
 
-    /// Sleep isn't training and stretching has its own page. A walk or bike ride Umbra found by itself is just
+    /// Sleep, a sauna or cooking isn't training, and stretching has its own page. A walk or bike ride Umbra found by itself is just
     /// getting around; one you logged yourself does count.
     public static func isWorkout(_ activity: ActivitySummary) -> Bool {
         switch activity.kind {
-        case .sleep, .nap, .stretching: return false
         case .walking, .biking: return !activity.wasAutoDetected
-        default: return true
+        default: return activity.kind.isTraining
         }
     }
 
@@ -29,7 +28,7 @@ public struct TrainedWeek: Equatable, Sendable {
     /// "3 workouts · 4 h 10 min"
     public var text: String {
         let count = workouts.count
-        guard count > 0 else { return "Nothing logged yet" }
+        guard count > 0 else { return "No workouts yet" }
         return "\(count) \(count == 1 ? "workout" : "workouts") · \(Self.length(totalMinutes))"
     }
 
@@ -53,7 +52,7 @@ public struct TrainedWeek: Equatable, Sendable {
     }
 }
 
-/// The choices when you log a workout: what you do most comes first.
+/// The first choices when you say what a workout was: what you do most.
 public enum WorkoutShortcuts {
     static let usual: [ActivitySummary.Kind] = [.weightlifting, .running, .cycling]
 
@@ -74,21 +73,5 @@ public enum WorkoutShortcuts {
             }
             .map(\.element)
         return Array((own + usual.filter { times[$0] == nil }).prefix(count))
-    }
-
-    /// Every sport you can log, yours first, "Activity" (anything else) last.
-    public static func all(logged: [ActivitySummary], plan: WeekPlan) -> [ActivitySummary.Kind] {
-        let first = kinds(logged: logged, plan: plan, count: .max)
-        let skip: Set<ActivitySummary.Kind> = [.sleep, .nap, .stretching, .activity]
-        return first + ActivitySummary.Kind.allCases.filter { !skip.contains($0) && !first.contains($0) } + [.activity]
-    }
-
-    /// The length to suggest: planned for today, else as long as last time, else an hour.
-    public static func minutes(for kind: ActivitySummary.Kind, logged: [ActivitySummary], today: [PlannedSession]) -> Int {
-        if let planned = today.first(where: { $0.kind.activityKind == kind }), planned.minutes > 0 { return planned.minutes }
-        if let last = logged.filter({ $0.kind == kind }).max(by: { $0.start < $1.start }), last.durationMinutes >= 5 {
-            return last.durationMinutes
-        }
-        return 60
     }
 }

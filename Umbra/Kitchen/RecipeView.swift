@@ -18,7 +18,6 @@ struct RecipeView: View {
     @State private var confirmDelete = false
     @State private var renaming = false
     @State private var newName = ""
-    @State private var justAte = false
     @State private var rereading = false
     /// Remembered across recipes: once you switch to Dutch names, every recipe opens in Dutch.
     @AppStorage("umbra.kitchen.dutchNames") private var dutchNames = false
@@ -68,12 +67,6 @@ struct RecipeView: View {
                     case .shopping:
                         RecipeShoppingPanel(recipe: recipe.scaled(to: people))
                     }
-
-                    AteButton(done: justAte || model.kitchen.ateToday(recipe)) {
-                        model.kitchen.logMeal(recipe, servings: multiplier)
-                        withAnimation(.snappy) { justAte = true }
-                    }
-                    .padding(.top, 8)
                 }
                 .padding(.horizontal, 20)
                 .padding(.top, 22)
@@ -576,29 +569,6 @@ private struct TabPicker: View {
             }
             Spacer()
         }
-    }
-}
-
-private struct AteButton: View {
-    let done: Bool
-    let action: () -> Void
-
-    var body: some View {
-        Button(action: action) {
-            HStack(spacing: 8) {
-                Image(systemName: done ? "checkmark" : "fork.knife")
-                    .font(.system(size: 14, weight: .semibold))
-                Text(done ? "ADDED TO TODAY" : "I ATE THIS")
-                    .font(.umbraWide(13))
-                    .tracking(1.4)
-            }
-            .foregroundStyle(done ? Theme.accent : Theme.paper)
-            .frame(maxWidth: .infinity)
-            .frame(height: 50)
-            .overlay(Capsule().stroke(done ? Theme.accent.opacity(0.5) : Theme.accent, lineWidth: 1))
-        }
-        .buttonStyle(.plain)
-        .accessibilityIdentifier("ateThis")
     }
 }
 

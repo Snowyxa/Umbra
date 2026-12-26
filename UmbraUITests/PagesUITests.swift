@@ -1,3 +1,4 @@
+import UmbraKit
 import XCTest
 
 /// The pages behind Home: details, Health and Training.
@@ -54,32 +55,42 @@ final class PagesUITests: UmbraUITestCase {
         open("tab-training", expect: "trainingHeadline")
         screenshot("16-training-top")
 
-        // Log the gym on one page. It shows up in the week.
-        tapScrolling("logWorkout")
-        XCTAssertTrue(appears(element("saveWorkout")))
-        element("chip-Gym").tap()
-        screenshot("16b-log-workout")
-        element("saveWorkout").tap()
-        XCTAssertTrue(waitForGone(element("saveWorkout")), "Saved")
-        XCTAssertTrue(appears(element("logged-weightlifting")), "The workout is in this week's list")
+        // A gym session that's on your day: Training asks what you trained, and counts the days from there.
+        XCTAssertFalse(element("logWorkout").exists, "Workouts log themselves")
+        open("tab-home", expect: "addActivityButton")
+        tapScrolling("addActivityButton")
+        open("selectActivity", expect: "kindSearch")
+        screenshot("16b-activities")
+        element("kindSearch").tap()
+        element("kindSearch").typeText("weightl")
+        open("kind-weightlifting", expect: "chip-Chest")
+        element("saveActivity").tap()
+        open("tab-training", expect: "workoutQuestion")
+        tapScrolling("chip-Chest", expect: "saveFocus")
+        screenshot("16e-what-did-you-train")
+        tapScrolling("saveFocus")
+        swipeUp(to: element("last-chest"))
+        XCTAssertTrue(element("last-chest").label.contains("today"), element("last-chest").label)
+        screenshot("16g-last-trained")
+        XCTAssertTrue(element("logged-weightlifting").exists, "The workout is in this week's list")
 
         // The week opens the logbook.
         tapScrolling("logbook", expect: "back")
         element("tab-training").tap()
         XCTAssertTrue(waitForGone(element("back")), "Tapping the tab you're on goes back to its start")
-        XCTAssertTrue(appears(element("logWorkout")))
+        XCTAssertTrue(appears(element("trainingHeadline")))
 
         // A gym workout is one tap away, with its first exercise shown.
         tapScrolling("workout-full-athletic", expect: "finishWorkout")
         screenshot("16d-gym-workout")
-        open("back", expect: "logWorkout")
+        open("back", expect: "trainingHeadline")
 
         // Swipe to Stretching and back, or tap its name.
         app.swipeLeft()
         XCTAssertTrue(appears(element("dailyBend")), "Swiping opens Stretching")
         XCTAssertTrue(element("section-stretching").isSelected)
         app.swipeRight()
-        XCTAssertTrue(appears(element("logWorkout")), "Swiping back opens Workouts")
+        XCTAssertTrue(appears(element("trainingHeadline")), "Swiping back opens Workouts")
         open("section-stretching", expect: "dailyBend")
         screenshot("16c-stretching")
 
@@ -93,6 +104,13 @@ final class PagesUITests: UmbraUITestCase {
         screenshot("16f-stretch-player")
         close("closePlayer")
         XCTAssertTrue(appears(element("startRoutine")))
+    }
+
+    /// A wrong name draws nothing at all, so every activity's symbol is checked on a real iOS.
+    func testEveryActivityHasAnIcon() {
+        for kind in ActivitySummary.Kind.allCases {
+            XCTAssertNotNil(UIImage(systemName: kind.symbol), "\(kind.title): \(kind.symbol)")
+        }
     }
 
     /// Log a sore knee, find a likely cause, and see it back in the log.

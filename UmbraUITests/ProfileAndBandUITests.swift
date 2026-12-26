@@ -77,7 +77,6 @@ final class ProfileAndBandUITests: UmbraUITestCase {
         close("closeSettingsPage")
         close("closeProfile")
         open("tab-health", expect: "heartRateCard")
-        XCTAssertFalse(element("mealsCard").exists, "No meals in Health when it's off")
         screenshot("23-pearl-health")
     }
 

@@ -3,6 +3,19 @@
 The newest part is shown in SideStore with the update. Write it for the person using the app:
 short, what changed for them, no code words.
 
+## Workouts log themselves
+
+NEW
+• All of WHOOP's activities, more than 200, from rowing to sauna. Search the list, or pick one of yours on top.
+• Is Umbra not sure what a workout was? Training asks, with three guesses. Every answer teaches it, so next time it can name it by itself.
+• After the gym, mark what you trained: chest, back, upper, lower and more. Training shows how many days ago you did each.
+
+BETTER
+• Training is for seeing what you can train. The Log a workout button is gone: Umbra finds workouts by itself. Did it miss one? Add it on Home.
+• Did it find the wrong activity? Tap it, change it, and Umbra learns from it.
+• Stretching: Wake up is now Daily stretch, to stay flexible all over. Wind down is gone.
+• Kitchen is only about recipes. I ate this and Meals today are gone. Your saved recipes stay.
+
 ## Your band lasts longer
 
 BETTER

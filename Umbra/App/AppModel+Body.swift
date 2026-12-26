@@ -2,21 +2,19 @@ import Foundation
 import UIKit
 import UmbraKit
 
-/// Weight over time next to training and food, and the one-day file for checking the numbers.
+/// Weight over time next to training, and the one-day file for checking the numbers.
 extension AppModel {
     /// Minutes trained that day: from the band's activities, or from the Training tab when that's more.
     func trainingMinutes(on day: DayKey) -> Int {
-        let measured = summary(for: day)?.activities.filter { !$0.kind.isRest && $0.kind != .biking }.reduce(0) { $0 + $1.durationMinutes } ?? 0
+        let measured = summary(for: day)?.activities.filter { ($0.kind.isTraining || $0.kind == .stretching) && $0.kind != .biking }.reduce(0) { $0 + $1.durationMinutes } ?? 0
         let logged = trainingLog.entries(on: day, calendar: calendar).filter { !$0.isStretch }.reduce(0) { $0 + $1.minutes }
         return max(measured, logged)
     }
 
-    /// The last 8 weeks: training, meals and weight side by side.
+    /// The last 8 weeks: training and weight side by side.
     var bodyWeeks: [BodyTrend.Week] {
-        var mealsByDay: [DayKey: Int] = [:]
-        for meal in kitchen.meals { mealsByDay[DayKey(meal.eatenAt, calendar: calendar), default: 0] += 1 }
-        return BodyTrend.weeks(weighIns, today: today, count: 8, calendar: calendar,
-                               trainingMinutes: { trainingMinutes(on: $0) }, meals: { mealsByDay[$0] ?? 0 })
+        BodyTrend.weeks(weighIns, today: today, count: 8, calendar: calendar,
+                               trainingMinutes: { trainingMinutes(on: $0) })
     }
 
     /// Kilograms a week over the last 4 weeks (nil until there are enough weigh-ins).

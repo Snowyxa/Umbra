@@ -155,6 +155,7 @@ targets:
       - path: UmbraUITests
     dependencies:
       - target: Umbra
+      - package: UmbraKit
     settings:
       base:
         GENERATE_INFOPLIST_FILE: YES

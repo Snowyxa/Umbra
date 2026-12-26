@@ -3,7 +3,7 @@ import ImageIO
 import RecipeKit
 import UniformTypeIdentifiers
 
-/// Saved recipes, photos and eaten meals, kept as plain files in the shared folder.
+/// Saved recipes and photos, kept as plain files in the shared folder.
 /// The app and the Share extension can both write, so every change is a coordinated
 /// read → change → write (two processes never overwrite each other).
 struct RecipeFile: Sendable {
@@ -17,7 +17,6 @@ struct RecipeFile: Sendable {
     static var shared: RecipeFile { RecipeFile(folder: SharedContainer.folder(named: "Kitchen")) }
 
     var recipesURL: URL { folder.appendingPathComponent("recipes.json") }
-    var mealsURL: URL { folder.appendingPathComponent("meals.json") }
     var foldersURL: URL { folder.appendingPathComponent("folders.json") }
     /// Links from the Share sheet that still have to become recipes.
     var inbox: ShareInbox { ShareInbox(folder: folder.appendingPathComponent("Inbox", isDirectory: true)) }
@@ -37,14 +36,6 @@ struct RecipeFile: Sendable {
 
     func updateFolders(_ change: (inout [RecipeFolder]) -> Void) {
         update([RecipeFolder].self, at: foldersURL, empty: [], change)
-    }
-
-    // MARK: Meals
-
-    func meals() -> [MealEntry] { read([MealEntry].self, at: mealsURL) ?? [] }
-
-    func updateMeals(_ change: (inout [MealEntry]) -> Void) {
-        update([MealEntry].self, at: mealsURL, empty: [], change)
     }
 
     // MARK: Shopping list
@@ -93,10 +84,9 @@ struct RecipeFile: Sendable {
             let known = Set(all.map(\.id))
             all += found.filter { !known.contains($0.id) }
         }
-        let recipes = old.recipes(), folders = old.folders(), meals = old.meals(), shopping = old.shopping()
+        let recipes = old.recipes(), folders = old.folders(), shopping = old.shopping()
         updateRecipes { add(recipes, to: &$0) }
         updateFolders { add(folders, to: &$0) }
-        updateMeals { add(meals, to: &$0) }
         updateShopping { add(shopping, to: &$0) }
         for item in old.inbox.items() { try? inbox.save(item) }
         for name in (try? files.contentsOfDirectory(atPath: old.imagesFolder.path)) ?? [] where !files.fileExists(atPath: imageURL(name).path) {

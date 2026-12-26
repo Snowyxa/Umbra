@@ -75,10 +75,6 @@ struct HealthView: View {
                         .buttonStyle(.plain)
                         .accessibilityIdentifier("bodyCard")
 
-                    if model.settings.kitchenEnabled {
-                        MealsCard()
-                    }
-
                     Text("Umbra · not medical advice")
                         .font(.caption2)
                         .foregroundStyle(Theme.mist.opacity(0.6))
@@ -541,52 +537,6 @@ private struct StressMonitorCard: View {
         .umbraCard()
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("stressMonitorCard")
-    }
-}
-
-/// What you ate today, from "I ate this" in Kitchen. Small on purpose.
-private struct MealsCard: View {
-    @Environment(AppModel.self) private var model
-
-    var body: some View {
-        let meals = model.kitchen.meals(on: Date())
-
-        VStack(alignment: .leading, spacing: 12) {
-            HStack {
-                Text("MEALS TODAY")
-                    .umbraLabelStyle()
-                Spacer()
-                Image(systemName: "fork.knife")
-                    .font(.system(size: 13))
-                    .foregroundStyle(Theme.accent)
-            }
-            if meals.isEmpty {
-                Text("Tap I ate this on a recipe in Kitchen.")
-                    .font(.umbraWide(14, .medium))
-                    .foregroundStyle(Theme.mist)
-            }
-            ForEach(meals) { meal in
-                HStack(spacing: 12) {
-                    Text(meal.title)
-                        .font(.umbraWide(15, .semibold))
-                        .foregroundStyle(Theme.paper)
-                        .lineLimit(1)
-                    Spacer(minLength: 8)
-                    Text(meal.eatenAt.formatted(date: .omitted, time: .shortened))
-                        .font(.umbraNumber(14))
-                        .foregroundStyle(Theme.mist)
-                }
-                .contextMenu {
-                    Button(role: .destructive) { model.kitchen.removeMeal(meal) } label: {
-                        Label("Remove", systemImage: "trash")
-                    }
-                }
-                .accessibilityElement(children: .combine)
-                .accessibilityIdentifier("meal-\(meal.title)")
-            }
-        }
-        .umbraCard()
-        .accessibilityIdentifier("mealsCard")
     }
 }
 

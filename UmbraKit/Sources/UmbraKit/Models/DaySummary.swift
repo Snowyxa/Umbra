@@ -140,51 +140,6 @@ public struct StressPoint: Equatable, Sendable, Codable, Identifiable {
 }
 
 public struct ActivitySummary: Equatable, Sendable, Codable, Identifiable {
-    public enum Kind: String, Sendable, Codable, CaseIterable {
-        case sleep, nap
-        case tennis, padel, volleyball, weightlifting, running, walking, biking, cycling, swimming, hiking, football, basketball, yoga, stretching
-        case activity
-
-        /// "Tennis": every kind is one word.
-        public var title: String { rawValue.capitalized }
-
-        /// Sleep and naps: rest, counted towards sleep, not strain.
-        public var isRest: Bool { self == .sleep || self == .nap }
-
-        /// Kinds you can pick when adding a workout (rest kinds first).
-        public static var pickable: [Kind] { allCases }
-
-        /// Finds a kind in plain words ("played tennis", "gym", "a run").
-        public static func find(in text: String) -> Kind? {
-            let lower = text.lowercased()
-            let words: [(Kind, [String])] = [
-                (.nap, ["nap", "napped", "dutje"]),
-                (.sleep, ["slept", "sleep", "sleeping", "bed", "geslapen"]),
-                (.padel, ["padel"]),
-                (.tennis, ["tennis"]),
-                (.volleyball, ["volleyball", "volley", "volleybal"]),
-                (.weightlifting, ["weightlifting", "weights", "gym", "lifting", "lifted", "fitness", "strength", "legs", "leg", "chest", "arms", "shoulders", "squat", "squats", "deadlift", "deadlifts", "bench", "push", "pull"]),
-                (.running, ["running", "run", "ran", "jog", "jogging", "gelopen"]),
-                (.walking, ["walking", "walk", "walked", "wandeling"]),
-                // Getting somewhere by bike, against cycling as a sport.
-                (.cycling, ["cycling", "cycled", "cyclist", "wielrennen", "koersen", "spinning"]),
-                (.biking, ["bike", "biked", "biking", "bicycle", "fiets", "fietsen", "gefietst"]),
-                (.swimming, ["swimming", "swim", "swam", "zwemmen"]),
-                (.hiking, ["hiking", "hike", "hiked"]),
-                (.football, ["football", "soccer", "voetbal"]),
-                (.basketball, ["basketball"]),
-                (.yoga, ["yoga"]),
-                (.stretching, ["stretching", "stretch", "stretched", "mobility"]),
-                (.activity, ["workout", "activity", "training", "trained", "exercise", "sport"])
-            ]
-            let tokens = Set(lower.split { !$0.isLetter }.map(String.init))
-            for (kind, names) in words where names.contains(where: { tokens.contains($0) }) {
-                return kind
-            }
-            return nil
-        }
-    }
-
     public var id: String
     public var kind: Kind
     public var start: Date
@@ -198,9 +153,12 @@ public struct ActivitySummary: Equatable, Sendable, Codable, Identifiable {
     /// How much the wrist moved on average, in g. Every sport has its own: this tells tennis from a bike ride
     /// at the same heart rate. nil when the band sent no motion.
     public var averageMotion: Double?
+    /// What you trained in the gym, marked by you afterwards.
+    public var focus: [GymFocus]?
 
-    public init(id: String, kind: Kind, start: Date, end: Date, strain: Double, averageHeartRate: Int, maxHeartRate: Int, calories: Double, wasAutoDetected: Bool, averageMotion: Double? = nil) {
+    public init(id: String, kind: Kind, start: Date, end: Date, strain: Double, averageHeartRate: Int, maxHeartRate: Int, calories: Double, wasAutoDetected: Bool, averageMotion: Double? = nil, focus: [GymFocus]? = nil) {
         self.averageMotion = averageMotion
+        self.focus = focus
         self.id = id
         self.kind = kind
         self.start = start

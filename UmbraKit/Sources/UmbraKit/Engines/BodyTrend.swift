@@ -59,7 +59,6 @@ public enum BodyTrend {
         /// First day of the 7 days.
         public var start: DayKey
         public var trainingMinutes: Int
-        public var meals: Int
         /// Averages of that week's weigh-ins.
         public var weightKg: Double?
         public var fatKg: Double?
@@ -71,7 +70,7 @@ public enum BodyTrend {
 
     /// The last `count` blocks of 7 days ending today, oldest first.
     public static func weeks(_ weighIns: [WeighIn], today: DayKey, count: Int, calendar: Calendar,
-                             trainingMinutes: (DayKey) -> Int, meals: (DayKey) -> Int) -> [Week] {
+                             trainingMinutes: (DayKey) -> Int) -> [Week] {
         var byDay: [DayKey: [WeighIn]] = [:]
         for entry in weighIns { byDay[DayKey(entry.date, calendar: calendar), default: []].append(entry) }
         var result: [Week] = []
@@ -84,7 +83,6 @@ public enum BodyTrend {
             result.append(Week(
                 start: start,
                 trainingMinutes: days.reduce(0) { $0 + trainingMinutes($1) },
-                meals: days.reduce(0) { $0 + meals($1) },
                 weightKg: weight,
                 fatKg: Statistics.mean(entries.compactMap { $0.composition.fatKg(weightKg: $0.weightKg) }),
                 muscleKg: Statistics.mean(entries.compactMap { $0.composition.muscleKg(weightKg: $0.weightKg) }),

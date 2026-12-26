@@ -17,6 +17,9 @@ Umbra's Bluetooth code is written from scratch, using these public references:
   verify-before-install / battery / commit-unknown guards. Reimplemented in Swift from the
   protocol; no OpenStrap (Dart/AGPL) code is copied. Umbra never ships, downloads or modifies
   firmware — the user supplies the image and the band's own bootloader validates it.
+- **WHOOP's list of activities** — https://support.whoop.com/s/article/List-of-WHOOP-Activities — names only
+  (`ActivityKind.swift`), read from the list in **totem** by Brian Gao (MIT License, https://github.com/thebriangao/totem).
+  The groups, symbols and effort values are Umbra's own.
 
 Formulas: Banister TRIMP, Malik RR filtering, RMSSD, Tanaka max heart rate,
 Keytel and Mifflin-St Jeor calories, Uth VO₂ max, NOAA solar equations.

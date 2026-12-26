@@ -1,8 +1,8 @@
 import XCTest
 
-/// Kitchen: the recipe box, a recipe, "I ate this", own folders and adding a link.
+/// Kitchen: the recipe box, a recipe, own folders and adding a link.
 final class KitchenUITests: UmbraUITestCase {
-    func testRecipeFromBoxToHealth() {
+    func testRecipeAndShoppingList() {
         open("tab-kitchen", expect: "recipe-Crispy Chicken Rice Bowl")
         let bowl = element("recipe-Crispy Chicken Rice Bowl")
         screenshot("12-kitchen")
@@ -42,13 +42,7 @@ final class KitchenUITests: UmbraUITestCase {
         XCTAssertTrue(appears(element("clearBought")), "Ticked things move to the basket")
         screenshot("12c-shopping")
         close("closeShopping")
-
-        // I ate this → shows in Health.
-        element("ateThis").tap()
-        XCTAssertTrue(appears(text(containing: "ADDED TO TODAY")))
-        element("closeRecipe").tap()
-        open("tab-health", expect: "mealsCard")
-        XCTAssertTrue(appears(text(containing: "Crispy Chicken Rice Bowl")), "The meal shows in Health")
+        close("closeRecipe")
     }
 
     func testOwnFoldersAndAddPage() {

@@ -154,7 +154,7 @@ public struct AppSettings: Codable, Equatable, Sendable {
     public var checkInEnabled = true
     public var bandName = "My band"
     public var broadcastHeartRate = false
-    /// The Kitchen tab (recipes and "I ate this"). Off hides it; saved recipes stay.
+    /// The Kitchen tab (your recipes). Off hides it; saved recipes stay.
     public var kitchenEnabled = true
     /// The shopping list in Kitchen. An extra: off until you switch it on. Off hides it; the list stays.
     public var shoppingEnabled = false

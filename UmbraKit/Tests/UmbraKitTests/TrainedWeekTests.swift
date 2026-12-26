@@ -18,7 +18,7 @@ final class TrainedWeekTests: XCTestCase {
         XCTAssertEqual(week.minutes(on: 2), 0)
         XCTAssertEqual(week.minutes(on: 7), 0)
         XCTAssertEqual(week.text, "3 workouts · 4 h 10 min")
-        XCTAssertEqual(TrainedWeek([:]).text, "Nothing logged yet")
+        XCTAssertEqual(TrainedWeek([:]).text, "No workouts yet")
         XCTAssertEqual(TrainedWeek([1: [activity(.running, 45)]]).text, "1 workout · 45 min")
     }
 
@@ -29,12 +29,9 @@ final class TrainedWeekTests: XCTestCase {
         XCTAssertEqual(WorkoutShortcuts.kinds(logged: volleyball, plan: .starter), [.volleyball, .tennis, .weightlifting])
     }
 
-    func testEverySportOnceAndYoursFirst() {
-        let all = WorkoutShortcuts.all(logged: [activity(.padel, 60), activity(.stretching, 10)], plan: .empty)
-        XCTAssertEqual(Array(all.prefix(4)), [.padel, .weightlifting, .running, .cycling])
-        XCTAssertEqual(all.last, .activity)
-        XCTAssertEqual(all.count, Set(all).count)
-        XCTAssertEqual(Set(all), Set(ActivitySummary.Kind.allCases).subtracting([.sleep, .nap, .stretching]))
+    func testWorkAndRecoveryAreNoWorkouts() {
+        let week = TrainedWeek([1: [activity(.cooking, 40), activity(.drySauna, 15, at: 2), activity(.boxing, 60, at: 4)]])
+        XCTAssertEqual(week.workouts.map(\.kind), [.boxing])
     }
 
     func testWeekTitles() {
@@ -59,13 +56,6 @@ final class TrainedWeekTests: XCTestCase {
         XCTAssertTrue(care.following(injuries: false).activeInjuries.isEmpty)
         XCTAssertEqual(care.following(injuries: false).profile, care.profile)
         XCTAssertEqual(care.following(injuries: true), care)
-    }
-
-    func testSuggestedLength() {
-        let logged = [activity(.tennis, 95, at: 1), activity(.tennis, 80, at: 50)]
-        XCTAssertEqual(WorkoutShortcuts.minutes(for: .tennis, logged: logged, today: []), 80, "As long as last time")
-        XCTAssertEqual(WorkoutShortcuts.minutes(for: .tennis, logged: logged, today: WeekPlan.starter.sessions(on: 6)), 120, "The plan wins")
-        XCTAssertEqual(WorkoutShortcuts.minutes(for: .running, logged: logged, today: []), 60)
     }
 
     func testWithoutAPlanTodayOnlySaysHowHard() {
