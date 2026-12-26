@@ -131,6 +131,20 @@ public enum ActivityDetector {
         return (rests + sessions).sorted { $0.start < $1.start }
     }
 
+    /// Was your heart already up before a workout "started"? Walks back from its start for as long as it stayed above calm,
+    /// a few quiet minutes in between allowed. nil when there's nothing: then the start is right, or a slow warm-up hid it.
+    public static func earlierStart(of activity: ActivitySummary, minutes: [MinuteHeartRate], settings: Settings) -> Date? {
+        let earliest = activity.start.addingTimeInterval(-45 * 60)
+        let before = smoothed(minutes.filter { $0.time >= earliest && $0.time < activity.end }.sorted { $0.time < $1.time }, radiusMinutes: 2)
+            .filter { $0.time < activity.start }
+        var start = activity.start
+        for minute in before.reversed() where minute.bpm >= settings.sessionGapFloor {
+            guard start.timeIntervalSince(minute.time) <= 5 * 60 else { break }
+            start = minute.time
+        }
+        return activity.start.timeIntervalSince(start) >= 3 * 60 ? start : nil
+    }
+
     /// Rolling median over ±radius minutes (by time, so gaps are respected).
     static func smoothed(_ minutes: [MinuteHeartRate], radiusMinutes: Double) -> [MinuteHeartRate] {
         let radius = radiusMinutes * 60

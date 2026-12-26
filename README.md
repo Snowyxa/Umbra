@@ -23,7 +23,7 @@
 </p>
 
 <!-- scripts/check_readme.sh checks the line below. -->
-<!-- covers: Smoother, with new Umbra Age designs -->
+<!-- covers: A Coach that gets your times right -->
 ## What it does
 
 - **Home:** your sleep, recovery and strain

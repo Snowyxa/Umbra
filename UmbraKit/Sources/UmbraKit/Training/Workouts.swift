@@ -36,17 +36,19 @@ public struct Workout: Identifiable, Equatable, Sendable {
     public let movementIDs: [String]
     /// The moves to leave out first when time is short, in that order.
     public var extraIDs: [String] = []
+    /// The move in its picture: the one you recognize the workout by.
+    let coverID: String
     /// Stretch routines that go before and after.
     public let warmUpID: String
     public let coolDownID: String
 
+    static let recoveryID = "recovery"
+    /// Light on purpose: it isn't a gym session, so it never counts as one.
+    public var isRecovery: Bool { id == Self.recoveryID }
+
     public var movements: [Movement] { movementIDs.compactMap(TrainingLibrary.movement) }
 
-    /// The move in its picture: the one you recognize the workout by.
-    public var cover: Movement? {
-        let recognizable = ["split-squat", "landmine-press", "lateral-bound", "dip", "wall-sit"]
-        return movements.first { recognizable.contains($0.id) } ?? movements.first
-    }
+    public var cover: Movement? { TrainingLibrary.movement(coverID) }
 }
 
 /// The athletic gym program: power first, then strength, then injury-proofing.
@@ -158,26 +160,48 @@ public enum TrainingLibrary {
         Workout(id: "lower-power", title: "Lower body + power", subtitle: "Jumps, deadlift, single-leg strength", symbol: "figure.strengthtraining.traditional",
                 minutes: 75, movementIDs: ["box-jump", "trap-bar-deadlift", "split-squat", "nordic-curl", "spanish-squat", "calf-raise", "copenhagen",
                                            "reverse-crunch", "single-leg-rdl", "tib-raise", "pogo-jumps"],
-                extraIDs: ["pogo-jumps", "tib-raise", "single-leg-rdl", "copenhagen", "box-jump", "spanish-squat"],
+                extraIDs: ["pogo-jumps", "tib-raise", "single-leg-rdl", "copenhagen", "box-jump", "spanish-squat"], coverID: "split-squat",
                 warmUpID: "warmup-gym", coolDownID: "post-lower"),
         Workout(id: "upper-shoulders", title: "Upper body + shoulders", subtitle: "Pull, press, throw, healthy shoulders", symbol: "figure.strengthtraining.functional",
                 minutes: 75, movementIDs: ["med-ball-rotation", "pull-up", "landmine-press", "push-up", "db-row", "external-rotation", "forearm-rotation",
                                            "reverse-crunch", "pallof-press", "ytw", "farmer-carry"],
-                extraIDs: ["ytw", "farmer-carry", "med-ball-rotation", "pallof-press", "db-row", "forearm-rotation"],
+                extraIDs: ["ytw", "farmer-carry", "med-ball-rotation", "pallof-press", "db-row", "forearm-rotation"], coverID: "landmine-press",
                 warmUpID: "warmup-gym", coolDownID: "post-upper"),
         Workout(id: "full-athletic", title: "Full-body athletic", subtitle: "Power and strength in one session", symbol: "figure.cross.training",
                 minutes: 60, movementIDs: ["kb-swing", "lateral-bound", "goblet-squat", "push-up", "inverted-row", "single-leg-rdl", "calf-raise", "hollow-hold", "side-plank"],
-                extraIDs: ["lateral-bound", "side-plank", "calf-raise", "kb-swing"],
+                extraIDs: ["lateral-bound", "side-plank", "calf-raise", "kb-swing"], coverID: "lateral-bound",
                 warmUpID: "warmup-gym", coolDownID: "full-body"),
         Workout(id: "calisthenics", title: "Calisthenics + core", subtitle: "Your own body weight, step by step", symbol: "figure.core.training",
                 minutes: 60, movementIDs: ["pull-up", "dip", "split-squat", "push-up", "inverted-row", "nordic-curl", "reverse-crunch", "hollow-hold", "single-leg-balance"],
-                extraIDs: ["single-leg-balance", "inverted-row", "nordic-curl", "hollow-hold"],
+                extraIDs: ["single-leg-balance", "inverted-row", "nordic-curl", "hollow-hold"], coverID: "dip",
                 warmUpID: "warmup-gym", coolDownID: "full-body"),
         Workout(id: "prehab", title: "Injury-proofing", subtitle: "Light: tendons, knees, ankles, shoulders, wrists", symbol: "cross.case",
                 minutes: 30, movementIDs: ["wall-sit", "calf-hold", "wrist-hold", "external-rotation", "step-down", "single-leg-balance", "dead-bug", "scap-push-up"],
-                extraIDs: ["scap-push-up", "dead-bug", "step-down"],
-                warmUpID: "warmup-gym", coolDownID: "rest-day")
+                extraIDs: ["scap-push-up", "dead-bug", "step-down"], coverID: "wall-sit",
+                warmUpID: "warmup-gym", coolDownID: "rest-day"),
+        Workout(id: "calisthenic-shoulders", title: "Calisthenic shoulders", subtitle: "Body weight first, then a little gym", symbol: "figure.core.training",
+                minutes: 55, movementIDs: ["pike-push-up", "dip", "landmine-press", "inverted-row", "external-rotation", "ytw", "hollow-hold", "scap-push-up"],
+                extraIDs: ["scap-push-up", "ytw", "inverted-row", "hollow-hold"], coverID: "pike-push-up",
+                warmUpID: "warmup-gym", coolDownID: "shoulders"),
+        // Jumps and throws need fresh legs, so this one is for a day away from a match.
+        Workout(id: "tennis-power", title: "Tennis mix: power", subtitle: "Throw, jump, pull and press. Not the day before a match", symbol: "figure.tennis",
+                minutes: 60, movementIDs: ["med-ball-rotation", "lateral-bound", "pull-up", "dip", "split-squat", "external-rotation", "leg-raise"],
+                extraIDs: ["external-rotation", "leg-raise", "lateral-bound"], coverID: "med-ball-rotation",
+                warmUpID: "warmup-tennis", coolDownID: "post-tennis"),
+        // Few sets for the legs and nothing that makes them sore.
+        Workout(id: "tennis-control", title: "Tennis mix: control", subtitle: "Balance, elbows, shoulders and core. Kind to your legs", symbol: "figure.tennis",
+                minutes: 55, movementIDs: ["single-leg-balance", "push-up", "inverted-row", "step-down", "forearm-rotation", "external-rotation", "pallof-press", "side-plank"],
+                extraIDs: ["side-plank", "step-down", "forearm-rotation"], coverID: "single-leg-balance",
+                warmUpID: "warmup-tennis", coolDownID: "post-tennis"),
+        Workout(id: Workout.recoveryID, title: "Recovery day", subtitle: "Easy and loose. You finish fresher than you started", symbol: "figure.cooldown",
+                minutes: 35, movementIDs: ["dead-bug", "scap-push-up", "adductor-squeeze", "shoulder-hold", "wrist-hold"],
+                extraIDs: ["wrist-hold", "adductor-squeeze"], coverID: "dead-bug",
+                warmUpID: "rest-day", coolDownID: "hips")
     ]
+
+    /// The tiles on the Workouts page. The other workouts are on top of "All exercises": they overlap with your own gym days.
+    public static let featured: [Workout] = ["calisthenic-shoulders", "tennis-power", "tennis-control", "lower-power", Workout.recoveryID].compactMap(workout)
+    public static let more: [Workout] = workouts.filter { !featured.contains($0) }
 
     /// Exercises for a goal, sport or body part ("jump higher", "tennis elbow", "shoulder", "core").
     public static func find(_ text: String) -> [Movement] {

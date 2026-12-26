@@ -39,7 +39,7 @@ enum CompanionAI {
     /// The model's standing instructions, with today's context. Only the rules and examples for what the
     /// message is about: every line costs memory (see `CoachBudget`).
     static func instructions(name: String, now: Date, calendar: Calendar, topics: [CoachTopic], memory: String = "", today: String = "",
-                             body: String = "", canLookUp: Bool = false, training: String = "", facts: String = "") -> String {
+                             body: String = "", canLookUp: Bool = false, training: String = "", facts: String = "", screen: String = "") -> String {
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "en_US_POSIX")
         formatter.timeZone = calendar.timeZone
@@ -50,7 +50,7 @@ enum CompanionAI {
             "Questions about sleep, recovery, strain or HRV: answer from \"Today so far\" below. Never invent a number.",
             "Feedback: compare with their usual, one reason, one thing to do.",
             "rememberFact is only for lasting things (goals, weekly routine). Never for something they did today.",
-            "A message may start with [the screen they opened you from]. Use it to know what \"this\" or \"here\" means."
+            "After a change: say in one sentence what changed. No praise, nothing about their recovery."
         ]
         // Only when there is something: every line costs memory.
         if !facts.isEmpty {
@@ -108,6 +108,7 @@ enum CompanionAI {
         if !memory.isEmpty { parts.append("What you know about \(who):\n" + memory) }
         if !today.isEmpty { parts.append("Today so far:\n" + today) }
         if !training.isEmpty { parts.append(training) }
+        if !screen.isEmpty { parts.append("What \"this\" or \"here\" means, they are looking at " + screen) }
         if !facts.isEmpty { parts.append("Worked out for this question:\n" + facts) }
         return parts.joined(separator: "\n")
     }

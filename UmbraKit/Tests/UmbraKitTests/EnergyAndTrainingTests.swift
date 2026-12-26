@@ -172,6 +172,25 @@ final class TrainingTests: XCTestCase {
         XCTAssertEqual(WeekPlan.sessions(from: "gym upper").first?.workoutID, "upper-shoulders")
         XCTAssertEqual(WeekPlan.sessions(from: "leg day").first?.workoutID, "lower-power")
         XCTAssertEqual(WeekPlan.sessions(from: "rest").first?.kind, .rest)
+        XCTAssertEqual(WeekPlan.sessions(from: "calisthenic shoulders, tennis power, recovery day, tennis").map(\.workoutID),
+                       ["calisthenic-shoulders", "tennis-power", "recovery", nil])
+    }
+
+    func testOnlyAFewWorkoutsOnThePageAndNoneIsLost() {
+        XCTAssertEqual(TrainingLibrary.featured.count, 5)
+        XCTAssertEqual(Set((TrainingLibrary.featured + TrainingLibrary.more).map(\.id)), Set(TrainingLibrary.workouts.map(\.id)))
+        for workout in TrainingLibrary.workouts { XCTAssertTrue(workout.movementIDs.contains(workout.coverID), workout.id) }
+    }
+
+    func testARecoveryDayStaysLight() throws {
+        var care = TrainingCare()
+        care.profile.focus = Set(TrainingProfile.Focus.allCases)
+        let recovery = try XCTUnwrap(TrainingLibrary.workout("recovery"))
+        let moves = SessionBuilder.build(recovery, care: care)
+        XCTAssertEqual(moves.map(\.id), recovery.movementIDs, "Your focus adds nothing to it")
+        XCTAssertFalse(moves.contains { [.power, .strength].contains($0.movement.category) })
+        let red = TrainingDay.make(weekday: 1, plan: WeekPlan(days: [1: WeekPlan.sessions(from: "recovery")]), recovery: 20, yesterdayStrain: nil)
+        XCTAssertEqual(red.sessions.first?.workoutID, "recovery", "Light enough for a red day")
     }
 
     func testLowRecoverySwapsHeavyLifting() {

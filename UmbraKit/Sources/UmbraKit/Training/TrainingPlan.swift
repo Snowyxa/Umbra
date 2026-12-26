@@ -136,6 +136,9 @@ public struct WeekPlan: Codable, Equatable, Sendable {
                 let words = part.trimmingCharacters(in: .whitespaces)
                 guard !words.isEmpty else { return nil }
                 let minutes = words.split(separator: " ").compactMap { Int($0) }.first
+                if words.contains("recovery") { return PlannedSession(kind: .gym, workoutID: Workout.recoveryID) }
+                if words.contains("tennis power") || words.contains("tennis mix: power") { return PlannedSession(kind: .gym, workoutID: "tennis-power") }
+                if words.contains("tennis control") || words.contains("tennis mix: control") { return PlannedSession(kind: .gym, workoutID: "tennis-control") }
                 if words.contains("rest") || words.contains("off") { return PlannedSession(kind: .rest) }
                 if words.contains("volley") { return PlannedSession(kind: .volleyball, minutes: minutes ?? 90) }
                 if words.contains("tennis") { return PlannedSession(kind: .tennis, minutes: minutes ?? 120) }
@@ -146,7 +149,8 @@ public struct WeekPlan: Codable, Equatable, Sendable {
                 if words.contains("gym") || words.contains("lift") || words.contains("strength") || words.contains("leg")
                     || words.contains("upper") || words.contains("lower") || words.contains("full") || words.contains("prehab")
                     || words.contains("calisthenic") {
-                    let workout = words.contains("upper") || words.contains("shoulder") ? "upper-shoulders"
+                    let workout = words.contains("calisthenic") && words.contains("shoulder") ? "calisthenic-shoulders"
+                        : words.contains("upper") || words.contains("shoulder") ? "upper-shoulders"
                         : words.contains("lower") || words.contains("leg") ? "lower-power"
                         : words.contains("calisthenic") ? "calisthenics"
                         : words.contains("prehab") || words.contains("injury") ? "prehab"
@@ -205,7 +209,7 @@ public struct TrainingDay: Equatable, Sendable {
             headline = "Take it easy"
             advice = "Recovery is low (\(Int(recovery))%). Heavy lifting is swapped for injury-proofing. Keep sport light and focus on technique."
             sessions = sessions.map { session in
-                guard session.kind == .gym, session.workoutID != "prehab" else { return session }
+                guard session.kind == .gym, session.workoutID != "prehab", session.workout?.isRecovery != true else { return session }
                 return PlannedSession(id: session.id, kind: .gym, workoutID: "prehab")
             }
         } else if let recovery, recovery >= 67 {

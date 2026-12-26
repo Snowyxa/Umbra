@@ -45,6 +45,8 @@ struct TrainingView: View {
                         RoutineDetailView(routine: model.dailyBend)
                     case .logbook:
                         LogbookView()
+                    case .day(let day):
+                        TrainedDayView(day: day)
                     case .setup:
                         TrainingSetupView()
                     case .shoes:
@@ -80,7 +82,7 @@ struct TrainingView: View {
     }
 
     enum Route: Hashable {
-        case workout(String), routine(String), exercises, stretches, daily, logbook, setup, shoes
+        case workout(String), routine(String), exercises, stretches, daily, logbook, day(DayKey), setup, shoes
     }
 }
 

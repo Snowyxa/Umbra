@@ -63,7 +63,7 @@ final class GymFocusTests: XCTestCase {
     }
 
     func testGuidedWorkoutsAreMarkedForYou() {
-        for workout in TrainingLibrary.workouts where workout.id != "prehab" {
+        for workout in TrainingLibrary.workouts where workout.id != "prehab" && !workout.isRecovery {
             XCTAssertNotNil(GymFocus.trained(by: workout.id), workout.title)
         }
     }

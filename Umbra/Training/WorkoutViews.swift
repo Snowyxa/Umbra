@@ -17,7 +17,7 @@ struct WorkoutView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            BackBar(title: "GYM") { dismiss() }
+            BackBar(title: workout.isRecovery ? "RECOVERY" : "GYM") { dismiss() }
             ScrollView {
                 VStack(alignment: .leading, spacing: 24) {
                     VStack(alignment: .leading, spacing: 8) {
@@ -27,7 +27,7 @@ struct WorkoutView: View {
                         Text("\(workout.subtitle) · about \(SessionBuilder.minutes(moves)) min")
                             .font(.umbraWide(14, .medium))
                             .foregroundStyle(Theme.mist)
-                        if day.intensity == .push || day.intensity == .easy {
+                        if !workout.isRecovery, day.intensity == .push || day.intensity == .easy {
                             Text(day.intensity == .push
                                  ? "Recovery is high: add a little weight or one extra set on the strength moves."
                                  : "Recovery is low: light weights, perfect form, stop well before you tire.")
@@ -249,6 +249,17 @@ struct MovementLibraryView: View {
                         .font(.umbraWide(14, .medium))
                         .foregroundStyle(Theme.mist)
                         .fixedSize(horizontal: false, vertical: true)
+                    VStack(alignment: .leading, spacing: 0) {
+                        TrainingTitle("MORE WORKOUTS")
+                        ForEach(TrainingLibrary.more) { workout in
+                            NavigationLink(value: TrainingView.Route.workout(workout.id)) {
+                                TrainingRow(symbol: workout.symbol, title: workout.title, detail: workout.subtitle, done: false)
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityIdentifier("workout-\(workout.id)")
+                            RowDivider()
+                        }
+                    }
                     ForEach(Movement.Category.allCases, id: \.self) { category in
                         VStack(alignment: .leading, spacing: 0) {
                             TrainingTitle(category.rawValue.uppercased())

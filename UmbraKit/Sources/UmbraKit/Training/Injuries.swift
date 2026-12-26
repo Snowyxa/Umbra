@@ -262,7 +262,8 @@ public enum MoveSafety {
         "trap-bar-deadlift": [.heavySpine, .grip, .neckLoad], "split-squat": [.deepKnee], "goblet-squat": [.deepKnee],
         "single-leg-rdl": [.hardHamstring], "pull-up": [.overhead, .grip], "weighted-pull-up": [.overhead, .grip], "band-pull-up": [.overhead, .grip],
         "db-row": [.grip], "landmine-press": [.pressing], "push-up": [.bentWrist, .pressing], "incline-push-up": [.bentWrist, .pressing],
-        "decline-push-up": [.bentWrist, .pressing, .overhead], "push-up-handles": [.pressing], "support-hold": [.pressing, .grip], "dip": [.pressing, .grip],
+        "decline-push-up": [.bentWrist, .pressing, .overhead], "push-up-handles": [.pressing], "pike-push-up": [.bentWrist, .pressing, .overhead],
+        "support-hold": [.pressing, .grip], "dip": [.pressing, .grip],
         "inverted-row": [.grip], "nordic-curl": [.hardHamstring], "copenhagen": [.groin], "calf-raise": [.hardCalf],
         "box-pistol": [.deepKnee], "reverse-lunge": [.deepKnee], "step-down": [.deepKnee], "farmer-carry": [.grip, .neckLoad], "knee-raise": [.grip], "leg-raise": [.grip], "tuck-l-sit": [.pressing],
         "external-rotation": [.overhead], "ytw": [.overhead], "wrist-eccentric": [.grip], "pallof-press": []
@@ -278,7 +279,7 @@ public enum MoveSafety {
         "db-row": ["scap-push-up"], "inverted-row": ["scap-push-up"], "landmine-press": ["shoulder-hold"],
         "push-up": ["push-up-handles", "scap-push-up"], "incline-push-up": ["push-up-handles", "scap-push-up"],
         "decline-push-up": ["push-up-handles", "scap-push-up"], "push-up-handles": ["scap-push-up"],
-        "support-hold": ["push-up-handles", "scap-push-up"], "dip": ["push-up-handles", "scap-push-up"],
+        "pike-push-up": ["push-up-handles", "scap-push-up"], "support-hold": ["push-up-handles", "scap-push-up"], "dip": ["push-up-handles", "scap-push-up"],
         "nordic-curl": ["hip-thrust"], "copenhagen": ["adductor-squeeze"], "calf-raise": ["calf-hold"], "farmer-carry": ["side-plank"],
         "knee-raise": ["reverse-crunch"], "leg-raise": ["reverse-crunch"], "tuck-l-sit": ["hollow-hold"],
         "external-rotation": ["shoulder-hold"], "ytw": ["scap-push-up"], "wrist-eccentric": ["wrist-hold"]

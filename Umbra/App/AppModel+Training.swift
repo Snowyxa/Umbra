@@ -68,6 +68,11 @@ extension AppModel {
         return TrainedWeek(days)
     }
 
+    /// Oldest first.
+    func workouts(on day: DayKey) -> [ActivitySummary] {
+        (summary(for: day)?.activities ?? []).filter(TrainedWeek.isWorkout).sorted { $0.start < $1.start }
+    }
+
     func monday(weeksAgo: Int) -> DayKey { today.adding(days: 1 - todayWeekday - 7 * weeksAgo, calendar: calendar) }
 
     /// What you do most, for the top of the list of activities.
@@ -135,7 +140,16 @@ extension AppModel {
 
     /// A gym workout finished: logged, and added to your day as weightlifting.
     func finishWorkout(_ workout: Workout, startedAt start: Date) {
+        guard !workout.isRecovery else { return logRecovery(workout, start: start) }
         logGym(title: workout.title, start: start, end: Date(), focus: GymFocus.trained(by: workout.id))
+    }
+
+    /// On your day as stretching: it isn't training, so it doesn't count as a gym day.
+    private func logRecovery(_ workout: Workout, start: Date) {
+        let end = Date(), minutes = max(1, Int(end.timeIntervalSince(start) / 60))
+        trainingLog.entries.append(.init(date: logDate(end), kind: .mobility, title: workout.title, minutes: minutes, isStretch: false))
+        if end.timeIntervalSince(start) >= 300 { _ = addActivity(kind: .stretching, start: start, end: end) }
+        AppLog.info("Finished recovery day (\(minutes) min)", "training")
     }
 
     func logGym(title: String, start: Date, end: Date, focus: [GymFocus]?) {
@@ -203,7 +217,7 @@ extension AppModel {
         }
         let sessions = WeekPlan.sessions(from: text)
         guard !sessions.isEmpty else {
-            return "NOT DONE. Sessions must be words like: gym lower, gym upper, gym full, prehab, tennis 120, volleyball 90, stretch hips, rest."
+            return "NOT DONE. Sessions must be words like: gym lower, gym upper, gym full, prehab, calisthenic shoulders, tennis power, tennis control, recovery, tennis 120, volleyball 90, stretch hips, rest."
         }
         aiStatus = "Changing your week…"
         let before = weekPlan

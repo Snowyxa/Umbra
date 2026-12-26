@@ -33,6 +33,9 @@ public enum GymFocus: String, Codable, CaseIterable, Identifiable, Sendable {
         case "upper-shoulders": return [.upper]
         case "full-athletic": return [.fullBody]
         case "calisthenics": return [.fullBody, .core]
+        case "calisthenic-shoulders": return [.shoulders]
+        case "tennis-power": return [.fullBody]
+        case "tennis-control": return [.upper, .core]
         default: return nil
         }
     }

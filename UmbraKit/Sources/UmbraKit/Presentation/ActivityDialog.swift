@@ -128,11 +128,17 @@ public enum ActivityDialog {
         return !words.isDisjoint(with: timeWords)
     }
 
-    /// The same, but a length alone doesn't count: "for 2 hours" says nothing about when.
-    public static func mentionsClock(_ text: String) -> Bool {
-        var lower = normalize(text)
+    /// True when the text really names this moment: "5pm", "from 5", "noon". A length doesn't count, and neither does
+    /// a time the AI worked out itself: it's bad at that.
+    public static func said(_ time: ClockTime, in text: String) -> Bool {
+        var lower = spokenTimes(normalize(text))
         while let found = duration(in: lower) { lower.replaceSubrange(found.range, with: " ") }
-        return mentionsTime(lower)
+        let isSame = { (said: ClockTime) in said.minute == time.minute && !Set(said.possibleHours).isDisjoint(with: time.possibleHours) }
+        if clockTimes(in: lower).contains(where: { isSame($0.time) }) { return true }
+        let named = ["noon": 12, "middag": 12, "midnight": 0, "middernacht": 0].merging(hourWords) { first, _ in first }
+        return lower.split { !$0.isLetter && !$0.isNumber && $0 != ":" }.contains { word in
+            (named[String(word)] ?? Int(word)).map { (0...23).contains($0) && isSame(ClockTime(hour: $0, minute: 0, isExact: false)) } ?? false
+        }
     }
 
     // MARK: Reading a message
@@ -225,15 +231,14 @@ public enum ActivityDialog {
     /// "5 to 7" stays as it is: that's from five until seven.
     static func spokenTimes(_ text: String) -> String {
         let small = ["five": 5, "ten": 10, "quarter": 15, "kwart": 15, "twenty": 20, "vijf": 5, "tien": 10]
-        let hours = ["one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8, "nine": 9, "ten": 10,
-                     "eleven": 11, "twelve": 12]
+        let hours = Self.hourWords
         let hourWords = hours.keys.sorted().joined(separator: "|")
         let patterns = [
             #"\b(?:a\s+)?(\d{1,2}|five|ten|quarter|kwart|twenty|vijf|tien)\s+(?:min(?:ute)?s?\s+)?(before|past|voor|over)\s+(\d{1,2}|"# + hourWords + #")\b(?!\s*[:.h]\s*\d)"#,
             #"\b(?:a\s+)?(quarter)\s+(to)\s+(\d{1,2}|"# + hourWords + #")\b"#,
             #"\b(half)\s+(past)\s+(\d{1,2}|"# + hourWords + #")\b"#
         ]
-        var result = text
+        var result = dictatedMinutes(text)
         for pattern in patterns {
             guard let regex = try? NSRegularExpression(pattern: pattern) else { continue }
             for match in regex.matches(in: result, range: NSRange(result.startIndex..., in: result)).reversed() {
@@ -248,6 +253,23 @@ public enum ActivityDialog {
                 let time = isAfter ? (hour, minutes) : (before, 60 - minutes)
                 result.replaceSubrange(whole, with: "\(time.0):" + (time.1 < 10 ? "0" : "") + "\(time.1)")
             }
+        }
+        return result
+    }
+
+    private static let hourWords = ["one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8, "nine": 9,
+                                    "ten": 10, "eleven": 11, "twelve": 12]
+
+    /// Dictation writes a quarter to three as "2 p.m. 45". That becomes "14:45".
+    private static func dictatedMinutes(_ text: String) -> String {
+        let pattern = #"\b(\d{1,2})\s*([ap])\.?m\.?\s+([0-5]\d)\b(?!\s*(?:m|h|:|%|kg|kcal|bpm|sets|reps))"#
+        guard let regex = try? NSRegularExpression(pattern: pattern) else { return text }
+        var result = text
+        for match in regex.matches(in: text, range: NSRange(text.startIndex..., in: text)).reversed() {
+            guard let whole = Range(match.range, in: result), let hourRange = Range(match.range(at: 1), in: result),
+                  let half = Range(match.range(at: 2), in: result), let minutes = Range(match.range(at: 3), in: result),
+                  let hour = Int(result[hourRange]), (1...12).contains(hour) else { continue }
+            result.replaceSubrange(whole, with: "\(hour % 12 + (result[half] == "p" ? 12 : 0)):\(result[minutes])")
         }
         return result
     }
@@ -272,7 +294,7 @@ public enum ActivityDialog {
 
     private static let numberWords: [String: Double] = [
         "a": 1, "an": 1, "one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6,
-        "half": 0.5, "een": 1, "twee": 2, "drie": 3
+        "half": 0.5, "een": 1, "twee": 2, "drie": 3, "ten": 10, "fifteen": 15, "twenty": 20, "thirty": 30, "forty": 40
     ]
 
     /// "for 2 hours", "1.5h", "90 min", "an hour and a half", "half an hour", "1h30", "2 uur".
@@ -284,8 +306,9 @@ public enum ActivityDialog {
                 return n * 60 + 30
             }),
             (#"\bhalf\s+an?\s+hour\b"#, { _ in 30 }),
-            // "1h30", "1 h 30 min", "2 hours 15 minutes"
-            (#"\b(\d{1,2})\s*(?:h|hrs?|hours?|uur|u)\s*(?:and\s*)?(\d{1,2})\s*(?:m|mins?|minutes?|minuten)?\b"#, { m in
+            (#"\b(?:quarter\s+of\s+an\s+hour|kwartier)\b"#, { _ in 15 }),
+            // "1h30", "1 h 30 min", "2 hours 15 minutes", "an hour and 30". Not "an hour 17:00".
+            (#"\b(\d{1,2}|an?|one|two|three)\s*(?:h|hrs?|hours?|uur|u)\s*(?:and\s*)?(\d{1,2})\s*(?:m|mins?|minutes?|minuten)?\b(?!\s*[:.]\s*\d)"#, { m in
                 guard let h = m.number(1), let mins = m.number(2), mins < 60 else { return nil }
                 // "17h30" is a clock time, not a duration.
                 if h > 4, !m.text.hasPrefix("for") { return nil }
@@ -299,8 +322,8 @@ public enum ActivityDialog {
                 if n > 6, !spelledOut, !m.text.hasPrefix("for") { return nil }
                 return n * 60
             }),
-            // "90 min", "45 minutes"
-            (#"\b(\d{1,3})\s*(?:m|mins?|minutes?|minuten)\b"#, { m in
+            // "90 min", "45 minutes", "fifteen minutes"
+            (#"\b(\d{1,3}|five|ten|fifteen|twenty|thirty|forty)\s*(?:m|mins?|minutes?|minuten)\b"#, { m in
                 guard let n = m.number(1), n >= 5 else { return nil }
                 return n
             })
@@ -335,12 +358,13 @@ public enum ActivityDialog {
     enum Role { case start, end, unknown }
 
     /// Clock times with what they probably are: "around 5pm" (start), "until 7" (end), "17:00" (unknown).
-    static func clockTimes(in text: String) -> [(time: ClockTime, role: Role)] {
+    /// `word` is the one in front ("around"), `at` its place in the text.
+    static func clockTimes(in text: String) -> [(time: ClockTime, role: Role, word: String, at: Int)] {
         let startWords = #"from|at|around|about|since|starting(?:\s+at)?|started(?:\s+at)?|began(?:\s+at)?|om|vanaf|rond"#
         let endWords = #"until|till|til|to|ended(?:\s+at)?|finished(?:\s+at)?|stopped(?:\s+at)?|done\s+at|-|–|—|tot"#
         let pattern = #"(?:\b("# + startWords + #")\s+|("# + endWords + #")\s*)?\b(\d{1,2})(?:\s*[:.h]\s*(\d{2}))?\s*(am|pm|a\.m\.|p\.m\.|uur|u\b|o'clock)?"#
         guard let regex = try? NSRegularExpression(pattern: pattern) else { return [] }
-        var found: [(ClockTime, Role)] = []
+        var found: [(time: ClockTime, role: Role, word: String, at: Int)] = []
         for result in regex.matches(in: text, range: NSRange(text.startIndex..., in: text)) {
             func group(_ i: Int) -> String? {
                 guard i < result.numberOfRanges, let range = Range(result.range(at: i), in: text) else { return nil }
@@ -359,7 +383,7 @@ public enum ActivityDialog {
                 exact = true
             }
             guard (0...23).contains(hour), (0...59).contains(minute) else { continue }
-            found.append((ClockTime(hour: hour, minute: minute, isExact: exact), role))
+            found.append((ClockTime(hour: hour, minute: minute, isExact: exact), role, group(1) ?? group(2) ?? "", result.range(at: 3).location))
         }
         return found
     }

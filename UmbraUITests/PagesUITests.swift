@@ -75,8 +75,14 @@ final class PagesUITests: UmbraUITestCase {
         tapScrolling("saveFocus")
         XCTAssertTrue(waitForGone(element("saveFocus")))
         // The made-up days can have gym sessions too, so look for this one.
-        let marked = NSPredicate(format: "identifier == 'logged-weightlifting' AND label CONTAINS 'Chest'")
-        XCTAssertTrue(appears(app.descendants(matching: .any).matching(marked).firstMatch), "The week says what you trained")
+        // The newest day is on top; tapping it opens its workouts.
+        let day = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'trainedDay-'")).firstMatch
+        XCTAssertTrue(appears(day))
+        tapScrolling(day.identifier, expect: "editWorkout")
+        let marked = NSPredicate(format: "identifier == 'trainedFocus' AND label CONTAINS 'Chest'")
+        XCTAssertTrue(appears(app.descendants(matching: .any).matching(marked).firstMatch), "The day says what you trained")
+        screenshot("16k-trained-day")
+        open("back", expect: "trainingHeadline")
 
         // Start shows the first exercise with its picture. A set is one tap, Next goes on.
         open("tab-training", expect: "gymDay-back")
@@ -119,7 +125,7 @@ final class PagesUITests: UmbraUITestCase {
         XCTAssertTrue(appears(element("trainingHeadline")))
 
         // A gym workout is one tap away.
-        tapScrolling("workout-full-athletic", expect: "finishWorkout")
+        tapScrolling("workout-recovery", expect: "finishWorkout")
         screenshot("16d-gym-workout")
         open("back", expect: "trainingHeadline")
 

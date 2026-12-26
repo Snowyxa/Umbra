@@ -1,11 +1,10 @@
 import SwiftUI
 import UmbraKit
 
-/// One week of the logbook: the total, seven bars if you want them, and every workout. Tap one to change it.
+/// One week of the logbook: the total, seven bars if you want them, and one short line per day you trained. Tap a day to see it.
 struct WeekBlock: View {
     let weeksAgo: Int
     var showsBars = false
-    let open: (ActivitySummary) -> Void
     @Environment(AppModel.self) private var model
 
     private static let barHeight: CGFloat = 64
@@ -32,13 +31,13 @@ struct WeekBlock: View {
                     header(week)
                 }
                 VStack(spacing: 0) {
-                    ForEach(week.workouts) { workout in
-                        Button { open(workout) } label: {
-                            TrainingRow(symbol: workout.kind.symbol, title: workout.kind.logTitle, detail: detail(workout), done: false)
+                    ForEach(week.trainedDays) { day in
+                        NavigationLink(value: TrainingView.Route.day(model.monday(weeksAgo: weeksAgo).adding(days: day.weekday - 1, calendar: model.calendar))) {
+                            row(day, minutes: week.minutes(on: day.weekday))
                         }
                         .buttonStyle(.plain)
-                        .accessibilityIdentifier("logged-\(workout.kind.rawValue)")
-                        if workout.id != week.workouts.last?.id { RowDivider() }
+                        .accessibilityIdentifier("trainedDay-\(day.weekday)")
+                        if day.id != week.trainedDays.last?.id { RowDivider() }
                     }
                 }
             }
@@ -92,19 +91,35 @@ struct WeekBlock: View {
         return max(14, Self.barHeight * CGFloat(minutes) / CGFloat(longest))
     }
 
-    private func detail(_ workout: ActivitySummary) -> String {
-        let day = WeekPlan.name(WeekPlan.weekday(of: workout.start, calendar: model.calendar))
-        var parts = [day, TrainedWeek.length(workout.durationMinutes)]
-        if let focus = workout.focus, !focus.isEmpty { parts.insert(GymFocus.list(focus), at: 1) }
-        if model.isProcessing(workout) { parts.append("processing") } else if workout.averageHeartRate > 0 { parts.append("strain \(Format.oneDecimal(workout.strain))") }
-        return parts.joined(separator: " · ")
+    /// The day, pictures of what you did, and how long. The rest is on the day's own page.
+    private func row(_ day: TrainedWeek.Day, minutes: Int) -> some View {
+        HStack(spacing: 14) {
+            Text(WeekPlan.name(day.weekday))
+                .font(.umbraWide(15, .semibold))
+                .foregroundStyle(Theme.paper)
+            Spacer(minLength: 8)
+            ForEach(day.kinds, id: \.self) { kind in
+                Image(systemName: kind.symbol)
+                    .font(.system(size: 16, weight: .light))
+                    .foregroundStyle(Theme.accent)
+            }
+            Text(day.workouts.contains(where: { model.isProcessing($0) }) ? "processing" : TrainedWeek.length(minutes))
+                .font(.umbraWide(13, .medium))
+                .foregroundStyle(Theme.mist)
+                .frame(minWidth: 84, alignment: .trailing)
+            Chevron()
+        }
+        .lineLimit(1)
+        .padding(.vertical, 16)
+        .contentShape(Rectangle())
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(WeekPlan.name(day.weekday)): \(day.kinds.map(\.logTitle).joined(separator: ", ")), \(TrainedWeek.length(minutes))")
     }
 }
 
 /// The last twelve weeks, newest first.
 struct LogbookView: View {
     @Environment(\.dismiss) private var dismiss
-    @State private var editing: ActivityEditorView.Target?
 
     var body: some View {
         VStack(spacing: 0) {
@@ -112,7 +127,7 @@ struct LogbookView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 36) {
                     ForEach(0..<12, id: \.self) { ago in
-                        WeekBlock(weeksAgo: ago) { editing = .existing($0) }
+                        WeekBlock(weeksAgo: ago)
                     }
                 }
                 .padding(.horizontal, 20)
@@ -122,9 +137,6 @@ struct LogbookView: View {
             .scrollIndicators(.hidden)
         }
         .background(Theme.ink.ignoresSafeArea())
-        .fullScreenCover(item: $editing) { target in
-            ActivityEditorView(target: target) { editing = nil }
-        }
     }
 }
 

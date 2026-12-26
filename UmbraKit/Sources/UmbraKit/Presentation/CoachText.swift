@@ -14,6 +14,19 @@ public enum CoachText {
         .joined(separator: "\n")
     }
 
+    /// Small models copy notes in brackets from their instructions into the start of an answer.
+    /// Also while it's still being written, so half a note never shows.
+    public static func withoutLeadingNote(_ text: String) -> String {
+        text.replacingOccurrences(of: #"^\s*\[[^\]]*\]?\s*"#, with: "", options: .regularExpression)
+    }
+
+    /// "The": an answer that broke off after a word or two.
+    public static func isStub(_ text: String) -> Bool {
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let last = trimmed.last else { return true }
+        return trimmed.split(separator: " ").count < 3 && (last.isLetter || last == ",")
+    }
+
     /// For what the model reads. Text from elsewhere (a web page, a name) can hold the signs the model uses to mark
     /// who is talking or which tool to use. With a space in them they are ordinary text.
     public static func withoutMarkers(_ text: String) -> String {

@@ -22,6 +22,17 @@ final class TrainedWeekTests: XCTestCase {
         XCTAssertEqual(TrainedWeek([1: [activity(.running, 45)]]).text, "1 workout · 45 min")
     }
 
+    func testOneLinePerTrainedDay() {
+        let week = TrainedWeek([
+            1: [activity(.weightlifting, 70, at: 10)],
+            2: [activity(.sleep, 480, at: 20)],
+            5: [activity(.tennis, 120, at: 110), activity(.weightlifting, 60, at: 105), activity(.tennis, 30, at: 114)]
+        ])
+        XCTAssertEqual(week.trainedDays.map(\.weekday), [5, 1], "Newest first, a day without training has no line")
+        XCTAssertEqual(week.trainedDays.first?.kinds, [.weightlifting, .tennis], "In the order you did them, each once")
+        XCTAssertTrue(TrainedWeek([:]).trainedDays.isEmpty)
+    }
+
     func testShortcutsFollowWhatYouDo() {
         XCTAssertEqual(WorkoutShortcuts.kinds(logged: [], plan: .empty), [.weightlifting, .running, .cycling])
         XCTAssertEqual(WorkoutShortcuts.kinds(logged: [], plan: .starter), [.tennis, .weightlifting, .running])

@@ -255,7 +255,7 @@ private struct TimeRow: View {
     }
 }
 
-private struct StatLine: View {
+struct StatLine: View {
     let title: String
     let value: String
     var body: some View {

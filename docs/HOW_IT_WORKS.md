@@ -108,6 +108,8 @@ A day runs from one night to the next, like WHOOP's.
 
 - Clear orders (combine, undo, on or off, theme, open a page) are carried out by the app itself, without the AI.
   Everything else goes to the AI, which can do the same things.
+- **Times of an activity** too ("it started 15 minutes earlier", `ActivityFix`): the app does the sums. The AI may only use
+  times you really said. "Didn't it start earlier?" looks at your heart rate up to 45 minutes before the start, and asks first.
 - **Undo** puts back the Coach's last change to activities, settings or your week, unless you changed something there since.
 - It can't delete your data, or touch the band's pairing or firmware.
 

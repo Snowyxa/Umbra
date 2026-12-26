@@ -22,6 +22,24 @@ public struct TrainedWeek: Equatable, Sendable {
 
     public var totalMinutes: Int { (1...7).reduce(0) { $0 + minutes(on: $1) } }
 
+    /// One day you trained, for one short line in the week.
+    public struct Day: Equatable, Identifiable, Sendable {
+        public let weekday: Int
+        /// Oldest first.
+        public let workouts: [ActivitySummary]
+        public var id: Int { weekday }
+
+        /// What you did, every kind once: gym and tennis.
+        public var kinds: [ActivitySummary.Kind] {
+            workouts.map(\.kind).reduce(into: []) { if !$0.contains($1) { $0.append($1) } }
+        }
+    }
+
+    /// The days you trained, newest first.
+    public var trainedDays: [Day] {
+        days.filter { !$0.value.isEmpty }.map { Day(weekday: $0.key, workouts: $0.value) }.sorted { $0.weekday > $1.weekday }
+    }
+
     /// Newest first.
     public var workouts: [ActivitySummary] { days.values.flatMap { $0 }.sorted { $0.start > $1.start } }
 

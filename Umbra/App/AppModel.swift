@@ -1227,6 +1227,7 @@ final class AppModel {
     func clearChat() {
         chat.removeAll()
         dropDraft()
+        lastFix = nil
         startChatIfNeeded()
     }
 
@@ -1245,6 +1246,12 @@ final class AppModel {
             dropDraft()
             let answer = carryOut(command)
             aiStatus = nil
+            say(answer)
+            return
+        }
+
+        // Better times for a workout too: the app does the sums, a small model gets them wrong.
+        if !coachNeedsModel, pendingActivity == nil, let answer = fixActivity(trimmed) {
             say(answer)
             return
         }
@@ -1306,7 +1313,7 @@ final class AppModel {
         }
         if localModel.isReady {
             do {
-                rawReply = try await localAI.respond(to: withScreen(trimmed), instructions: { companionInstructions(for: $0, facts: facts) }, history: earlier,
+                rawReply = try await localAI.respond(to: trimmed, instructions: { companionInstructions(for: $0, facts: facts) }, history: earlier,
                                                       topics: topics, canLookUp: settings.webLookupEnabled, partial: show)
             } catch LocalCompanion.Problem.notEnoughMemory {
                 rawReply = localModel.variant == .smarter
@@ -1326,6 +1333,12 @@ final class AppModel {
             return
         }
         var reply = rawReply.map(Self.withoutToolNotes)
+        // Broken off after a word ("The"), while something was done or asked: that says it better.
+        if let text = reply, CoachText.isStub(text), followUp != nil || chat.suffix(2).contains(where: { $0.card != nil }) {
+            reply = nil
+            if let shown = index, shown < chat.count, chat[shown].card == nil { chat.remove(at: shown) }
+            index = nil
+        }
         // Safety net: the user is logging something but the model didn't touch the draft.
         if !draftTouched, aboutDraft, let draft = draftAtStart {
             pendingActivity = draft
@@ -1413,7 +1426,7 @@ final class AppModel {
                                  memory: memoryInUse.summary, today: todayReport(),
                                  body: bodyLine, canLookUp: settings.webLookupEnabled,
                                  training: topics.contains(.training) || topics.contains(.body) ? trainingReport() : "",
-                                 facts: facts)
+                                 facts: facts, screen: "\(visibleTab.rawValue): \(screenSummary)")
     }
 
     /// Numbers about earlier days, a workout or a reason, when the question asks for them (see `LookBack`).
@@ -1474,11 +1487,6 @@ final class AppModel {
     func askFromElsewhere(_ question: String) {
         coachOpen = true
         send(question)
-    }
-
-    /// The message as the model sees it: with what's on screen.
-    private func withScreen(_ text: String) -> String {
-        "[The user opened you from the \(visibleTab.rawValue) screen. On it: \(screenSummary)]\n\(text)"
     }
 
     /// Opens Home on a day (from a chat card).
@@ -1554,8 +1562,9 @@ final class AppModel {
             editActivity: { [weak self] kind, time, start, end, newKind in
                 guard let self else { return "" }
                 self.leaveDraft()
-                if start != nil || end != nil, !ActivityDialog.mentionsTime(self.recentUserText) {
-                    return self.refuse("The user has not said the new times. Don't invent them.", ask: "What should the start and end be?")
+                guard [start, end].compactMap({ $0 }).allSatisfy({ ActivityDialog.said($0, in: self.recentUserText) }) else {
+                    return self.refuse("The user has not said those times. Don't work them out.",
+                                       ask: "When did it start and end? You can also say \"it started 15 minutes earlier\".")
                 }
                 self.aiStatus = "Changing the activity…"
                 guard let match = ActivityPicker.find(kind, at: time, in: self.recentActivities, calendar: self.calendar) else {
@@ -1571,12 +1580,9 @@ final class AppModel {
                 guard let range = ActivityPicker.times(of: match, start: start, end: end, now: Date(), calendar: self.calendar) else {
                     return self.refuse("Those times don't fit together.", ask: "What should the start and end be?")
                 }
-                self.changeLog("the \(match.kind.title.lowercased())") {
-                    self.updateActivity(match, kind: become, start: range.start, end: range.end, focus: trained.isEmpty ? nil : trained)
-                }
-                let result = "\(become.title.lowercased()), \(self.timeRange(range.start, range.end))" + (trained.isEmpty ? "" : ". " + GymFocus.list(trained))
-                self.showCard(.init(symbol: "pencil.circle.fill", title: "Changed", detail: result))
-                return "Changed to \(result)."
+                let result = self.change(match, kind: become, start: range.start, end: range.end, focus: trained)
+                self.followUp = "Done: \(result)."
+                return "Changed to \(result). Tell the user only that."
             },
             deleteActivity: { [weak self] kind, time in
                 guard let self else { return "" }
@@ -1611,14 +1617,10 @@ final class AppModel {
                 self.aiStatus = "Logging your \(kind?.title.lowercased() ?? "activity")…"
                 var given = ActivityDraft(kind: kind, start: start, end: end, durationMinutes: minutes)
                 // Only keep times the user really said.
-                if !ActivityDialog.mentionsTime(self.recentUserText) {
-                    given.start = nil
-                    given.end = nil
-                    given.durationMinutes = nil
-                } else if !ActivityDialog.mentionsClock(self.recentUserText) {
-                    given.start = nil
-                    given.end = nil
-                }
+                let said = self.recentUserText
+                if let time = given.start, !ActivityDialog.said(time, in: said) { given.start = nil }
+                if let time = given.end, !ActivityDialog.said(time, in: said) { given.end = nil }
+                if !ActivityDialog.mentionsTime(said) { given.durationMinutes = nil }
                 return self.stepDraft(adding: given)
             },
             suggestExercises: { [weak self] topic in
@@ -1668,6 +1670,109 @@ final class AppModel {
             },
             addToShopping: { [weak self] items in self?.shoppingTool(items) ?? "" }
         )
+    }
+
+    // MARK: Better times for an activity (see `ActivityFix`)
+
+    /// The activity the Coach changed last, as it was before and as it is now. "No, that's wrong" starts again from `before`.
+    struct LastFix {
+        var before: ActivitySummary
+        var after: ActivitySummary
+        /// The start Umbra offered: "Shall I start it there?"
+        var offeredStart: Date?
+        var at = Date()
+    }
+
+    @ObservationIgnored private var lastFix: LastFix?
+
+    /// Changes an activity, shows the card, and remembers how it was. Returns "weightlifting, 16:10–17:50. Chest, triceps".
+    @discardableResult
+    private func change(_ activity: ActivitySummary, kind: ActivitySummary.Kind, start: Date, end: Date, focus: [GymFocus]) -> String {
+        let trained = kind.isLifting ? focus : []
+        changeLog("the \(activity.kind.title.lowercased())") {
+            updateActivity(activity, kind: kind, start: start, end: end, focus: trained.isEmpty ? nil : trained)
+        }
+        // A found activity becomes your own, with a new name in the log.
+        let after = recentActivities.first { [activity.id, "manual-" + activity.id].contains($0.id) } ?? activity
+        // Two changes to the same one: "before" stays how you found it.
+        let before = lastFix.flatMap { $0.after.id == activity.id ? $0.before : nil } ?? activity
+        lastFix = LastFix(before: before, after: after)
+        let result = "\(kind.title.lowercased()), \(timeRange(start, end))" + (trained.isEmpty ? "" : ". " + GymFocus.list(trained))
+        showCard(.init(symbol: "pencil.circle.fill", title: "Changed", detail: result, day: after.day(calendar: calendar)))
+        return result
+    }
+
+    /// "It started 15 minutes earlier": worked out and changed by the app. nil when the message is about something else.
+    private func fixActivity(_ text: String) -> String? {
+        let last = lastFix.flatMap { Date().timeIntervalSince($0.at) < 20 * 60 ? $0 : nil }
+        if let last, let offered = last.offeredStart {
+            lastFix?.offeredStart = nil
+            if ActivityFix.isYes(text), let activity = current(last) {
+                change(activity, kind: activity.kind, start: offered, end: activity.end, focus: [])
+                return doneText(activity.kind, offered, activity.end)
+            }
+        }
+        guard let fix = ActivityFix.read(text, isFixing: last != nil) else { return nil }
+        let isSameKind = fix.kind == nil || fix.kind == .activity || fix.kind == last?.after.kind
+        let aboutLast = last.flatMap { fix.at == nil && isSameKind ? current($0) : nil }
+        var picked = aboutLast ?? ActivityPicker.find(fix.kind ?? .activity, at: fix.at, in: recentActivities, calendar: calendar)
+        if picked == nil, fix.kind?.isRest != true {
+            // Umbra may not know yet that it was tennis.
+            picked = recentActivities.last { $0.kind == .activity }
+        }
+        guard let activity = picked else {
+            return "I can't find that activity today or yesterday. Which one do you mean?"
+        }
+        // What you call wrong goes back to how it was, before the new times are worked out.
+        var start = activity.start, end = activity.end
+        if fix.isCorrection, aboutLast != nil, let before = last?.before {
+            let isAboutStart = fix.start != nil || fix.startShift != nil, isAboutEnd = fix.end != nil || fix.endShift != nil
+            if isAboutStart || !isAboutEnd { start = before.start }
+            if isAboutEnd || !isAboutStart { end = before.end }
+        }
+        var kind = activity.kind
+        if kind == .activity { kind = fix.kind.flatMap { $0 == .activity || $0.isRest ? nil : $0 } ?? (fix.focus.isEmpty ? .activity : .weightlifting) }
+
+        guard fix.hasTimes else {
+            let hasMuscles = kind.isLifting && !fix.focus.isEmpty && !isProcessing(activity)
+            let isPutBack = start != activity.start || end != activity.end
+            if hasMuscles || isPutBack { change(activity, kind: kind, start: start, end: end, focus: fix.focus) }
+            let opening = isPutBack ? "I put the old times back: \(timeRange(start, end)). " : hasMuscles ? "Saved: \(GymFocus.list(fix.focus).lowercased()). " : ""
+            return opening + startQuestion(opening.isEmpty ? activity : lastFix?.after ?? activity, looksEarlier: fix.asksToCheck)
+        }
+        guard let times = fix.times(from: start, to: end, now: Date(), calendar: calendar) else {
+            return "Those times don't fit together. It's \(timeRange(activity.start, activity.end)) now. When did it start and end?"
+        }
+        change(activity, kind: kind, start: times.start, end: times.end, focus: fix.focus)
+        return doneText(kind, times.start, times.end)
+    }
+
+    /// The changed activity as it is on your day now. nil when it's gone.
+    private func current(_ fix: LastFix) -> ActivitySummary? {
+        recentActivities.first { $0.id == fix.after.id }
+            ?? recentActivities.first { $0.kind == fix.after.kind && $0.start == fix.after.start }
+    }
+
+    private func doneText(_ kind: ActivitySummary.Kind, _ start: Date, _ end: Date) -> String {
+        let minutes = Int((end.timeIntervalSince(start) / 60).rounded())
+        return "Done. Your \(kind.title.lowercased()) is \(timeRange(start, end)) now, \(TrainedWeek.length(minutes)). Not right? Say undo."
+    }
+
+    /// Looks at your heart rate before the start, and asks instead of changing it by itself.
+    private func startQuestion(_ activity: ActivitySummary, looksEarlier: Bool) -> String {
+        let before = lastFix.flatMap { $0.after.id == activity.id ? $0.before : nil } ?? activity
+        lastFix = LastFix(before: before, after: activity)
+        // A rising heart says when a workout began, not a sleep.
+        guard looksEarlier, !activity.kind.isRest else { return "When did it start and end?" }
+        let example = "How many minutes earlier did you start? For example: 15 minutes earlier."
+        let settings = ActivityDetector.Settings(restingHeartRate: summary(for: today)?.restingHeartRate ?? 60,
+                                                 maxHeartRate: profile.maxHeartRate(on: Date(), calendar: calendar), sex: profile.sex)
+        let heart = MinuteHeartRate.from(readings.readings(from: activity.start.addingTimeInterval(-3600), to: activity.end))
+        guard let earlier = ActivityDetector.earlierStart(of: activity, minutes: heart, settings: settings) else {
+            return "I looked at your heart rate. I see no earlier start than \(clock(activity.start)). " + example
+        }
+        lastFix?.offeredStart = earlier
+        return "Your heart rate was already up at \(clock(earlier)). It starts at \(clock(activity.start)) now. Shall I start it at \(clock(earlier))?"
     }
 
     // MARK: Undo for what the Coach changed
@@ -1802,7 +1907,7 @@ final class AppModel {
 
     /// Small models sometimes copy "(calls logActivity …)" from the examples into their answer.
     static func withoutToolNotes(_ text: String) -> String {
-        CoachText.plain(text.replacingOccurrences(of: #"\(calls? [^)]*\)\s*"#, with: "", options: .regularExpression))
+        CoachText.plain(CoachText.withoutLeadingNote(text.replacingOccurrences(of: #"\(calls? [^)]*\)\s*"#, with: "", options: .regularExpression)))
             .trimmingCharacters(in: .whitespacesAndNewlines)
     }
 

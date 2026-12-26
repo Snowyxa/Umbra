@@ -114,11 +114,12 @@ public enum SessionBuilder {
         }
 
         // 3. What you want more of.
-        let focus = care.profile.focus
+        // A recovery day stays short and light.
+        let focus = workout.isRecovery ? [] : care.profile.focus
         if focus.contains(.lowerAbs), !moves.contains(where: { TrainingLibrary.ladder(of: $0.id)?.id == "lower-abs" }),
            let abs = care.progress.current("reverse-crunch"), MoveSafety.isSafe(abs.id, blocked: blocked) { add(abs.id, note: nil) }
         if focus.contains(.tendons), !moves.contains(where: { $0.movement.category == .tendon }) {
-            add(workout.id == "upper-shoulders" ? "shoulder-hold" : "calf-hold", note: nil)
+            add(["upper-shoulders", "calisthenic-shoulders"].contains(workout.id) ? "shoulder-hold" : "calf-hold", note: nil)
         }
         if focus.contains(.balance), !moves.contains(where: { $0.id == "single-leg-balance" }) {
             add("single-leg-balance", note: nil)

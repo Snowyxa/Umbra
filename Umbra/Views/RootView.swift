@@ -68,9 +68,10 @@ struct RootView: View {
         .onChange(of: tab, initial: true) { _, now in
             opened.insert(now)
             model.visibleTab = now
-            model.band.showsLive = now == .home || now == .health
+            showLiveOnlyWhereYouSeeIt()
             model.barIsHidden = false
         }
+        .onChange(of: model.coachOpen) { showLiveOnlyWhereYouSeeIt() }
         .onChange(of: model.requestedTab) { _, requested in
             if let requested {
                 withAnimation(.snappy(duration: 0.25)) { tab = requested }
@@ -81,6 +82,11 @@ struct RootView: View {
             if !on, tab == .kitchen { tab = .home }
         }
         .background(Theme.ink.ignoresSafeArea())
+    }
+
+    /// Home and Health show live heart rate. On the other tabs, or behind the Coach, the band doesn't have to send it.
+    private func showLiveOnlyWhereYouSeeIt() {
+        model.band.showsLive = (tab == .home || tab == .health) && !model.coachOpen
     }
 
     @ViewBuilder

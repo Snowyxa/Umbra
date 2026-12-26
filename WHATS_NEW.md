@@ -3,6 +3,21 @@
 The newest part is shown in SideStore with the update. Write it for the person using the app:
 short, what changed for them, no code words.
 
+## A Coach that gets your times right
+
+NEW
+• Say "it started 15 minutes earlier" or "the end was 17:50 and I started 1h40 before that". Umbra does the sums itself now, so the times are right.
+• Ask "didn't my workout start earlier?" and the Coach looks at your heart rate. If it was already up, it asks if it should move the start.
+• Say "no, that's wrong" and it starts again from the times before its mistake.
+• Four new workouts: Calisthenic shoulders, two Tennis mixes (power and control) and a Recovery day. The recovery day doesn't count as a gym day.
+• Tap a day in your week to see everything you did that day: times, strain, exercises and weights.
+
+BETTER
+• Your week is calmer: one short line for each day you trained.
+• Fewer tiles under Gym. The other workouts are on top of All exercises.
+• The Coach no longer makes up times, shows its own notes, or stops after one word.
+• Your band stops sending live heart rate while you chat with the Coach.
+
 ## Smoother, with new Umbra Age designs
 
 NEW

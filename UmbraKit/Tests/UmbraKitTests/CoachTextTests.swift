@@ -25,6 +25,17 @@ final class CoachTextTests: XCTestCase {
         XCTAssertEqual(CoachText.withoutMarkers("HRV < 40, I <3 tennis"), "HRV < 40, I <3 tennis")
     }
 
+    func testNotesFromTheInstructionsNeverShow() {
+        XCTAssertEqual(CoachText.withoutLeadingNote("[the screen they opened you from]\nYou trained back."), "You trained back.")
+        XCTAssertEqual(CoachText.withoutLeadingNote("[the scr"), "", "While it's being written")
+        XCTAssertEqual(CoachText.withoutLeadingNote("Rest [2 min]."), "Rest [2 min].")
+    }
+
+    func testABrokenOffAnswer() {
+        for text in ["The", "Your sleep", "", "Well,"] { XCTAssertTrue(CoachText.isStub(text), text) }
+        for text in ["Done.", "7:30", "Yes!", "Aim for bed by 23:00"] { XCTAssertFalse(CoachText.isStub(text), text) }
+    }
+
     func testLongDraft() {
         XCTAssertFalse(CoachText.isLong("Set my alarm to 7:30"))
         XCTAssertTrue(CoachText.isLong("One\nTwo"))

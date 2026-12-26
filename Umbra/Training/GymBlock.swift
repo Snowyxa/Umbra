@@ -1,7 +1,7 @@
 import SwiftUI
 import UmbraKit
 
-/// The guided gym workouts as pictures: tap one and you're in it. The last tile holds every exercise.
+/// The guided gym workouts as pictures: tap one and you're in it. The last tile holds the other workouts and every exercise.
 struct GymBlock: View {
     @Environment(AppModel.self) private var model
 
@@ -42,7 +42,7 @@ struct GymBlock: View {
     }
 
     private var tiles: [Tile] {
-        TrainingLibrary.workouts.map { workout in
+        TrainingLibrary.featured.map { workout in
             Tile(id: "workout-\(workout.id)", route: .workout(workout.id), cover: workout.cover, title: workout.title,
                  detail: "\(SessionBuilder.minutes(model.session(for: workout))) min")
         } + [Tile(id: "exerciseLibrary", route: .exercises, cover: TrainingLibrary.movement("pull-up"), title: "All exercises",

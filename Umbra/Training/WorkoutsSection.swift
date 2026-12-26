@@ -18,7 +18,7 @@ struct WorkoutsSection: View {
                     AskBlock(workout: workout) { editing = .existing(workout) }
                         .id(workout.id + workout.kind.rawValue)
                 }
-                WeekBlock(weeksAgo: 0, showsBars: true) { editing = .existing($0) }
+                WeekBlock(weeksAgo: 0, showsBars: true)
                 GymBlock()
                 PlanBlock()
             }
