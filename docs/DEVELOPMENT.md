@@ -24,12 +24,12 @@ SideStore, so a version that fails a test never reaches your phone.
 | Screen test (iPhone simulator) | Umbra starts and every tab opens. One walk (`SmokeUITests`) |
 | Build Umbra.ipa | The real app, AI engine included |
 
-- **All screen tests:** the 13 deeper walks (open, connect, save) run at night when something changed, every Monday and
+- **All screen tests:** the 14 deeper walks (open, connect, save), split over three Macs at the same time, run at night when something changed, every Monday and
   by hand (Actions → CI → Run workflow). They don't hold up an update, so look at a red night before the next one.
 - **Try branches:** push to `try/something` and every test runs, but nothing is published. For big changes, before they go to `main`.
 - **Results:** GitHub → Actions → the run. Failures are listed first, with the reason and the slowest steps.
 - **"Cancelled" without starting:** GitHub had no free Mac. `retry.yml` asks again, up to 5 times,
-  and then uses a slower Intel Mac for the screen tests.
+  until there is one.
 - **Release notes:** the newest part of `WHATS_NEW.md` is what SideStore shows. Add a part on top with every change you can notice.
 - **README:** `scripts/check_readme.sh` stops the release when the README hasn't been checked against that newest part.
 - **Beta:** every version is a beta (0.1.N) until 1.0.

@@ -7,9 +7,8 @@
 # Screen tests are slow, so a push only runs one walk that opens every tab (SmokeUITests). All walks run at
 # night when something changed, every Monday, on try/ branches, on pull requests and by hand (Actions → CI → Run workflow).
 #
-# Macs: the one walk goes straight to an Intel Mac. It's slow but comes at once; the fast ones often never came.
-# All walks together first ask for a fast one (Apple silicon). When GitHub has none it cancels after
-# 15 minutes; retry.yml then asks again, and from the second try on they use an Intel Mac too. try/ branches start there.
+# Macs: the screen tests use Intel Macs. They're slow but come at once; the fast ones (Apple silicon) often never came.
+# One Intel Mac can't finish all walks in time, so they are split over three that work at the same time.
 #
 # The same logic tests also run on a Mac every Monday; running them twice on every push only cost time.
 # So a version that fails a test never reaches your phone.
@@ -45,6 +44,7 @@ jobs:
     timeout-minutes: 5
     outputs:
       screens: ${{ steps.pick.outputs.screens }}
+      parts: ${{ steps.pick.outputs.parts }}
     steps:
       # A push to main: one walk. At night: all of them, or none when nothing changed. Everything else: all.
       - id: pick
@@ -63,6 +63,8 @@ jobs:
           fi
           echo "Screen tests: $SCREENS"
           echo "screens=$SCREENS" >> "$GITHUB_OUTPUT"
+          if [ "$SCREENS" = all ]; then PARTS='["1","2","rest"]'; else PARTS='["one"]'; fi
+          echo "parts=$PARTS" >> "$GITHUB_OUTPUT"
 
   logic-linux:
     name: Logic tests (Linux)
@@ -100,10 +102,12 @@ jobs:
     name: Screen tests
     needs: plan
     if: needs.plan.outputs.screens != 'none'
-    runs-on: ${{ needs.plan.outputs.screens == 'all' && github.run_attempt == 1 && !startsWith(github.ref, 'refs/heads/try/') && 'macos-26' || 'macos-26-intel' }}
+    runs-on: macos-26-intel
     timeout-minutes: 80
-    # One machine on purpose. Building the app takes longer than half of the tests, and a second machine
-    # had to build it again and often waited 15 minutes in GitHub's queue.
+    strategy:
+      fail-fast: false   # one broken page shouldn't hide what's wrong on the others
+      matrix:
+        part: ${{ fromJSON(needs.plan.outputs.parts) }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { persist-credentials: false }
@@ -131,13 +135,23 @@ jobs:
           grep -A25 "Build Timing Summary" build.log | grep seconds | head -12
       - name: Test
         env:
-          TESTS: ${{ needs.plan.outputs.screens == 'one' && '-only-testing:UmbraUITests/SmokeUITests' || '-only-testing:UmbraUITests' }}
+          PART: ${{ matrix.part }}
         run: |
+          # "rest" is everything 1 and 2 don't do, so a new test file always runs somewhere.
+          ONE=(PagesUITests); TWO=(KitchenUITests ProfileAndBandUITests)
+          case "$PART" in
+            one) TESTS=(-only-testing:UmbraUITests/SmokeUITests) ;;
+            1) TESTS=("${ONE[@]/#/-only-testing:UmbraUITests/}") ;;
+            2) TESTS=("${TWO[@]/#/-only-testing:UmbraUITests/}") ;;
+            rest) TESTS=(-only-testing:UmbraUITests "${ONE[@]/#/-skip-testing:UmbraUITests/}" "${TWO[@]/#/-skip-testing:UmbraUITests/}") ;;
+            *) echo "Unknown part: $PART"; exit 1 ;;
+          esac
+          echo "Runs: ${TESTS[*]}"
           xcrun simctl bootstatus "$SIMULATOR"
           xcodebuild test-without-building -project Umbra.xcodeproj -scheme Umbra \
             -destination "id=$SIMULATOR" -derivedDataPath build -resultBundlePath UITests.xcresult \
-            "$TESTS" -retry-tests-on-failure -test-iterations 2 \
-            -test-timeouts-enabled YES -default-test-execution-time-allowance 600 -maximum-test-execution-time-allowance 600 \
+            "${TESTS[@]}" -retry-tests-on-failure -test-iterations 2 \
+            -test-timeouts-enabled YES -default-test-execution-time-allowance 900 -maximum-test-execution-time-allowance 900 \
             > ui.log 2>&1 || echo "xcodebuild reported a problem; the report below says what"
           python3 scripts/test_report.py UITests.xcresult ui.log
       - name: Show the screen at each failure
@@ -165,7 +179,7 @@ jobs:
         if: always()
         continue-on-error: true   # the pictures are extra: a hiccup here isn't a broken screen
         with:
-          name: screenshots-all
+          name: screenshots-${{ matrix.part }}
           path: shots
           retention-days: 14
 
