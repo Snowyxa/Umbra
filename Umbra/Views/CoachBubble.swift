@@ -18,8 +18,14 @@ struct CoachBubble: View {
         Button(action: open) {
             avatar
                 .frame(width: Self.side, height: Self.side)
-                .background(Theme.accent.opacity(0.3))
-                .background(Theme.ink)
+                .background {
+                    // Every animal sits in its own place, drawn with pixels as big as its own.
+                    if let scene = UIImage(named: model.settings.coachAnimal.sceneFile) {
+                        Image(uiImage: scene).interpolation(.none).resizable()
+                    } else {
+                        Theme.ink
+                    }
+                }
                 .clipShape(Circle())
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .contentShape(Capsule())

@@ -206,7 +206,7 @@ jobs:
         if: steps.engine.outputs.cache-hit != 'true'
         run: |
           cp -R build/Build/Products/Release-iphoneos/Umbra.app Umbra.app
-          rm -rf build/Logs build/Index* build/Build/Products/Release-iphoneos/{Umbra.app,UmbraShare.appex}*
+          rm -rf build/Logs build/Index* build/Build/Products/Release-iphoneos/{Umbra.app,UmbraShare.appex,UmbraWidget.appex}*
           rm -rf build/Build/Intermediates.noindex/{Umbra.build,UmbraKit.build,RecipeKit.build}
           du -sh build
       - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -218,9 +218,10 @@ jobs:
         run: |
           mkdir -p Payload
           if [ -d Umbra.app ]; then mv Umbra.app Payload/; else cp -R build/Build/Products/Release-iphoneos/Umbra.app Payload/; fi
-          # The build is unsigned. Ad-hoc sign the Share extension, then the app, with their
-          # entitlements, so SideStore sees the App Group and gives both the same renamed group.
+          # The build is unsigned. Ad-hoc sign the two extensions, then the app, with their
+          # entitlements, so SideStore sees the App Group and gives all three the same renamed group.
           codesign -f -s - --entitlements UmbraShare/UmbraShare.entitlements Payload/Umbra.app/PlugIns/UmbraShare.appex
+          codesign -f -s - --entitlements UmbraWidget/UmbraWidget.entitlements Payload/Umbra.app/PlugIns/UmbraWidget.appex
           codesign -f -s - --entitlements Umbra/Umbra.entitlements Payload/Umbra.app
           zip -qry Umbra.ipa Payload
           ls -lh Umbra.ipa

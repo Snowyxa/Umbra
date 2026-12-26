@@ -319,13 +319,13 @@ struct ProfileView: View {
                             SettingsPage(title: "KITCHEN") {
                                 ProfileSection(title: "KITCHEN") {
                                     ToggleRow(title: "Kitchen", isOn: $model.settings.kitchenEnabled, id: "kitchenToggle")
-                                    Text("Save recipes from Instagram, TikTok and YouTube, and log what you ate. Off hides it; your recipes stay.")
+                                    Text("Save recipes from Instagram, TikTok and YouTube. Off hides it; your recipes stay.")
                                         .settingNote()
                                 }
                                 if model.settings.kitchenEnabled {
                                     ProfileSection(title: "SHOPPING") {
                                         ToggleRow(title: "Shopping list", isOn: $model.settings.shoppingEnabled, id: "shoppingToggle")
-                                        Text("Put ingredients on one list and look them up in your shops. Off hides it; your list stays.")
+                                        Text("Your ingredients on one list, with the name on the shelf and where to find it: Colruyt, Albert Heijn or ALDI. Off hides it; your list stays.")
                                             .settingNote()
                                     }
                                     ProfileSection(title: "INGREDIENTS") {

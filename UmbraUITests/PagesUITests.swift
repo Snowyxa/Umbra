@@ -35,6 +35,10 @@ final class PagesUITests: UmbraUITestCase {
 
         tapScrolling("trendsCard")
         XCTAssertTrue(appears(element("trendRange")))
+        app.buttons["6 months"].firstMatch.tap()
+        swipeUp(to: element("shareReport"))
+        XCTAssertTrue(element("shareReport").label.contains("6 months"))
+        screenshot("09c-trends")
         close("closeDetail")
 
         tapScrolling("vo2max", expect: "vo2Value")
@@ -73,6 +77,25 @@ final class PagesUITests: UmbraUITestCase {
         XCTAssertTrue(element("last-chest").label.contains("today"), element("last-chest").label)
         screenshot("16g-last-trained")
         XCTAssertTrue(element("logged-weightlifting").exists, "The workout is in this week's list")
+
+        // Weights: pick an exercise, save a set, and see it counted for the muscle.
+        tapScrolling("weights", expect: "addLift")
+        open("addLift", expect: "lift-bench-press")
+        element("lift-bench-press").tap()
+        XCTAssertTrue(appears(element("saveSet-bench-press")))
+        element("more-kg-bench-press").tap()
+        open("saveSet-bench-press", expect: "sets-bench-press")
+        XCTAssertEqual(element("sets-bench-press").label, "2.5 kg × 8")
+        XCTAssertTrue(appears(element("load-chest")))
+        screenshot("16h-weights")
+        open("back", expect: "weights")
+
+        // A goal shows how far you are.
+        tapScrolling("weeklyGoals", expect: "goalToggle-workouts")
+        app.switches["goalToggle-workouts"].firstMatch.tap()
+        XCTAssertTrue(appears(element("goalTarget-workouts")))
+        open("goalsDone", expect: "weights")
+        screenshot("16i-goals")
 
         // The week opens the logbook.
         tapScrolling("logbook", expect: "back")

@@ -22,6 +22,7 @@ final class CoachAnimalTests: XCTestCase {
     func testEveryAnimalHasAllItsDrawings() {
         let folder = URL(fileURLWithPath: #filePath).appendingPathComponent("../../../../Umbra/Resources/Companions").standardizedFileURL
         for animal in CoachAnimal.allCases {
+            XCTAssertTrue(FileManager.default.fileExists(atPath: folder.appendingPathComponent(animal.sceneFile).path), "\(animal) has no scene")
             for sheet in CoachAnimal.Sheet.allCases {
                 let file = folder.appendingPathComponent(animal.file(sheet)).path
                 XCTAssertTrue(FileManager.default.fileExists(atPath: file), animal.file(sheet))

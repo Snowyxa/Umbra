@@ -22,15 +22,20 @@ final class ShoppingListTests: XCTestCase {
         XCTAssertEqual(ShoppingList.adding(typed: "  ", to: list).count, 1)
     }
 
-    func testShopLinks() {
-        for shop in Shop.allCases {
-            let url = shop.searchURL(for: "crème & fraîche")
-            XCTAssertEqual(url?.scheme, "https", shop.title)
-            XCTAssertNotNil(url.flatMap(LinkPolicy.safe), shop.title)
-            XCTAssertEqual(url.flatMap { URLComponents(url: $0, resolvingAgainstBaseURL: false)?.queryItems?.first?.value }, "crème & fraîche")
+    func testWhereToFindIt() {
+        XCTAssertEqual(Shop.usuallySelling("rijst"), Shop.allCases)
+        XCTAssertEqual(Shop.usuallySelling("Uien"), Shop.allCases, "One or more, capital or not")
+        XCTAssertEqual(Shop.usuallySelling("slagroom (room 35%)"), Shop.allCases)
+        XCTAssertEqual(Shop.usuallySelling("tahin"), [.colruyt, .albertHeijn], "A small shop rarely has it")
+        XCTAssertEqual(Shop.usuallySelling("unicorn dust"), [], "It says it doesn't know instead of guessing")
+    }
+
+    /// A typing mistake in the list of special things would quietly say "everywhere".
+    func testSpecialThingsAreRealShopNames() {
+        for word in Shop.special {
+            XCTAssertEqual(Shop.usuallySelling(word).count, 2, word)
+            XCTAssertTrue(DutchNames.table.values.contains { $0.split(separator: "|").contains { RecipeBox.fold(String($0)).hasPrefix(word) } }, word)
         }
-        XCTAssertEqual(Shop.albertHeijn.searchURL(for: "melk")?.absoluteString, "https://www.ah.be/zoeken?query=melk")
-        XCTAssertEqual(ShoppingItem(name: "selder (selderij), fijn").searchTerm, "selder")
     }
 }
 

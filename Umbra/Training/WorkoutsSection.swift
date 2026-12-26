@@ -21,6 +21,15 @@ struct WorkoutsSection: View {
                 GymBlock()
                 WeekBlock(weeksAgo: 0, showsBars: true) { editing = .existing($0) }
                 LastTrainedBlock()
+                VStack(spacing: 0) {
+                    NavigationLink(value: TrainingView.Route.weights) {
+                        TrainingRow(symbol: "dumbbell", title: "Weights and records", detail: "Your sets, and what every muscle got this week", done: false)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("weights")
+                    RowDivider()
+                    GoalsBlock().padding(.top, model.weeklyGoals.isEmpty ? 0 : 28)
+                }
                 PlanBlock()
             }
             .padding(.horizontal, 20)
@@ -146,6 +155,7 @@ private struct AskBlock: View {
                     .accessibilityIdentifier("nameWorkout")
             }
         }
+        .onAppear { if focus.isEmpty { focus = model.loggedFocus(for: workout) } }
         .padding(18)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Theme.card, in: RoundedRectangle(cornerRadius: 20, style: .continuous))

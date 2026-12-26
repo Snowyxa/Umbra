@@ -10,11 +10,6 @@ final class KitchenModel {
     private(set) var recipes: [Recipe] = []
     private(set) var folders: [RecipeFolder] = []
     private(set) var shopping: [ShoppingItem] = []
-    /// The shops you go to, in your order.
-    var shops: [Shop] {
-        didSet { UserDefaults.standard.set(shops.map(\.rawValue), forKey: Self.shopsKey) }
-    }
-    private static let shopsKey = "umbra.kitchen.shops"
     var importing = false
     var importError: String?
     /// Shared links that aren't recipes yet: being read right now, or stuck with a reason.
@@ -38,8 +33,6 @@ final class KitchenModel {
 
     init(isUITesting: Bool, calendar: Calendar) {
         self.calendar = calendar
-        let saved = UserDefaults.standard.stringArray(forKey: Self.shopsKey)?.compactMap(Shop.init(rawValue:)) ?? []
-        shops = saved.isEmpty ? Shop.defaults : saved
         if isUITesting {
             file = RecipeFile(folder: FileManager.default.temporaryDirectory.appendingPathComponent("Kitchen-UITests"))
             file.eraseAll()
@@ -281,14 +274,6 @@ final class KitchenModel {
     func removeFromShopping(_ id: ShoppingItem.ID) { changeShopping { $0.removeAll { $0.id == id } } }
 
     func clearBought() { changeShopping { $0.removeAll(where: \.done) } }
-
-    func toggleShop(_ shop: Shop) {
-        if shops.contains(shop) {
-            if shops.count > 1 { shops.removeAll { $0 == shop } }
-        } else {
-            shops.append(shop)
-        }
-    }
 
     // MARK: Folders
 

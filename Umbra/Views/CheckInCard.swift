@@ -8,7 +8,9 @@ struct CheckInCard: View {
     let day: DayKey
     /// Open until Done, also after the last answer: there may be more than one thing to tap.
     @State private var isOpen: Bool?
+    @State private var choosing = false
 
+    private var habits: [Habit] { model.settings.journalHabits }
     private var entry: Journal.Entry { model.journal[day] }
 
     var body: some View {
@@ -29,16 +31,31 @@ struct CheckInCard: View {
                 }
             }
 
-            Text("LAST EVENING").umbraLabelStyle().padding(.top, 4)
+            HStack {
+                Text("YESTERDAY").umbraLabelStyle()
+                Spacer()
+                Button("Choose") { choosing = true }
+                    .font(.umbraWide(13, .semibold))
+                    .foregroundStyle(Theme.accent)
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("chooseHabits")
+            }
+            .padding(.top, 4)
+            .sheet(isPresented: $choosing) {
+                HabitPicker()
+                    .presentationDetents([.large])
+                    .presentationDragIndicator(.visible)
+                    .presentationBackground(Theme.card)
+            }
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 130), spacing: 8)], spacing: 8) {
-                ForEach(Habit.allCases, id: \.self) { habit in
+                ForEach(habits, id: \.self) { habit in
                     Chip(title: habit.title, isOn: entry.habits?.contains(habit) == true, id: "habit-\(habit.rawValue)") {
-                        model.journal.toggle(habit, on: day)
+                        model.journal.toggle(habit, on: day, asked: habits)
                         isOpen = true
                     }
                 }
                 Chip(title: "Nothing special", isOn: entry.habits?.isEmpty == true, id: "habit-none") {
-                    model.journal[day].habits = []
+                    model.journal.answer([], on: day, asked: habits)
                     isOpen = true
                 }
             }

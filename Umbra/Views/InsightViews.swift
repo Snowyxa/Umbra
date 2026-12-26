@@ -623,23 +623,52 @@ private struct StressDetailContent: View {
 private struct TrendsContent: View {
     let summary: DaySummary?
     let history: [DaySummary]
-    @State private var range = 7
+    @Environment(AppModel.self) private var model
+    @State private var range = TrendRange.week
+    /// Read once, when you ask for it: it's half a year of days.
+    @State private var halfYear: [DaySummary]?
+    @State private var file: SharedFile?
+    @State private var failed = false
 
     var body: some View {
-        let all = Array(([summary].compactMap { $0 } + history).prefix(range))
+        let all = Array(([summary].compactMap { $0 } + (range == .halfYear ? halfYear ?? history : history)).prefix(range.rawValue))
         VStack(alignment: .leading, spacing: 26) {
             Picker("Range", selection: $range) {
-                Text("7 days").tag(7)
-                Text("30 days").tag(30)
+                ForEach(TrendRange.allCases, id: \.self) { Text($0.title).tag($0) }
             }
             .pickerStyle(.segmented)
             .accessibilityIdentifier("trendRange")
+            .onChange(of: range) {
+                if range == .halfYear, halfYear == nil { halfYear = model.history(before: model.selectedDay, days: TrendRange.halfYear.rawValue) }
+            }
 
-            WeekChart(title: "RECOVERY %", days: all, color: Theme.jade) { $0.recovery }
-            WeekChart(title: "HRV (ms)", days: all, color: Theme.accent) { $0.hrv }
-            WeekChart(title: "RESTING HEART RATE", days: all, color: Theme.crimson) { $0.restingHeartRate }
-            WeekChart(title: "HOURS OF SLEEP", days: all, color: Theme.moon) { $0.sleepHours }
-            WeekChart(title: "STRAIN", days: all, color: Theme.indigo) { $0.dayStrain }
+            WeekChart(title: "RECOVERY %", days: all, color: Theme.jade, range: range) { $0.recovery }
+            WeekChart(title: "HRV (ms)", days: all, color: Theme.accent, range: range) { $0.hrv }
+            WeekChart(title: "RESTING HEART RATE", days: all, color: Theme.crimson, range: range) { $0.restingHeartRate }
+            WeekChart(title: "HOURS OF SLEEP", days: all, color: Theme.moon, range: range) { $0.sleepHours }
+            WeekChart(title: "STRAIN", days: all, color: Theme.indigo, range: range) { $0.dayStrain }
+            WeekChart(title: "BREATHING RATE", days: all, color: Theme.accent, range: range) { $0.respiratoryRate }
+            WeekChart(title: "STEPS", days: all, color: Theme.jade, range: range) { $0.steps.map(Double.init) }
+
+            Button {
+                do {
+                    file = SharedFile(url: try model.exportReport(days: range == .halfYear ? 180 : 30))
+                    failed = false
+                } catch {
+                    failed = true
+                }
+            } label: {
+                Label(range == .halfYear ? "Report of 6 months (PDF)" : "Report of 30 days (PDF)", systemImage: "square.and.arrow.up")
+                    .font(.umbraWide(15, .semibold))
+                    .foregroundStyle(Theme.accent)
+                    .frame(maxWidth: .infinity)
+                    .frame(height: 50)
+                    .background(Theme.card, in: Capsule())
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("shareReport")
+            .shareSheet($file)
+            if failed { Text("Couldn't make the file. Try again.").font(.footnote).foregroundStyle(Theme.amber) }
         }
     }
 }
@@ -808,6 +837,8 @@ struct WeekChart: View {
     let title: String
     let days: [DaySummary]
     let color: Color
+    /// Half a year is one bar per week.
+    var range = TrendRange.month
     let value: (DaySummary) -> Double?
 
     private static func span(_ dates: [Date]) -> ClosedRange<Date> {
@@ -818,12 +849,12 @@ struct WeekChart: View {
     }
 
     var body: some View {
-        let points = days.compactMap { day in value(day).map { (day.day.startDate(in: .current), $0) } }.sorted { $0.0 < $1.0 }
+        let points = range.points(days, calendar: .current, value: value)
         VStack(alignment: .leading, spacing: 10) {
             HStack {
                 Text(title).umbraLabelStyle()
                 Spacer()
-                if let average = Statistics.mean(points.map(\.1)) {
+                if let average = Statistics.mean(points.map(\.value)) {
                     Text("avg \(average >= 30 ? "\(Int(average.rounded()))" : String(format: "%.1f", average))")
                         .font(.umbraNumber(13))
                         .foregroundStyle(Theme.mist)
@@ -834,13 +865,13 @@ struct WeekChart: View {
                     .font(.footnote)
                     .foregroundStyle(Theme.mist)
             } else {
-                Chart(points, id: \.0) { point in
-                    BarMark(x: .value("Day", point.0, unit: .day), y: .value(title, point.1))
+                Chart(points, id: \.date) { point in
+                    BarMark(x: .value("Day", point.date, unit: range == .halfYear ? .weekOfYear : .day), y: .value(title, point.value))
                         .foregroundStyle(color.gradient)
                         .cornerRadius(3)
                 }
                 // At least a full week, also when only one day has data.
-                .chartXScale(domain: Self.span(points.map(\.0)))
+                .chartXScale(domain: Self.span(points.map(\.date)))
                 .chartXAxis(.hidden)
                 .chartYAxis {
                     AxisMarks(position: .trailing) { _ in AxisGridLine().foregroundStyle(Theme.hairline); AxisValueLabel() }

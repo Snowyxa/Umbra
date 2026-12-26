@@ -23,5 +23,6 @@ enum BackgroundRefresh {
         guard let model else { return }
         model.start()
         await model.band.backgroundRefresh()
+        model.updateWidget()
     }
 }

@@ -28,6 +28,7 @@ struct ActivityEditorView: View {
     @State private var focus: Set<GymFocus> = []
     @State private var pickingKind = false
     @State private var confirmDelete = false
+    @State private var file: SharedFile?
     @State private var loaded = false
     /// Worked out once: it reads a month of days.
     @State private var review: LookBack.Review?
@@ -105,6 +106,15 @@ struct ActivityEditorView: View {
                         if !original.kind.isRest {
                             StatLine(title: "Strain", value: Format.oneDecimal(original.strain))
                             StatLine(title: "Active calories", value: "\(Int(original.calories)) kcal")
+                        }
+                        if !original.kind.isRest {
+                            Button { file = (try? model.exportWorkout(original)).map(SharedFile.init) } label: {
+                                ProfileRow(title: "Share as a file for Strava") { RowIcon(symbol: "square.and.arrow.up") }
+                                    .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityIdentifier("shareWorkout")
+                            .shareSheet($file)
                         }
                         if let review {
                             SectionTitle(text: "WHAT IT DID").padding(.top, 36)

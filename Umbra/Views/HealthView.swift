@@ -8,13 +8,14 @@ struct HealthView: View {
     @State private var detail: MetricDetail?
     @State private var showBody = false
     @State private var showCardio = false
+    @State private var showCycle = false
 
     var body: some View {
         let state = model.healthState
         // Only while this page can really be seen: not on another tab, and not under a page or the Coach.
         // Still in UI tests: a never-ending animation makes every tap wait for the screen to settle.
         let moves = !AppModel.isUITesting && model.visibleTab == .health && !model.coachOpen
-            && !showMonitor && !showCardio && !showBody && detail == nil
+            && !showMonitor && !showCardio && !showBody && !showCycle && detail == nil
 
         NavigationStack {
             ScrollView {
@@ -28,7 +29,7 @@ struct HealthView: View {
                     HeartVortex(state: state, moves: moves)
 
                     if let result = model.umbraAge {
-                        UmbraAgeCard(result: result)
+                        UmbraAgeCard(result: result, pace: model.paceOfAging)
                     } else if !state.umbraAge.isDone {
                         CalibrationCard(calibration: state.umbraAge, moves: moves)
                     }
@@ -49,7 +50,7 @@ struct HealthView: View {
                                 .foregroundStyle(Theme.accent)
                             VStack(alignment: .leading, spacing: 2) {
                                 Text("TRENDS").umbraLabelStyle()
-                                Text("Recovery, HRV, sleep and strain over 7 or 30 days")
+                                Text("Recovery, HRV, sleep and strain, up to 6 months")
                                     .font(.system(size: 14, weight: .medium))
                                     .foregroundStyle(Theme.paper)
                             }
@@ -60,6 +61,12 @@ struct HealthView: View {
                     }
                     .buttonStyle(.plain)
                     .accessibilityIdentifier("trendsCard")
+
+                    if model.settings.cycleEnabled {
+                        Button { showCycle = true } label: { CycleCard() }
+                            .buttonStyle(.plain)
+                            .accessibilityIdentifier("cycleCard")
+                    }
 
                     // A plain row: the number, and behind it how to raise it.
                     Button { showCardio = true } label: {
@@ -101,6 +108,7 @@ struct HealthView: View {
                 MetricDetailView(metric: metric)
             }
             .fullScreenCover(isPresented: $showBody) { BodyTrendView() }
+            .fullScreenCover(isPresented: $showCycle) { CycleView() }
         }
     }
 }
@@ -543,9 +551,13 @@ private struct StressMonitorCard: View {
 /// What moves your Umbra Age, one row per habit, years added (+) or taken off (−).
 private struct UmbraAgeCard: View {
     let result: UmbraAge.Result
+    let pace: PaceOfAging.Result?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
+            if let pace {
+                PaceLine(pace: pace).padding(.bottom, 24)
+            }
             Text("WHAT SHAPES IT").umbraLabelStyle().padding(.bottom, 8)
             ForEach(result.factors.sorted { abs($0.years) > abs($1.years) }) { factor in
                 HStack(spacing: 12) {
@@ -580,5 +592,37 @@ private struct UmbraAgeCard: View {
         }
         .umbraCard()
         .accessibilityIdentifier("umbraAgeCard")
+    }
+}
+
+/// Pace of aging on its scale from −1× to 3×. In the middle you age a year per year.
+private struct PaceLine: View {
+    let pace: PaceOfAging.Result
+
+    var body: some View {
+        let range = PaceOfAging.range
+        let place = (pace.pace - range.lowerBound) / (range.upperBound - range.lowerBound)
+        let color = pace.pace < 0.9 ? Theme.connected : pace.pace > 1.1 ? Theme.amber : Theme.accent
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(alignment: .firstTextBaseline) {
+                Text("PACE OF AGING").umbraLabelStyle()
+                Spacer()
+                Text(pace.text).font(.umbraNumber(24)).foregroundStyle(color)
+            }
+            GeometryReader { space in
+                ZStack(alignment: .leading) {
+                    Capsule().fill(Theme.hairline).frame(height: 6)
+                    Rectangle().fill(Theme.mist).frame(width: 1.5, height: 14).offset(x: space.size.width / 2)
+                    Circle().fill(color).frame(width: 14, height: 14).offset(x: (space.size.width - 14) * place)
+                }
+                .frame(maxHeight: .infinity)
+            }
+            .frame(height: 16)
+            Text(pace.advice)
+                .font(.umbraWide(13, .medium)).foregroundStyle(Theme.mist)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("paceOfAging")
     }
 }
