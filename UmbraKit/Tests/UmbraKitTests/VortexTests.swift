@@ -61,10 +61,36 @@ final class VortexTests: XCTestCase {
         }
     }
 
-    func testEveryDesignUsesAllColoursOfTheTheme() {
+    func testTheColours() {
+        func tones(_ style: VortexStyle) -> Set<VortexFrame.Tone> { Set(frame(style, look(20)).layers.filter { !$0.dots.isEmpty }.map(\.tone)) }
+        for style in [VortexStyle.galaxy, .stellarator, .orb] { XCTAssertEqual(tones(style), Set(VortexFrame.Tone.allCases), "\(style)") }
+        XCTAssertEqual(tones(.orbits), [.main, .bright], "All orbits have one colour")
+    }
+
+    func testNothingBehindTheWords() {
         for style in VortexStyle.allCases {
-            let tones = Set(frame(style, look(20)).layers.filter { !$0.dots.isEmpty }.map(\.tone))
-            XCTAssertEqual(tones, Set(VortexFrame.Tone.allCases), "\(style)")
+            for look in [look(), look(20)] {
+                for tilt in [40.0, 60, 80] {
+                    for time in stride(from: 0.0, to: 40, by: 3) {
+                        for dot in frame(style, look, time: time, tilt: tilt).layers.flatMap(\.dots) {
+                            let x = abs(dot.x - 165), y = abs(dot.y - 150)
+                            // "Calculating" is the widest line, the number with its two small lines the highest part.
+                            XCTAssertFalse((x < 76 && y < 16) || (x < 54 && y < 34), "\(style) \(tilt)")
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    func testDotsMoveSmoothly() {
+        // In 1/60 s nothing may jump: the same amount of light, almost.
+        for style in VortexStyle.allCases {
+            func light(_ time: TimeInterval) -> Double { frame(style, look(20), time: time).layers.reduce(0) { $0 + $1.opacity * Double($1.dots.count) } }
+            for step in 0..<120 {
+                let a = light(50 + Double(step) / 60), b = light(50 + Double(step + 1) / 60)
+                XCTAssertEqual(a, b, accuracy: a * 0.02, "\(style)")
+            }
         }
     }
 
@@ -79,7 +105,7 @@ final class VortexTests: XCTestCase {
         func light(_ style: VortexStyle, _ nights: Int) -> Double {
             frame(style, look(nil, nights: nights)).layers.reduce(0) { $0 + $1.opacity * Double($1.dots.count) }
         }
-        for style in [VortexStyle.helix, .orbits, .bloom] {
+        for style in [VortexStyle.orbits] {
             XCTAssertLessThan(light(style, 2), light(style, 11), "\(style)")
             XCTAssertLessThan(light(style, 11), light(style, 20), "\(style)")
         }

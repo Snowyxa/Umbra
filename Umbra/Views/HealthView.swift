@@ -115,8 +115,8 @@ struct HealthView: View {
     }
 }
 
-/// The page's eye-catcher around Umbra Age, like WHOOP's Healthspan: seven designs (Profile → Appearance, see `Vortex`).
-/// All of them wear the colours of your theme. Most change once your age is known.
+/// The page's eye-catcher around Umbra Age, like WHOOP's Healthspan: four designs (Profile → Appearance, see `Vortex`).
+/// All of them wear the colours of your theme. The orb and the orbits change once your age is known.
 /// It moves by itself and follows nothing: heart rate lives in the Health Monitor.
 private struct AgeVortex: View {
     let age: HealthState.Calibration
@@ -124,7 +124,7 @@ private struct AgeVortex: View {
     let moves: Bool
     @Environment(AppModel.self) private var model
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    /// Scrolled out of sight it stands still: drawing 30 times a second for nobody costs battery.
+    /// Scrolled out of sight it stands still: drawing 60 times a second for nobody costs battery.
     @State private var isOnScreen = true
     /// The change to "your age is known" plays once, the first time you see it.
     @AppStorage("umbra.ageRevealed") private var isRevealed = false
@@ -146,7 +146,7 @@ private struct AgeVortex: View {
         let start = revealStart
         let paint = VortexPaint(main: Theme.accent, second: Theme.indigo, verdict: changes ? Self.color(look.verdict) : Theme.indigo, bright: Theme.paper)
         ZStack {
-            TimelineView(.animation(minimumInterval: PowerSaver.interval(perSecond: 30), paused: isStill || !isOnScreen)) { timeline in
+            TimelineView(.animation(minimumInterval: PowerSaver.interval(perSecond: 60), paused: isStill || !isOnScreen)) { timeline in
                 let now = timeline.date
                 // Worked out and painted away from the screen's own thread, so scrolling never waits for it.
                 Canvas(rendersAsynchronously: true) { context, size in

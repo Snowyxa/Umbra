@@ -6,14 +6,15 @@ short, what changed for them, no code words.
 ## Smoother, with new Umbra Age designs
 
 NEW
-• Five new animations around your Umbra Age: Orb, Helix, Ripple, Orbits and Bloom.
-• They change once your age is known. The bud of Bloom opens, for example, and Orb closes from a loose cloud into a ball. The first time, you see it happen.
-• They get green dots when you're younger than your real age, and amber ones when you're older.
+• Two new animations around your Umbra Age: Orb and Orbits. Both change once your age is known, and the first time you see it happen.
+• Orb closes from a loose cloud into a ball, with green dots when you're younger than your real age and amber ones when you're older.
+• Orbits: more comets fly around your age as the nights add up.
+• The Vortex is a whirlpool now: foam that spirals down a hole in the water.
 • All designs wear the colours of your theme, also of a theme you made yourself.
 • Pick one in Profile → Settings → Appearance → Health animation.
 
 BETTER
-• The stellarator and the vortex have more dots, so you see their shape better.
+• The stellarator has more dots on neat lines, so you see its shape. No design has dots behind the words anymore.
 • The Health animation is much lighter to draw, and no longer waits for your band: it always moves.
 • New numbers from your band are worked out in the background, so scrolling doesn't stutter every minute.
 • Umbra opens lighter: a page is only made when you open it.
