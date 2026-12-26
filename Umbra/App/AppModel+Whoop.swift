@@ -11,6 +11,18 @@ extension AppModel {
         GymRotation.make(log: strengthLog, workouts: activityLog.manual, today: today, calendar: calendar)
     }
 
+    /// The exercises of a gym day: your own list, or else what you did the last times.
+    func gymPlan(for focus: GymFocus?) -> GymPlan {
+        gymPlans.plan(for: focus, on: today, usual: gymRotation.days.first { $0.focus == focus }?.lifts ?? [])
+    }
+
+    /// Every change is kept, so the next time starts with your list.
+    func changeGymPlan(for focus: GymFocus?, _ change: (inout GymPlan) -> Void) {
+        var plan = gymPlan(for: focus)
+        change(&plan)
+        gymPlans.save(plan, for: focus, on: today)
+    }
+
     /// Every saved set keeps the session going; the first one starts it.
     func savedSet(for focus: GymFocus?, opened: Date) {
         let now = Date()

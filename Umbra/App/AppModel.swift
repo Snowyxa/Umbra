@@ -29,6 +29,7 @@ final class AppModel {
     private var storedCare: TrainingCare
     private var storedJournal: Journal
     private var storedStrengthLog: StrengthLog
+    private var storedGymPlans: GymPlans
     private var storedActiveGym: ActiveGym?
     private var storedCycle: CycleLog
     /// The guided body check on screen (opened from the injury log or by the Coach).
@@ -93,6 +94,12 @@ final class AppModel {
     var strengthLog: StrengthLog {
         get { storedStrengthLog }
         set { storedStrengthLog = newValue; if !Self.isUITesting { save(newValue, key: Keys.strengthLog) } }
+    }
+
+    /// The gym days you changed yourself.
+    var gymPlans: GymPlans {
+        get { storedGymPlans }
+        set { storedGymPlans = newValue; if !Self.isUITesting { save(newValue, key: Keys.gymPlans) } }
     }
 
     /// The gym session you're in. Kept on disk: iOS can close Umbra between two sets.
@@ -209,6 +216,7 @@ final class AppModel {
         static let care = "umbra.trainingCare"
         static let journal = "umbra.journal"
         static let strengthLog = "umbra.strengthLog"
+        static let gymPlans = "umbra.gymPlans"
         static let activeGym = "umbra.activeGym"
         static let cycle = "umbra.cycle"
         /// The last day whose page was turned to.
@@ -258,6 +266,7 @@ final class AppModel {
         storedCare = Self.isUITesting ? TrainingCare() : (Self.load(TrainingCare.self, key: Keys.care) ?? TrainingCare())
         storedJournal = Self.isUITesting ? Journal() : (Self.load(Journal.self, key: Keys.journal) ?? Journal())
         storedStrengthLog = Self.isUITesting ? StrengthLog() : (Self.load(StrengthLog.self, key: Keys.strengthLog) ?? StrengthLog())
+        storedGymPlans = Self.isUITesting ? GymPlans() : (Self.load(GymPlans.self, key: Keys.gymPlans) ?? GymPlans())
         storedActiveGym = Self.isUITesting ? nil : Self.load(ActiveGym.self, key: Keys.activeGym)
         storedCycle = Self.isUITesting ? CycleLog() : (Self.load(CycleLog.self, key: Keys.cycle) ?? CycleLog())
         if Self.isUITesting { readings.eraseAll() }

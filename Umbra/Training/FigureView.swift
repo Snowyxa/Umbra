@@ -24,6 +24,12 @@ struct FigureView: View {
         self.moves = moves
     }
 
+    init(_ lift: Lift, moves: Bool = false) {
+        id = lift.id
+        areas = lift.areas
+        self.moves = moves
+    }
+
     init(_ stretch: Stretch, moves: Bool = false, mirrored: Bool = false, covered: Bool = false) {
         id = stretch.id
         areas = stretch.areas

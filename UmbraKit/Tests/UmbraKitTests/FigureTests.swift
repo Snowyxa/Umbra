@@ -7,6 +7,10 @@ final class FigureTests: XCTestCase {
     func testEveryExerciseAndStretchHasAFigure() {
         for movement in TrainingLibrary.movements { XCTAssertNotNil(Figure.named(movement.id), movement.id) }
         for stretch in StretchLibrary.all { XCTAssertNotNil(Figure.named(stretch.id), stretch.id) }
+        for lift in LiftLibrary.all {
+            XCTAssertNotNil(Figure.named(lift.id), lift.id)
+            XCTAssertFalse(lift.areas.isEmpty, lift.id)
+        }
     }
 
     func testEveryWorkoutHasItsOwnPicture() {
@@ -15,7 +19,7 @@ final class FigureTests: XCTestCase {
     }
 
     func testEveryLineCanBeReadAndIsUsed() {
-        let known = Set(TrainingLibrary.movements.map(\.id) + StretchLibrary.all.map(\.id))
+        let known = Set(TrainingLibrary.movements.map(\.id) + StretchLibrary.all.map(\.id) + LiftLibrary.all.map(\.id))
         for line in lines {
             let id = String(line.split(separator: " ")[0])
             XCTAssertTrue(known.contains(id), "\(id) isn't an exercise or stretch")

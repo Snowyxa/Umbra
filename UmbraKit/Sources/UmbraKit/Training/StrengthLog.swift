@@ -18,6 +18,27 @@ public struct Lift: Identifiable, Equatable, Hashable, Sendable {
         default: return main == .arms ? .biceps : main
         }
     }
+
+    /// What lights up in its figure. The figure has no biceps or triceps of its own: the upper arm belongs to the shoulders.
+    public var areas: [BodyArea] {
+        if let movement = TrainingLibrary.movement(id) { return movement.areas }
+        switch id {
+        case "deadlift", "back-extension": return [.lowerBack, .hamstrings]
+        case "romanian-deadlift", "leg-curl": return [.hamstrings, .glutes]
+        case "standing-calf-raise", "seated-calf-raise": return [.calves]
+        case "hip-abduction", "hip-adduction": return [.hips, .glutes]
+        default: break
+        }
+        switch muscle {
+        case .chest: return [.chest]
+        case .back: return [.upperBack]
+        case .rearDelts: return [.shoulders, .upperBack]
+        case .shoulders, .biceps, .triceps: return [.shoulders]
+        case .forearms: return [.wrists]
+        case .core: return [.core]
+        default: return [.quads, .glutes]
+        }
+    }
 }
 
 public enum LiftLibrary {

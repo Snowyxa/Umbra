@@ -2,88 +2,8 @@ import Charts
 import SwiftUI
 import UmbraKit
 
-/// One gym day: your exercises with last time's weights filled in. Tap ✓ for every set; the first one starts the session.
-struct GymDayView: View {
-    /// nil: something else than your usual days, so the list starts empty.
-    let focus: GymFocus?
-    @Environment(AppModel.self) private var model
-    @Environment(\.dismiss) private var dismiss
-    /// Fixed when you open it, so nothing moves under your hands.
-    @State private var planned: [String] = []
-    @State private var opened = Date()
-    @State private var adding = false
-
-    var body: some View {
-        let day = model.gymRotation.days.first { $0.focus == focus }
-        let log = model.strengthLog
-        let logged = log.lifts(on: model.today).map(\.liftID)
-        let lifts = (planned + logged.filter { !planned.contains($0) }).compactMap(LiftLibrary.lift)
-        VStack(spacing: 0) {
-            BackBar(title: (day?.title ?? "Gym").uppercased()) { dismiss() }
-            ScrollView {
-                VStack(alignment: .leading, spacing: 20) {
-                    if !lifts.isEmpty {
-                        HStack {
-                            Text("\(logged.count) of \(lifts.count) exercises")
-                            Spacer()
-                            if log.volume(on: model.today) > 0 { Text("\(Int(log.volume(on: model.today))) kg moved") }
-                        }
-                        .font(.umbraWide(13, .medium))
-                        .foregroundStyle(Theme.mist)
-                    }
-                    ForEach(lifts) { lift in
-                        VStack(alignment: .leading, spacing: 12) {
-                            LiftHeader(lift: lift)
-                            SetEntry(lift: lift) { model.savedSet(for: focus, opened: opened) }
-                        }
-                        RowDivider()
-                    }
-                    Button { adding = true } label: {
-                        Label("Add exercise", systemImage: "plus")
-                            .font(.umbraWide(15, .semibold))
-                            .foregroundStyle(lifts.isEmpty ? Theme.ink : Theme.accent)
-                            .frame(maxWidth: .infinity)
-                            .frame(height: 48)
-                            .background(lifts.isEmpty ? Theme.accent : .clear, in: Capsule())
-                            .contentShape(Capsule())
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityIdentifier("addLift")
-                    if model.activeGym != nil {
-                        Button {
-                            model.finishGym()
-                            dismiss()
-                        } label: {
-                            Text("Finish")
-                                .font(.umbraWide(16, .semibold))
-                                .foregroundStyle(Theme.ink)
-                                .frame(maxWidth: .infinity)
-                                .frame(height: 54)
-                                .background(Theme.accent, in: Capsule())
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityIdentifier("finishGym")
-                    }
-                }
-                .padding(.horizontal, 20)
-                .padding(.top, 12)
-                .padding(.bottom, 120)
-            }
-            .scrollIndicators(.hidden)
-        }
-        .background(Theme.ink.ignoresSafeArea())
-        .onAppear { if planned.isEmpty { planned = day?.lifts ?? [] } }
-        .sheet(isPresented: $adding) {
-            LiftPicker { lift in if !planned.contains(lift.id) { planned.append(lift.id) } }
-                .presentationDetents([.large])
-                .presentationDragIndicator(.visible)
-                .presentationBackground(Theme.card)
-        }
-    }
-}
-
 /// The name and your record. Tap it for the line of how you grew.
-private struct LiftHeader: View {
+struct LiftHeader: View {
     let lift: Lift
     @Environment(AppModel.self) private var model
     @State private var open = false
@@ -129,8 +49,8 @@ private struct LiftHeader: View {
 /// The sets so far, and kilos and reps for the next one. Starts where you were last time.
 struct SetEntry: View {
     let lift: Lift
-    /// How long to rest after a set.
-    var rest = 90
+    /// How long to rest after a set. nil: the page shows the rest itself.
+    var rest: Int?
     var onSet: () -> Void = {}
     @Environment(AppModel.self) private var model
     @State private var next: StrengthLog.LiftSet?
@@ -167,7 +87,7 @@ struct SetEntry: View {
                     UIImpactFeedbackGenerator(style: .medium).impactOccurred()
                     withAnimation(.snappy) { isRecord = model.strengthLog.add(set, of: lift.id, on: model.today) }
                     next = set
-                    restUntil = Date().addingTimeInterval(Double(rest))
+                    if let rest { restUntil = Date().addingTimeInterval(Double(rest)) }
                     onSet()
                 } label: {
                     Image(systemName: "checkmark").font(.system(size: 16, weight: .bold)).foregroundStyle(Theme.ink)
@@ -212,7 +132,7 @@ struct SetEntry: View {
 }
 
 /// Counts down your rest and then goes away.
-private struct RestLine: View {
+struct RestLine: View {
     let until: Date
 
     var body: some View {
@@ -227,7 +147,10 @@ private struct RestLine: View {
 }
 
 /// Pick an exercise: yours first, then by part of the body, with a search field.
-private struct LiftPicker: View {
+struct LiftPicker: View {
+    let title: String
+    /// This part of the body comes first: what you swap is mostly for the same muscles.
+    var first: GymFocus?
     let pick: (Lift) -> Void
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
@@ -236,12 +159,16 @@ private struct LiftPicker: View {
     private var parts: [(title: String, lifts: [Lift])] {
         if !search.trimmingCharacters(in: .whitespaces).isEmpty { return [("Found", LiftLibrary.search(search))] }
         let yours = model.strengthLog.recentLifts.prefix(8).compactMap(LiftLibrary.lift)
-        return ([("Yours", yours)] + LiftLibrary.parts.map { part in (part.title, LiftLibrary.all.filter { $0.main == part && !yours.contains($0) }) })
+        let order = LiftLibrary.parts.filter { $0 == first } + LiftLibrary.parts.filter { $0 != first }
+        return ([("Yours", yours)] + order.map { part in (part.title, LiftLibrary.all.filter { $0.main == part && !yours.contains($0) }) })
             .filter { !$0.1.isEmpty }
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
+            Text(title)
+                .font(.umbraWide(20)).foregroundStyle(Theme.paper)
+                .padding(.top, 28)
             HStack(spacing: 10) {
                 Image(systemName: "magnifyingglass").foregroundStyle(Theme.mist)
                 TextField("Search", text: $search)
@@ -252,17 +179,19 @@ private struct LiftPicker: View {
             .padding(.horizontal, 16)
             .frame(height: 46)
             .background(Theme.cardRaised, in: Capsule())
-            .padding(.top, 28)
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 0) {
                     ForEach(parts, id: \.title) { part in
                         Text(part.title).font(.umbraWide(13, .semibold)).foregroundStyle(Theme.mist).padding(.top, 18).padding(.bottom, 4)
                         ForEach(part.lifts) { lift in
                             Button { pick(lift); dismiss() } label: {
-                                Text(lift.name).font(.umbraWide(15, .medium)).foregroundStyle(Theme.paper)
-                                    .frame(maxWidth: .infinity, alignment: .leading)
-                                    .padding(.vertical, 13)
-                                    .contentShape(Rectangle())
+                                HStack(spacing: 14) {
+                                    FigureView(lift).frame(width: 48, height: 48)
+                                    Text(lift.name).font(.umbraWide(15, .medium)).foregroundStyle(Theme.paper)
+                                    Spacer(minLength: 0)
+                                }
+                                .padding(.vertical, 6)
+                                .contentShape(Rectangle())
                             }
                             .buttonStyle(.plain)
                             .accessibilityIdentifier("lift-\(lift.id)")

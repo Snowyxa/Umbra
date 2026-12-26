@@ -17,6 +17,7 @@
 | Workouts | Heart rate 40% of the way from resting to max for 12+ minutes. Pieces with a break up to 15 min become one, if the average in the break stays above 20% | Umbra's sizes |
 | Workout names | Compared with the ones you named: time, length, heart rate and how much your wrist moved. Under 60% sure it stays "Activity" and Training asks | WHOOP's idea, Umbra's formula |
 | Next gym day | The one you did longest ago. Days come from your sets (half or more on chest, back, shoulders or legs) or your marks, the 6 weeks up to your last session. From 6 sessions on, a day has to be done twice, and it goes when you passed it over for 6 sessions (or two rounds, if that's more) | Umbra's sizes |
+| Exercises of a gym day | Your own list once you changed it. Until then: what you did in your last 3 sessions of that day | Umbra's sizes |
 | Name of a gym day | The main part, plus up to 2 muscles you trained (2 sets or more, or named by you) in most of your last 3 sessions of that day | Umbra's sizes |
 | Processing | A found workout while the heart rate goes less than 15 minutes past its end, at most an hour | Umbra's sizes |
 | Calories | Resting (Cunningham / ten Haaf) + active: the extra on top of it (Swain, else Keytel). A workout shows its part of the active calories | |

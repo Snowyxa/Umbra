@@ -1,4 +1,4 @@
-/// The poses of every exercise and stretch. One line each: `id view | props | pose > pose`.
+/// The poses of every exercise, gym lift and stretch. One line each: `id view | props | pose > pose`.
 ///
 /// Drawn on a grid where the floor is 0 and a standing person is 1.8 high. Facing right in `side`.
 /// `+mat` is lying down, seen from above. `+loop` goes from the last pose straight to the first; the others go back
@@ -107,5 +107,68 @@ enum FigureLibrary {
     approach-jumps side+loop | | h-.4,.9 t6 A.1,-.5 l-.22,.07 r-.62,.12 > h-.08,.66 t38 A-.45,-.25 l.05,.07 r-.12,.07 s.5 > h.1,1.18 t0 A.14,.52 l.06,.34 r-.02,.34 f-50 s.35 > h.12,.8 t18 A.3,-.3 l.12,.07 f0 s.35
     legs-up-wall side | wall .6 | h.42,.12 t-90 E.18,.06 a.42,.05 l.5,.97 f100 > l.48,.97
     box-breathing front | | h0,.14 t0 n0 K.5,.18 J-.5,.18 a.42,.26 b-.42,.26 l-.2,.08 r.2,.08 > h0,.155 a.42,.28 b-.42,.28 s4
+    bench-press side | bench -.85 .16 .45, plate a | h.02,.54 t-90 a-.46,1.08 l.42,.07 > a-.4,.72
+    incline-bench side | bench -.2 .28 .42, pole -.08,.4 -.5,.75, plate a | h.02,.53 t-50 a-.3,1.37 l.45,.07 > a-.2,1
+    db-bench side | bench -.85 .16 .45, db a | h.02,.54 t-90 a-.46,1.08 l.42,.07 > a-.4,.7
+    incline-db-bench side | bench -.2 .28 .42, pole -.08,.4 -.5,.75, db a | h.02,.53 t-50 a-.3,1.37 l.45,.07 > a-.2,.98
+    chest-press side | bench -.25 .2 .42, pole -.17,.4 -.24,1.15, handle a | h0,.5 t-4 a.18,.92 l.42,.07 > a.48,.96
+    cable-fly front | band a 1.1,1.9, band b -1.1,1.9 | h0,.93 t0 a.66,1.4 b-.66,1.4 l.1,.07 r-.1,.07 > a.05,1.02 b-.05,1.02
+    pec-deck front | bench -.3 .3 .45, handle a, handle b | h0,.55 t0 E.46,1.04 D-.46,1.04 a.5,1.3 b-.5,1.3 K.2,.5 J-.2,.5 l.2,.07 r-.2,.07 > E.16,.98 D-.16,.98 a.12,1.24 b-.12,1.24
+    deadlift side | plate a | h-.34,.6 t58 a.1,.34 l0,.07 > h0,.93 t0 a.08,.9
+    barbell-row side | plate a | h-.28,.82 t62 a.14,.53 l0,.07 > a.02,.88
+    cable-row side | bench -.35 .1 .36, box .7 .8 .5, band a 1.1,.75 | h-.12,.45 t10 a.45,.8 l.62,.3 f80 > t-6 a.06,.7
+    t-bar-row side | pole -.9,.05 a, plate a | h-.28,.82 t62 a.14,.53 l0,.07 > a.06,.84
+    lat-pulldown front | bench -.3 .3 .45, band a 0,2.3, band b 0,2.3, pole a b | h0,.55 t0 a.42,1.53 b-.42,1.53 K.2,.5 J-.2,.5 l.2,.07 r-.2,.07 > a.4,1.12 b-.4,1.12
+    muscle-up front | rail -.6 .6 1.95 | h0,.92 t0 E.3,1.68 D-.3,1.68 a.28,1.93 b-.28,1.93 l.07,.3 r-.07,.3 > h0,1.4 E.41,1.74 D-.41,1.74 l.07,.62 r-.07,.62 > h0,1.94 E.3,2.18 D-.3,2.18 l.07,1.09 r-.07,1.09 s.7
+    front-lever-row side | bar 0 1.92 | h.46,1.36 t-90 a0,1.9 l1.31,1.38 f80 > h.42,1.6 l1.27,1.62
+    chin-up front | rail -.6 .6 2.35 | h0,1.3 t0 a.16,2.33 b-.16,2.33 l.07,.46 r-.07,.46 > h0,1.7 l.07,.86 r-.07,.86
+    pullover side | bench -.85 .16 .45, db a | h.02,.54 t-90 a-.46,1.08 l.42,.07 > a-.97,.72 s1.2
+    back-extension side | bench -.28 .14 .8 | h0,.92 t62 A.14,-.2 l-.75,.52 f-60 > t132 A.1,-.2 s1.2
+    shrug front | db a, db b | h0,.9 t0 a.3,.86 b-.3,.86 l.1,.07 r-.1,.07 > h0,.93 a.3,.93 b-.3,.93 s.7
+    pike-push-up side | | h-.15,.88 t133 a.42,.03 l-.55,.15 f-60 > h-.1,.76 t128
+    handstand-push-up side | wall .3 | h0,1.13 t180 a.02,.06 l.12,1.97 f70 > h0,.87 l.12,1.71
+    overhead-press side | plate a | h0,.93 t0 a.16,1.42 l0,.07 > a.03,1.96
+    db-shoulder-press front | bench -.3 .3 .45, db a, db b | h0,.55 t0 a.44,1.24 b-.44,1.24 K.2,.5 J-.2,.5 l.2,.07 r-.2,.07 > a.26,1.58 b-.26,1.58
+    shoulder-press-machine side | bench -.25 .2 .42, pole -.17,.4 -.24,1.15, handle a | h0,.5 t-4 a.2,1.1 l.42,.07 > a.06,1.52
+    arnold-press front | bench -.3 .3 .45, db a, db b | h0,.55 t0 E.22,.84 D-.22,.84 a.18,1.1 b-.18,1.1 K.2,.5 J-.2,.5 l.2,.07 r-.2,.07 > E.44,.98 D-.44,.98 a.46,1.25 b-.46,1.25 > E.24,1.33 D-.24,1.33 a.26,1.58 b-.26,1.58
+    lateral-raise front | db a, db b | h0,.93 t0 a.26,.9 b-.26,.9 l.1,.07 r-.1,.07 > a.71,1.42 b-.71,1.42
+    front-raise side | db a | h0,.93 t0 a.08,.89 l0,.07 > a.54,1.42
+    rear-delt-fly front | band a -1.1,1.6, band b 1.1,1.6 | h0,.93 t0 E.24,1.36 D-.24,1.36 a.05,1.4 b-.05,1.4 l.1,.07 r-.1,.07 > E.46,1.42 D-.46,1.42 a.72,1.42 b-.72,1.42
+    face-pull side | band a 1.2,1.75 | h0,.93 t-3 E.24,1.44 a.5,1.5 l.08,.07 r-.12,.07 > E-.16,1.52 a.1,1.58
+    upright-row front | pole a b | h0,.93 t0 E.22,1.15 D-.22,1.15 a.12,.9 b-.12,.9 l.1,.07 r-.1,.07 > E.44,1.52 D-.44,1.52 a.14,1.36 b-.14,1.36
+    biceps-curl front | db a, db b | h0,.93 t0 E.22,1.15 D-.22,1.15 a.25,.89 b-.25,.89 l.1,.07 r-.1,.07 > a.27,1.38 b-.27,1.38
+    barbell-curl side | plate a | h0,.93 t0 E0,1.14 a.08,.88 l0,.07 > E.03,1.15 a.2,1.36
+    hammer-curl side | db a | h0,.93 t0 E0,1.14 a.06,.88 l0,.07 > E.03,1.15 a.2,1.36
+    preacher-curl side | bench -.5 -.04 .42, box .04 .3 .78, plate a | h-.25,.52 t12 E.1,.86 a.35,.8 l.2,.07 > a.17,1.12
+    cable-curl side | band a .5,.05 | h0,.93 t0 E0,1.14 a.12,.9 l0,.07 > E.03,1.15 a.2,1.36
+    triceps-pushdown side | band a .3,2.2 | h0,.93 t6 E.05,1.14 a.27,1.29 l0,.07 > a.13,.88
+    skull-crusher side | bench -.85 .16 .45, plate a | h.02,.54 t-90 E-.52,.83 a-.5,1.1 l.42,.07 > a-.75,.7
+    overhead-triceps front | db a | h0,.93 t0 E.24,1.71 D-.24,1.71 a.04,1.54 b-.04,1.54 l.1,.07 r-.1,.07 > a.05,1.93 b-.05,1.93
+    close-grip-bench = bench-press
+    wrist-curl = wrist-eccentric
+    reverse-wrist-curl = wrist-eccentric
+    reverse-curl = barbell-curl
+    squat side | plate a | h0,.93 t4 A-.06,.02 E0,1.17 l.03,.07 > h-.28,.44 t36 A-.06,.02 E.02,.58
+    front-squat side | plate a | h0,.93 t0 A.12,.02 l.03,.07 > h-.24,.42 t18 A.12,.02
+    pistol-squat side | | h0,.92 t4 A.4,-.2 l0,.07 r.2,.16 > h-.2,.31 t36 A.46,.1 r.62,.26 g30
+    hack-squat side | pole -.68,1.62 -.05,.1 | h-.2,.86 t-22 A.12,-.46 l.15,.07 > h-.03,.45 A.12,-.42
+    smith-squat = squat
+    leg-press side | bench -.3 .15 .35, pole -.1,.32 -.48,.72, plate l | h0,.46 t-45 a.08,.38 l.36,.78 f135 > l.59,1.06
+    lunge side | db a, db b | h0,.93 t0 A0,-.53 l0,.07 > h.24,.52 t4 A0,-.53 l.55,.07 r-.36,.19 g-60
+    step-up side | box .12 .6 .4, db a, db b | h0,.88 t14 A0,-.53 l.32,.47 r-.12,.07 > h.3,1.33 t2 A0,-.53 l.32,.47 r.24,.47
+    leg-extension side | bench -.35 .25 .48, pole -.24,.45 -.3,1.2, plate l | h-.08,.57 t-4 a-.02,.5 K.35,.56 l.32,.16 > l.75,.65 f60
+    leg-curl side | bench -.45 .62 .45, plate l | h0,.55 t90 a.66,.2 K-.43,.52 l-.85,.5 f-80 > l-.5,.93 f-170
+    romanian-deadlift side | plate a | h0,.93 t0 a.08,.9 l0,.07 > h-.22,.87 t72 a.12,.5
+    sumo-deadlift front | pole a b | h0,.44 t0 a.14,.4 b-.14,.4 l.44,.07 r-.44,.07 > h0,.84 a.14,.8 b-.14,.8
+    hip-abduction front | bench -.3 .3 .45 | h0,.55 t0 a.3,.58 b-.3,.58 K.12,.5 J-.12,.5 l.12,.07 r-.12,.07 > K.4,.5 J-.4,.5 l.4,.07 r-.4,.07
+    hip-adduction front | bench -.3 .3 .45 | h0,.55 t0 a.3,.58 b-.3,.58 K.4,.5 J-.4,.5 l.4,.07 r-.4,.07 > K.12,.5 J-.12,.5 l.12,.07 r-.12,.07
+    standing-calf-raise = two-leg-calf-raise
+    seated-calf-raise side | bench -.45 .02 .45, plate k | h-.22,.54 t2 a.08,.68 l.22,.07 > l.22,.16 f-35 a.08,.74
+    cable-crunch side | band a .4,2.2 | h-.15,.5 t16 a.14,1.18 l-.52,.06 f180 > h-.2,.48 t76 c.08 a.42,.72
+    hanging-leg-raise = leg-raise
+    ab-wheel side | plate a | h-.12,.5 t56 a.42,.16 l-.55,.06 f180 > h.18,.34 t84 a1.08,.16 s1.4
+    weighted-sit-up side | plate a | h.1,.12 t-88 a-.26,.32 l.6,.07 > t-14 a.2,.6
+    wood-chop front | band a 1.1,2.1 | h.05,.9 t6 E.52,1.46 D.2,1.53 a.55,1.72 b.42,1.66 l.24,.07 r-.24,.07 > h-.06,.82 t-8 E-.06,1.08 D-.5,1.1 a-.2,.84 b-.3,.9
+    russian-twist front | plate a | h0,.14 t0 a.36,.4 b.26,.44 K.22,.44 J-.22,.44 l.12,.16 r-.12,.16 > a-.26,.44 b-.36,.4
     """
 }

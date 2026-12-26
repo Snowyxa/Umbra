@@ -78,7 +78,7 @@ final class PagesUITests: UmbraUITestCase {
         let marked = NSPredicate(format: "identifier == 'logged-weightlifting' AND label CONTAINS 'Chest'")
         XCTAssertTrue(appears(app.descendants(matching: .any).matching(marked).firstMatch), "The week says what you trained")
 
-        // The next gym day starts with your exercises; a set is one tap, and Finish puts it on your day.
+        // Start shows the first exercise with its picture. A set is one tap, Next goes on.
         open("tab-training", expect: "gymDay-back")
         tapScrolling("gymDay-back")
         XCTAssertTrue(holds("label CONTAINS 'Back'", for: element("trainingHeadline")))
@@ -86,13 +86,26 @@ final class PagesUITests: UmbraUITestCase {
         element("more-kg-lat-pulldown").tap()
         open("saveSet-lat-pulldown", expect: "sets-lat-pulldown")
         XCTAssertEqual(element("sets-lat-pulldown").label, "2.5 kg × 8")
-        tapScrolling("addLift", expect: "liftSearch")
+        screenshot("16h-gym-step")
+        open("nextLift", expect: "saveSet-cable-row")
+
+        // The list: take one out, add one, and go to it. Finish puts the session on your day.
+        open("gymList", expect: "addLift")
+        element("remove-cable-row").tap()
+        XCTAssertTrue(waitForGone(element("remove-cable-row")))
+        open("addLift", expect: "liftSearch")
         element("liftSearch").tap()
         element("liftSearch").typeText("shrug")
-        open("lift-shrug", expect: "saveSet-shrug")
-        screenshot("16h-gym-day")
-        tapScrolling("finishGym", expect: "startGym")
+        open("lift-shrug", expect: "step-shrug")
+        screenshot("16i-gym-list")
+        open("step-shrug", expect: "saveSet-shrug")
+        open("finishGym", expect: "startGym")
         XCTAssertTrue(waitForGone(element("finishGym")))
+
+        // Your list is still there the next time.
+        tapScrolling("changeGym", expect: "remove-shrug")
+        XCTAssertFalse(element("remove-cable-row").exists, "Taken out stays out")
+        close("closeGymList")
 
         // The week opens the logbook.
         tapScrolling("logbook", expect: "back")
