@@ -151,4 +151,63 @@ final class ActivityDialogTests: XCTestCase {
         XCTAssertEqual(ActivityDialog.read("i trained legs today", expecting: nil).kind, .weightlifting)
         XCTAssertEqual(ActivitySummary.Kind.find(in: "chest day at the gym"), .weightlifting)
     }
+
+    // MARK: What you trained
+
+    func testReadsTheMusclesYouName() {
+        let cases: [(String, [GymFocus])] = [
+            ("I did shoulders, rear delts and forearms", [.shoulders, .rearDelts, .forearms]), ("back and biceps", [.back, .biceps]),
+            ("trained back from 5 to 6", [.back]), ("it was chest, not shoulders", [.chest]), ("it was back, not rear delts", [.back]),
+            ("push day", [.chest, .shoulders, .triceps]), ("upper body and abs", [.upper, .core]),
+            ("I came back home", []), ("I did something to my shoulder", []), ("I lifted but my lower back hurts", []),
+            ("trained chest, my legs were tired", [.chest]), ("calisthenics", [])
+        ]
+        for (text, parts) in cases { XCTAssertEqual(GymFocus.find(in: text), parts, text) }
+    }
+
+    private let said = "yes, I did an activity, I trained for like 2 hours, I did weightlifting and I did a shoulder workout"
+
+    private func workout(_ hour: Int, minutes: Int, _ kind: ActivitySummary.Kind = .activity, auto: Bool = true, focus: [GymFocus]? = nil) -> ActivitySummary {
+        ActivitySummary(id: "\(hour)", kind: kind, start: date(17, hour), end: date(17, hour).addingTimeInterval(Double(minutes) * 60), strain: 10,
+                        averageHeartRate: 120, maxHeartRate: 160, calories: 0, wasAutoDetected: auto, focus: focus)
+    }
+
+    func testAToldWorkoutIsTheOneUmbraFound() {
+        XCTAssertTrue(ActivityDialog.wantsToLog(said))
+        XCTAssertTrue(ActivityDialog.wantsToLog("I did biceps today"))
+        XCTAssertFalse(ActivityDialog.wantsToLog("I did something to my shoulder"))
+        XCTAssertFalse(ActivityDialog.mentionsClock(said), "Only how long, so the AI can't make up when")
+        XCTAssertTrue(ActivityDialog.mentionsClock("from 5 for 2 hours"))
+        let draft = ActivityDialog.read(said, expecting: nil)
+        XCTAssertEqual(draft.kind, .weightlifting)
+        XCTAssertEqual(draft.durationMinutes, 120)
+        XCTAssertEqual(draft.focus, [.shoulders])
+        XCTAssertEqual(ActivityPicker.meant(by: draft, in: [workout(8, minutes: 30), workout(17, minutes: 112)])?.id, "17")
+        XCTAssertEqual(ActivityPicker.meant(by: draft, in: [workout(17, minutes: 112, .weightlifting, auto: false)])?.id, "17", "Your own, without muscles")
+        XCTAssertNil(ActivityPicker.meant(by: draft, in: [workout(10, minutes: 110), workout(17, minutes: 112)]), "Two it can be: ask")
+        XCTAssertNil(ActivityPicker.meant(by: draft, in: [workout(17, minutes: 115, .tennis)]), "That was tennis")
+        XCTAssertNil(ActivityPicker.meant(by: draft, in: [workout(17, minutes: 112, .weightlifting, auto: false, focus: [.chest])]), "Another session")
+    }
+
+    func testMusclesStayWhileTheRestIsAsked() {
+        let draft = ActivityDialog.read("i trained rear delts today", expecting: nil).merged(with: ActivityDialog.read("5pm", expecting: .start))
+        XCTAssertEqual(draft.focus, [.rearDelts])
+        XCTAssertEqual(draft.start?.hour, 17)
+        XCTAssertTrue(ActivityDialog.read("yesterday I trained chest", expecting: nil).wasYesterday)
+    }
+
+    func testAWorkoutIsProcessingUntilNothingCanBeAdded() {
+        let found = workout(17, minutes: 60)
+        XCTAssertTrue(ActivityDetector.isProcessing(found, dataUntil: date(17, 18, 5), now: date(17, 18, 5)))
+        XCTAssertFalse(ActivityDetector.isProcessing(found, dataUntil: date(17, 18, 16), now: date(17, 18, 16)), "A longer rest is the end")
+        XCTAssertFalse(ActivityDetector.isProcessing(found, dataUntil: date(17, 18, 5), now: date(17, 19, 5)), "The band came off")
+        XCTAssertFalse(ActivityDetector.isProcessing(workout(17, minutes: 60, auto: false), dataUntil: date(17, 18), now: date(17, 18)))
+    }
+
+    func testArmsIsOnForBiceps() {
+        var focus: Set<GymFocus> = [.back, .biceps]
+        XCTAssertTrue(focus.has(.arms))
+        focus.togglePart(.arms)
+        XCTAssertEqual(focus, [.back])
+    }
 }

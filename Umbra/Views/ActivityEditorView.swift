@@ -83,7 +83,7 @@ struct ActivityEditorView: View {
 
                     if kind.isLifting {
                         SectionTitle(text: "WHAT DID YOU TRAIN?").padding(.top, 36)
-                        Chips(items: GymFocus.allCases, isOn: focus.contains, title: \.title) { focus.toggle($0) }
+                        Chips(items: GymFocus.choices, isOn: focus.has, title: \.title) { focus.togglePart($0) }
                             .padding(.top, 8)
                     }
 

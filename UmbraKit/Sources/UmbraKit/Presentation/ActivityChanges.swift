@@ -88,6 +88,23 @@ public enum ActivityPicker {
         return closest(to: time, in: ofKind, calendar: calendar) ?? closest(to: time, in: recent, calendar: calendar)
     }
 
+    /// The workout Umbra already found that this is about: "I trained shoulders for 2 hours". Then nobody has to say when.
+    /// Only when there's one it can be. `day` holds the workouts of the day it's about.
+    public static func meant(by draft: ActivityDraft, in day: [ActivitySummary]) -> ActivitySummary? {
+        guard let kind = draft.kind, kind != .activity, !kind.isRest, draft.start == nil, draft.end == nil else { return nil }
+        let matches = day.filter { found in
+            guard !found.kind.isRest else { return false }
+            // People round, and count changing clothes.
+            if let said = draft.durationMinutes, abs(found.durationMinutes - said) > max(20, said * 2 / 5) { return false }
+            let isSameKind = found.kind == kind || found.kind.isLifting && kind.isLifting
+            if found.wasAutoDetected { return isSameKind || found.kind == .activity }
+            // Your own entry: only to add what you trained.
+            let marked = Set((found.focus ?? []).map(\.part))
+            return isSameKind && kind.isLifting && !draft.focus.isEmpty && (marked.isEmpty || draft.focus.contains { marked.contains($0.part) })
+        }
+        return matches.count == 1 ? matches.first : nil
+    }
+
     private static func closest(to time: ClockTime, in list: [ActivitySummary], calendar: Calendar) -> ActivitySummary? {
         let scored = list.compactMap { activity -> (activity: ActivitySummary, distance: Double)? in
             guard let said = nearest(time, to: activity.start, calendar: calendar) else { return nil }

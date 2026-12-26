@@ -1564,16 +1564,18 @@ final class AppModel {
                 }
                 // "Make the one at 14:46 weightlifting": found by its time, so the kind is what it should become.
                 let become = newKind ?? (kind == .activity ? nil : kind) ?? match.kind
-                guard become != match.kind || start != nil || end != nil else {
+                // Only muscles you named yourself, read by the app.
+                let trained = become.isLifting ? GymFocus.find(in: self.lastUserText) : []
+                guard become != match.kind || start != nil || end != nil || !trained.isEmpty else {
                     return self.refuse("Nothing to change was given.", ask: "What should I change about it?")
                 }
                 guard let range = ActivityPicker.times(of: match, start: start, end: end, now: Date(), calendar: self.calendar) else {
                     return self.refuse("Those times don't fit together.", ask: "What should the start and end be?")
                 }
                 self.changeLog("the \(match.kind.title.lowercased())") {
-                    self.updateActivity(match, kind: become, start: range.start, end: range.end)
+                    self.updateActivity(match, kind: become, start: range.start, end: range.end, focus: trained.isEmpty ? nil : trained)
                 }
-                let result = "\(become.title.lowercased()), \(self.timeRange(range.start, range.end))"
+                let result = "\(become.title.lowercased()), \(self.timeRange(range.start, range.end))" + (trained.isEmpty ? "" : ". " + GymFocus.list(trained))
                 self.showCard(.init(symbol: "pencil.circle.fill", title: "Changed", detail: result))
                 return "Changed to \(result)."
             },
@@ -1614,6 +1616,9 @@ final class AppModel {
                     given.start = nil
                     given.end = nil
                     given.durationMinutes = nil
+                } else if !ActivityDialog.mentionsClock(self.recentUserText) {
+                    given.start = nil
+                    given.end = nil
                 }
                 return self.stepDraft(adding: given)
             },
@@ -1727,6 +1732,7 @@ final class AppModel {
     /// Merges what's new into the draft and either logs it or says what's still missing.
     private func stepDraft(adding given: ActivityDraft) -> String {
         var draft = (pendingActivity ?? ActivityDraft()).merged(with: given)
+        if let done = markFound(draft) { return done }
         switch ActivityDialog.next(draft, now: Date(), calendar: calendar) {
         case .ask(let question):
             if question == .kind { draft.askedKind = true }
@@ -1737,9 +1743,11 @@ final class AppModel {
             return "Draft kept: \(describe(draft)). Not logged yet. Ask the user: \"\(text)\""
         case let .done(kind, start, end):
             dropDraft()
-            let added = changeLog("the \(kind.title.lowercased())") { addActivity(kind: kind, start: start, end: end) }
+            let added = changeLog("the \(kind.title.lowercased())") {
+                addActivity(kind: kind, start: start, end: end, focus: draft.focus.isEmpty ? nil : draft.focus)
+            }
             let day = added.day(calendar: calendar)
-            let when = relativeDay(day) + ", " + timeRange(start, end)
+            let when = relativeDay(day) + ", " + timeRange(start, end) + (added.focus.map { ". " + GymFocus.list($0) } ?? "")
             showCard(.init(symbol: "checkmark.circle.fill", title: "Added \(kind.title.lowercased())", detail: when, day: day))
             followUp = "Added \(kind.title.lowercased()), \(when). It's on Home now."
             return "Logged \(kind.title.lowercased()) on \(when). Tell the user it's added."
@@ -1752,11 +1760,29 @@ final class AppModel {
         }
     }
 
+    /// Umbra already found that workout: it only needs its name and what you trained.
+    private func markFound(_ draft: ActivityDraft) -> String? {
+        let day = draft.wasYesterday ? today.adding(days: -1, calendar: calendar) : today
+        let workouts = (summary(for: day)?.activities ?? []).filter { !isProcessing($0) }
+        guard let said = draft.kind, let found = ActivityPicker.meant(by: draft, in: workouts) else { return nil }
+        dropDraft()
+        let kind = found.kind.isLifting && said.isLifting ? found.kind : said
+        changeLog("the \(kind.title.lowercased())") {
+            updateActivity(found, kind: kind, start: found.start, end: found.end, focus: draft.focus.isEmpty ? nil : draft.focus)
+        }
+        let trained = kind.isLifting ? draft.focus : []
+        let when = relativeDay(day) + ", " + timeRange(found.start, found.end) + (trained.isEmpty ? "" : ". " + GymFocus.list(trained))
+        showCard(.init(symbol: "checkmark.circle.fill", title: "Saved \(kind.title.lowercased())", detail: when, day: day))
+        followUp = "Saved. Umbra had already found it: \(kind.title.lowercased()), \(when)."
+        return "Saved on the workout Umbra had already found: \(kind.title.lowercased()), \(when). Tell the user it's saved. Don't ask for times."
+    }
+
     private func describe(_ draft: ActivityDraft) -> String {
         var parts = [draft.kind?.title.lowercased() ?? "kind unknown"]
         if let start = draft.start { parts.append(String(format: "start %02d:%02d", start.hour, start.minute)) }
         if let end = draft.end { parts.append(String(format: "end %02d:%02d", end.hour, end.minute)) }
         if let minutes = draft.durationMinutes { parts.append("\(minutes) min") }
+        if !draft.focus.isEmpty { parts.append("trained " + GymFocus.list(draft.focus).lowercased()) }
         return parts.joined(separator: ", ")
     }
 
@@ -1789,6 +1815,8 @@ final class AppModel {
         chat.filter(\.fromUser).suffix(2).map(\.text).joined(separator: " ")
     }
 
+    private var lastUserText: String { chat.last(where: \.fromUser)?.text ?? "" }
+
     private func refuse(_ reason: String, ask question: String) -> String {
         followUp = question
         return "NOT DONE. \(reason) Do not call a tool again now. Ask the user exactly this: \"\(question)\""
@@ -1818,7 +1846,10 @@ final class AppModel {
     /// Adds an activity from clock times; returns "23:30–07:15", or nil when the times don't fit.
     private func logActivity(_ kind: ActivitySummary.Kind, _ sh: Int, _ sm: Int, _ eh: Int, _ em: Int) -> String? {
         guard let range = ActivityTimeResolver.resolve(startHour: sh, startMinute: sm, endHour: eh, endMinute: em, now: Date(), calendar: calendar) else { return nil }
-        changeLog("the \(kind.title.lowercased())") { addActivity(kind: kind, start: range.start, end: range.end) }
+        changeLog("the \(kind.title.lowercased())") {
+            let trained = GymFocus.find(in: lastUserText)
+            return addActivity(kind: kind, start: range.start, end: range.end, focus: trained.isEmpty ? nil : trained)
+        }
         return timeRange(range.start, range.end)
     }
 
@@ -1834,7 +1865,7 @@ final class AppModel {
         var lines = state.rings.map { "\($0.title.capitalized): \($0.value)" }
         lines.append("Sleep: \(state.sleepLine)")
         lines += state.stats.map { "\($0.title): \($0.value) \($0.unit)" }
-        let activities = recentActivities.map { "\($0.kind.title) \(timeRange($0.start, $0.end))\($0.wasAutoDetected ? " (auto-detected)" : "")" }
+        let activities = recentActivities.map { "\($0.kind.title) \(timeRange($0.start, $0.end))\($0.wasAutoDetected ? " (auto-detected)" : "")\($0.focus.map { " (\(GymFocus.list($0).lowercased()))" } ?? "")" }
         lines.append("Activities: " + (activities.isEmpty ? "none" : activities.joined(separator: "; ")))
         lines.append("Alarm: \(settings.alarmIsOn ? sleepPlan.wakeTime : "off"); suggested bedtime \(sleepPlan.bedtime)")
         if let today = summary(for: today) {

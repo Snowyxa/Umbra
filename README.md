@@ -23,7 +23,7 @@
 </p>
 
 <!-- scripts/check_readme.sh checks the line below. -->
-<!-- covers: One button for your next workout -->
+<!-- covers: Tell the Coach what you trained -->
 ## What it does
 
 - **Home:** your sleep, recovery and strain

@@ -95,8 +95,8 @@ struct WeekBlock: View {
     private func detail(_ workout: ActivitySummary) -> String {
         let day = WeekPlan.name(WeekPlan.weekday(of: workout.start, calendar: model.calendar))
         var parts = [day, TrainedWeek.length(workout.durationMinutes)]
-        if let focus = workout.focus, !focus.isEmpty { parts.insert(focus.map(\.title).joined(separator: ", "), at: 1) }
-        if workout.averageHeartRate > 0 { parts.append("strain \(Format.oneDecimal(workout.strain))") }
+        if let focus = workout.focus, !focus.isEmpty { parts.insert(GymFocus.list(focus), at: 1) }
+        if model.isProcessing(workout) { parts.append("processing") } else if workout.averageHeartRate > 0 { parts.append("strain \(Format.oneDecimal(workout.strain))") }
         return parts.joined(separator: " · ")
     }
 }

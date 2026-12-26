@@ -80,9 +80,14 @@ extension AppModel {
         }
     }
 
+    /// A workout that's going on, or whose last minutes aren't in yet. Naming it now would fix its end too early.
+    func isProcessing(_ workout: ActivitySummary) -> Bool {
+        !Self.isUITesting && ActivityDetector.isProcessing(workout, dataUntil: band.status.lastSync, now: Date())
+    }
+
     /// The question at the top of Training: a workout Umbra couldn't name, or a gym session without its muscles.
     var workoutToAskAbout: ActivitySummary? {
-        latestWorkouts.first { $0.wasAutoDetected && $0.kind == .activity
+        latestWorkouts.filter { !isProcessing($0) }.first { $0.wasAutoDetected && $0.kind == .activity
             // Logged sets already answer it.
             || $0.kind.isLifting && $0.focus == nil && strengthLog.trained(on: $0.day(calendar: calendar)).isEmpty }
     }

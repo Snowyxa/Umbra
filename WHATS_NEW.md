@@ -3,6 +3,18 @@
 The newest part is shown in SideStore with the update. Write it for the person using the app:
 short, what changed for them, no code words.
 
+## Tell the Coach what you trained
+
+NEW
+• Say "I trained shoulders for 2 hours" and the Coach saves it on the workout Umbra already found. No need to give the times. Training shows it too, and your next gym day moves along.
+• It knows rear delts, biceps, triceps and forearms as well.
+• A workout says Processing until its last minutes are in. Umbra asks what it was after that.
+
+BETTER
+• The names of your gym days follow your last sessions. Leave forearms out a few times and they leave the name.
+• Start training another way, like upper body and legs or calisthenics, and your old gym days make room by themselves.
+• New exercises: muscle-up, front lever row, pike push-up, handstand push-up and pistol squat.
+
 ## One button for your next workout
 
 NEW

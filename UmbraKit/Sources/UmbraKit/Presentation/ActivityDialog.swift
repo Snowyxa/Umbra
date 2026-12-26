@@ -29,6 +29,9 @@ public struct ActivityDraft: Equatable, Sendable {
     public var start: ClockTime?
     public var end: ClockTime?
     public var durationMinutes: Int?
+    /// The muscles you said you trained.
+    public var focus: [GymFocus] = []
+    public var wasYesterday = false
     /// We already asked what it was; a vague answer ("a workout") is then accepted.
     public var askedKind = false
 
@@ -48,6 +51,8 @@ public struct ActivityDraft: Equatable, Sendable {
         if let start = newer.start { result.start = start }
         if let end = newer.end { result.end = end; if newer.durationMinutes == nil { result.durationMinutes = nil } }
         if let minutes = newer.durationMinutes { result.durationMinutes = minutes; if newer.end == nil { result.end = nil } }
+        if !newer.focus.isEmpty { result.focus = newer.focus }
+        if newer.wasYesterday { result.wasYesterday = true }
         return result
     }
 }
@@ -97,7 +102,7 @@ public enum ActivityDialog {
         let rested = ["slept", "napped", "took a nap", "had a nap", "went to bed", "fell asleep", "woke up"].contains(where: lower.contains)
         let found = read(lower, expecting: nil)
         let hasTimes = found.start != nil || found.end != nil || found.durationMinutes != nil
-        if didSomething { return mentionsSomething || hasTimes }
+        if didSomething { return mentionsSomething || hasTimes || !GymFocus.find(in: lower).isEmpty }
         // "I slept badly" is chat; "I slept from 23:30 to 7" is a log.
         if rested { return hasTimes }
         return false
@@ -123,6 +128,13 @@ public enum ActivityDialog {
         return !words.isDisjoint(with: timeWords)
     }
 
+    /// The same, but a length alone doesn't count: "for 2 hours" says nothing about when.
+    public static func mentionsClock(_ text: String) -> Bool {
+        var lower = normalize(text)
+        while let found = duration(in: lower) { lower.replaceSubrange(found.range, with: " ") }
+        return mentionsTime(lower)
+    }
+
     // MARK: Reading a message
 
     /// Everything about an activity this message mentions.
@@ -131,6 +143,10 @@ public enum ActivityDialog {
         var lower = spokenTimes(normalize(text))
         var draft = ActivityDraft()
         draft.kind = ActivitySummary.Kind.find(in: lower)
+        draft.focus = GymFocus.find(in: lower)
+        draft.wasYesterday = ["yesterday", "gisteren"].contains(where: lower.contains)
+        // "I did biceps" is the gym, unless it's only an answer to when or how long.
+        if expecting == nil || expecting == .kind, draft.kind == nil || draft.kind == .activity, !draft.focus.isEmpty { draft.kind = .weightlifting }
 
         // Durations first, so "2 hours" isn't read as 2 o'clock. Found text is blanked out.
         if let found = duration(in: lower) {

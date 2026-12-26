@@ -170,7 +170,7 @@ final class LocalCompanion {
                                                  .optional("start", type: .string, description: "Start time HH:mm, only if the user said it"),
                                                  .optional("end", type: .string, description: "End time HH:mm, only if the user said it"),
                                                  .optional("minutes", type: .int, description: "Length in minutes, only if the user said it")]) { _ in "" }.schema,
-                Tool<Empty, String>(name: "editActivity", description: "Change the times or the kind of an activity that already exists. Without 'at' it's the latest of that kind.",
+                Tool<Empty, String>(name: "editActivity", description: "Change the times, the kind or the trained muscles of an activity that already exists. Without 'at' it's the latest of that kind.",
                                     parameters: [.required("kind", type: .string, description: "Its kind now, or any"),
                                                  .optional("at", type: .string, description: "Its start time now, HH:mm"),
                                                  .optional("start", type: .string, description: "New start HH:mm"),

@@ -73,6 +73,17 @@ public enum ActivityDetector {
         public var sleepCoreCeiling: Double { restingHeartRate + max(sleepCoreMarginBpm, restingHeartRate * 0.08) }
     }
 
+    /// How long after its end a workout can still be waiting for more heart rate.
+    static let longestWait: TimeInterval = 3600
+
+    /// True while a found workout can still grow: the heart rate goes no further than its end plus the longest rest
+    /// that `joinedSessions` bridges. An hour later it counts as done, also when the band came off.
+    public static func isProcessing(_ activity: ActivitySummary, dataUntil: Date?, now: Date) -> Bool {
+        guard activity.wasAutoDetected, !activity.kind.isRest, let dataUntil else { return false }
+        let gap = Settings(restingHeartRate: 60, maxHeartRate: 190).sessionGapMinutes * 60
+        return dataUntil.timeIntervalSince(activity.end) < gap && now.timeIntervalSince(activity.end) < longestWait
+    }
+
     /// Detected activities, oldest first. IDs are stable for the same start minute.
     public static func detect(_ minutes: [MinuteHeartRate], settings: Settings, calendar: Calendar) -> [ActivitySummary] {
         guard minutes.count >= 10 else { return [] }
@@ -408,7 +419,7 @@ public struct ActivityLog: Equatable, Sendable, Codable {
     /// The same activities at the same times (numbers filled in later don't count).
     public func hasSameEntries(as other: ActivityLog) -> Bool {
         func lines(_ log: ActivityLog) -> [String] {
-            log.manual.map { "\($0.id) \($0.kind.rawValue) \($0.start.timeIntervalSince1970) \($0.end.timeIntervalSince1970)" }
+            log.manual.map { "\($0.id) \($0.kind.rawValue) \($0.start.timeIntervalSince1970) \($0.end.timeIntervalSince1970) \(($0.focus ?? []).map(\.rawValue))" }
         }
         return lines(self) == lines(other) && dismissed == other.dismissed
     }

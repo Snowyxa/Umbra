@@ -8,6 +8,16 @@ public struct Lift: Identifiable, Equatable, Hashable, Sendable {
     public let main: GymFocus
     /// Parts that work along. They count for half a set.
     public let helps: [GymFocus]
+
+    /// `main`, but by the small muscle where there is one: triceps, rear delts.
+    public var muscle: GymFocus {
+        switch id {
+        case "rear-delt-fly", "face-pull": return .rearDelts
+        case "triceps-pushdown", "skull-crusher", "overhead-triceps", "close-grip-bench": return .triceps
+        case "wrist-curl", "reverse-wrist-curl", "reverse-curl": return .forearms
+        default: return main == .arms ? .biceps : main
+        }
+    }
 }
 
 public enum LiftLibrary {
@@ -33,8 +43,10 @@ public enum LiftLibrary {
         l("deadlift", "Deadlift", .back, .lower, .core), l("barbell-row", "Barbell row", .back, .arms),
         l("db-row", "One-arm dumbbell row", .back, .arms), l("cable-row", "Seated cable row", .back, .arms),
         l("t-bar-row", "T-bar row", .back, .arms), l("lat-pulldown", "Lat pulldown", .back, .arms), l("pull-up", "Pull-up", .back, .arms),
+        l("muscle-up", "Muscle-up", .back, .arms, .chest), l("front-lever-row", "Front lever row", .back, .arms, .core),
         l("chin-up", "Chin-up", .back, .arms), l("inverted-row", "Inverted row", .back, .arms), l("pullover", "Pullover", .back, .chest),
         l("back-extension", "Back extension", .back, .lower), l("shrug", "Shrug", .back),
+        l("pike-push-up", "Pike push-up", .shoulders, .arms), l("handstand-push-up", "Handstand push-up", .shoulders, .arms),
         l("overhead-press", "Overhead press", .shoulders, .arms), l("db-shoulder-press", "Dumbbell shoulder press", .shoulders, .arms),
         l("shoulder-press-machine", "Shoulder press machine", .shoulders, .arms), l("arnold-press", "Arnold press", .shoulders, .arms),
         l("landmine-press", "Half-kneeling landmine press", .shoulders, .chest, .core), l("lateral-raise", "Lateral raise", .shoulders),
@@ -46,6 +58,7 @@ public enum LiftLibrary {
         l("close-grip-bench", "Close-grip bench press", .arms, .chest), l("wrist-curl", "Wrist curl", .arms),
         l("reverse-wrist-curl", "Reverse wrist curl", .arms), l("reverse-curl", "Reverse curl", .arms),
         l("squat", "Back squat", .lower, .core), l("front-squat", "Front squat", .lower, .core), l("goblet-squat", "Goblet squat", .lower, .core),
+        l("pistol-squat", "Pistol squat", .lower, .core),
         l("hack-squat", "Hack squat", .lower), l("smith-squat", "Smith machine squat", .lower), l("leg-press", "Leg press", .lower),
         l("split-squat", "Rear-foot elevated split squat", .lower), l("lunge", "Lunge", .lower), l("step-up", "Weighted step-up", .lower),
         l("leg-extension", "Leg extension", .lower), l("leg-curl", "Leg curl", .lower), l("romanian-deadlift", "Romanian deadlift", .lower, .back),
@@ -180,9 +193,9 @@ public struct StrengthLog: Codable, Equatable, Sendable {
         return LiftLibrary.parts.map { Load(part: $0, sets: totals[$0] ?? 0) }
     }
 
-    /// The parts you logged a main exercise for: the answer to "what did you train?".
+    /// The muscles you logged a main exercise for: the answer to "what did you train?".
     public func trained(on day: DayKey) -> [GymFocus] {
-        let main = Set(lifts(on: day).compactMap { LiftLibrary.lift($0.liftID)?.main })
-        return LiftLibrary.parts.filter(main.contains)
+        let muscles = Set(lifts(on: day).compactMap { LiftLibrary.lift($0.liftID)?.muscle })
+        return GymFocus.allCases.filter(muscles.contains)
     }
 }

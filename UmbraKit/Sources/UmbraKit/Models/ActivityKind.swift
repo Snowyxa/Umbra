@@ -300,7 +300,7 @@ extension ActivitySummary.Kind {
         (.padel, ["padel"]),
         (.tennis, ["tennis"]),
         (.volleyball, ["volleyball", "volley", "volleybal"]),
-        (.weightlifting, ["weightlifting", "weights", "gym", "lifting", "lifted", "fitness", "strength", "legs", "leg", "chest", "arms",
+        (.weightlifting, ["weightlifting", "weights", "gym", "lifting", "lifted", "fitness", "strength", "calisthenics", "legs", "leg", "chest", "arms",
                           "shoulders", "squat", "squats", "deadlift", "deadlifts", "bench", "push", "pull"]),
         (.running, ["running", "run", "ran", "jog", "jogging", "gelopen"]),
         (.walking, ["walking", "walk", "walked", "wandeling"]),

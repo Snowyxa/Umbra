@@ -102,9 +102,9 @@ private extension GymFocus {
         switch self {
         case .chest: id = "push-up"
         case .back: id = "pull-up"
-        case .shoulders: id = "ytw"
+        case .shoulders, .rearDelts: id = "ytw"
         case .lower: id = "split-squat"
-        case .arms: id = "wrist-eccentric"
+        case .arms, .biceps, .triceps, .forearms: id = "wrist-eccentric"
         case .core: id = "pallof-press"
         case .upper: id = "landmine-press"
         case .fullBody: id = "trap-bar-deadlift"

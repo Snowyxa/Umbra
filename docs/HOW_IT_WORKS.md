@@ -16,7 +16,9 @@
 | Sleep performance | Hours ÷ needed, minus up to 10% for efficiency under 90% and up to 10% for consistency under 80% | WHOOP's parts without sleep stress, Umbra's weights |
 | Workouts | Heart rate 40% of the way from resting to max for 12+ minutes. Pieces with a break up to 15 min become one, if the average in the break stays above 20% | Umbra's sizes |
 | Workout names | Compared with the ones you named: time, length, heart rate and how much your wrist moved. Under 60% sure it stays "Activity" and Training asks | WHOOP's idea, Umbra's formula |
-| Next gym day | The one you did longest ago. Days come from your sets (half or more on chest, back, shoulders or legs) or your marks, the 6 weeks up to your last session. From 6 sessions on, a day has to be done twice | Umbra's sizes |
+| Next gym day | The one you did longest ago. Days come from your sets (half or more on chest, back, shoulders or legs) or your marks, the 6 weeks up to your last session. From 6 sessions on, a day has to be done twice, and it goes when you passed it over for 6 sessions (or two rounds, if that's more) | Umbra's sizes |
+| Name of a gym day | The main part, plus up to 2 muscles you trained (2 sets or more, or named by you) in most of your last 3 sessions of that day | Umbra's sizes |
+| Processing | A found workout while the heart rate goes less than 15 minutes past its end, at most an hour | Umbra's sizes |
 | Calories | Resting (Cunningham / ten Haaf) + active: the extra on top of it (Swain, else Keytel). A workout shows its part of the active calories | |
 | VO₂ max | 15.3 × max HR ÷ calm awake HR. Keeps the last number until there's enough awake time. One day moves it a seventh of the way | Uth 2004 |
 | Stress 0–3 | Heart rate per 15 minutes against your last 14 days: awake with awake (your normal = 1), asleep with asleep (your normal = 0.5). Without workouts and minutes of walking around (average motion over 0.2 g). Averages count awake only | Umbra's sizes |

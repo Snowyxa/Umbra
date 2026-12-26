@@ -66,10 +66,11 @@ enum CompanionAI {
         for topic in topics {
             switch topic {
             case .log:
-                rules.append("Something about an activity that is already in \"Today so far\": never log it again. Wrong time or kind: editActivity. "
+                rules.append("Something about an activity that is already in \"Today so far\": never log it again. Wrong time, kind or muscles: editActivity. "
                     + "Gone: deleteActivity. Pieces of one session: combineActivities. You know their times, so don't ask for them.")
                 rules.append("They did a workout, sport, nap or sleep: call logActivity with the kind right away, plus start, end or minutes ONLY if they said them. "
-                    + "The app keeps a draft and tells you what is missing. Ask for that, then call logActivity again with their answer. Never invent a time.")
+                    + "The app keeps a draft and tells you what is missing. Ask for that, then call logActivity again with their answer. Never invent a time. "
+                    + "The app saves which muscles they name by itself, and knows the times of workouts it found.")
                 examples.append("User: i trained legs today\nCoach: (calls logActivity kind=weightlifting) Leg day, nice! What time did you start, and how long did you train?\n"
                     + "User: 17:00 for an hour\nCoach: (calls logActivity kind=weightlifting start=17:00 minutes=60) Added weightlifting today, 17:00-18:00.\n"
                     + "User: the activity at 14:46 was tennis\nCoach: (calls editActivity kind=activity at=14:46 newKind=tennis) Fixed, that one is tennis now.")

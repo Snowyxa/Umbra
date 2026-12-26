@@ -124,7 +124,8 @@ struct ActivitiesCard: View {
             } else {
                 ForEach(activities) { activity in
                     Button { onSelect(activity) } label: {
-                        ActivityRow(activity: activity, start: model.clock(activity.start), end: model.clock(activity.end))
+                        ActivityRow(activity: activity, start: model.clock(activity.start), end: model.clock(activity.end),
+                                    isProcessing: model.isProcessing(activity))
                     }
                     .buttonStyle(.plain)
                     .accessibilityIdentifier("activity-\(activity.kind.rawValue)")
@@ -168,6 +169,8 @@ private struct ActivityRow: View {
     let activity: ActivitySummary
     let start: String
     let end: String
+    /// Still growing: the numbers aren't final yet.
+    let isProcessing: Bool
 
     var body: some View {
         HStack(spacing: 14) {
@@ -189,10 +192,14 @@ private struct ActivityRow: View {
                     .lineLimit(1)
                     .minimumScaleFactor(0.7)
                 HStack(spacing: 6) {
-                    if !activity.kind.isRest, activity.strain > 0 {
+                    if isProcessing {
+                        Label("Processing", systemImage: "hourglass")
+                            .foregroundStyle(Theme.accent)
+                            .accessibilityHint("Umbra is still counting this workout")
+                    } else if !activity.kind.isRest, activity.strain > 0 {
                         Text("Strain \(Format.oneDecimal(activity.strain))")
                     }
-                    if activity.wasAutoDetected {
+                    if activity.wasAutoDetected, !isProcessing {
                         Text("AUTO")
                             .font(.system(size: 9, weight: .bold))
                             .tracking(1)

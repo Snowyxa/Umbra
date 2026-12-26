@@ -71,7 +71,7 @@ private struct AskBlock: View {
                     .foregroundStyle(Theme.mist)
             }
             if workout.kind.isLifting {
-                Chips(items: GymFocus.allCases, isOn: focus.contains, title: \.title) { focus.toggle($0) }
+                Chips(items: GymFocus.choices, isOn: focus.has, title: \.title) { focus.togglePart($0) }
                 if !focus.isEmpty {
                     Button { withAnimation(.snappy) { model.mark(workout, GymFocus.allCases.filter(focus.contains)) } } label: {
                         Text("Save")
