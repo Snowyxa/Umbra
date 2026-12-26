@@ -524,6 +524,7 @@ private struct StressDetailContent: View {
         let latest = points.last
         // The times and the averages are about your day, not your night.
         let awake = shown(summary?.stress)
+        let axis = StressAxis.make(points: points, bands: [])
         VStack(alignment: .leading, spacing: 30) {
             VStack(spacing: 10) {
                 Text(Format.oneDecimal(latest?.value))
@@ -562,10 +563,10 @@ private struct StressDetailContent: View {
                     }
                 }
                 .chartYScale(domain: 0...3)
-                .chartXScale(domain: 0...1440)
+                .chartXScale(domain: axis.start...axis.end)
                 .chartPlotStyle { $0.clipped() }
                 .chartXAxis {
-                    AxisMarks(values: [0, 360, 720, 1080, 1440]) { value in
+                    AxisMarks(values: axis.labels) { value in
                         AxisValueLabel { Text(minuteClock(value.as(Int.self) ?? 0)).foregroundStyle(Theme.mist) }
                     }
                 }

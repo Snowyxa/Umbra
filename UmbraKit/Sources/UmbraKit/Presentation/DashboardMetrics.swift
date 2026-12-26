@@ -279,3 +279,25 @@ public enum StressBands {
         .sorted { $0.startMinute < $1.startMinute }
     }
 }
+
+/// The hours across a stress chart. It ends at the last reading, not at "now", so there's no empty stretch
+/// while the band's data is still coming in: the line just grows.
+public struct StressAxis: Equatable, Sendable {
+    /// Minutes of the day.
+    public var start: Int
+    public var end: Int
+    /// The times written under the chart.
+    public var labels: [Int]
+
+    public static func make(points: [StressPoint], bands: [StressBands.Band]) -> StressAxis {
+        let first = (points.map(\.minuteOfDay) + bands.map(\.startMinute)).min() ?? 0
+        let start = min(23 * 60, max(0, first / 60 * 60))
+        let last = (points.map(\.minuteOfDay) + bands.map(\.endMinute)).max() ?? 24 * 60
+        // At least an hour wide, so the first reading of a day can be drawn.
+        let end = min(24 * 60, max(last, start + 60))
+        let span = end - start
+        // Two times in between, on whole hours, when there is room for them.
+        let labels = span > 3 * 60 ? [start, (start + span / 3) / 60 * 60, (start + 2 * span / 3) / 60 * 60, end] : [start, end]
+        return StressAxis(start: start, end: end, labels: labels)
+    }
+}

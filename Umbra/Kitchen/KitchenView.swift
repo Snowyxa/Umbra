@@ -37,7 +37,7 @@ struct KitchenView: View {
 
         NavigationStack(path: $path) {
             ScrollView {
-                LazyVStack(alignment: .leading, spacing: 20, pinnedViews: .sectionHeaders) {
+                LazyVStack(alignment: .leading, spacing: 20) {
                     header
                     SearchField(text: $query)
                     if !kitchen.incoming.isEmpty { IncomingRecipes() }
@@ -64,8 +64,6 @@ struct KitchenView: View {
                                         onAdd: { folderName = ""; naming = .new },
                                         onRename: { folderName = $0.name; naming = .rename($0) },
                                         onDelete: deleteFolder)
-                                .padding(.vertical, 8)
-                                .background(Theme.ink.padding(.horizontal, -20))
                         }
                     }
                 }

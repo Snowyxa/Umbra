@@ -241,7 +241,10 @@ struct TrendArrow: View {
                 .font(.system(size: 10))
                 .foregroundStyle(isGood.map { $0 ? Theme.connected : Theme.orange } ?? Theme.mist)
         case .flat?:
-            Image(systemName: "minus").font(.system(size: 9, weight: .bold)).foregroundStyle(Theme.mist)
+            // The same as usual.
+            Image(systemName: "equal.circle.fill")
+                .font(.system(size: 13, weight: .semibold))
+                .foregroundStyle(Theme.accent)
         case nil:
             Color.clear
         }

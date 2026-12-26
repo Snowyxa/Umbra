@@ -3,6 +3,20 @@
 The newest part is shown in SideStore with the update. Write it for the person using the app:
 short, what changed for them, no code words.
 
+## New pictures and four calisthenics days
+
+NEW
+• New exercise pictures. Real drawings for most gym exercises; tap one to see both poses.
+• Stretches and other moves show your body from the front and back, with the muscles they work lit up. The stick figures are gone.
+• The plus next to your gym days adds ready-made workouts, like Tennis power or a calisthenics day. It replaces "Other", which is now "Pick my own exercises" at the bottom of that list.
+• Four calisthenics days that together train everything: shoulders, chest + triceps, back + biceps, and legs + core.
+
+BETTER
+• The stress graph ends at your last reading, so no more big empty gap while data is coming in.
+• A number that stayed the same as usual now has a clear = sign instead of a dash.
+• In Kitchen the folder buttons scroll away with the page instead of sticking at the top.
+• The logo on the start screen draws itself in one go, without sometimes jumping back.
+
 ## A Coach that gets your times right
 
 NEW

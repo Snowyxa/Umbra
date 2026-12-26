@@ -45,7 +45,7 @@ struct GymBlock: View {
         TrainingLibrary.featured.map { workout in
             Tile(id: "workout-\(workout.id)", route: .workout(workout.id), cover: workout.cover, title: workout.title,
                  detail: "\(SessionBuilder.minutes(model.session(for: workout))) min")
-        } + [Tile(id: "exerciseLibrary", route: .exercises, cover: TrainingLibrary.movement("pull-up"), title: "All exercises",
+        } + [Tile(id: "exerciseLibrary", route: .exercises, cover: TrainingLibrary.movement("push-up"), title: "All exercises",
                   detail: "\(TrainingLibrary.movements.count) moves")]
     }
 }

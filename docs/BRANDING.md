@@ -11,7 +11,8 @@ The **code** is free to use (see [LICENSE](../LICENSE)). The **identity** is not
 
 In this repo that means the pictures in `design/` and the `AppIcon`, `IconPreview` and `LogoMark`
 images in `Umbra/Resources/Assets.xcassets`, and the same artwork where it's drawn in code.
-The fonts are not mine: they have their own open license.
+The fonts and the exercise pictures in `Umbra/Resources/Moves` are not mine: they have their own open license
+([whose work](ACKNOWLEDGEMENTS.md)).
 
 ## Making your own version
 

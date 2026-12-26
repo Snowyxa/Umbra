@@ -36,9 +36,8 @@ SideStore, so a version that fails a test never reaches your phone.
 - **Go back a version:** SideStore keeps the last 5 in its list (or GitHub → Releases).
 - **Adding a test:** numbers and texts belong in `UmbraKit`/`RecipeKit` tests (milliseconds). A screen test
   only when it's about opening, tapping or saving.
-- **A new exercise, gym lift or stretch** needs a figure: one line in `FigureLibrary.swift`, or the logic tests fail.
-  An exercise only moves when it's in `MovingPictures.swift`.
-  `python scripts/draw_figures.py out.png [id]` draws it, so you can check the pose without a Mac.
+- **A new exercise, gym lift or stretch** shows a map of the muscles it works, from its body parts. To give it a
+  drawing instead, add it to `ExerciseArt.swift` and run `scripts/make_pictures.py` (how is at the top of the file).
 - **Keeping it fast:** in a screen test every look at the screen costs about a second, so use the helpers in
   `UmbraUITestCase` (`appears`, `open`, `tapScrolling`, `identifiersOnScreen`).
 - Changes to only text, `docs/` or `design/` don't start CI: nothing in the app changed.

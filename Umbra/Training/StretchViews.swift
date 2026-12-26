@@ -15,7 +15,7 @@ struct RoutineDetailView: View {
                 VStack(alignment: .leading, spacing: 22) {
                     VStack(alignment: .leading, spacing: 8) {
                         if let first = routine.stretches.first {
-                            FigureView(first, moves: true, covered: playing)
+                            FigureView(first)
                                 .frame(maxWidth: .infinity)
                                 .frame(height: 190)
                                 .padding(.bottom, 8)
@@ -59,7 +59,7 @@ struct RoutineDetailView: View {
     }
 }
 
-/// One stretch in a list; tap to see it move and read how, why and the caution.
+/// One stretch in a list; tap to see it larger and read how, why and the caution.
 struct StretchRow: View {
     let stretch: Stretch
     @State private var open = false
@@ -88,7 +88,7 @@ struct StretchRow: View {
                 }
                 if open {
                     VStack(alignment: .leading, spacing: 14) {
-                        FigureView(stretch, moves: true)
+                        FigureView(stretch)
                             .frame(maxWidth: .infinity)
                             .frame(height: 220)
                         StretchInfo(stretch: stretch)
@@ -234,7 +234,7 @@ struct StretchPlayerView: View {
                     .stroke(holding ? Theme.accent : Theme.mist, style: StrokeStyle(lineWidth: 6, lineCap: .round))
                     .rotationEffect(.degrees(-90))
                 VStack(spacing: 4) {
-                    FigureView(step.stretch, moves: true, mirrored: step.side == .right)
+                    FigureView(step.stretch)
                         .frame(width: 168, height: 168)
                         .id(index)
                     Text("\(Int(state.remaining.rounded(.up)))")

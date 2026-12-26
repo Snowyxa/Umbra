@@ -133,7 +133,6 @@ struct HomeView: View {
                         bands: StressBands.make(day: model.selectedDay, summary: summary, calendar: model.calendar),
                         day: model.selectedDay,
                         calendar: model.calendar,
-                        nowMinute: model.navigator.isShowingToday ? model.minuteOfToday : nil,
                         uses24Hour: AppModel.uses24HourClock,
                         calibration: summary?.calibration(Calibration.stressNights)
                     )

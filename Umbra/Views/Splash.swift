@@ -184,20 +184,51 @@ struct SplashView: View {
     }
 }
 
+/// When the startup animation began. One time for the whole launch, so the drawing never starts over: iOS may
+/// move or remake these views while the pages are built behind them, and then it goes on where it was.
+@MainActor
+private enum SplashClock {
+    private static var began: CFTimeInterval?
+
+    static var start: CFTimeInterval {
+        let start = began ?? CACurrentMediaTime()
+        began = start
+        return start
+    }
+}
+
 /// `UmbraName` for the splash. Core Animation, like the blade, so the two always keep the same time.
 struct SplashName: UIViewRepresentable {
     var animated = true
 
     func makeUIView(context: Context) -> UILabel {
-        let label = UILabel()
+        let label = SplashNameLabel()
         let font = UIFont(name: "Comfortaa-Medium", size: UmbraName.defaultSize) ?? .systemFont(ofSize: UmbraName.defaultSize, weight: .medium)
         label.attributedText = NSAttributedString(string: "umbra", attributes: [
             .font: UIFontMetrics(forTextStyle: .body).scaledFont(for: font),
             .kern: 1,
             .foregroundColor: UIColor(Theme.paper)
         ])
-        guard animated else { return label }
+        // Hidden until its animation starts.
+        label.animated = animated
+        if animated { label.layer.opacity = 0 }
+        return label
+    }
 
+    func updateUIView(_ label: UILabel, context: Context) {}
+}
+
+private final class SplashNameLabel: UILabel {
+    var animated = false
+
+    override func didMoveToWindow() {
+        super.didMoveToWindow()
+        guard animated, window != nil else { return }
+        DispatchQueue.main.async { [weak self] in self?.play() }
+    }
+
+    private func play() {
+        layer.opacity = 1
         let fade = CABasicAnimation(keyPath: "opacity")
         fade.fromValue = 0
         fade.toValue = 1
@@ -207,23 +238,22 @@ struct SplashName: UIViewRepresentable {
         for animation in [fade, rise] {
             animation.duration = 0.5
             animation.timingFunction = CAMediaTimingFunction(name: .easeOut)
-            label.layer.play(animation, at: SplashView.nameDelay)
+            layer.play(animation, at: SplashView.nameDelay, from: SplashClock.start)
         }
-        return label
     }
-
-    func updateUIView(_ label: UILabel, context: Context) {}
 }
 
 private extension CALayer {
-    /// Plays `animation` `offset` seconds after the layer is on screen, holding its first frame until then.
-    func play(_ animation: CAPropertyAnimation, at offset: Double) {
+    /// Plays `animation` `offset` seconds after `start`, holding its first frame until then. Adding it again
+    /// with the same `start` goes on where it was.
+    func play(_ animation: CAPropertyAnimation, at offset: Double, from start: CFTimeInterval) {
         animation.beginTime = offset
         animation.fillMode = .both
         let group = CAAnimationGroup()
         group.animations = [animation]
+        group.beginTime = convertTime(start, from: nil)
         group.duration = offset + animation.duration
-        group.fillMode = .forwards
+        group.fillMode = .both
         group.isRemovedOnCompletion = false
         add(group, forKey: animation.keyPath)
     }
@@ -236,9 +266,7 @@ struct SplashBlade: UIViewRepresentable {
     var animated = true
 
     func makeUIView(context: Context) -> SplashBladeView {
-        let view = SplashBladeView(image: image.cgImage, side: side)
-        view.play(animated: animated)
-        return view
+        SplashBladeView(image: image.cgImage, side: side, animated: animated)
     }
 
     func updateUIView(_ view: SplashBladeView, context: Context) {}
@@ -246,6 +274,7 @@ struct SplashBlade: UIViewRepresentable {
 
 final class SplashBladeView: UIView {
     private let side: CGFloat
+    private let animated: Bool
     private let glow = CALayer()
     private let track = CALayer()
     private let blade = CALayer()
@@ -254,8 +283,9 @@ final class SplashBladeView: UIView {
     private let shine = CALayer()
     private let shineBand = CAGradientLayer()
 
-    init(image: CGImage?, side: CGFloat) {
+    init(image: CGImage?, side: CGFloat, animated: Bool) {
         self.side = side
+        self.animated = animated
         super.init(frame: CGRect(x: 0, y: 0, width: side, height: side))
         isUserInteractionEnabled = false
         let box = CGRect(x: 0, y: 0, width: side, height: side)
@@ -320,54 +350,64 @@ final class SplashBladeView: UIView {
         shine.addSublayer(shineBand)
 
         for sub in [glow, track, blade, spark, shine] { layer.addSublayer(sub) }
+        if !animated { play() }
     }
 
     required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
 
     override var intrinsicContentSize: CGSize { CGSize(width: side, height: side) }
 
-    /// Starts when the layers reach the screen (each step is timed from then, not from now, so a
-    /// busy first frame can't skip part of the drawing).
-    func play(animated: Bool) {
+    override func didMoveToWindow() {
+        super.didMoveToWindow()
+        guard animated, window != nil else { return }
+        // Right after this first frame, so the clock doesn't run before there is anything to see.
+        DispatchQueue.main.async { [weak self] in self?.play() }
+    }
+
+    private func play() {
         let draw = SplashView.delay, drawEnd = SplashView.delay + SplashView.drawTime
         // Final state, kept after the animations end.
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        defer { CATransaction.commit() }
         drawMask.strokeEnd = 1
         glow.opacity = 0.25
         guard animated else { return }
+        let start = SplashClock.start
 
         let stroke = CABasicAnimation(keyPath: "strokeEnd")
         stroke.fromValue = 0
         stroke.toValue = 1
         stroke.duration = SplashView.drawTime
         stroke.timingFunction = CAMediaTimingFunction(controlPoints: 0.45, 0, 0.55, 1)
-        drawMask.play(stroke, at: draw)
+        drawMask.play(stroke, at: draw, from: start)
 
         let ride = CAKeyframeAnimation(keyPath: "position")
         ride.path = drawMask.path
         ride.calculationMode = .paced
         ride.duration = SplashView.drawTime
         ride.timingFunction = stroke.timingFunction
-        spark.play(ride, at: draw)
+        spark.play(ride, at: draw, from: start)
 
         let sparkFade = CAKeyframeAnimation(keyPath: "opacity")
         sparkFade.values = [0, 1, 1, 0]
         sparkFade.keyTimes = [0, 0.06, 0.9, 1]
         sparkFade.duration = SplashView.drawTime
-        spark.play(sparkFade, at: draw)
+        spark.play(sparkFade, at: draw, from: start)
 
         // The glow swells, then settles faint.
         let swell = CAKeyframeAnimation(keyPath: "opacity")
         swell.values = [0, 0.55, 0.25]
         swell.keyTimes = [0, 0.3, 1]
         swell.duration = 1.15
-        glow.play(swell, at: drawEnd)
+        glow.play(swell, at: drawEnd, from: start)
 
         let sweep = CABasicAnimation(keyPath: "position.x")
         sweep.fromValue = -0.4 * side
         sweep.toValue = 1.4 * side
         sweep.duration = 0.7
         sweep.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
-        shineBand.play(sweep, at: drawEnd)
+        shineBand.play(sweep, at: drawEnd, from: start)
     }
 }
 

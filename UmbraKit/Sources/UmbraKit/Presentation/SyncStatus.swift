@@ -163,6 +163,8 @@ public struct AppSettings: Codable, Equatable, Sendable {
     public var bodyChecksEnabled = false
     /// The shoe advice in Training.
     public var shoeGuideEnabled = false
+    /// Ready-made workouts you put next to your gym days, in the order you added them.
+    public var pinnedWorkouts: [String] = []
     /// The Companion remembers things you tell it (goals, schedule, injuries). Off: nothing new is saved or used.
     public var memoryEnabled = true
     /// The Coach may look things up on Wikipedia (only the search words are sent).
@@ -214,6 +216,7 @@ public struct AppSettings: Codable, Equatable, Sendable {
         injuriesEnabled = try container.decodeIfPresent(Bool.self, forKey: .injuriesEnabled) ?? defaults.injuriesEnabled
         bodyChecksEnabled = try container.decodeIfPresent(Bool.self, forKey: .bodyChecksEnabled) ?? defaults.bodyChecksEnabled
         shoeGuideEnabled = try container.decodeIfPresent(Bool.self, forKey: .shoeGuideEnabled) ?? defaults.shoeGuideEnabled
+        pinnedWorkouts = try container.decodeIfPresent([String].self, forKey: .pinnedWorkouts) ?? defaults.pinnedWorkouts
         memoryEnabled = try container.decodeIfPresent(Bool.self, forKey: .memoryEnabled) ?? defaults.memoryEnabled
         webLookupEnabled = try container.decodeIfPresent(Bool.self, forKey: .webLookupEnabled) ?? defaults.webLookupEnabled
         barGlass = (try? container.decodeIfPresent(BarGlass.self, forKey: .barGlass)) ?? defaults.barGlass

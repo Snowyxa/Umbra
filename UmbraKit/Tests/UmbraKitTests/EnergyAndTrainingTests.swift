@@ -177,9 +177,32 @@ final class TrainingTests: XCTestCase {
     }
 
     func testOnlyAFewWorkoutsOnThePageAndNoneIsLost() {
-        XCTAssertEqual(TrainingLibrary.featured.count, 5)
+        XCTAssertEqual(TrainingLibrary.featured.count, 8)
         XCTAssertEqual(Set((TrainingLibrary.featured + TrainingLibrary.more).map(\.id)), Set(TrainingLibrary.workouts.map(\.id)))
         for workout in TrainingLibrary.workouts { XCTAssertTrue(workout.movementIDs.contains(workout.coverID), workout.id) }
+        let covers = TrainingLibrary.workouts.compactMap { $0.cover?.id }
+        XCTAssertEqual(Set(covers).count, TrainingLibrary.workouts.count, "Every workout has its own picture: \(covers)")
+    }
+
+    func testTheCalisthenicsDaysCoverEveryMuscle() {
+        let ids = ["calisthenic-shoulders", "calisthenic-chest", "calisthenic-back", "calisthenics"]
+        let trained = Set(ids.flatMap { GymFocus.trained(by: $0) ?? [] })
+        XCTAssertEqual(trained, [.shoulders, .chest, .triceps, .back, .biceps, .lower, .core])
+        XCTAssertEqual(ids.map { TrainingLibrary.workout($0)?.title.hasPrefix("Calisthenics: ") }, [true, true, true, true])
+        for id in ids {
+            XCTAssertEqual(WeekPlan.sessions(from: TrainingLibrary.workout(id)?.title ?? "").first?.workoutID, id)
+        }
+    }
+
+    func testAddingAWorkoutToTheRow() {
+        var ids: [String] = []
+        TrainingLibrary.togglePin("tennis-power", in: &ids)
+        TrainingLibrary.togglePin("calisthenic-back", in: &ids)
+        TrainingLibrary.togglePin("not-a-workout", in: &ids)
+        XCTAssertEqual(ids, ["tennis-power", "calisthenic-back"])
+        TrainingLibrary.togglePin("tennis-power", in: &ids)
+        XCTAssertEqual(TrainingLibrary.pinned(ids + ["gone"]).map(\.id), ["calisthenic-back"])
+        XCTAssertEqual(Set(TrainingLibrary.addable.map(\.id)), Set(TrainingLibrary.workouts.map(\.id)))
     }
 
     func testARecoveryDayStaysLight() throws {
