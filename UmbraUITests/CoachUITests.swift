@@ -59,9 +59,9 @@ final class CoachUITests: UmbraUITestCase {
             input.tap()
             input.typeText(order)
             // A slow Mac may still be typing: sending now would send half a word.
-            XCTAssertTrue(holds("value == '\(order)'", for: input), "Typed. " + chatNow())
+            XCTAssertTrue(holds("value == '\(order)'", for: input, timeout: 60), "Typed. " + chatNow())
             element("companionSend").tap()
-            XCTAssertTrue(appears(text(containing: answer)), order + ". " + chatNow())
+            XCTAssertTrue(appears(text(containing: answer), timeout: 45), order + ". " + chatNow())
         }
 
         XCTAssertTrue(closeCoach())
