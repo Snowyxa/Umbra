@@ -21,6 +21,18 @@ public enum SleepGoal: String, CaseIterable, Sendable, Codable {
         case .getBy: return "Get by"
         }
     }
+
+    /// The goal someone asks for in their own words: "the best possible", "the bare minimum". nil when it isn't clear.
+    public static func said(in text: String) -> SleepGoal? {
+        let lower = text.lowercased()
+        let names: [(SleepGoal, String)] = [
+            (.peak, #"\b(?:peak|best|most|highest|maximum|max|full|as much)\b"#),
+            (.getBy, #"\b(?:get by|getby|minimum|minimal|least|lowest|bare|shortest)\b"#),
+            (.perform, #"\b(?:perform|normal|usual|middle|average)\b"#)
+        ]
+        let found = names.filter { lower.range(of: $0.1, options: .regularExpression) != nil }
+        return found.count == 1 ? found[0].0 : nil
+    }
 }
 
 public enum SleepPlanner {

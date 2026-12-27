@@ -167,9 +167,11 @@ public enum CoachCommand: Equatable, Sendable {
     case open(CoachPage)
     case alarmStrength(AlarmProtocol.Strength)
     case sync
+    case alarm(AlarmOrder)
 
     public static func parse(_ text: String) -> CoachCommand? {
         if let request = CombineRequest.read(text) { return .combine(request) }
+        if let order = AlarmOrder.read(text) { return .alarm(order) }
 
         var lower = ActivityDialog.normalize(text).trimmingCharacters(in: CharacterSet(charactersIn: " .!?"))
         for polite in ["hey umbra", "hey coach", "please", "can you", "could you", "would you", "i want you to", "i want to", ","] {

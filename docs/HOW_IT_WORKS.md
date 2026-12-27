@@ -117,6 +117,8 @@ A day runs from one night to the next, like WHOOP's.
 
 - The Coach's model takes 1 to 3 GB of memory, and iOS closes other apps to make that room. So it's only loaded when you send a
   message that needs it. It goes 30 seconds after the answer, and at once when you leave the Coach or Umbra.
+- Three models to pick from: Standard (MiniCPM5 2B, English only), Light (Qwen 3 1.7B) and, on iPhones with 8 GB of memory, Large
+  (Qwen 3 4B). MiniCPM5 writes its orders in the answer itself, so `CoachToolText` reads them.
 - Apple's own AI reads a new recipe once: right after you save it, or when you open Kitchen.
 
 ## What the Coach may change
@@ -125,6 +127,8 @@ A day runs from one night to the next, like WHOOP's.
   Everything else goes to the AI, which can do the same things.
 - **Times of an activity** too ("it started 15 minutes earlier", `ActivityFix`): the app does the sums. The AI may only use
   times you really said. "Didn't it start earlier?" looks at your heart rate up to 45 minutes before the start, and asks first.
+- **Alarms** ("quarter past six", "no alarm", "half an hour earlier", `AlarmOrder`): read by the app. If the message holds more, the AI
+  reads it, and the app checks the time against what you said. A time you didn't say is never used.
 - **Undo** puts back the Coach's last change to activities, settings or your week, unless you changed something there since.
 - It can't delete your data, or touch the band's pairing or firmware.
 

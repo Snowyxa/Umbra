@@ -13,7 +13,9 @@ import MLXLMCommon
 import Tokenizers
 #endif
 
-/// Umbra's own AI: an open-weight model (Qwen 3, Apache-2.0) that runs on the iPhone with MLX.
+/// Umbra's own AI: an open-weight model (MiniCPM5 or Qwen 3, both Apache-2.0) that runs on the iPhone with MLX.
+/// MiniCPM5 2B is the first choice since Dec 27 2026: in a test with the Coach's own work it was as good as Qwen 3 4B
+/// at 60% of the size, and it needs less memory for each word. It only knows English and Chinese.
 /// Qwen 3 replaced Qwen 3.5 (Dec 18 2026): Qwen 3.5's newer design crashed while answering
 /// in the MLX version we can build with; Qwen 3 is the proven, well-supported one.
 /// It's downloaded once, only after the user says yes, and kept in Application Support so iOS
@@ -29,43 +31,60 @@ final class LocalModel {
         case failed(String)
     }
 
-    /// Two sizes of the same open model. Smarter needs an iPhone with 8 GB of memory.
+    /// `light` and `large` are Qwen 3. The names in quotes are what older versions of Umbra saved.
     enum Variant: String, CaseIterable, Identifiable {
-        case standard, smarter
+        case light = "standard", mini, large = "smarter"
         var id: String { rawValue }
-        var repo: String { self == .standard ? "mlx-community/Qwen3-1.7B-4bit" : "mlx-community/Qwen3-4B-4bit" }
+        /// Large needs an iPhone with about 8 GB of memory.
+        static var choices: [Variant] {
+            allCases.filter { $0 != .large || ProcessInfo.processInfo.physicalMemory >= 7_400_000_000 }
+        }
+        private func pick<T>(_ light: T, _ mini: T, _ large: T) -> T {
+            switch self {
+            case .light: return light
+            case .mini: return mini
+            case .large: return large
+            }
+        }
+        var repo: String {
+            pick("mlx-community/Qwen3-1.7B-4bit", "mlx-community/MiniCPM5-2B-mlx-4Bit", "mlx-community/Qwen3-4B-4bit")
+        }
         /// The exact version of the files on Hugging Face, so nobody can swap them for others later.
-        /// The only version there has been since Umbra started, so a phone that already has the model keeps it.
+        /// For Qwen it's the only version there has been since Umbra started, so a phone that already has the model keeps it.
         var revision: String {
-            self == .standard ? "3b1b1768f8f8cf8351c712464f906e86c2b8269e" : "4dcb3d101c2a062e5c1d4bb173588c54ea6c4d25"
+            pick("3b1b1768f8f8cf8351c712464f906e86c2b8269e", "86ad5182c5a8532a4681ab972011d34c3b89477a", "4dcb3d101c2a062e5c1d4bb173588c54ea6c4d25")
         }
         /// The folder name the download lands in, used to check it's on disk.
         var folderName: String { "models--" + repo.replacingOccurrences(of: "/", with: "--") }
-        var displayName: String { self == .standard ? "Qwen 3 1.7B" : "Qwen 3 4B" }
-        var title: String { self == .standard ? "Standard" : "Smarter" }
-        var downloadSize: String { self == .standard ? "1.0 GB" : "2.3 GB" }
+        var displayName: String { pick("Qwen 3 1.7B", "MiniCPM5 2B", "Qwen 3 4B") }
+        var title: String { pick("Light", "Standard", "Large") }
+        var downloadSize: String { pick("1.0 GB", "1.4 GB", "2.3 GB") }
         /// How smart it is, out of `mostSmart`: the dots next to its name.
-        var smartness: Int { self == .standard ? 1 : 2 }
+        var smartness: Int { self == .light ? 1 : 2 }
         static let mostSmart = 2
-        var summary: String { self == .standard ? "Faster, simpler answers" : "Better answers, slower" }
+        var summary: String { pick("Smallest, simpler answers", "Best choice. English only", "Slower. Also other languages") }
         /// Free memory needed to run it: the weights plus room to read a question and answer it.
-        var neededBytes: UInt64 { self == .standard ? 1_500_000_000 : 2_900_000_000 }
-        /// Memory for each token it reads or writes: layers x 2 (keys, values) x 8 heads x 128 numbers x 2 bytes.
-        var bytesPerToken: Int { (self == .standard ? 28 : 36) * 2 * 8 * 128 * 2 }
+        var neededBytes: UInt64 { pick(1_500_000_000, 1_900_000_000, 2_900_000_000) }
+        /// Memory for each token it reads or writes: layers x heads x 2 (keys, values) x 128 numbers x 2 bytes.
+        var bytesPerToken: Int { pick(28 * 8, 42 * 2, 36 * 8) * 2 * 128 * 2 }
+        var isEnglishOnly: Bool { self == .mini }
+        /// It writes its orders in its answer, in a way the AI engine doesn't know (see `CoachToolText`).
+        var writesToolsAsText: Bool { self == .mini }
     }
 
     private static let variantKey = "umbra.localModel.variant"
     private static let installedKey = "umbra.localModel.installed"
 
     /// The model in use (or about to be downloaded).
-    private(set) var variant: Variant = Variant(rawValue: UserDefaults.standard.string(forKey: "umbra.localModel.variant") ?? "") ?? .standard
-
-    /// Smarter is offered on iPhones with about 8 GB of memory or more.
-    static var canRunSmarter: Bool { ProcessInfo.processInfo.physicalMemory >= 7_400_000_000 }
+    private(set) var variant: Variant = Variant(rawValue: UserDefaults.standard.string(forKey: "umbra.localModel.variant") ?? "")
+        // Older versions didn't save a choice for the light one: who has a model without a choice, has that one.
+        ?? (UserDefaults.standard.bool(forKey: "umbra.localModel.installed") ? .light : .mini)
 
     #if canImport(MLXLLM)
     private var configuration: ModelConfiguration {
-        ModelConfiguration(id: variant.repo, revision: variant.revision, extraEOSTokens: ["<|im_end|>"])
+        ModelConfiguration(id: variant.repo, revision: variant.revision, extraEOSTokens: ["<|im_end|>"],
+                           // Else the engine takes MiniCPM for a Llama and looks for orders in every {.
+                           toolCallFormat: .json)
     }
     @ObservationIgnored private(set) var container: ModelContainer?
     #endif
@@ -207,7 +226,7 @@ final class LocalModel {
         AppLog.info("Loading \(variant.displayName) (installed: \(isInstalled)), free memory \(AppLog.freeMemory)", "ai")
         if free > 0, free < variant.neededBytes {
             let gb = { (bytes: UInt64) in String(format: "%.1f GB", Double(bytes) / 1_000_000_000) }
-            state = .failed("iOS gives Umbra \(gb(free)) of memory right now; the \(variant.title) model needs about \(gb(variant.neededBytes)). \(variant == .smarter ? "Tap its name at the top and pick Standard, or close some apps." : "Close some apps and try again.")")
+            state = .failed("iOS gives Umbra \(gb(free)) of memory right now; the \(variant.title) model needs about \(gb(variant.neededBytes)). \(variant == .light ? "Close some apps and try again." : "Tap its name at the top and pick Light, or close some apps.")")
             AppLog.error("Not enough memory to load: \(gb(free)) free", "ai")
             return
         }

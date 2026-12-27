@@ -198,18 +198,16 @@ struct ProfileView: View {
                                 }
 
                                 ProfileSection(title: "COACH AI") {
-                                    if LocalModel.canRunSmarter {
-                                        MenuRow(title: "Model", value: model.localModel.variant.title, id: "modelPicker") {
-                                            ForEach(LocalModel.Variant.allCases) { variant in
-                                                Button("\(variant.title) · \(variant.downloadSize)") { model.switchModel(to: variant) }
-                                            }
+                                    MenuRow(title: "Model", value: model.localModel.variant.title, id: "modelPicker") {
+                                        ForEach(LocalModel.Variant.choices) { variant in
+                                            Button("\(variant.title) · \(variant.downloadSize)") { model.switchModel(to: variant) }
                                         }
-                                        RowDivider()
                                     }
+                                    RowDivider()
                                     ProfileRow(title: "Umbra AI") {
                                         ModelSettingControl()
                                     }
-                                    Text("\(model.localModel.variant.displayName), a free open model that runs on your iPhone. \(model.localModel.isInstalled ? "Downloaded" : "Not downloaded") · \(model.localModel.variant.downloadSize).")
+                                    Text("\(model.localModel.variant.displayName), a free open model that runs on your iPhone. \(model.localModel.variant.isEnglishOnly ? "It only speaks English. " : "")\(model.localModel.isInstalled ? "Downloaded" : "Not downloaded") · \(model.localModel.variant.downloadSize).")
                                         .settingNote()
                                 }
                             }

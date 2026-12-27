@@ -39,7 +39,7 @@ enum CompanionAI {
     /// The model's standing instructions, with today's context. Only the rules and examples for what the
     /// message is about: every line costs memory (see `CoachBudget`).
     static func instructions(name: String, now: Date, calendar: Calendar, topics: [CoachTopic], memory: String = "", today: String = "",
-                             body: String = "", canLookUp: Bool = false, training: String = "", facts: String = "", screen: String = "") -> String {
+                             body: String = "", canLookUp: Bool = false, training: String = "", facts: String = "", screen: String = "", isEnglishOnly: Bool = false) -> String {
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "en_US_POSIX")
         formatter.timeZone = calendar.timeZone
@@ -49,7 +49,7 @@ enum CompanionAI {
         var rules = [
             "Questions about sleep, recovery, strain or HRV: answer from \"Today so far\" below. Never invent a number.",
             "Feedback: compare with their usual, one reason, one thing to do.",
-            "rememberFact is only for lasting things (goals, weekly routine). Never for something they did today.",
+            "They tell you a lasting goal, habit or routine (\"I want to...\", \"I always...\"): call rememberFact right away, don't ask first. Never for something they did today.",
             "After a change: say in one sentence what changed. No praise, nothing about their recovery."
         ]
         // Only when there is something: every line costs memory.
@@ -59,7 +59,9 @@ enum CompanionAI {
         } else {
             rules.append("Asked about an earlier day or week without numbers below: say you don't have them.")
         }
-        if canLookUp { rules.append("A fact you're not sure about: call lookUp, then answer from it in your own words.") }
+        rules.append("General questions (training, food, supplements, what a word means): give a real answer from what you know."
+            + (canLookUp ? " Call lookUp first only when you're not sure." : ""))
+        rules.append("Something you have no tool for, like deleting all data or resetting the band: say you can't do that and that it's in Profile.")
         var examples = [
             "User: How did I sleep?\nCoach: 6:40 of the 7:50 you needed, a bit under your usual. Aim for bed by 23:00 tonight."
         ]
@@ -75,18 +77,19 @@ enum CompanionAI {
                     + "User: 17:00 for an hour\nCoach: (calls logActivity kind=weightlifting start=17:00 minutes=60) Added weightlifting today, 17:00-18:00.\n"
                     + "User: the activity at 14:46 was tennis\nCoach: (calls editActivity kind=activity at=14:46 newKind=tennis) Fixed, that one is tennis now.")
             case .sleep:
-                rules.append("Alarm or sleep goal: call setAlarm, setAlarmOn, setAlarmStrength or setSleepGoal.")
+                rules.append("Alarm: call setAlarm, setAlarmOn or setAlarmStrength. Sleep goal: call setSleepGoal with peak (the best, most sleep), "
+                    + "perform (normal) or getBy (the least). Only change what they asked for.")
             case .training:
-                rules.append("What to train, better exercises, jumping higher, a faster serve, stretching: call findTraining and answer from it. Never invent exercises.")
+                rules.append("What to train next or which muscles: answer with the first one of \"Gym days\" below. How to raise VO2 max: answer from the VO2 max line below.")
+                rules.append("Exercises to get better at something, jumping higher, a faster serve, stretching: call findTraining and answer from it. Never invent exercises.")
                 rules.append("They want to change their week: call planDay.")
                 examples.append("User: put volleyball on tuesday\nCoach: (calls planDay day=tuesday sessions=volleyball 90) Done, Tuesday is volleyball now.")
             case .body:
-                rules.append("Something hurts: ask where, which side and how much from 0 to 10, then call logInjury and share what it says in short lines. "
+                rules.append("Something hurts: first ask which side and how much from 0 to 10. Only when they have said the number: call logInjury with exactly what they said, and share what it says in short lines. "
                     + "They want to know the cause: call bodyCheck. Never diagnose. Exercises for an ache: call suggestExercises.")
                 rules.append("They tell you their weight or height: call updateBody.")
             case .app:
-                rules.append("Something in the app on, off or different: call changeSetting, setTheme, openPage or addToShoppingList. They regret your last change: call undo. "
-                    + "Other settings, deleting data and the band itself: you can't, they are in Profile.")
+                rules.append("Something in the app on, off or different: call changeSetting, setTheme, openPage or addToShoppingList. They regret your last change: call undo.")
                 examples.append("User: my knee hurts after tennis\nCoach: Sorry to hear that. Left or right, and how much from 0 to 10?\n"
                     + "User: left, 5\nCoach: (calls logInjury area=knee side=left pain=5) Saved. No jumps for 2 days, then we look again.")
             }
@@ -102,7 +105,7 @@ enum CompanionAI {
         Examples:
         \(examples.joined(separator: "\n"))
 
-        Times are 24-hour "HH:mm". Answer in two or three short sentences, in the user's language. You are not a doctor.
+        Times are 24-hour "HH:mm". Answer in two or three short sentences, in \(isEnglishOnly ? "English" : "the user's language"). You are not a doctor.
         """]
         if !body.isEmpty { parts.append("Their body: " + body) }
         if !memory.isEmpty { parts.append("What you know about \(who):\n" + memory) }

@@ -23,7 +23,7 @@
 </p>
 
 <!-- scripts/check_readme.sh checks the line below. -->
-<!-- covers: Steps and blood oxygen from your band -->
+<!-- covers: A better Coach, and more from your band -->
 ## What it does
 
 - **Home:** sleep, recovery and strain, with a dashboard you put together yourself

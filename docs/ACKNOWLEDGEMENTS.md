@@ -39,7 +39,7 @@ In `Umbra/Resources/Moves`, made by `scripts/make_pictures.py`.
 
 ## The Coach's AI
 
-- **Model:** Qwen3 1.7B and 4B by the Qwen team (Apache License 2.0), in the 4-bit versions of mlx-community.
+- **Models:** MiniCPM5 2B by OpenBMB, and Qwen3 1.7B and 4B by the Qwen team (all Apache License 2.0), in the 4-bit versions of mlx-community.
   Not part of the app: Umbra downloads the one you pick from Hugging Face.
 - **Engine:** [mlx-swift](https://github.com/ml-explore/mlx-swift) and
   [mlx-swift-lm](https://github.com/ml-explore/mlx-swift-lm) by Apple's MLX team (MIT License).

@@ -32,11 +32,11 @@ struct ModelGate: View {
                 title("That didn't work")
                 body(message)
                 actionButton("TRY AGAIN") { local.install() }
-                if local.variant == .smarter {
+                if local.variant != .light {
                     Button {
-                        model.switchModel(to: .standard)
+                        model.switchModel(to: .light)
                     } label: {
-                        Text("Use the lighter model · \(LocalModel.Variant.standard.downloadSize)")
+                        Text("Use the lightest model · \(LocalModel.Variant.light.downloadSize)")
                             .font(.umbraWide(13, .semibold))
                             .foregroundStyle(Theme.accent)
                     }
@@ -50,30 +50,23 @@ struct ModelGate: View {
                     Point(symbol: "lock", text: "Runs on your phone. Nothing leaves it.")
                     Point(symbol: "wifi.slash", text: "Works offline after the download.")
                     Point(symbol: "arrow.down.circle", text: "One download, best on Wi-Fi.")
+                    Point(symbol: "character.bubble", text: "Speaks English only.")
                 }
-                if LocalModel.canRunSmarter {
-                    actionButton("DOWNLOAD SMARTER · \(LocalModel.Variant.smarter.downloadSize)") {
-                        local.choose(.smarter)
-                        local.install()
-                    }
-                    .accessibilityIdentifier("downloadModel")
-                    Button {
-                        local.choose(.standard)
-                        local.install()
-                    } label: {
-                        Text("Or the lighter one · \(LocalModel.Variant.standard.downloadSize)")
-                            .font(.umbraWide(13, .semibold))
-                            .foregroundStyle(Theme.mist)
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityIdentifier("downloadStandardModel")
-                } else {
-                    actionButton("DOWNLOAD · \(LocalModel.Variant.standard.downloadSize)") {
-                        local.choose(.standard)
-                        local.install()
-                    }
-                    .accessibilityIdentifier("downloadModel")
+                actionButton("DOWNLOAD · \(LocalModel.Variant.mini.downloadSize)") {
+                    local.choose(.mini)
+                    local.install()
                 }
+                .accessibilityIdentifier("downloadModel")
+                Button {
+                    local.choose(.light)
+                    local.install()
+                } label: {
+                    Text("Or the lightest one, also Dutch · \(LocalModel.Variant.light.downloadSize)")
+                        .font(.umbraWide(13, .semibold))
+                        .foregroundStyle(Theme.mist)
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("downloadLightModel")
             }
             Spacer()
             Spacer()

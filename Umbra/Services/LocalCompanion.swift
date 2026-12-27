@@ -76,6 +76,7 @@ final class LocalCompanion {
             tools: Self.tools(for: topics, canLookUp: canLookUp)
         )
         let actions = self.actions
+        let writesToolsAsText = model.variant.writesToolsAsText
         let started = Date()
         var reply = ""
         do {
@@ -84,14 +85,17 @@ final class LocalCompanion {
                 var next = text
                 var role = Chat.Message.Role.user
                 var hasReadWeb = false
+                var before: [ToolCall] = []
                 for round in 0...Self.mostToolRounds {
                     var calls: [ToolCall] = []
+                    var written = ""
                     var isLow = false
                     for try await item in session.streamDetails(to: CoachText.withoutMarkers(next), role: role, images: [], videos: []) {
                         switch item {
                         case .chunk(let chunk):
                             reply += chunk
-                            let shown = Self.clean(reply)
+                            written += chunk
+                            let shown = Self.clean(writesToolsAsText ? CoachToolText.visible(reply) : reply)
                             if !shown.isEmpty { await partial(shown) }
                         case .toolCall(let call):
                             calls.append(call)
@@ -105,10 +109,19 @@ final class LocalCompanion {
                             break
                         }
                     }
+                    if writesToolsAsText {
+                        calls = CoachToolText.calls(in: written).map { call in
+                            let values: [String: JSONValue] = call.values.mapValues { .string($0) }
+                            return ToolCall(function: .init(name: call.name, arguments: values))
+                        }
+                        reply = CoachToolText.visible(reply)
+                    }
                     // The model has read these now. Leaving them in would add them again every round.
                     session.instructions = nil
                     session.tools = nil
-                    if calls.isEmpty || isLow || Task.isCancelled || round == Self.mostToolRounds { break }
+                    // The same order again would get the same answer: small models can go round in circles.
+                    if calls.isEmpty || calls == before || isLow || Task.isCancelled || round == Self.mostToolRounds { break }
+                    before = calls
                     var results: [String] = []
                     for call in calls.prefix(4) { results.append(await Self.run(call, actions: actions, afterWeb: hasReadWeb)) }
                     // From the next round on it has read text from the internet.

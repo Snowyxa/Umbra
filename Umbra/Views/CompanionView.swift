@@ -345,17 +345,14 @@ private struct CoachModelLabel: View {
         guard model.usesAI else { return false }
         return model.localModel.state == .ready || model.localModel.state == .notInstalled
     }
-    /// With one model to choose from there is nothing to switch. Not during an answer: switching deletes the model in use.
-    private var canSwitch: Bool {
-        guard model.usesAI, !model.isThinking else { return false }
-        return LocalModel.canRunSmarter || variant == .smarter
-    }
+    /// Not during an answer: switching deletes the model in use.
+    private var canSwitch: Bool { model.usesAI && !model.isThinking }
 
     var body: some View {
         if canSwitch {
             Menu {
                 Section("Runs on your iPhone. Switching downloads the other one.") {
-                    ForEach(LocalModel.Variant.allCases) { option in
+                    ForEach(LocalModel.Variant.choices) { option in
                         Button { model.switchModel(to: option) } label: {
                             if option == variant {
                                 Label("\(option.title) · \(option.displayName)", systemImage: "checkmark")

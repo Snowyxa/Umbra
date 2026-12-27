@@ -88,7 +88,25 @@ extension AppModel {
             guard band.status.connection == .connected else { return .no("Your band isn't connected right now, so I can't sync.") }
             Task { await syncNow() }
             return Outcome(symbol: "arrow.triangle.2.circlepath", title: "Syncing", text: "Syncing your band now.")
+        case .alarm(let order): return alarmOutcome(order)
         }
+    }
+
+    private func alarmOutcome(_ order: AlarmOrder) -> Outcome {
+        switch order {
+        case let .set(hour, minute):
+            coachSetsAlarm(hour: hour, minute: minute)
+        case .shift(let minutes):
+            let moved = (settings.alarmHour * 60 + settings.alarmMinute + minutes + 1440) % 1440
+            coachSetsAlarm(hour: moved / 60, minute: moved % 60)
+        case .on, .off:
+            changeSettings("the alarm") { $0.alarmIsOn = order == .on }
+            applyAlarmToBand()
+        }
+        guard order != .off else {
+            return Outcome(symbol: "alarm.waves.left.and.right", title: "Alarm off", text: "Your alarm is off. It stays off until you turn it on again.")
+        }
+        return Outcome(symbol: "alarm", title: "Alarm set", detail: sleepPlan.wakeTime, text: "Your alarm is set for \(sleepPlan.wakeTime).")
     }
 
     private func combineOutcome(_ request: CombineRequest) -> Outcome {

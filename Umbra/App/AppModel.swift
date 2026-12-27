@@ -1204,7 +1204,7 @@ final class AppModel {
         }
     }
 
-    /// Swaps Standard and Smarter: deletes the old one and downloads the new one.
+    /// Another model: deletes the old one and downloads the new one.
     func switchModel(to variant: LocalModel.Variant) {
         guard variant != localModel.variant else { return }
         localInstance = nil
@@ -1228,7 +1228,7 @@ final class AppModel {
         say(CompanionReply.greeting(name: profile.name))
         if usesAI, AppLog.closedWhileAnswering, !toldAboutClosing {
             toldAboutClosing = true
-            let tip = localModel.variant == .smarter ? "tap the model's name at the top and pick Standard, or " : ""
+            let tip = localModel.variant == .light ? "" : "tap the model's name at the top and pick Light, or "
             say("Umbra closed while I was answering last time. If it happens again, \(tip)send the error log (Profile → Troubleshooting).")
         }
     }
@@ -1336,9 +1336,9 @@ final class AppModel {
                 rawReply = try await localAI.respond(to: trimmed, instructions: { companionInstructions(for: $0, facts: facts) }, history: earlier,
                                                       topics: topics, canLookUp: settings.webLookupEnabled, partial: show)
             } catch LocalCompanion.Problem.notEnoughMemory {
-                rawReply = localModel.variant == .smarter
-                    ? "There isn't enough free memory for the Smarter model right now. Tap its name at the top and pick Standard, or close some apps and ask again."
-                    : "There isn't enough free memory to answer right now. Close some apps and ask again."
+                rawReply = localModel.variant == .light
+                    ? "There isn't enough free memory to answer right now. Close some apps and ask again."
+                    : "There isn't enough free memory for this model right now. Tap its name at the top and pick Light, or close some apps and ask again."
             } catch {
                 rawReply = "Something went wrong while I was thinking. I've written it to the error log (Profile → Troubleshooting). Try again?"
             }
@@ -1446,7 +1446,7 @@ final class AppModel {
                                  memory: memoryInUse.summary, today: todayReport(),
                                  body: bodyLine, canLookUp: settings.webLookupEnabled,
                                  training: topics.contains(.training) || topics.contains(.body) ? trainingReport() : "",
-                                 facts: facts, screen: "\(visibleTab.rawValue): \(screenSummary)")
+                                 facts: facts, screen: "\(visibleTab.rawValue): \(screenSummary)", isEnglishOnly: localModel.variant.isEnglishOnly)
     }
 
     /// Numbers about earlier days, a workout or a reason, when the question asks for them (see `LookBack`).
@@ -1552,8 +1552,12 @@ final class AppModel {
         .init(
             setAlarm: { [weak self] hour, minute in
                 guard let self else { return "" }
+                // The AI turns "quarter past six" into 18:15 now and then.
+                guard let time = AlarmOrder.checked(hour: hour, minute: minute, said: self.recentUserText) else {
+                    return self.refuse("The user has not said that time.", ask: "What time should I wake you?")
+                }
                 self.aiStatus = "Setting your alarm…"
-                self.coachSetsAlarm(hour: hour, minute: minute)
+                self.coachSetsAlarm(hour: time.hour, minute: time.minute)
                 self.showCard(.init(symbol: "alarm", title: "Alarm set", detail: self.sleepPlan.wakeTime))
                 return "Alarm set for \(self.sleepPlan.wakeTime) and turned on."
             },
@@ -1568,6 +1572,8 @@ final class AppModel {
             },
             setGoal: { [weak self] goal in
                 guard let self else { return "" }
+                // What you said counts: small models mix up the three names.
+                let goal = SleepGoal.said(in: self.lastUserText) ?? goal
                 self.aiStatus = "Changing your sleep goal…"
                 self.changeSettings("the sleep goal") { $0.sleepGoal = goal }
                 self.showCard(.init(symbol: "moon", title: "Sleep goal", detail: goal.title))
@@ -1576,7 +1582,11 @@ final class AppModel {
             editActivity: { [weak self] kind, time, start, end, newKind in
                 guard let self else { return "" }
                 self.leaveDraft()
-                guard [start, end].compactMap({ $0 }).allSatisfy({ ActivityDialog.said($0, in: self.recentUserText) }) else {
+                // A time nobody said is dropped. When that was all there was, the user has to say it.
+                let given = [start, end].compactMap { $0 }
+                let isSaid = { (time: ClockTime) in ActivityDialog.said(time, in: self.recentUserText) }
+                let start = start.flatMap { isSaid($0) ? $0 : nil }, end = end.flatMap { isSaid($0) ? $0 : nil }
+                guard given.isEmpty || start != nil || end != nil else {
                     return self.refuse("The user has not said those times. Don't work them out.",
                                        ask: "When did it start and end? You can also say \"it started 15 minutes earlier\".")
                 }
@@ -1821,7 +1831,7 @@ final class AppModel {
         invalidate(Array(Set(days)))
     }
 
-    private func coachSetsAlarm(hour: Int, minute: Int) {
+    func coachSetsAlarm(hour: Int, minute: Int) {
         changeSettings("the alarm") {
             $0.alarmHour = hour
             $0.alarmMinute = minute

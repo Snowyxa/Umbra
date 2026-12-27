@@ -150,14 +150,15 @@ final class CoachControlTests: XCTestCase {
             ("turn notifications off", .turn(.notifications, on: false)),
             ("Open the kitchen", .open(.kitchen)), ("go to training", .open(.training)),
             ("make the alarm buzz strong", .alarmStrength(.strong)),
-            ("sync my band", .sync)
+            ("sync my band", .sync),
+            ("Set my alarm to 7:30", .alarm(.set(hour: 7, minute: 30))), ("turn off the alarm", .alarm(.off))
         ]
         for (text, order) in orders { XCTAssertEqual(CoachCommand.parse(text), order, text) }
         guard case .theme? = CoachCommand.parse("Switch to the light theme") else { return XCTFail("Theme") }
     }
 
     func testUnclearOrdersGoToTheAI() {
-        for text in ["Set my alarm to 7:30", "turn off the alarm", "How did I sleep?", "What's my recovery?", "I played tennis on Monday",
+        for text in ["How did I sleep?", "What's my recovery?", "I played tennis on Monday",
                      "turn off kitchen and set my alarm to 7", "don't turn off notifications", "my knee hurts when I turn on it",
                      "When should I go to bed?", "I slept from 23:30 to 7:15", "delete my last nap", "erase all my data"] {
             XCTAssertNil(CoachCommand.parse(text), text)

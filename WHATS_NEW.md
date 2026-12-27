@@ -6,17 +6,22 @@ The newest part is shown in SideStore with the update. Write it for the person u
 - Then NEW, IMPROVED and FIXED. Leave out what's empty. At most four points each, the most important first.
 - One idea per point, on one line, starting with where it is ("Home: ..."). No code words, no jokes, no explanation of how.
 
-## Steps and blood oxygen from your band
+## A better Coach, and more from your band
 
-Umbra now reads two more numbers from your band.
+The Coach gets a new, lighter AI, and Umbra reads two more numbers from your band.
 
 NEW
+• Coach: a new AI that understands you better. Get it in the chat: tap the model's name and pick Standard (1.4 GB, English only).
 • Steps: your band adds the steps your iPhone missed, like during tennis. It starts after about 5 walks with both on you.
 • Blood oxygen (experimental): last night's number in the Health Monitor, if your band measures it.
 • Older nights: tap Re-read band data in Profile → Data and help.
 
+IMPROVED
+• Coach: Umbra itself now reads alarms like "quarter past six" or "half an hour earlier", so the AI can't get them wrong.
+• Coach: remembers your goals without asking first, and no longer fills in times you didn't say.
+
 FIXED
-• Coach: understands better when you talk about weightlifting, the pink theme or your best sleep goal.
+• Coach: now understands messages about weightlifting, the pink theme and your best sleep goal.
 
 ## A lighter Umbra
 
