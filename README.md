@@ -26,14 +26,20 @@
 <!-- covers: A lighter Umbra -->
 ## What it does
 
-- **Home:** your sleep, recovery and strain
-- **Learns you:** sleep need, strain target and what your habits do to your recovery
+- **Home:** sleep, recovery and strain, with a dashboard you put together yourself
 - **Health:** heart rate, stress, HRV and more
-- **Training:** finds your workouts by itself, knows which gym day is next, takes you through it step by step, and remembers your weights and records
+- **Training:** finds your workouts, knows which gym day is next and remembers your weights
 - **Coach:** an AI on your phone that knows your numbers
 - **Kitchen:** your saved recipes
-- **Widget:** recovery, sleep and strain on your lock screen
+- **Learns you:** your sleep need, your strain target and what your habits do to your recovery
 - **Alarm:** your band wakes you by vibrating
+- **Widget:** recovery, sleep and strain on your lock screen
+
+## Light on your phone
+
+- **AI:** only in memory while the Coach answers you
+- **Bluetooth:** short, gentle downloads, and fewer while you listen to music
+- **Battery and phone page:** shows how long your band lasts and what Umbra uses
 
 ## A quick look
 
