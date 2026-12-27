@@ -111,6 +111,9 @@ public enum Energy {
         return vo2 * weightKg / 1000 * 5
     }
 
+    /// Hard weight lifting, 6 METs (Compendium of Physical Activities, "vigorous effort").
+    static let hardLiftingMET = 6.0
+
     /// kcal for an activity from its MET value (1 MET ≈ 1 kcal per kg per hour).
     public static func metCalories(kind: ActivitySummary.Kind, minutes: Double, weightKg: Double) -> Double {
         kind.met * weightKg * minutes / 60
@@ -130,10 +133,13 @@ public enum Energy {
         /// Activities with how many of their minutes have heart rate.
         public var activities: [(kind: ActivitySummary.Kind, minutes: Double, minutesWithHeartRate: Double)]
         public var steps: Int?
+        /// What heart rate counts too much during lifting (see `Rates.active(kind:minuteHeartRates:)`).
+        public var liftingExcess: Double
 
         public init(elapsedMinutes: Double, minuteHeartRates: [Double],
                     activities: [(kind: ActivitySummary.Kind, minutes: Double, minutesWithHeartRate: Double)] = [],
-                    steps: Int? = nil) {
+                    steps: Int? = nil, liftingExcess: Double = 0) {
+            self.liftingExcess = liftingExcess
             self.elapsedMinutes = elapsedMinutes
             self.minuteHeartRates = minuteHeartRates
             self.activities = activities
@@ -182,6 +188,15 @@ public enum Energy {
             return total
         }
 
+        /// The same for one activity. Lifting pushes your heart rate up without the oxygen use that normally goes with it
+        /// (tensed muscles, held breath, rest between sets), so there it's limited to what hard lifting costs.
+        public func active(kind: ActivitySummary.Kind, minuteHeartRates: [Double]) -> Double {
+            let burn = active(minuteHeartRates: minuteHeartRates)
+            guard kind.isLifting else { return burn }
+            let most = max(0, max(Energy.hardLiftingMET, kind.met) * profile.weightKg / 60 - restingPerMinute) * Double(minuteHeartRates.count)
+            return min(burn, most)
+        }
+
         /// Extra kcal of an activity's minutes without heart rate (band not connected): from its MET value.
         public func active(kind: ActivitySummary.Kind, minutesWithoutHeartRate minutes: Double) -> Double {
             guard minutes > 0, !kind.isRest else { return 0 }
@@ -202,7 +217,7 @@ public enum Energy {
         let elapsed = min(1440, max(0, day.elapsedMinutes))
         let resting = elapsed * rates.restingPerMinute
         // Heart rate: every working minute adds what it burns above resting.
-        var active = rates.active(minuteHeartRates: day.minuteHeartRates)
+        var active = max(0, rates.active(minuteHeartRates: day.minuteHeartRates) - day.liftingExcess)
 
         var uncoveredActivityMinutes = 0.0
         for activity in day.activities where !activity.kind.isRest {

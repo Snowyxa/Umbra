@@ -20,7 +20,7 @@
 | Exercises of a gym day | Your own list once you changed it. Until then: what you did in your last 3 sessions of that day | Umbra's sizes |
 | Name of a gym day | The main part, plus up to 2 muscles you trained (2 sets or more, or named by you) in most of your last 3 sessions of that day | Umbra's sizes |
 | Processing | A found workout while the heart rate goes less than 15 minutes past its end, at most an hour | Umbra's sizes |
-| Calories | Resting (Cunningham / ten Haaf) + active: the extra on top of it (Swain, else Keytel). A workout shows its part of the active calories | |
+| Calories | Resting (Cunningham / ten Haaf) + active: the extra on top of it (Swain, else Keytel). A workout shows its part of the active calories. Lifting counts at most 6 METs, in the workout and in the day, because heart rate overstates it | Compendium of Physical Activities |
 | VO₂ max | 15.3 × max HR ÷ calm awake HR. Keeps the last number until there's enough awake time. One day moves it a seventh of the way | Uth 2004 |
 | Stress 0–3 | Heart rate per 15 minutes against your last 14 days: awake with awake (your normal = 1), asleep with asleep (your normal = 0.5). Without workouts and minutes of walking around (average motion over 0.2 g). Averages count awake only | Umbra's sizes |
 | Umbra Age | Sleep, regularity, VO₂ max, zones, steps, strength → years | Yin 2017, Windred 2024, Kodama 2009, Arem 2015, Banach 2023, Momma 2022 |
@@ -104,6 +104,12 @@ A day runs from one night to the next, like WHOOP's.
   leave today out, because today isn't finished.
 - "Why" lists what differs from your normal. That makes it a likely reason, not proof.
 
+## When the AI runs
+
+- The Coach's model takes 1 to 3 GB of memory, and iOS closes other apps to make that room. So it's only loaded when you send a
+  message that needs it. It goes 30 seconds after the answer, and at once when you leave the Coach or Umbra.
+- Apple's own AI reads a new recipe once: right after you save it, or when you open Kitchen.
+
 ## What the Coach may change
 
 - Clear orders (combine, undo, on or off, theme, open a page) are carried out by the app itself, without the AI.
@@ -138,8 +144,13 @@ Advanced → **Alarm vibration**.
 
 - **Home and Health:** the band sends live heart rate. **Other tabs (after a minute) and the background:** the live
   stream is off to spare the band's battery (both channels: WHOOP's own and the standard one).
-- **The band's memory** is downloaded every 15 minutes while Umbra is open, every 30 in the background, on every
-  connection and when you open Umbra. With 20% battery or less: every hour (`BandPower`).
+- **The band's memory** is downloaded every 15 minutes while Umbra is open, every hour in the background, and when you
+  open Umbra (not when that was done in the last 90 seconds). With 20% battery or less: every hour (`BandPower`).
+- **Music comes first.** Earphones, Wi-Fi and the band share one radio. While another app plays sound, the background waits
+  90 minutes, and opening Umbra downloads at most every 5. Those downloads, and all in the background, pause after every part.
+  Umbra only looks whether something plays; it never touches the sound.
+- A band that comes and goes doesn't download each time in the background. After links that break right away, iOS waits 2, 5,
+  15 and then 60 seconds before the next try. Without a known band, Umbra only searches while it's open.
 - Coming back into range in the background only downloads; it doesn't start the live stream.
 - Leaving Umbra after a long time reads the memory once more first when needed, so the live stream can go off right away.
 - In the background the band's small messages wake Umbra up; iOS adds a moment now and then (Background App Refresh).
@@ -148,6 +159,8 @@ Advanced → **Alarm vibration**.
 - **Battery log** (`BatteryLog`): per day the drop, live and broadcast hours, downloads, connections, charging and the app
   version, 90 days back. It's in the shared day and week files, in the error log, and in Files → Umbra → Day files
   (`umbra-battery.csv`). Time and drop between two readings are spread over the days in between.
+- **Phone log** (`PhoneLog`, `PhoneMeter`): per day the time on screen, processor time, most memory, Bluetooth data, downloads and
+  how long the Coach's AI was in memory. In the same files (`umbra-phone.csv`), and in Profile → Data and help → Battery and phone.
 - **Broadcast left on by another app:** the band remembers that setting itself. With your switch off, Umbra asks the
   band once per connection. Only when the band says "on" Umbra writes "off", and then asks again (`BroadcastCheck`).
 - The live stream stays on in the background when the memory can't be trusted: three downloads in a row fail, the firmware is
@@ -163,7 +176,7 @@ Advanced → **Alarm vibration**.
   data can come in; their raw bytes stay on the phone.
 - **Pairing:** only a device with WHOOP's own service is saved as your band. A chest strap is passed over.
 - **Broadcast heart rate** switched off while the band is away is sent again on the next connection.
-- **Green** = everything is in. **Orange** = more than 35 minutes still has to come in. **Red** = no band.
+- **Green** = everything is in. **Orange** = more than 65 minutes still has to come in. **Red** = no band.
 - "Last sync" is the moment up to which your data is really on the phone.
 - Swiping Umbra away stops syncing (iOS doesn't restart it). Umbra tells you once when that happens.
 

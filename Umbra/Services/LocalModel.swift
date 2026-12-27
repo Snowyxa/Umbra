@@ -78,12 +78,18 @@ final class LocalModel {
         UserDefaults.standard.set(newVariant.rawValue, forKey: Self.variantKey)
     }
 
-    private(set) var state: State = .notInstalled
+    private(set) var state: State = .notInstalled {
+        didSet { if (oldValue == .loading || oldValue == .ready) != isInMemory { onMemoryChange?() } }
+    }
+    /// The model takes up memory now, or is on its way in.
+    var isInMemory: Bool { state == .loading || state == .ready }
+    /// Called when that changes, so its minutes can be counted.
+    @ObservationIgnored var onMemoryChange: (() -> Void)?
     @ObservationIgnored private var task: Task<Void, Never>?
     /// A load that was stopped while the weights went into memory. It can't stop halfway, so the next one waits for it.
     @ObservationIgnored private var stopped: Task<Void, Never>?
-    /// The Coach is open. When it isn't, the model only stays in memory while there is plenty.
-    @ObservationIgnored var isWanted = false
+    /// A question is being answered. When it isn't, the model has no reason to stay in memory.
+    @ObservationIgnored var isAnswering = false
 
     /// Installed means: we finished a download AND this model's weights are still on disk.
     /// Remembered, because the screens ask for it all the time; `refresh` looks again.
@@ -156,10 +162,10 @@ final class LocalModel {
         }
     }
 
-    /// iOS is running out of memory. With the Coach open the model stays: loading it again would only make it worse.
+    /// iOS is running out of memory. During an answer the model stays: that ends by itself when it gets too tight.
     private func memoryIsLow() {
-        guard state == .ready, !isWanted else { return }
-        AppLog.info("Memory is low and the Coach is closed: the model goes", "ai")
+        guard state == .ready, !isAnswering else { return }
+        AppLog.info("Memory is low: the model goes", "ai")
         unload()
     }
 
@@ -177,8 +183,8 @@ final class LocalModel {
             // Stopped on the way: whoever did that has set the state, and `task` may be a new one.
             guard !Task.isCancelled, let self else { return }
             self.task = nil
-            // Downloaded while the Coach was closed: it wakes up when you open it.
-            if isDownload, !self.isWanted { self.unload() }
+            // Downloaded. It wakes up again for your first question.
+            if isDownload, !self.isAnswering { self.unload() }
         }
     }
 
@@ -186,17 +192,6 @@ final class LocalModel {
         task?.cancel()
         if state == .loading { stopped = task }
         task = nil
-    }
-
-    /// Loads an installed model in the background (at launch or when the Companion opens).
-    func loadIfInstalled() {
-        guard isInstalled, state == .notInstalled || isFailed else { return }
-        install()
-    }
-
-    private var isFailed: Bool {
-        if case .failed = state { return true }
-        return false
     }
 
     #if canImport(MLXLLM)

@@ -45,9 +45,10 @@ struct UmbraApp: App {
         model.refreshLocalModel()
         model.kitchen.reload()
         Task {
-            // First what you shared, then the AI's second look at new recipes.
+            // First what you shared. Only then there's something for the AI to read; the rest waits until you open Kitchen.
+            let before = model.kitchen.recipes.count
             await model.kitchen.importShared()
-            await model.kitchen.improveRecipes()
+            if model.kitchen.recipes.count > before { await model.kitchen.improveRecipes() }
         }
         if !model.needsSetup { model.location.refresh() }
     }

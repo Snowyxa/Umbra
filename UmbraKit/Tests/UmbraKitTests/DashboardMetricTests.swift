@@ -55,6 +55,49 @@ final class DashboardMetricTests: XCTestCase {
         XCTAssertEqual(DashboardMetric.hrZones45.value(in: day(0, zones: [10, 10, 10, 2, 3])), 5)
     }
 
+    func testClockTimesAroundMidnight() throws {
+        func night(_ back: Int, bed: (Int, Int), wake: (Int, Int)) -> DaySummary {
+            let bedDay = bed.0 < 12 ? 18 : 17
+            return DaySummary(day: today.adding(days: -back, calendar: calendar),
+                              sleep: SleepDetail(bedtime: TestSupport.date(2026, 12, bedDay, bed.0, bed.1), wakeTime: TestSupport.date(2026, 12, 18, wake.0, wake.1),
+                                                 inBedMinutes: 480, asleepMinutes: 450, latencyMinutes: 5, awakeMinutes: 25, disturbances: 2))
+        }
+        let zone = calendar.timeZone, dutch = Locale(identifier: "nl_BE")
+        let early = try XCTUnwrap(DashboardMetric.bedtime.value(in: night(0, bed: (23, 30), wake: (7, 0)), timeZone: zone))
+        let late = try XCTUnwrap(DashboardMetric.bedtime.value(in: night(1, bed: (0, 30), wake: (12, 15)), timeZone: zone))
+        XCTAssertEqual(late - early, 60)
+        XCTAssertEqual(DashboardMetric.bedtime.format((early + late) / 2, locale: dutch), "00:00")
+        XCTAssertEqual(DashboardMetric.bedtime.formatDifference(25, locale: dutch), "0:25")
+        let noon = try XCTUnwrap(DashboardMetric.wakeTime.value(in: night(1, bed: (0, 30), wake: (12, 15)), timeZone: zone))
+        XCTAssertEqual(DashboardMetric.wakeTime.format(noon, locale: dutch), "12:15")
+        XCTAssertNil(DashboardMetric.bedtime.value(in: day(0)))
+    }
+
+    func testNewLines() {
+        var summary = day(0)
+        XCTAssertNil(DashboardMetric.calmTime.value(in: summary))
+        XCTAssertNil(DashboardMetric.heartDip.value(in: summary))
+        summary.stress = [StressPoint(minuteOfDay: 600, value: 0.4), StressPoint(minuteOfDay: 615, value: 1.8), StressPoint(minuteOfDay: 630, value: 0.8)]
+        summary.stressBaseline = Baseline(mean: 80, standardDeviation: 5)
+        summary.sleepStressBaseline = Baseline(mean: 60, standardDeviation: 3)
+        summary.sleepHours = 7
+        summary.sleepNeedHours = 8.5
+        summary.calories = 2600
+        summary.restingCalories = 1900
+        XCTAssertEqual(DashboardMetric.calmTime.value(in: summary), 30)
+        XCTAssertEqual(DashboardMetric.averageStress.value(in: summary)!, 1, accuracy: 0.001)
+        XCTAssertEqual(DashboardMetric.heartDip.value(in: summary), 25)
+        XCTAssertEqual(DashboardMetric.sleepDebt.value(in: summary), 90)
+        XCTAssertEqual(DashboardMetric.activeCalories.value(in: summary), 700)
+    }
+
+    func testEveryLineCanBeAddedOnce() {
+        let all = DashboardMetric.Group.allCases.flatMap { DashboardMetric.choices($0, without: [.hrv]) }
+        XCTAssertEqual(all.count, DashboardMetric.allCases.count - 2, "All but blood oxygen and the one you have")
+        XCTAssertEqual(Set(all).count, all.count)
+        XCTAssertEqual(DashboardMetric.defaults.count, 8, "New lines don't add themselves")
+    }
+
     func testDurationsFormatAsHoursMinutes() {
         XCTAssertEqual(DashboardMetric.strengthTime.format(104, locale: TestSupport.english), "1:44")
     }

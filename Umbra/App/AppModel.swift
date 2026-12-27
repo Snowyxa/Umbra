@@ -36,6 +36,8 @@ final class AppModel {
     var openCheck: BodyCheck?
     /// Steps from the iPhone (calories on days the band wasn't connected).
     @ObservationIgnored let steps = StepCounter()
+    /// What Umbra asks of the iPhone, day by day.
+    @ObservationIgnored let phone = PhoneMeter()
 
     /// Bumped whenever recorded data or activities change, so screens read the numbers again.
     private(set) var dataVersion = 0
@@ -284,6 +286,12 @@ final class AppModel {
         band.onHistory = { [weak self] samples, body in
             self?.saveHistory(samples, body: body) ?? false
         }
+        phone.aiIsAwake = { [weak self] in self?.localModel.isInMemory ?? false }
+        phone.bytesReceived = { [weak self] in self?.band.bytesReceived ?? 0 }
+        band.onDownload = { [weak self] seconds, whileListening in
+            self?.phone.downloaded(seconds: seconds, whileListening: whileListening)
+        }
+        localModel.onMemoryChange = { [weak self] in self?.phone.measure() }
         kitchen.wantsDutchNames = storedSettings.dutchNamesEnabled
         notices.enabled = storedSettings.notices
         band.onBattery = { [weak self] percent, charging in
@@ -338,6 +346,7 @@ final class AppModel {
 
     /// Umbra came to the front.
     func appBecameActive() {
+        phone.opened()
         band.isQuiet = false
         Self.uses24HourClock = Self.readClockStyle()
         if staleScreens {
@@ -627,7 +636,7 @@ final class AppModel {
 
     /// While the band is still sending its memory, chunks arrive many times a second. Rebuilding
     /// the days after every chunk kept the main thread busy (stuttering animations), so the
-    /// changed days are collected and rebuilt once the download pauses, or every 8 seconds.
+    /// changed days are collected and rebuilt once the download is done, or every 30 seconds in a long one.
     private func invalidateSoon(_ days: Set<DayKey>) {
         pendingDays.formUnion(days)
         guard pendingRebuild == nil else { return }
@@ -636,7 +645,7 @@ final class AppModel {
             repeat {
                 try? await Task.sleep(for: .milliseconds(500))
                 waited += 1
-            } while waited < 16 && (self?.band.isDownloadingHistory ?? false)
+            } while waited < 60 && (self?.band.isDownloadingHistory ?? false)
             guard let self else { return }
             let days = self.pendingDays
             self.pendingDays.removeAll()
@@ -1125,19 +1134,23 @@ final class AppModel {
 
     @ObservationIgnored private var sleepTask: Task<Void, Never>?
 
-    /// The Coach tab opened: wake the model up.
-    func coachAppeared() {
-        sleepTask?.cancel()
-        prewarmAI()
+    // The model takes 1 to 3 GB, and iOS closes other apps to make that room. So it's only in memory for a question:
+    // it wakes up when you send one (opening the chat isn't enough) and goes soon after the answer.
+
+    /// Left the Coach: an answer may still be finished, then the model goes.
+    func coachDisappeared() {
+        scheduleAISleep(after: .zero)
     }
 
-    /// Left the Coach: let the model go after a short while, so quick tab switches don't reload it.
-    func coachDisappeared() {
-        scheduleAISleep(after: .seconds(120))
+    /// Answered. With the chat open it stays a moment, for a second question.
+    private func coachAnswered() {
+        localModel.isAnswering = false
+        scheduleAISleep(after: coachOpen && !band.isQuiet ? .seconds(30) : .zero)
     }
 
     /// The app went to the background: free the model as soon as any answer is finished.
     func appWentToBackground() {
+        phone.closed()
         band.isQuiet = true
         // iOS closes an app that keeps using the graphics chip in the background, and the AI runs on it.
         answerTask?.cancel()
@@ -1276,7 +1289,10 @@ final class AppModel {
         isThinking = true
         isStreaming = false
         aiStatus = "Thinking…"
+        sleepTask?.cancel()
+        localModel.isAnswering = true
         defer {
+            coachAnswered()
             isThinking = false
             isStreaming = false
             aiStatus = nil
@@ -1493,12 +1509,6 @@ final class AppModel {
     func show(day: DayKey) {
         select(day)
         requestedTab = .home
-    }
-
-    /// Loads the on-device model when the Companion opens, so the first answer is quicker.
-    func prewarmAI() {
-        refreshLocalModel()
-        localModel.loadIfInstalled()
     }
 
     /// The built-in parser: understands a fixed set of requests, works on every iPhone.

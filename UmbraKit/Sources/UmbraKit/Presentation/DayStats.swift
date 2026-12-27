@@ -3,15 +3,18 @@ import Foundation
 /// The numbers the app shows, one line per day, as a table (CSV). Made from the same summaries and
 /// metrics as the dashboard, so it says exactly what the screens say.
 public enum DayStats {
+    /// These have a column of their own further on.
+    private static let metrics = DashboardMetric.allCases.filter { ![.bedtime, .wakeTime, .deepSleep, .remSleep, .averageStress].contains($0) }
+
     public static func csv(_ days: [DaySummary], calendar: Calendar) -> String {
         let real = days.filter { !$0.isDemo }.sorted { $0.day < $1.day }
         var header = ["Day"]
-        header += DashboardMetric.allCases.map(title)
+        header += metrics.map(title)
         header += ["Recovery nights compared", "Bedtime", "Wake time", "Light sleep (min)", "Deep sleep (min)", "REM sleep (min)",
                    "Awake in bed (min)", "Average stress (0-3)", "Activities"]
         let rows = real.map { day -> [String] in
             var row = [day.day.description]
-            row += DashboardMetric.allCases.map { number($0.value(in: day)) }
+            row += metrics.map { number($0.value(in: day)) }
             let sleep = day.sleep
             func clock(_ date: Date?) -> String { date.map { Format.clock($0, timeZone: calendar.timeZone, uses24Hour: true) } ?? "" }
             func whole(_ value: Int?) -> String { value.map(String.init) ?? "" }

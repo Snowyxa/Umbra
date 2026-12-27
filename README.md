@@ -23,7 +23,7 @@
 </p>
 
 <!-- scripts/check_readme.sh checks the line below. -->
-<!-- covers: New pictures and four calisthenics days -->
+<!-- covers: A lighter Umbra -->
 ## What it does
 
 - **Home:** your sleep, recovery and strain

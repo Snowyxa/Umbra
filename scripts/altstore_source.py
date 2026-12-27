@@ -37,7 +37,7 @@ if previous and os.path.exists(previous):
 title, text = newest_notes()
 notes = f"{title}\n\n{text}"
 if any(notes in v["localizedDescription"] for v in old):
-    notes = f"Small update under the hood. Nothing changes for you.\n\nLatest changes: {notes}"
+    notes = f"Maintenance update. Nothing changes in how Umbra looks or works.\n\nLATEST CHANGES\n{notes}"
 with open("notes.md", "w", encoding="utf-8") as f:
     f.write(notes + "\n")
 

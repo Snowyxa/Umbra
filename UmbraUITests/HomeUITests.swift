@@ -8,7 +8,7 @@ final class HomeUITests: UmbraUITestCase {
             XCTAssertTrue(onScreen.contains(id), id)
         }
         XCTAssertEqual(element("bandButton").label, "Band not connected", "No band in the simulator: red dot")
-        XCTAssertLessThan(element("syncBanner").frame.maxY, element("dayTitleButton").frame.minY, "The sync box waits above the header")
+        XCTAssertLessThan(element("syncBanner").frame.maxY, element("ring-SLEEP").frame.minY, "The sync box waits above the page")
         screenshot("01-home-top")
 
         // The arrows move between days, never into the future.
@@ -36,6 +36,18 @@ final class HomeUITests: UmbraUITestCase {
         screenshot("18-metric-week")
         close("closeMetric")
         screenshot("03-home-dashboard")
+
+        // A new line goes on the dashboard, and times of day have their own chart.
+        tapScrolling("customizeDashboard", expect: "saveDashboard")
+        // The list only makes the rows you can see.
+        let add = element("add-bedtime")
+        for _ in 0..<6 where !(add.exists && add.isHittable) { app.swipeUp() }
+        add.tap()
+        close("saveDashboard")
+        tapScrolling("dashboard-bedtime")
+        XCTAssertTrue(appears(element("metricBars")))
+        screenshot("18b-metric-bedtime")
+        close("closeMetric")
     }
 
     private func checkSleepPlanner() {

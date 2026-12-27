@@ -30,7 +30,7 @@ struct HomeView: View {
         NavigationStack {
         ScrollView {
             VStack(spacing: Theme.spacing) {
-                // Sits just above the header: pulling the page down uncovers it, like WHOOP.
+                // Sits just above the page, behind the header: pulling the page down uncovers it, like WHOOP.
                 Color.clear
                     .frame(height: 0)
                     .overlay(alignment: .bottom) {
@@ -52,21 +52,6 @@ struct HomeView: View {
                         .transition(.move(edge: .top).combined(with: .opacity))
                         .accessibilityIdentifier("syncBannerOpen")
                 }
-
-                HeaderBar(
-                    initials: model.profile.initials,
-                    streak: model.currentStreak,
-                    title: model.dayTitle(),
-                    canGoForward: model.canGoForward,
-                    battery: BatteryIndicator(percent: model.band.status.batteryPercent, isCharging: model.band.status.isCharging),
-                    isConnected: model.band.link != .disconnected,
-                    dot: model.syncStatus.dot,
-                    onProfile: { showProfile = true },
-                    onBack: { withAnimation(.snappy) { model.goBack() } },
-                    onTitle: { showCalendar = true },
-                    onForward: { withAnimation(.snappy) { model.goForward() } },
-                    onBand: { showBand = true }
-                )
 
                 RingsRow(rings: dashboard.rings) { index in
                     detail = [.sleep, .recovery, .strain][index]
@@ -160,6 +145,27 @@ struct HomeView: View {
         }
         .scrollIndicators(.hidden)
         .hidesBarOnScroll()
+        // On top of the page, not in it: while a page slides back after a pull or a scroll, iOS uses the first tap
+        // to stop it, and the profile button seemed dead. The sync box waits behind it.
+        .safeAreaInset(edge: .top, spacing: 0) {
+            HeaderBar(
+                initials: model.profile.initials,
+                streak: model.currentStreak,
+                title: model.dayTitle(),
+                canGoForward: model.canGoForward,
+                battery: BatteryIndicator(percent: model.band.status.batteryPercent, isCharging: model.band.status.isCharging),
+                isConnected: model.band.link != .disconnected,
+                dot: model.syncStatus.dot,
+                onProfile: { showProfile = true },
+                onBack: { withAnimation(.snappy) { model.goBack() } },
+                onTitle: { showCalendar = true },
+                onForward: { withAnimation(.snappy) { model.goForward() } },
+                onBand: { showBand = true }
+            )
+            .padding(.horizontal, 20)
+            .padding(.bottom, 8)
+            .background(Theme.ink.ignoresSafeArea(edges: .top))
+        }
         // Letting go starts the sync; the page's own spinner goes away at once and the black box
         // takes over (it stays in the page, so the page doesn't jump back up while it syncs).
         .refreshable { startSync() }

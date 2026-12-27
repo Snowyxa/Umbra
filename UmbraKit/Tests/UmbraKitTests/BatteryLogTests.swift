@@ -89,6 +89,24 @@ final class BatteryLogTests: XCTestCase {
         XCTAssertEqual(day.version, "0.1.231")
     }
 
+    func testAverageOverAllDays() throws {
+        var log = log()
+        XCTAssertNil(log.average)
+        // 8% in 24 hours, a charge, then 4% in 24 hours: 12% in two days.
+        log.battery(percent: 60, isCharging: false, at: at(10, 0), calendar: calendar)
+        log.battery(percent: 59, isCharging: false, at: at(10, 3), calendar: calendar)
+        XCTAssertNil(log.average, "Too little to say")
+        log.battery(percent: 52, isCharging: false, at: at(11, 0), calendar: calendar)
+        log.battery(percent: 100, isCharging: true, at: at(11, 2), calendar: calendar)
+        log.battery(percent: 100, isCharging: false, at: at(11, 3), calendar: calendar)
+        log.battery(percent: 96, isCharging: false, at: at(12, 3), calendar: calendar)
+        let average = try XCTUnwrap(log.average)
+        XCTAssertEqual(average.days, 100 / 6, accuracy: 0.01)
+        XCTAssertEqual(average.measuredDays, 2, accuracy: 0.01)
+        XCTAssertEqual(log.dropPerDay(last: 14).map(\.day), ["2026-12-10", "2026-12-11"], "Three hours on the 12th say nothing")
+        XCTAssertEqual(log.dropPerDay(last: 1).map(\.day), ["2026-12-11"])
+    }
+
     func testTable() {
         var log = log()
         log.connected(at: at(9, 23), calendar: calendar)

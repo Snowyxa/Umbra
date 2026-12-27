@@ -14,12 +14,10 @@ struct RoutineDetailView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 22) {
                     VStack(alignment: .leading, spacing: 8) {
-                        if let first = routine.stretches.first {
-                            FigureView(first)
-                                .frame(maxWidth: .infinity)
-                                .frame(height: 190)
-                                .padding(.bottom, 8)
-                        }
+                        FigureView(routine)
+                            .frame(maxWidth: .infinity)
+                            .frame(height: 190)
+                            .padding(.bottom, 8)
                         Text(routine.title)
                             .font(.umbraWide(26))
                             .foregroundStyle(Theme.paper)

@@ -18,14 +18,7 @@ struct CoachBubble: View {
         Button(action: open) {
             avatar
                 .frame(width: Self.side, height: Self.side)
-                .background {
-                    // Every animal sits in its own place, drawn with pixels as big as its own.
-                    if let scene = UIImage(named: model.settings.coachAnimal.sceneFile) {
-                        Image(uiImage: scene).interpolation(.none).resizable()
-                    } else {
-                        Theme.ink
-                    }
-                }
+                .background { CoachBackdropView(backdrop: model.settings.coachBackdrop) }
                 .clipShape(Circle())
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .contentShape(Capsule())
@@ -56,5 +49,86 @@ struct CoachBubble: View {
             SittingAvatar(cue: model.visibleTab.rawValue)
                 .frame(width: size, height: size)
         }
+    }
+}
+
+/// What's behind the animal: a little scene drawn with pixels as big as its own, or a plain colour.
+struct CoachBackdropView: View {
+    let backdrop: CoachBackdrop
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        if let file = backdrop.file(for: model.settings.coachAnimal), let scene = UIImage(named: file) {
+            Image(uiImage: scene).interpolation(.none).resizable()
+        } else if case .color(let hex) = backdrop {
+            Color(hex: hex)
+        } else {
+            Theme.accent.opacity(0.28).background(Theme.ink)
+        }
+    }
+}
+
+/// Settings row of backdrops: your Coach on each of them, and a colour of your own.
+struct CoachBackdropPicker: View {
+    @Environment(AppModel.self) private var model
+
+    private static let side: CGFloat = 57
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Background")
+                .font(.umbraWide(15, .semibold))
+                .foregroundStyle(Theme.paper)
+            ScrollView(.horizontal) {
+                HStack(spacing: 16) {
+                    ForEach(CoachBackdrop.choices, id: \.self) { choice($0) }
+                }
+                .padding(4)
+            }
+            .scrollIndicators(.hidden)
+            ColorPicker(selection: ownColor, supportsOpacity: false) {
+                Text("Your own colour")
+                    .font(.umbraWide(15, .semibold))
+                    .foregroundStyle(Theme.paper)
+            }
+            .padding(.top, 4)
+            .accessibilityIdentifier("backdrop-color")
+        }
+        .padding(.vertical, 16)
+    }
+
+    private var ownColor: Binding<Color> {
+        Binding(
+            get: { if case .color(let hex) = model.settings.coachBackdrop { return Color(hex: hex) } else { return Theme.accent } },
+            set: { model.settings.coachBackdrop = .color($0.hex) }
+        )
+    }
+
+    private func choice(_ backdrop: CoachBackdrop) -> some View {
+        let isSelected = model.settings.coachBackdrop == backdrop
+        return Button { withAnimation(.snappy) { model.settings.coachBackdrop = backdrop } } label: {
+            VStack(spacing: 8) {
+                ZStack {
+                    CoachBackdropView(backdrop: backdrop)
+                    // One still drawing: thirteen moving animals in a row would be a bit much.
+                    if let animal = model.settings.coachAnimal.picture()?.frame(at: 0) {
+                        Image(uiImage: animal).interpolation(.none).resizable()
+                            .frame(width: 72, height: 72)
+                            .offset(y: 7)
+                    }
+                }
+                .frame(width: Self.side, height: Self.side)
+                .clipShape(Circle())
+                .overlay(Circle().stroke(isSelected ? Theme.accent : .clear, lineWidth: 2).padding(-4))
+                Text(backdrop.title)
+                    .font(.umbraWide(11, .semibold))
+                    .foregroundStyle(isSelected ? Theme.paper : Theme.mist)
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("\(backdrop.title) background")
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
+        .accessibilityIdentifier("backdrop-\(backdrop.word)")
     }
 }

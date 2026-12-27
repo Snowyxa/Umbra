@@ -21,6 +21,14 @@ final class ProfileAndBandUITests: UmbraUITestCase {
         XCTAssertTrue(element("restingBurn").exists)
         close("closeBody")
 
+        tapScrolling("settingsData")
+        tapScrolling("loadRow")
+        XCTAssertTrue(appears(text(containing: "Working in the background")))
+        screenshot("20b-battery-and-phone")
+        app.buttons.matching(identifier: "closeSettingsPage").allElementsBoundByIndex.last?.tap()
+        XCTAssertTrue(appears(element("loadRow")))
+        close("closeSettingsPage")
+
         tapScrolling("settingsNotifications")
         XCTAssertTrue(appears(element("notice-umbraClosed")))
         screenshot("20-notifications")
@@ -58,6 +66,9 @@ final class ProfileAndBandUITests: UmbraUITestCase {
         XCTAssertTrue(isOnScreen(false), "Scrolling down hides the bar. The page went from \(from) to \(hides.exists ? "\(hides.frame.minY)" : "out of sight")")
         app.swipeDown()
         XCTAssertTrue(isOnScreen(true), "Scrolling up brings it back")
+        tapScrolling("backdrop-night")
+        XCTAssertTrue(element("backdrop-night").isSelected)
+        screenshot("22b-coach-backdrop")
         tapScrolling("barHidesToggle")
         if !holds("value == '0'", for: hides, timeout: 3) { hides.coordinate(withNormalizedOffset: CGVector(dx: 0.8, dy: 0.5)).tap() }
         // Another animal for the Coach; it shows in the tab bar too (see 23-pearl-health).

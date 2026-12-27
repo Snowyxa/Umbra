@@ -1,6 +1,6 @@
 import Foundation
 
-/// Rules that spare the band's battery.
+/// Rules that spare the band's battery, and the radio your phone shares with your earphones and Wi-Fi.
 ///
 /// The band keeps everything in its own memory, so it doesn't have to send every heartbeat while
 /// nobody is looking. Live heart rate is only on while a page shows it; the rest is fetched from the
@@ -10,12 +10,19 @@ public enum BandPower {
     /// How often the band's memory is fetched while Umbra is on screen, like WHOOP's own app.
     public static let downloadInterval: TimeInterval = 15 * 60
     /// The same in the background. Opening Umbra always fetches the rest.
-    public static let backgroundInterval: TimeInterval = 30 * 60
+    public static let backgroundInterval: TimeInterval = 60 * 60
+    /// The same in the background while you listen to something. Well under the 3 hours after which
+    /// "No band data" is sent.
+    public static let listeningInterval: TimeInterval = 90 * 60
     /// The same with a nearly empty band.
     public static let lowBatteryInterval: TimeInterval = 60 * 60
     static let lowBattery = 20.0
     /// Opening Umbra fetches what's new, unless that was just done.
-    public static let openInterval: TimeInterval = 90
+    static let openInterval: TimeInterval = 90
+    /// The same while you listen to something.
+    static let openListeningInterval: TimeInterval = 5 * 60
+    /// A link that breaks sooner than this counts as a failed one.
+    public static let shortLink: TimeInterval = 120
     /// Memory this recent proves that the band is really recording.
     static let provenWindow: TimeInterval = 20 * 60
     /// Live heart rate stays on this long after you leave the pages that show it, so quick switches cost nothing.
@@ -54,9 +61,37 @@ public enum BandPower {
     }
 
     /// In the background iOS pauses timers. Small messages from the band wake Umbra up, and then this decides.
-    public static func isDownloadDue(lastStart: Date?, now: Date, isOpen: Bool, batteryPercent: Double? = nil, isCharging: Bool = false) -> Bool {
+    /// `isListening` is only asked for in the background, and only when a download would start otherwise.
+    public static func isDownloadDue(last: Date?, now: Date, isOpen: Bool, batteryPercent: Double? = nil, isCharging: Bool = false,
+                                     isListening: @autoclosure () -> Bool = false) -> Bool {
+        // A time in the future means the phone's clock was changed: that says nothing.
+        guard let last, last <= now else { return true }
         let isLow = !isCharging && (batteryPercent ?? 100) <= lowBattery
-        let interval = isLow ? lowBatteryInterval : isOpen ? downloadInterval : backgroundInterval
-        return lastStart.map { now.timeIntervalSince($0) >= interval } ?? true
+        let waited = now.timeIntervalSince(last)
+        guard waited >= (isLow ? lowBatteryInterval : isOpen ? downloadInterval : backgroundInterval) else { return false }
+        return isOpen || waited >= listeningInterval || !isListening()
+    }
+
+    /// Opening Umbra, or coming back to a page with live numbers: fetch the last minutes, unless that was just done.
+    public static func isOpenDownloadDue(last: Date?, now: Date, isListening: @autoclosure () -> Bool = false) -> Bool {
+        guard let last, last <= now else { return true }
+        let waited = now.timeIntervalSince(last)
+        return waited > openListeningInterval || (waited > openInterval && !isListening())
+    }
+
+    /// The pause after each part of a gentle download, so earphones and Wi-Fi get at least as much time on the air
+    /// as the band just took.
+    public static func breather(after transfer: TimeInterval) -> TimeInterval { min(0.4, max(0.05, transfer)) }
+
+    /// Seconds iOS waits before connecting again, after this many links in a row that failed or broke right away.
+    /// At the edge of the band's reach, trying again at once keeps the radio busy for nothing.
+    public static func reconnectDelay(failures: Int) -> Int {
+        switch failures {
+        case ...0: return 0
+        case 1: return 2
+        case 2: return 5
+        case 3: return 15
+        default: return 60
+        }
     }
 }

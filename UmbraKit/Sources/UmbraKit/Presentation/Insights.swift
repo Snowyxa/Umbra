@@ -64,6 +64,35 @@ public enum Insights {
         public var lines: [String]
         /// One thing to do.
         public var tip: String
+        /// All of it in a few words, for the card on Home: "Good day to push" and "Strain 14–18".
+        public var headline: String
+        public var aim: String
+    }
+
+    private static func text(_ range: ClosedRange<Double>) -> String { "\(Int(range.lowerBound))–\(Int(range.upperBound))" }
+
+    /// The morning in a few words.
+    static func morningWords(today: DaySummary, history: [DaySummary], memory: UserMemory) -> (headline: String, aim: String) {
+        guard let recovery = today.recovery, let target = strainTarget(recovery: recovery, shift: StrainCapacity.shift(history)) else {
+            let debt = sleepDebt([today] + history) ?? 0
+            return debt >= 2 ? ("Catch up on sleep", "\(duration(debt)) short this week") : ("Getting to know you", "Recovery starts after your second night")
+        }
+        let aim = "Aim for strain \(text(target))"
+        if memory.mentionsInjury, recovery < 67 { return ("Go easy today", aim) }
+        switch RecoveryZone(score: recovery) {
+        case .green: return ("Good day to push", aim)
+        case .yellow: return ("A steady day", aim)
+        case .red: return ("Take it easy", aim)
+        }
+    }
+
+    /// The evening in a few words.
+    static func eveningWords(today: DaySummary, bedtime: String?, history: [DaySummary]) -> (headline: String, aim: String) {
+        let aim = bedtime.map { "In bed by \($0)" } ?? "Wind down early"
+        guard let strain = today.dayStrain, let target = strainTarget(recovery: today.recovery, shift: StrainCapacity.shift(history)) else {
+            return ("That was today", aim)
+        }
+        return (strain < target.lowerBound - 0.5 ? "A light day" : strain > target.upperBound + 0.5 ? "A big day" : "Right on target", aim)
     }
 
     /// The morning note: how ready you are, and how hard to go today.
@@ -94,7 +123,8 @@ public enum Insights {
         }
 
         let tip = morningTip(today: today, history: history, memory: memory, calendar: calendar)
-        return Note(kind: .morning, title: "Morning brief", lines: Array(lines.prefix(3)), tip: tip)
+        let words = morningWords(today: today, history: history, memory: memory)
+        return Note(kind: .morning, title: "Morning brief", lines: Array(lines.prefix(3)), tip: tip, headline: words.headline, aim: words.aim)
     }
 
     static func morningTip(today: DaySummary, history: [DaySummary], memory: UserMemory, calendar: Calendar) -> String {
@@ -105,7 +135,7 @@ public enum Insights {
             return debt >= 2 ? "You're \(duration(debt)) short on sleep this week. An earlier night helps most." :
                 "Recovery compares nights, so it starts after your second night with the band."
         }
-        let range = "\(Int(target.lowerBound))–\(Int(target.upperBound))"
+        let range = text(target)
         if memory.mentionsInjury, recovery < 67 {
             return "Go easy today (strain \(range)) and spare the sore spot you told me about."
         }
@@ -147,7 +177,8 @@ public enum Insights {
         }
         guard !lines.isEmpty else { return nil }
         let tip = bedtime.map { "Aim to be in bed by \($0) to meet tonight's sleep need." } ?? "Wind down early for a good night."
-        return Note(kind: .evening, title: "Evening wrap", lines: Array(lines.prefix(3)), tip: tip)
+        let words = eveningWords(today: today, bedtime: bedtime, history: history)
+        return Note(kind: .evening, title: "Evening wrap", lines: Array(lines.prefix(3)), tip: tip, headline: words.headline, aim: words.aim)
     }
 
     /// "2 h 30 min", "45 min".

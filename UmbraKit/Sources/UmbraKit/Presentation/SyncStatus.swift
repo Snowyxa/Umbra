@@ -2,7 +2,7 @@ import Foundation
 
 /// What the pull-down banner, the band dot and the Band page say about syncing.
 ///
-/// Like WHOOP: the band's data comes in by itself, at most every 30 minutes (live on Home and Health), so the normal
+/// Like WHOOP: the band's data comes in by itself, about once an hour (live on Home and Health), so the normal
 /// state is green. Orange is only for a real gap: more than `freshWindow` of data still has to come in.
 /// Small top-ups happen quietly.
 public struct SyncStatus: Equatable, Sendable {
@@ -173,6 +173,8 @@ public struct AppSettings: Codable, Equatable, Sendable {
     public var coachAnimal: CoachAnimal = .ice
     /// The animal in the Coach button.
     public var coachButtonStyle: CoachButtonStyle = .closeUp
+    /// What's behind the animal in the Coach button.
+    public var coachBackdrop: CoachBackdrop = .own
     public var barGlass: BarGlass = .glass
     /// The bar slides away while you scroll down. Off: it always stays.
     public var barHidesOnScroll = false
@@ -223,6 +225,7 @@ public struct AppSettings: Codable, Equatable, Sendable {
         barHidesOnScroll = try container.decodeIfPresent(Bool.self, forKey: .barHidesOnScroll) ?? defaults.barHidesOnScroll
         coachAnimal = (try? container.decodeIfPresent(CoachAnimal.self, forKey: .coachAnimal)) ?? defaults.coachAnimal
         coachButtonStyle = (try? container.decodeIfPresent(CoachButtonStyle.self, forKey: .coachButtonStyle)) ?? defaults.coachButtonStyle
+        coachBackdrop = (try? container.decodeIfPresent(CoachBackdrop.self, forKey: .coachBackdrop)) ?? defaults.coachBackdrop
         // An unknown theme (from a newer version) becomes the default instead of losing every setting.
         theme = (try? container.decodeIfPresent(AppTheme.self, forKey: .theme)) ?? defaults.theme
         customThemes = (try? container.decodeIfPresent([CustomTheme].self, forKey: .customThemes)) ?? defaults.customThemes

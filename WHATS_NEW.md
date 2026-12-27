@@ -1,7 +1,29 @@
 # What's new
 
 The newest part is shown in SideStore with the update. Write it for the person using the app:
-short, what changed for them, no code words.
+
+- One sentence on top that says what this update is about.
+- Then NEW, IMPROVED and FIXED. Leave out what's empty. At most four points each, the most important first.
+- One idea per point, on one line, starting with where it is ("Home: ..."). No code words, no jokes, no explanation of how.
+
+## A lighter Umbra
+
+Umbra now asks much less of your iPhone, your Bluetooth and your band.
+
+NEW
+• Battery and phone: how long your band lasts, and what Umbra uses. In Profile → Data and help.
+• Coach: pick a background or your own colour. In Profile → Appearance.
+• Dashboard: 11 new lines to add, like deep sleep, bedtime, sleep debt and calm time.
+
+IMPROVED
+• Bluetooth: fewer and gentler downloads, and even fewer while you listen to music.
+• Coach: the AI only wakes up when you send a message. The first answer can take a few seconds longer.
+• Home: the brief is now one short line. Tap it for the rest.
+• Calories: weight lifting no longer counts too high.
+
+FIXED
+• Home: the profile button always reacts, also right after you pull down to sync.
+• Stretching: pictures show every part of the routine, so tennis includes the legs.
 
 ## New pictures and four calisthenics days
 

@@ -51,10 +51,11 @@ extension AppModel {
         let makers = days.filter { builtSummary(for: $0) != nil }.map { (day: $0, make: dayPacketMaker($0)) }
         let url = FileManager.default.temporaryDirectory
             .appendingPathComponent(span == .last24Hours ? "umbra-day-24h-\(today).json" : "umbra-day-week-\(today).json")
-        let battery = band.batteryLog.csvLines
+        phone.measure()
+        let battery = band.batteryLog.csvLines, load = phone.log.csvLines
         try await Task.detached(priority: .userInitiated) {
             let packets = try makers.map { try $0.make().since(from, day: $0.day, calendar: calendar) }.filter { !$0.minutes.isEmpty }
-            try DayPacketBundle(from: from, to: now, days: packets, battery: battery).encoded().write(to: url, options: .atomic)
+            try DayPacketBundle(from: from, to: now, days: packets, battery: battery, phone: load).encoded().write(to: url, options: .atomic)
         }.value
         return url
     }
@@ -78,7 +79,7 @@ extension AppModel {
         DayStats.csv([summary(for: today)].compactMap { $0 } + history(before: today, days: 30), calendar: calendar)
     }
 
-    /// The band's battery, for the error log: how it's doing and the table per day.
+    /// The band's battery and the load on the phone, for the error log: how it's doing and the tables per day.
     var batteryReport: String {
         let band = band
         return """
@@ -86,6 +87,8 @@ extension AppModel {
 
         ===== BAND BATTERY PER DAY =====
         \(band.batteryLog.csv)
+        ===== WHAT UMBRA ASKED OF THE PHONE PER DAY =====
+        \(phone.log.csv)
         """
     }
 
@@ -136,6 +139,8 @@ extension AppModel {
         jobs.append((folder.appendingPathComponent("umbra-stats.csv"), { table }))
         let battery = Data(band.batteryLog.csv.utf8)
         jobs.append((folder.appendingPathComponent("umbra-battery.csv"), { battery }))
+        let load = Data(phone.log.csv.utf8)
+        jobs.append((folder.appendingPathComponent("umbra-phone.csv"), { load }))
 
         let work = jobs, made = yesterday
         let task = UIApplication.shared.beginBackgroundTask(withName: "Umbra day files")

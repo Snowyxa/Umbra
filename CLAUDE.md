@@ -2,7 +2,7 @@
 
 ## With every change someone can notice
 
-1. Add a part on top of `WHATS_NEW.md` (plain words, what changed for the user).
+1. Add a part on top of `WHATS_NEW.md`, in the style described at the top of that file.
 2. Update `README.md`:
    - New, removed or renamed big feature: change the "What it does" list.
    - Small change or fix: leave the text alone.

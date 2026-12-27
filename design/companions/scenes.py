@@ -17,7 +17,27 @@ def scene(n):
         for x,y in [(5,12),(31,8),(19,4),(33,20),(3,22)]:
             d.line([(x-1,y),(x+1,y)],fill=h('BFE4FF')); d.line([(x,y-1),(x,y+1)],fill=h('BFE4FF'))
         d.rectangle([0,33,S,S],fill=h('8FC4EC'))
-    if n=='sakura':
+    if n=='sakura': # a pink cat needs a dark evening sky, not more pink
+        bands(['151C36','1C2644','243152','2D3C5E'])
+        d.line([(0,9),(10,4),(20,3)],fill=h('0E1326'),width=2)
+        for x,y in [(5,8),(12,4),(19,3),(33,12),(3,21)]:
+            d.point((x,y),fill=h('FFF0A8'))
+            for a,b in ((1,0),(-1,0),(0,1),(0,-1)): d.point((x+a,y+b),fill=h('F2A9C4'))
+        d.rectangle([0,34,S,S],fill=h('46587C'))
+    # The ones below belong to nobody: you pick them in Settings.
+    if n=='night':
+        bands(['0B1020','0F162B','141D36','1A2542'])
+        dots('DCE6FF',[(5,9),(12,4),(31,6),(35,17),(3,20),(22,3)]); dots('6F7FA8',[(8,15),(28,12),(17,7),(34,25),(2,29)])
+        d.rectangle([0,34,S,S],fill=h('24304F'))
+    if n=='mist':
+        bands(['3A4654','465362','536170','617080'])
+        d.polygon([(0,30),(0,22),(8,17),(16,24),(25,16),(S,23),(S,30)],fill=h('4B5968'))
+        d.rectangle([0,33,S,S],fill=h('7D8C9B'))
+    if n=='dawn':
+        bands(['35406B','5E5A84','96788F','CFA08F'])
+        d.ellipse([24,14,33,23],fill=h('FFE3B0'))
+        d.rectangle([0,33,S,S],fill=h('4A4468'))
+    if n=='blossom':
         bands(['5A1B47','6E2453','863260','9C4170'])
         d.line([(0,10),(12,4),(22,3)],fill=h('3B1226'),width=2)
         for x,y in [(6,8),(12,4),(18,3),(23,4),(32,14),(4,21),(34,24)]:
@@ -61,3 +81,5 @@ def scene(n):
     return im
 for name in ['ice','sakura','matcha','eclipse','pearl','ginger','panda','polarBear']:
     scene(name).save(os.path.join(OUT,name+'-scene.png'))
+for name in ['night','mist','dawn','blossom']: # `CoachBackdrop.Scene` in UmbraKit
+    scene(name).save(os.path.join(OUT,'backdrop-'+name+'.png'))

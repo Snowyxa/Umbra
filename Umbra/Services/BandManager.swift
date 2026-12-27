@@ -1,3 +1,4 @@
+import AVFAudio
 import CoreBluetooth
 import Foundation
 import Observation
@@ -45,6 +46,8 @@ final class BandManager: NSObject {
                 // Still sending: the memory wasn't read lately. Reading it now lets the live stream go off right after,
                 // instead of at the next regular download (up to an hour with a nearly empty band).
                 if streamIsOn, historyAccess != .liveOnly { startHistory() }
+                // No band yet: looking for one goes on when you open Umbra again.
+                if status.connection == .searching { central?.stopScan() }
             } else if let latestSync, latestSync != status.lastSync {
                 status.lastSync = latestSync
             }
@@ -86,6 +89,8 @@ final class BandManager: NSObject {
     var onReady: (() -> Void)?
     /// Called when the battery level or charging changes.
     var onBattery: ((Double, Bool) -> Void)?
+    /// Called after a download that brought something in: how long it took, and whether you were listening to something.
+    var onDownload: ((TimeInterval, Bool) -> Void)?
     /// Called when the Bluetooth link to the band ends.
     var onDisconnect: (() -> Void)?
 
@@ -110,6 +115,20 @@ final class BandManager: NSObject {
     /// Newest record that came out of the band's memory.
     @ObservationIgnored private var newestStored: Date?
     @ObservationIgnored private var lastHistoryStart: Date?
+    /// Every byte that came in since Umbra started.
+    @ObservationIgnored private(set) var bytesReceived = 0
+    /// This download pauses after every part, so music and Wi-Fi keep their share of the radio.
+    @ObservationIgnored private var isGentle = false
+    /// The last gentle download broke off: the next one doesn't pause, in case the band can't stand waiting.
+    @ObservationIgnored private var gentleFailed = false
+    /// The pause before the band hears that a part was saved.
+    @ObservationIgnored private var breather: Task<Void, Never>?
+    /// When the band started sending the current part.
+    @ObservationIgnored private var partStart = Date()
+    @ObservationIgnored private var isListening = false
+    /// Links in a row that failed or broke right away.
+    @ObservationIgnored private var linkFailures = 0
+    @ObservationIgnored private var linkStart: Date?
     /// Umbra was just opened, or the band just dropped out: iOS needs a few seconds to hand it back.
     /// The screens don't call that "not connected" until this runs out.
     private(set) var isSettling = false
@@ -204,7 +223,10 @@ final class BandManager: NSObject {
         return log
     }
     @ObservationIgnored private var lastSyncSaved = Date.distantPast
-    @ObservationIgnored private var lastHistoryEnd: Date?
+    /// Remembered: iOS often starts Umbra again in the background, and that's no reason to download everything anew.
+    @ObservationIgnored private var lastHistoryEnd = UserDefaults.standard.object(forKey: "umbra.lastHistoryEnd") as? Date {
+        didSet { UserDefaults.standard.set(lastHistoryEnd, forKey: "umbra.lastHistoryEnd") }
+    }
     @ObservationIgnored private var historyRetries = 0
     @ObservationIgnored private var historyRetry: Task<Void, Never>?
     private static let unpairedKey = "umbra.unpaired"
@@ -308,8 +330,12 @@ final class BandManager: NSObject {
             beginSettling()
             reconnect()
         case .connecting:
-            // iOS is already waiting for the band; asking again would only start over.
             beginSettling()
+            // iOS is already waiting for the band; asking again would only start over. Unless it was told to take its time.
+            if linkFailures > 0, let band {
+                linkFailures = 0
+                connect(band)
+            }
         case .bluetoothOff:
             break
         }
@@ -317,8 +343,16 @@ final class BandManager: NSObject {
 
     /// You're looking again: fetch the last minutes, unless that was just done.
     private func downloadWhatsNew() {
-        if streamWasOff || (lastHistoryEnd.map { Date().timeIntervalSince($0) > BandPower.openInterval } ?? true) { startHistory() }
+        if BandPower.isOpenDownloadDue(last: lastHistoryEnd, now: Date(), isListening: Self.soundIsPlaying) {
+            startHistory()
+        } else if streamWasOff {
+            // The band still has the last minutes. They come with the next download, so live data doesn't count as "all in".
+            historyUpToDate = false
+        }
     }
+
+    /// Music, a podcast or a video from another app. This only looks: Umbra never touches the sound.
+    private static var soundIsPlaying: Bool { AVAudioSession.sharedInstance().isOtherAudioPlaying }
 
     /// The band's Bluetooth identifier on this iPhone, used as the device ID when no serial is available.
     var savedIdentifier: String? {
@@ -374,6 +408,8 @@ final class BandManager: NSObject {
 
     func reconnect() {
         guard let central, central.state == .poweredOn, !isUnpaired else { return }
+        linkFailures = 0
+        linkStart = nil
         if let band {
             central.cancelPeripheralConnection(band)
         }
@@ -479,7 +515,7 @@ final class BandManager: NSObject {
         clock.start(now: Date()) { [weak self] command, arguments in self?.sendCommand(command, arguments) }
         clockWatch?.cancel()
         guard clock.isChecking else {
-            startHistory()
+            downloadOnConnect()
             return
         }
         clockWatch = Task { [weak self] in
@@ -503,8 +539,20 @@ final class BandManager: NSObject {
             AppLog.info("Band clock: \(offset), set, \(clock.isRight ? "right now" : "not confirmed")", "band")
             // The alarm on the band follows this clock.
             onReady?()
+            startHistory()
+        } else {
+            downloadOnConnect()
         }
-        startHistory()
+    }
+
+    /// A band that comes in and out of reach all day doesn't download every time: in the background its memory can wait.
+    private func downloadOnConnect() {
+        guard isQuiet, !BandPower.isDownloadDue(last: lastHistoryEnd, now: Date(), isOpen: false, batteryPercent: status.batteryPercent,
+                                                isCharging: status.isCharging, isListening: Self.soundIsPlaying) else {
+            startHistory()
+            return
+        }
+        log.note("history: can wait")
     }
 
     // MARK: - Broadcast left on
@@ -547,8 +595,11 @@ final class BandManager: NSObject {
             log.note("history: could not start")
             return
         }
-        log.note("history: asking the band")
+        isListening = Self.soundIsPlaying
+        isGentle = (isQuiet || isListening) && !gentleFailed
+        log.note("history: asking the band\(isGentle ? ", gently" : "")")
         lastHistoryStart = Date()
+        partStart = Date()
         streamWasOff = false
         isDownloadingHistory = true
         historyReadings = 0
@@ -579,14 +630,32 @@ final class BandManager: NSObject {
                 AppLog.error("History: \(chunk.missing) packets of a chunk never arrived, moving on", "band")
             }
             if saved, chunk.canAcknowledge {
-                history.acknowledge(now: Date(), send: send)
                 downloaded(upTo: chunk.newest)
+                acknowledge()
             } else if !saved {
                 // Not saved means no ack: the band keeps the data and sends it again next time.
                 history.cancel(reason: "not saved: the band's clock may be wrong, or this iPhone is full")
             }
         }
         if !history.isRunning { historyFinished() }
+    }
+
+    /// Tells the band that this part is saved. It starts on the next one right away, so a gentle download waits a moment first.
+    private func acknowledge() {
+        let send: HistorySync.Send = { [weak self] command, arguments in self?.sendCommand(command, arguments) }
+        guard isGentle else {
+            history.acknowledge(now: Date(), send: send)
+            return
+        }
+        let pause = BandPower.breather(after: Date().timeIntervalSince(partStart))
+        breather?.cancel()
+        breather = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(pause))
+            guard !Task.isCancelled, let self, self.history.isRunning else { return }
+            self.partStart = Date()
+            self.history.acknowledge(now: Date(), send: send)
+            if !self.history.isRunning { self.historyFinished() }
+        }
     }
 
     /// The band sends its oldest data first, so everything up to this record is on the phone.
@@ -601,8 +670,11 @@ final class BandManager: NSObject {
         guard isDownloadingHistory else { return }
         historyWatch?.cancel()
         historyWatch = nil
+        breather?.cancel()
         isDownloadingHistory = false
         let outcome = history.outcome
+        // Not when the band just went out of reach: that has nothing to do with the pauses.
+        if case .failed = outcome { gentleFailed = isGentle && isReady } else { gentleFailed = false }
         historyUpToDate = outcome == .completed || outcome == .locked
         if case .failed(let reason) = outcome { historyProblem = reason } else { historyProblem = nil }
         let access = historyAccess.after(outcome, chunksSaved: history.chunksSaved)
@@ -617,6 +689,7 @@ final class BandManager: NSObject {
         if history.chunksSaved > 0 {
             bandUse.downloaded(at: Date())
             batteryLog.downloaded(at: Date(), calendar: .current)
+            onDownload?(lastHistoryStart.map { Date().timeIntervalSince($0) } ?? 0, isListening)
         }
         if historyUpToDate {
             lastHistoryEnd = Date()
@@ -839,6 +912,7 @@ final class BandManager: NSObject {
 
     /// Only when you ask for it. A real band proves itself again on the next connection.
     private func forgetSavedBand() {
+        lastHistoryEnd = nil
         UserDefaults.standard.set(provenBands.filter { $0 != savedIdentifier }, forKey: Self.provenBandsKey)
         UserDefaults.standard.removeObject(forKey: Self.savedBandKey)
     }
@@ -879,6 +953,8 @@ final class BandManager: NSObject {
             connect(connected)
             return
         }
+        // Searching keeps the radio busy, so only while you're looking.
+        guard !isQuiet else { return }
         central.scanForPeripherals(withServices: [whoopService, heartRateService])
         log.note("scanning")
     }
@@ -890,14 +966,16 @@ final class BandManager: NSObject {
         peripheral.delegate = self
         status.connection = .connecting
         // No timeout: iOS keeps waiting until the band is in range, even in the background.
-        central.connect(peripheral)
+        let delay = BandPower.reconnectDelay(failures: linkFailures)
+        central.connect(peripheral, options: delay > 0 ? [CBConnectPeripheralOptionStartDelayKey: delay] : nil)
         // Not its name: that can hold the serial number, and this log is made to be shared.
-        log.note("connecting")
+        log.note(delay > 0 ? "connecting in \(delay) s" : "connecting")
     }
 
     // MARK: - Incoming data
 
     private func handle(_ bytes: [UInt8], from characteristic: CBUUID) {
+        bytesReceived += bytes.count
         let uuid = characteristic.uuidString.uppercased()
         let infoKey = DeviceInformation.characteristics[uuid]
         raw?.record(infoKey != nil ? .deviceInformation : RawArchive.Channel.forCharacteristic(uuid), bytes)
@@ -1011,8 +1089,9 @@ final class BandManager: NSObject {
     }
 
     private func downloadIfDue() {
-        guard !history.isRunning, BandPower.isDownloadDue(lastStart: lastHistoryStart, now: Date(), isOpen: !isQuiet, batteryPercent: status.batteryPercent,
-                                                          isCharging: status.isCharging) else { return }
+        let last = [lastHistoryStart, lastHistoryEnd].compactMap { $0 }.max()
+        guard !history.isRunning, BandPower.isDownloadDue(last: last, now: Date(), isOpen: !isQuiet, batteryPercent: status.batteryPercent,
+                                                          isCharging: status.isCharging, isListening: Self.soundIsPlaying) else { return }
         startHistory()
     }
 
@@ -1110,6 +1189,7 @@ extension BandManager: CBCentralManagerDelegate {
         AppLog.info("Band connected", "band")
         MainActor.assumeIsolated {
             log.note("connected")
+            linkStart = Date()
             isReady = false
             batteryReadThisLink = false
             refreshFirmwareUnresolved()
@@ -1122,6 +1202,7 @@ extension BandManager: CBCentralManagerDelegate {
         AppLog.error("Band failed to connect: \(error?.localizedDescription ?? "no reason")", "band")
         MainActor.assumeIsolated {
             log.note("connect failed: \(error?.localizedDescription ?? "unknown")")
+            linkFailures += 1
             status.connection = .disconnected
             connect(peripheral)
         }
@@ -1134,6 +1215,10 @@ extension BandManager: CBCentralManagerDelegate {
             // Umbra let go of this one itself and is already searching on.
             guard !skippedDevices.contains(peripheral.identifier) else { return }
             linkEnded()
+            if let start = linkStart {
+                linkFailures = Date().timeIntervalSince(start) < BandPower.shortLink ? linkFailures + 1 : 0
+                linkStart = nil
+            }
             guard band?.identifier == peripheral.identifier else { return }
             guard central.state == .poweredOn else {
                 // Connecting is only possible again once Bluetooth is back on.

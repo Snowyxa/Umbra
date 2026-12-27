@@ -132,17 +132,21 @@ public enum DayBuilder {
                                  restingHeartRate: restingHR ?? awakeResting ?? history.compactMap(\.restingHeartRate).first,
                                  maxHeartRate: maxHR)
         var activityParts: [(kind: ActivitySummary.Kind, minutes: Double, minutesWithHeartRate: Double)] = []
+        var liftingExcess = 0.0
         for index in activities.indices where !activities[index].kind.isRest {
             let activity = activities[index]
             let heartRates = dayMinutes.filter { $0.time >= activity.start && $0.time < activity.end }.map(\.bpm)
             let minutes = Double(activity.durationMinutes)
             activityParts.append((kind: activity.kind, minutes: minutes, minutesWithHeartRate: Double(heartRates.count)))
             // Priced here and not where it's detected or logged: only the whole day knows your resting heart rate and fitness.
-            activities[index].calories = (rates.active(minuteHeartRates: heartRates)
+            let burned = rates.active(kind: activity.kind, minuteHeartRates: heartRates)
+            liftingExcess += rates.active(minuteHeartRates: heartRates) - burned
+            activities[index].calories = (burned
                 + rates.active(kind: activity.kind, minutesWithoutHeartRate: minutes - Double(heartRates.count))).rounded()
         }
         let burn: Energy.Burn? = elapsed > 0
-            ? Energy.day(.init(elapsedMinutes: elapsed, minuteHeartRates: dayMinutes.map(\.bpm), activities: activityParts, steps: input.steps),
+            ? Energy.day(.init(elapsedMinutes: elapsed, minuteHeartRates: dayMinutes.map(\.bpm), activities: activityParts, steps: input.steps,
+                               liftingExcess: liftingExcess),
                          rates: rates)
             : nil
 

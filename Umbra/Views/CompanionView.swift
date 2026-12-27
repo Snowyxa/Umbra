@@ -149,12 +149,10 @@ struct CompanionView: View {
         }
         .background(Theme.ink.ignoresSafeArea())
         .onAppear {
-            model.localModel.isWanted = true
             model.startChatIfNeeded()
-            model.coachAppeared()
+            model.refreshLocalModel()
         }
         .onDisappear {
-            model.localModel.isWanted = false
             dictation.cancel()
             model.coachDisappeared()
         }

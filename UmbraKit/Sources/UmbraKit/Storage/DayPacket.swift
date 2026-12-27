@@ -111,12 +111,15 @@ public struct DayPacketBundle: Codable, Equatable, Sendable {
     public var days: [DayPacket]
     /// The band's battery per day, as the lines of a table (`BatteryLog`).
     public var battery: [String]?
+    /// What Umbra asked of the phone per day, in the same way (`PhoneLog`).
+    public var phone: [String]?
 
-    public init(from: Date, to: Date, days: [DayPacket], battery: [String]? = nil) {
+    public init(from: Date, to: Date, days: [DayPacket], battery: [String]? = nil, phone: [String]? = nil) {
         self.from = from
         self.to = to
         self.days = days
         self.battery = battery
+        self.phone = phone
     }
 
     public func encoded() throws -> Data { try DayPacket.encode(self) }

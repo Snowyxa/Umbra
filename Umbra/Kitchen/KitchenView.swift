@@ -80,6 +80,8 @@ struct KitchenView: View {
                 RecipeView(recipeID: id)
             }
             .refreshable { await kitchen.importShared() }
+            // The AI looks at recipes while you're with your recipes, not every time Umbra opens.
+            .onAppear { Task { await kitchen.improveRecipes() } }
         }
         .overlay(alignment: .bottom) {
             if let toast {

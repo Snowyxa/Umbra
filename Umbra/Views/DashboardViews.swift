@@ -380,6 +380,17 @@ struct DashboardMetricView: View {
         case .timeInBed: return "From lying down to getting up."
         case .bloodOxygen: return "Blood oxygen during sleep, from the band's red and infrared light."
         case .skinTemperature: return "Average skin temperature during sleep."
+        case .bedtime: return "When you went to bed. Going at about the same time every night helps your sleep more than most tricks."
+        case .wakeTime: return "When you woke up for the day."
+        case .deepSleep: return "The stage in which your body repairs itself. Most of it comes early in the night. An estimate, not a sleep lab."
+        case .remSleep: return "The stage in which you dream and your brain sorts the day. Most of it comes late in the night, so a short night costs REM first. An estimate, not a sleep lab."
+        case .wakeUps: return "Times you were awake for two minutes or more. A few are normal, and you often don't remember them."
+        case .sleepDebt: return "Sleep you missed over the last 7 days, against what you needed. Each bar is what one night was short."
+        case .heartDip: return "How much lower your heart beats asleep than awake. A smaller dip than usual can come from a late meal, alcohol, stress or getting ill."
+        case .averageStress: return "Your stress line while awake, on average, from 0 to 3. Your own normal is 1. Workouts and walking around are left out."
+        case .calmTime: return "Time awake with stress under 1: calmer than your own normal."
+        case .activeCalories: return "What moving burned on top of just staying alive. The calories of your workouts are part of it. An estimate: best for comparing your days."
+        case .workoutTime: return "All your workouts of the day added up: gym, tennis, running and the rest."
         }
     }
 }
@@ -401,20 +412,26 @@ struct MetricBarChart: View {
     /// Room above the tallest bar for its number.
     private var top: Double {
         let highest = max(series.highest?.value ?? 0, series.average ?? 0)
+        if metric.style == .clock { return max(highest, bottom) + 60 }
         return highest > 0 ? highest * 1.2 : 1
     }
+
+    /// Times of day have no zero to start from: those bars start an hour below the earliest one.
+    private var bottom: Double { metric.style == .clock ? max(0, (series.lowest?.value ?? 60) - 60) : 0 }
 
     var body: some View {
         Chart {
             ForEach(series.bars) { bar in
                 if bar.value == nil, showValues {
                     // A day without data keeps its place: a low, dim stub.
-                    BarMark(x: .value("Day", bar.day.startDate(in: calendar), unit: .day), y: .value(metric.title, top * 0.02))
+                    BarMark(x: .value("Day", bar.day.startDate(in: calendar), unit: .day),
+                            yStart: .value("Start", bottom), yEnd: .value(metric.title, bottom + (top - bottom) * 0.02))
                         .foregroundStyle(Theme.hairline)
                         .cornerRadius(4)
                 }
                 if let value = bar.value {
-                    BarMark(x: .value("Day", bar.day.startDate(in: calendar), unit: .day), y: .value(metric.title, value))
+                    BarMark(x: .value("Day", bar.day.startDate(in: calendar), unit: .day),
+                            yStart: .value("Start", bottom), yEnd: .value(metric.title, value))
                         .foregroundStyle(bar.day == selected ? Theme.accent : Theme.accent.opacity(0.45))
                         .cornerRadius(4)
                         .annotation(position: .top, spacing: 4) {
@@ -438,7 +455,7 @@ struct MetricBarChart: View {
             }
         }
         .chartXScale(domain: span)
-        .chartYScale(domain: 0...top)
+        .chartYScale(domain: bottom...top)
         .chartXAxis {
             AxisMarks(values: .stride(by: .day, count: showValues ? 1 : 7)) { _ in
                 AxisValueLabel(format: showValues ? .dateTime.weekday(.abbreviated) : .dateTime.day().month(.abbreviated), centered: true)
@@ -446,7 +463,7 @@ struct MetricBarChart: View {
             }
         }
         .chartYAxis {
-            AxisMarks(position: .trailing) { value in
+            AxisMarks(position: .trailing, values: metric.style == .clock ? .stride(by: 60.0) : .automatic) { value in
                 AxisGridLine().foregroundStyle(Theme.hairline)
                 AxisValueLabel {
                     if let number = value.as(Double.self) { Text(short(number)).foregroundStyle(Theme.mist) }
@@ -492,19 +509,21 @@ struct CustomizeDashboardView: View {
                     Text("ON YOUR DASHBOARD").umbraLabelStyle()
                 }
 
-                let rest = DashboardMetric.allCases.filter { !chosen.contains($0) }
-                if !rest.isEmpty {
-                    Section {
-                        ForEach(rest) { metric in
-                            Button { withAnimation { chosen.append(metric) } } label: {
-                                row(metric, icon: "plus", tint: Theme.paper)
+                ForEach(DashboardMetric.Group.allCases, id: \.self) { group in
+                    let rest = DashboardMetric.choices(group, without: chosen)
+                    if !rest.isEmpty {
+                        Section {
+                            ForEach(rest) { metric in
+                                Button { withAnimation { chosen.append(metric) } } label: {
+                                    row(metric, icon: "plus", tint: Theme.paper)
+                                }
+                                .buttonStyle(.plain)
+                                .listRowBackground(Theme.card)
+                                .accessibilityIdentifier("add-\(metric.rawValue)")
                             }
-                            .buttonStyle(.plain)
-                            .listRowBackground(Theme.card)
-                            .accessibilityIdentifier("add-\(metric.rawValue)")
+                        } header: {
+                            Text("ADD: \(group.rawValue.uppercased())").umbraLabelStyle()
                         }
-                    } header: {
-                        Text("ADD").umbraLabelStyle()
                     }
                 }
             }

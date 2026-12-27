@@ -57,6 +57,22 @@ final class EnergyTests: XCTestCase {
         XCTAssertEqual(day.total, day.resting + day.active)
     }
 
+    func testLiftingCostsNoMoreThanHardLifting() {
+        let profile = UserProfile(name: "", birthYear: 2003, sex: .male, heightCm: 180, weightKg: 75)
+        let rates = Energy.Rates(profile: profile, age: 23, vo2Max: 50, restingHeartRate: 50, maxHeartRate: 190)
+        let hard = [Double](repeating: 148, count: 60)
+        // 6 kcal per kg per hour is 450, minus 82.8 resting.
+        XCTAssertEqual(rates.active(kind: .weightlifting, minuteHeartRates: hard), 367, accuracy: 1)
+        XCTAssertEqual(rates.active(kind: .tennis, minuteHeartRates: hard), rates.active(minuteHeartRates: hard), "Only for lifting")
+        // 32% of the reserve: under the limit, so heart rate decides.
+        let easy = [Double](repeating: 95, count: 60)
+        XCTAssertEqual(rates.active(kind: .weightlifting, minuteHeartRates: easy), rates.active(minuteHeartRates: easy))
+        // The day goes down by the same amount, so the workout is still a part of it.
+        let excess = rates.active(minuteHeartRates: hard) - rates.active(kind: .weightlifting, minuteHeartRates: hard)
+        let day = Energy.day(.init(elapsedMinutes: 1440, minuteHeartRates: hard, liftingExcess: excess), rates: rates)
+        XCTAssertEqual(day.active, 367, accuracy: 1)
+    }
+
     func testStepsAndMET() {
         XCTAssertEqual(Energy.stepCalories(steps: 10000, weightKg: 75, heightCm: 180), 280.1, accuracy: 0.1)
         XCTAssertEqual(Energy.metCalories(kind: .tennis, minutes: 60, weightKg: 75), 547.5, accuracy: 1e-9)
@@ -118,6 +134,11 @@ final class TrainingTests: XCTestCase {
         let routine = try XCTUnwrap(StretchLibrary.routine("post-tennis"))
         let sleeper = routine.steps.filter { $0.stretch.id == "sleeper" }
         XCTAssertEqual(sleeper.map(\.side), [.left, .right])
+    }
+
+    func testTennisPictureShowsTheLegsToo() throws {
+        let areas = try XCTUnwrap(StretchLibrary.routine("post-tennis")).mainAreas
+        for area in [BodyArea.hips, .calves, .glutes] { XCTAssertTrue(areas.contains(area), "\(area) is in the plan") }
     }
 
     func testRoutineClockKeepsTheChangeOverTime() throws {

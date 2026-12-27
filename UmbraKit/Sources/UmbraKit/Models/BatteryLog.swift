@@ -89,6 +89,33 @@ public struct BatteryLog: Codable, Equatable, Sendable {
 
     // MARK: - What it says
 
+    /// How long a full charge lasts, over every day in the log. `BatteryPace` only knows the charge you're on now.
+    public struct Average: Equatable, Sendable {
+        /// Days from full to empty.
+        public var days: Double
+        /// How much was measured, in days.
+        public var measuredDays: Double
+    }
+
+    /// Nil until enough was measured: 12 hours, and 3 percent down.
+    public var average: Average? {
+        let measured = days.values.reduce(0) { $0 + $1.measured }, drop = days.values.reduce(0) { $0 + $1.drop }
+        guard measured >= BatteryPace.minimumTime, drop >= BatteryPace.minimumDrop else { return nil }
+        return Average(days: measured / 86_400 * 100 / drop, measuredDays: measured / 86_400)
+    }
+
+    /// Percent per 24 hours for the last days that were measured long enough, oldest first.
+    public func dropPerDay(last count: Int) -> [DayDrop] {
+        days.compactMap { key, day in day.dropPerDay.map { DayDrop(day: key, percent: $0) } }.sorted { $0.day < $1.day }.suffix(count)
+    }
+
+    public struct DayDrop: Equatable, Sendable, Identifiable {
+        /// "2026-12-27"
+        public var day: String
+        public var percent: Double
+        public var id: String { day }
+    }
+
     static let header = "day,app,drop_percent,hours_measured,percent_per_day,live_hours,broadcast_hours,downloads,connections,charged"
 
     /// One line per day, oldest first, with a header.

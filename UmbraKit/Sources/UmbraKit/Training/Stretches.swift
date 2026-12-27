@@ -72,6 +72,13 @@ public struct StretchRoutine: Identifiable, Equatable, Sendable {
         for area in stretches.flatMap(\.areas) where !seen.contains(area) { seen.append(area) }
         return seen
     }
+
+    /// What every stretch in it is mainly for, in order.
+    public var mainAreas: [BodyArea] {
+        var seen: [BodyArea] = []
+        for area in stretches.compactMap(\.areas.first) where !seen.contains(area) { seen.append(area) }
+        return seen
+    }
 }
 
 public enum StretchLibrary {

@@ -6,6 +6,8 @@ import UmbraKit
 struct FigureView: View {
     private let drawing: String?
     private let areas: [BodyArea]
+    /// Also part of it, in a softer colour.
+    private var lighter: [BodyArea] = []
     /// Off in lists, so the page stays calm. On, a drawing goes back and forth between its two poses.
     private var moves = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -13,10 +15,17 @@ struct FigureView: View {
     init(_ movement: Movement, moves: Bool = false) { self.init(id: movement.id, areas: movement.areas, moves: moves) }
     init(_ lift: Lift, moves: Bool = false) { self.init(id: lift.id, areas: lift.areas, moves: moves) }
     init(_ stretch: Stretch) { self.init(id: stretch.id, areas: stretch.areas, moves: false) }
+    /// Everything the routine stretches, not just its first stretch.
+    init(_ routine: StretchRoutine) {
+        drawing = nil
+        areas = routine.mainAreas
+        lighter = routine.areas.filter { !routine.mainAreas.contains($0) }
+    }
 
     private init(id: String, areas: [BodyArea], moves: Bool) {
         drawing = ExerciseArt.drawing(id)
-        self.areas = areas
+        // The first three are what the move is for; more would light up the whole body.
+        self.areas = Array(areas.prefix(3))
         self.moves = moves
     }
 
@@ -31,7 +40,7 @@ struct FigureView: View {
                     pose(drawing, 2)
                 }
             } else {
-                MuscleMap(areas: areas)
+                MuscleMap(areas: areas, lighter: lighter)
             }
         }
         .aspectRatio(1, contentMode: .fit)
@@ -46,6 +55,7 @@ struct FigureView: View {
 /// The body from the front and the back. What the move is for lights up.
 private struct MuscleMap: View {
     let areas: [BodyArea]
+    let lighter: [BodyArea]
 
     var body: some View {
         HStack(spacing: 0) {
@@ -57,8 +67,10 @@ private struct MuscleMap: View {
     private func side(_ side: String) -> some View {
         ZStack {
             Picture(name: "body-\(side)", color: Theme.mist.opacity(0.32))
-            // The first three are what the move is for; more would light up the whole body.
-            ForEach(areas.prefix(3), id: \.self) { area in
+            ForEach(lighter, id: \.self) { area in
+                Picture(name: "body-\(side)-\(area.rawValue)", color: Theme.accent.opacity(0.4))
+            }
+            ForEach(areas, id: \.self) { area in
                 Picture(name: "body-\(side)-\(area.rawValue)", color: Theme.accent)
             }
         }

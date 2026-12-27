@@ -22,11 +22,42 @@ public enum DashboardMetric: String, Codable, CaseIterable, Sendable, Identifiab
     case timeInBed
     case bloodOxygen
     case skinTemperature
+    // Extras: only on the dashboard when you add them.
+    case bedtime
+    case wakeTime
+    case deepSleep
+    case remSleep
+    case wakeUps
+    case sleepDebt
+    case heartDip
+    case averageStress
+    case calmTime
+    case activeCalories
+    case workoutTime
 
     public var id: String { rawValue }
 
     /// What a new user sees, in this order (WHOOP's default set).
     public static let defaults: [DashboardMetric] = [.hrv, .restingHeartRate, .steps, .hrZones13, .hrZones45, .strengthTime, .vo2Max, .calories]
+
+    /// Where a line stands in Customize.
+    public enum Group: String, CaseIterable, Sendable {
+        case sleep = "Sleep", heart = "Heart and body", movement = "Movement"
+    }
+
+    public var group: Group {
+        switch self {
+        case .sleepHours, .restorativeSleep, .sleepPerformance, .sleepEfficiency, .sleepNeeded, .timeInBed, .bedtime, .wakeTime,
+             .deepSleep, .remSleep, .wakeUps, .sleepDebt: return .sleep
+        case .hrv, .restingHeartRate, .vo2Max, .breathing, .recovery, .bloodOxygen, .skinTemperature, .heartDip, .averageStress, .calmTime: return .heart
+        case .steps, .hrZones13, .hrZones45, .strengthTime, .calories, .dayStrain, .activeCalories, .workoutTime: return .movement
+        }
+    }
+
+    /// What you can add. Umbra can't read blood oxygen yet, so that line would stay empty.
+    public static func choices(_ group: Group, without chosen: [DashboardMetric]) -> [DashboardMetric] {
+        allCases.filter { $0.group == group && $0 != .bloodOxygen && !chosen.contains($0) }
+    }
 
     public enum Style: Sendable {
         /// Whole number, grouped: 7,531
@@ -36,6 +67,8 @@ public enum DashboardMetric: String, Codable, CaseIterable, Sendable, Identifiab
         case percent
         /// Minutes shown as h:mm.
         case duration
+        /// Minutes after 18:00, shown as a time. Counted from there, half past eleven and half past twelve are an hour apart.
+        case clock
     }
 
     public var title: String {
@@ -59,6 +92,17 @@ public enum DashboardMetric: String, Codable, CaseIterable, Sendable, Identifiab
         case .timeInBed: return "Time in bed"
         case .bloodOxygen: return "Blood oxygen"
         case .skinTemperature: return "Skin temperature"
+        case .bedtime: return "Bedtime"
+        case .wakeTime: return "Wake time"
+        case .deepSleep: return "Deep sleep"
+        case .remSleep: return "REM sleep"
+        case .wakeUps: return "Wake-ups"
+        case .sleepDebt: return "Sleep debt (weekly)"
+        case .heartDip: return "Overnight heart dip"
+        case .averageStress: return "Average stress"
+        case .calmTime: return "Calm time"
+        case .activeCalories: return "Active calories"
+        case .workoutTime: return "Workout time"
         }
     }
 
@@ -66,7 +110,7 @@ public enum DashboardMetric: String, Codable, CaseIterable, Sendable, Identifiab
         switch self {
         case .hrv: return "ms"
         case .restingHeartRate: return "bpm"
-        case .calories: return "kcal"
+        case .calories, .activeCalories: return "kcal"
         case .breathing: return "rpm"
         case .skinTemperature: return "°C"
         case .vo2Max: return "ml/kg/min"
@@ -95,32 +139,55 @@ public enum DashboardMetric: String, Codable, CaseIterable, Sendable, Identifiab
         case .timeInBed: return "clock"
         case .bloodOxygen: return "drop"
         case .skinTemperature: return "thermometer.medium"
+        case .bedtime: return "bed.double"
+        case .wakeTime: return "sunrise"
+        case .deepSleep: return "moon.zzz"
+        case .remSleep: return "brain.head.profile"
+        case .wakeUps: return "eye"
+        case .sleepDebt: return "hourglass"
+        case .heartDip: return "arrow.down.heart"
+        case .averageStress: return "gauge.with.dots.needle.33percent"
+        case .calmTime: return "leaf"
+        case .activeCalories: return "flame.fill"
+        case .workoutTime: return "stopwatch"
         }
     }
 
     public var style: Style {
         switch self {
-        case .steps, .calories, .hrv, .restingHeartRate, .vo2Max: return .integer
-        case .breathing, .dayStrain, .skinTemperature: return .decimal
-        case .recovery, .sleepPerformance, .sleepEfficiency, .bloodOxygen: return .percent
-        case .hrZones13, .hrZones45, .strengthTime, .sleepHours, .restorativeSleep, .sleepNeeded, .timeInBed: return .duration
+        case .steps, .calories, .hrv, .restingHeartRate, .vo2Max, .wakeUps, .activeCalories: return .integer
+        case .breathing, .dayStrain, .skinTemperature, .averageStress: return .decimal
+        case .recovery, .sleepPerformance, .sleepEfficiency, .bloodOxygen, .heartDip: return .percent
+        case .hrZones13, .hrZones45, .strengthTime, .sleepHours, .restorativeSleep, .sleepNeeded, .timeInBed,
+             .deepSleep, .remSleep, .sleepDebt, .calmTime, .workoutTime: return .duration
+        case .bedtime, .wakeTime: return .clock
         }
     }
 
     /// Weekly metrics add up the last 7 days and compare with earlier weeks.
-    public var isWeekly: Bool { self == .hrZones13 || self == .hrZones45 }
+    public var isWeekly: Bool { self == .hrZones13 || self == .hrZones45 || self == .sleepDebt }
 
-    /// Which way is good. nil when neither is (calories, breathing, temperature, sleep needed).
+    /// Which way is good. nil when neither is (calories, breathing, temperature, sleep needed, clock times).
     public var higherIsBetter: Bool? {
         switch self {
-        case .restingHeartRate: return false
-        case .calories, .breathing, .skinTemperature, .sleepNeeded: return nil
+        case .restingHeartRate, .wakeUps, .sleepDebt, .averageStress: return false
+        case .calories, .breathing, .skinTemperature, .sleepNeeded, .bedtime, .wakeTime: return nil
         default: return true
         }
     }
 
     /// The value for one day. Durations are in minutes.
-    public func value(in summary: DaySummary) -> Double? {
+    public func value(in summary: DaySummary) -> Double? { value(in: summary, timeZone: .current) }
+
+    func value(in summary: DaySummary, timeZone: TimeZone) -> Double? {
+        func evening(_ date: Date?) -> Double? {
+            date.map {
+                var calendar = Calendar(identifier: .gregorian)
+                calendar.timeZone = timeZone
+                let parts = calendar.dateComponents([.hour, .minute], from: $0)
+                return Double(((parts.hour ?? 0) * 60 + (parts.minute ?? 0) + 6 * 60) % 1440)
+            }
+        }
         switch self {
         case .hrv: return summary.shownHRV
         case .restingHeartRate: return summary.shownRestingHeartRate
@@ -145,6 +212,21 @@ public enum DashboardMetric: String, Codable, CaseIterable, Sendable, Identifiab
         case .timeInBed: return summary.sleep.map { Double($0.inBedMinutes) }
         case .bloodOxygen: return summary.bloodOxygen
         case .skinTemperature: return summary.skinTemperature
+        case .bedtime: return evening(summary.sleep?.bedtime)
+        case .wakeTime: return evening(summary.sleep?.wakeTime)
+        case .deepSleep: return summary.sleep?.deepMinutes.map(Double.init)
+        case .remSleep: return summary.sleep?.remMinutes.map(Double.init)
+        case .wakeUps: return summary.sleep.map { Double($0.disturbances) }
+        // The same sum as the Coach and the planner use: without the debt that is already in the need.
+        case .sleepDebt: return Insights.sleepDebt([summary]).map { $0 * 60 }
+        case .heartDip:
+            guard let awake = summary.stressBaseline?.mean, let asleep = summary.sleepStressBaseline?.mean, awake > 0 else { return nil }
+            return (awake - asleep) / awake * 100
+        case .averageStress: return summary.averageStress
+        // One stress reading is a quarter of an hour.
+        case .calmTime: return summary.stress.isEmpty ? nil : Double(summary.stress.filter { $0.value < 1 }.count * 15)
+        case .activeCalories: return summary.activeCalories
+        case .workoutTime: return Double(summary.activities.filter(\.kind.isTraining).reduce(0) { $0 + $1.durationMinutes })
         }
     }
 
@@ -155,7 +237,16 @@ public enum DashboardMetric: String, Codable, CaseIterable, Sendable, Identifiab
         case .decimal: return Format.oneDecimal(value)
         case .percent: return Format.percent(value)
         case .duration: return Format.hoursMinutes(value / 60)
+        case .clock:
+            let minute = (Int(value.rounded()) + 18 * 60) % 1440
+            let uses24Hour = !(DateFormatter.dateFormat(fromTemplate: "j", options: 0, locale: locale) ?? "").contains("a")
+            return Format.clock(Date(timeIntervalSince1970: Double(minute * 60)), timeZone: TimeZone(secondsFromGMT: 0)!, uses24Hour: uses24Hour)
         }
+    }
+
+    /// How far two values are apart. Two times are 0:25 apart, not 18:25.
+    func formatDifference(_ value: Double, locale: Locale) -> String {
+        style == .clock ? Format.hoursMinutes(value / 60) : format(value, locale: locale)
     }
 
     /// Settings may hold names from older or newer versions: keep the ones this version knows, once each.
@@ -204,8 +295,8 @@ public struct DashboardRow: Equatable, Sendable, Identifiable {
         var change: String?
         if let current, let usual {
             let difference = current - usual
-            let size = metric.format(abs(difference), locale: locale)
-            change = size == metric.format(0, locale: locale) ? size : (difference > 0 ? "+" : "−") + size
+            let size = metric.formatDifference(abs(difference), locale: locale)
+            change = size == metric.formatDifference(0, locale: locale) ? size : (difference > 0 ? "+" : "−") + size
             if abs(difference) <= abs(usual) * flatShare {
                 trend = .flat
             } else {

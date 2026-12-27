@@ -123,6 +123,7 @@ final class InsightsTests: XCTestCase {
         XCTAssertTrue(note.lines.contains { $0.hasPrefix("HRV 72 ms, higher than your usual 60") }, "\(note.lines)")
         XCTAssertTrue(note.tip.contains("14–18"), note.tip)
         XCTAssertTrue(note.tip.contains("tennis"), "Uses the sport you play most: \(note.tip)")
+        XCTAssertEqual([note.headline, note.aim], ["Good day to push", "Aim for strain 14–18"])
     }
 
     func testMorningBriefOnARedDayWithAnInjury() {
@@ -131,6 +132,7 @@ final class InsightsTests: XCTestCase {
         let today = DaySummary(day: key(16), recovery: 25, sleepHours: 5.5, sleepNeedHours: 8)
         let note = Insights.morning(today: today, history: history, memory: memory, calendar: calendar)!
         XCTAssertTrue(note.tip.contains("sore spot"), note.tip)
+        XCTAssertEqual(note.headline, "Go easy today")
     }
 
     func testEveningWrap() {
@@ -140,6 +142,7 @@ final class InsightsTests: XCTestCase {
         let note = Insights.evening(today: today, bedtime: "22:45", history: history)!
         XCTAssertEqual(note.lines.first, "Strain 9.2, under today's target of 14–18.")
         XCTAssertEqual(note.lines[1], "Logged running (40 min).")
+        XCTAssertEqual([note.headline, note.aim], ["A light day", "In bed by 22:45"])
         XCTAssertEqual(note.tip, "Aim to be in bed by 22:45 to meet tonight's sleep need.")
     }
 

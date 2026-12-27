@@ -479,7 +479,7 @@ private struct BandInfoPage: View {
                     RowDivider()
                     InfoLine(title: "Serial", value: info["serial"])
 
-                    Text(model.band.batteryPace.daysPerCharge.map {
+                    Text((model.band.batteryPace.daysPerCharge ?? model.band.batteryLog.average?.days).map {
                         "At this pace a full charge lasts about \(Int($0.rounded())) days. WHOOP says 14."
                     } ?? "WHOOP says a full charge lasts 14 days. After about a day of wearing it, you see here how long yours lasts.")
                         .font(.footnote)

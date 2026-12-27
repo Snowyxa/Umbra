@@ -18,6 +18,27 @@ final class CoachAnimalTests: XCTestCase {
         XCTAssertFalse(CoachAnimal.panda.words.contains("Meow!"))
     }
 
+    func testBackdropIsRememberedAndNeverBreaksTheSettings() throws {
+        for old in ["{}", #"{"coachBackdrop":"scene:volcano"}"#, #"{"coachBackdrop":"color:xyz"}"#, #"{"coachBackdrop":7}"#] {
+            XCTAssertEqual(try JSONDecoder().decode(AppSettings.self, from: Data(old.utf8)).coachBackdrop, .own, old)
+        }
+        for backdrop in CoachBackdrop.choices + [.color(0), .color(0x1A2B3C), .color(0xFFFFFF)] {
+            var settings = AppSettings()
+            settings.coachBackdrop = backdrop
+            XCTAssertEqual(try JSONDecoder().decode(AppSettings.self, from: JSONEncoder().encode(settings)), settings)
+        }
+        XCTAssertEqual(CoachBackdrop.color(0x00000A).word, "color:00000A")
+    }
+
+    func testBackdropPictures() {
+        XCTAssertEqual(CoachBackdrop.own.file(for: .panda), "panda-scene.png")
+        XCTAssertNil(CoachBackdrop.theme.file(for: .panda))
+        let folder = URL(fileURLWithPath: #filePath).appendingPathComponent("../../../../Umbra/Resources/Companions").standardizedFileURL
+        for scene in CoachBackdrop.Scene.allCases {
+            XCTAssertTrue(FileManager.default.fileExists(atPath: folder.appendingPathComponent(scene.file).path), scene.file)
+        }
+    }
+
     /// The app shows nothing when a sheet is missing, so check that every animal has all of them.
     func testEveryAnimalHasAllItsDrawings() {
         let folder = URL(fileURLWithPath: #filePath).appendingPathComponent("../../../../Umbra/Resources/Companions").standardizedFileURL

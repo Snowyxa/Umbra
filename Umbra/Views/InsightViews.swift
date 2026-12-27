@@ -4,32 +4,27 @@ import UmbraKit
 
 // MARK: - Morning brief / evening wrap
 
-/// The note under the rings: two facts and one thing to do. Tap for the whole note.
+/// The note under the rings, in a few words. Tap for the whole note.
 struct BriefCard: View {
     let note: Insights.Note
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack(spacing: 8) {
-                Image(systemName: note.kind == .morning ? "sun.max" : "moon.stars")
-                    .font(.system(size: 14))
-                    .foregroundStyle(Theme.accent)
-                Text(note.title.uppercased()).umbraLabelStyle()
-                Spacer()
-                Chevron()
-            }
-            ForEach(note.lines.prefix(2), id: \.self) { line in
-                Text(line)
-                    .font(.umbraWide(14, .medium))
-                    .foregroundStyle(Theme.paper)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            Text(note.tip)
-                .font(.umbraWide(14, .semibold))
+        HStack(spacing: 14) {
+            Image(systemName: note.kind == .morning ? "sun.max" : "moon.stars")
+                .font(.system(size: 20))
                 .foregroundStyle(Theme.accent)
-                .fixedSize(horizontal: false, vertical: true)
+                .frame(width: 26)
+            VStack(alignment: .leading, spacing: 3) {
+                Text(note.headline)
+                    .font(.umbraWide(16, .semibold))
+                    .foregroundStyle(Theme.paper)
+                Text(note.aim)
+                    .font(.umbraWide(13, .medium))
+                    .foregroundStyle(Theme.mist)
+            }
+            Spacer(minLength: 8)
+            Chevron()
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
         .umbraCard()
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)

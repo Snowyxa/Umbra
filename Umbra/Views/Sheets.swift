@@ -248,6 +248,8 @@ struct ProfileView: View {
                                 ProfileSection(title: "COACH") {
                                     CoachAnimalPicker()
                                     RowDivider()
+                                    CoachBackdropPicker()
+                                    RowDivider()
                                     MenuRow(title: "Coach button", value: model.settings.coachButtonStyle.title, id: "coachButtonPicker") {
                                         ForEach(CoachButtonStyle.allCases, id: \.self) { style in
                                             Button(style.title) { model.settings.coachButtonStyle = style }
@@ -339,6 +341,12 @@ struct ProfileView: View {
                         RowDivider()
                         SettingsLink(title: "Data and help", detail: nil, id: "settingsData") {
                             SettingsPage(title: "DATA AND HELP") {
+                                ProfileSection(title: "BATTERY") {
+                                    SettingsLink(title: "Battery and phone", detail: model.band.batteryLog.average.map { LoadView.days($0.days) }, id: "loadRow") {
+                                        LoadView()
+                                    }
+                                }
+
                                 ProfileSection(title: "YOUR NUMBERS AS A FILE") {
                                     DayExportRow()
                                 }
@@ -384,7 +392,7 @@ struct ProfileView: View {
 }
 
 /// A settings row that opens its own page, so Profile stays short.
-private struct SettingsLink<Destination: View>: View {
+struct SettingsLink<Destination: View>: View {
     let title: String
     let detail: String?
     let id: String
@@ -410,7 +418,7 @@ private struct SettingsLink<Destination: View>: View {
 }
 
 /// One settings page: a back arrow, a title and its sections.
-private struct SettingsPage<Content: View>: View {
+struct SettingsPage<Content: View>: View {
     let title: String
     @ViewBuilder let content: () -> Content
     @Environment(\.dismiss) private var dismiss
@@ -588,7 +596,7 @@ private struct DayExportRow: View {
         .buttonStyle(.plain)
         .accessibilityIdentifier("shareStats")
         RowDivider()
-        Text(failed ? "Couldn't make the file. Try again." : "The first two have what the band measured per minute, plus what Umbra worked out and how your band's battery did each day. App stats is a table with the numbers you see on your dashboard, one line per day. Yesterday, the table and the battery are also saved by themselves in Files, in the folder Umbra → Day files. Your name isn't in them.")
+        Text(failed ? "Couldn't make the file. Try again." : "The first two have what the band measured per minute, plus what Umbra worked out how your band's battery did and what Umbra asked of your iPhone each day. App stats is a table with the numbers you see on your dashboard, one line per day. Yesterday and the tables are also saved by themselves in Files, in the folder Umbra → Day files. Your name isn't in them.")
             .font(.footnote)
             .foregroundStyle(failed ? Theme.amber : Theme.mist)
             .fixedSize(horizontal: false, vertical: true)
