@@ -44,7 +44,12 @@ final class HomeUITests: UmbraUITestCase {
         for _ in 0..<6 where !(add.exists && add.isHittable) { app.swipeUp() }
         add.tap()
         close("saveDashboard")
-        tapScrolling("dashboard-bedtime")
+        // It's the last line of the page, so it can't come as high as `tapScrolling` wants. Its top half is clear of the bar.
+        let bedtime = element("dashboard-bedtime")
+        XCTAssertTrue(appears(bedtime))
+        for _ in 0..<4 { app.swipeUp() }
+        XCTAssertLessThan(bedtime.frame.midY, app.windows.firstMatch.frame.maxY - 130, "The last line stays above the tab bar")
+        bedtime.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.3)).tap()
         XCTAssertTrue(appears(element("metricBars")))
         screenshot("18b-metric-bedtime")
         close("closeMetric")

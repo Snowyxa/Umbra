@@ -66,8 +66,8 @@ final class ProfileAndBandUITests: UmbraUITestCase {
         XCTAssertTrue(isOnScreen(false), "Scrolling down hides the bar. The page went from \(from) to \(hides.exists ? "\(hides.frame.minY)" : "out of sight")")
         app.swipeDown()
         XCTAssertTrue(isOnScreen(true), "Scrolling up brings it back")
-        tapScrolling("backdrop-night")
-        XCTAssertTrue(element("backdrop-night").isSelected)
+        tapScrolling("backdrop-scene:night")
+        XCTAssertTrue(element("backdrop-scene:night").isSelected)
         screenshot("22b-coach-backdrop")
         tapScrolling("barHidesToggle")
         if !holds("value == '0'", for: hides, timeout: 3) { hides.coordinate(withNormalizedOffset: CGVector(dx: 0.8, dy: 0.5)).tap() }
