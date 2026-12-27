@@ -192,7 +192,7 @@ final class LocalCompanion {
                 Tool<Empty, String>(name: "setAlarmOn", description: "Turn the wake-up alarm on or off.",
                                     parameters: [.required("on", type: .bool, description: "true for on, false for off")]) { _ in "" }.schema,
                 Tool<Empty, String>(name: "setSleepGoal", description: "Set tomorrow's sleep goal.",
-                                    parameters: [.required("goal", type: .string, description: "peak, perform or getBy")]) { _ in "" }.schema,
+                                    parameters: [.required("goal", type: .string, description: "peak (the most sleep), perform (normal) or getBy (the least)")]) { _ in "" }.schema,
                 Tool<Empty, String>(name: "setAlarmStrength", description: "How hard the band buzzes for the alarm.",
                                     parameters: [.required("strength", type: .string, description: "light, standard, strong or maximum")]) { _ in "" }.schema
             ]

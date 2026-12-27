@@ -9,14 +9,14 @@ public enum CoachTopic: String, CaseIterable, Sendable {
     private var stems: [String] {
         switch self {
         case .log: return ["log", "add", "delet", "remov", "undo", "chang", "edit", "fix", "track", "record", "did", "play", "train", "ran",
-                           "run", "went", "slept", "nap", "swam", "cycl", "bik", "walk", "lift", "workout", "session", "activit", "combin", "merg", "join", "split"]
+                           "run", "went", "slept", "nap", "swam", "cycl", "bik", "walk", "lift", "weightlift", "ended", "workout", "session", "activit", "combin", "merg", "join", "split"]
         case .sleep: return ["alarm", "wake", "sleep", "slept", "bed", "nap", "tired", "goal", "buzz", "vibrat"]
         case .training: return ["train", "gym", "week", "plan", "exercis", "stretch", "jump", "serve", "speed", "strong", "strength", "workout",
                                 "vo2", "cardio", "rest", "volleyball", "tennis", "schedul", "monday", "tuesday", "wednesday", "thursday",
                                 "friday", "saturday", "sunday", "tomorrow"]
         case .body: return ["hurt", "pain", "ache", "aching", "sore", "injur", "weigh", "weight", "height", "tall", "kg", "cm", "knee",
                             "wrist", "elbow", "shoulder", "neck", "back", "hip", "groin", "hamstring", "calf", "ankle", "stiff", "tight"]
-        case .app: return ["turn", "switch", "enabl", "disabl", "hide", "theme", "colo", "dark", "light", "open", "setting", "notif",
+        case .app: return ["turn", "switch", "enabl", "disabl", "hide", "theme", "colo", "dark", "light", "pink", "sakura", "matcha", "eclipse", "pearl", "open", "setting", "notif",
                            "remind", "kitchen", "shop", "grocer", "buy", "broadcast", "undo", "app"]
         }
     }
@@ -50,7 +50,7 @@ public enum CoachTopic: String, CaseIterable, Sendable {
     public var toolTokens: Int {
         switch self {
         case .log: return 620
-        case .sleep: return 340
+        case .sleep: return 350
         case .training: return 220
         case .body: return 390
         case .app: return 460
