@@ -15,6 +15,9 @@ NEW
 • Blood oxygen (experimental): last night's number in the Health Monitor, if your band measures it.
 • Older nights: tap Re-read band data in Profile → Data and help.
 
+FIXED
+• Coach: understands better when you talk about weightlifting, the pink theme or your best sleep goal.
+
 ## A lighter Umbra
 
 Umbra now asks much less of your iPhone, your Bluetooth and your band.

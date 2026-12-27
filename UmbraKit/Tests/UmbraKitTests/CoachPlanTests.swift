@@ -8,6 +8,10 @@ final class CoachPlanTests: XCTestCase {
         XCTAssertTrue(CoachTopic.find(in: "put volleyball on tuesday").contains(.training))
         XCTAssertTrue(CoachTopic.find(in: "I played tennis from 9 to 11").contains(.log))
         XCTAssertTrue(CoachTopic.find(in: "delete my last run").contains(.log))
+        // "Weightlifting" also starts like "weigh", which is about your body.
+        XCTAssertTrue(CoachTopic.find(in: "my weightlifting today actually ended at 11:45").contains(.log))
+        XCTAssertTrue(CoachTopic.find(in: "my tennis ended at 15:00").contains(.log))
+        XCTAssertEqual(CoachTopic.find(in: "I like the pink one better"), [.app])
     }
 
     func testShortAnswersKeepTheSubject() {
