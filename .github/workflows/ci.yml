@@ -148,11 +148,24 @@ jobs:
           esac
           echo "Runs: ${TESTS[*]}"
           xcrun simctl bootstatus "$SIMULATOR"
-          xcodebuild test-without-building -project Umbra.xcodeproj -scheme Umbra \
-            -destination "id=$SIMULATOR" -derivedDataPath build -resultBundlePath UITests.xcresult \
-            "${TESTS[@]}" -retry-tests-on-failure -test-iterations 2 \
-            -test-timeouts-enabled YES -default-test-execution-time-allowance 900 -maximum-test-execution-time-allowance 900 \
-            > ui.log 2>&1 || echo "xcodebuild reported a problem; the report below says what"
+          run_tests() {
+            xcodebuild test-without-building -project Umbra.xcodeproj -scheme Umbra \
+              -destination "id=$SIMULATOR" -derivedDataPath build -resultBundlePath UITests.xcresult \
+              "${TESTS[@]}" -retry-tests-on-failure -test-iterations 2 \
+              -test-timeouts-enabled YES -default-test-execution-time-allowance 900 -maximum-test-execution-time-allowance 900 \
+              > ui.log 2>&1 || echo "xcodebuild reported a problem; the report below says what"
+          }
+          run_tests
+          # Sometimes the simulator never gets ready and not a single test starts. That says nothing about Umbra:
+          # restart it and try once more. As soon as one test has started, the result stands.
+          if grep -q "failed to initialize for UI testing" ui.log && ! grep -qE "^Test [Cc]ase .* started" ui.log; then
+            echo "::notice::The simulator never got ready and no test started. Restarted it for one more try."
+            xcrun simctl shutdown "$SIMULATOR" || true
+            xcrun simctl boot "$SIMULATOR"
+            xcrun simctl bootstatus "$SIMULATOR"
+            rm -rf UITests.xcresult
+            run_tests
+          fi
           python3 scripts/test_report.py UITests.xcresult ui.log
       - name: Show the screen at each failure
         if: failure()
