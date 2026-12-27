@@ -54,9 +54,9 @@ public enum DashboardMetric: String, Codable, CaseIterable, Sendable, Identifiab
         }
     }
 
-    /// What you can add. Umbra can't read blood oxygen yet, so that line would stay empty.
-    public static func choices(_ group: Group, without chosen: [DashboardMetric]) -> [DashboardMetric] {
-        allCases.filter { $0.group == group && $0 != .bloodOxygen && !chosen.contains($0) }
+    /// What you can add. Blood oxygen only once your band measured it: with some bands that line would stay empty.
+    public static func choices(_ group: Group, without chosen: [DashboardMetric], hasBloodOxygen: Bool) -> [DashboardMetric] {
+        allCases.filter { $0.group == group && ($0 != .bloodOxygen || hasBloodOxygen) && !chosen.contains($0) }
     }
 
     public enum Style: Sendable {

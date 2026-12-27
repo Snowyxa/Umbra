@@ -6,6 +6,15 @@ The newest part is shown in SideStore with the update. Write it for the person u
 - Then NEW, IMPROVED and FIXED. Leave out what's empty. At most four points each, the most important first.
 - One idea per point, on one line, starting with where it is ("Home: ..."). No code words, no jokes, no explanation of how.
 
+## Steps and blood oxygen from your band
+
+Umbra now reads two more numbers from your band.
+
+NEW
+• Steps: your band adds the steps your iPhone missed, like during tennis. It starts after about 5 walks with both on you.
+• Blood oxygen (experimental): last night's number in the Health Monitor, if your band measures it.
+• Older nights: tap Re-read band data in Profile → Data and help.
+
 ## A lighter Umbra
 
 Umbra now asks much less of your iPhone, your Bluetooth and your band.

@@ -412,7 +412,7 @@ enum MetricLook {
 
     static func color(_ status: HealthState.MetricStatus) -> Color {
         switch status {
-        case .calibrating, .noReading, .unavailable: return Theme.mist
+        case .calibrating, .noReading, .unavailable, .experimental: return Theme.mist
         case .inRange: return Theme.paper
         case .high, .low: return Theme.amber
         }

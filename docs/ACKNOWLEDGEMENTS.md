@@ -11,6 +11,8 @@ Umbra's Bluetooth code is written from scratch, using these public references:
   for ideas on formulas and app structure (no code copied). OpenStrap and NOOP also confirmed on real bands
   how the clock is read and set (`BandClock.swift`, written from scratch). NOOP's protocol notes also describe the
   band's broadcast setting (`BroadcastCheck.swift`, written from scratch; NOOP's own license is noncommercial).
+  Where the step counter, the walking label and blood oxygen are in a record, and how sure that is, comes from the notes and
+  measurements of NOOP's and OpenStrap's contributors (`BandExtras.swift`, written from scratch).
 - **OpenStrap** (AGPL) — https://github.com/OpenStrap/edge and .../protocol —
   for the WHOOP 5 firmware-update flow (`UmbraKit/.../FirmwareFlash.swift`): the four
   steps (start 0x8E, load-block 0x8F, verify 0x53, install 0x90), 128-byte blocks and the

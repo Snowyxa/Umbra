@@ -30,7 +30,7 @@ public struct HealthReport: Equatable, Sendable {
         Metric(title: "Resting heart rate", unit: "bpm", digits: 0) { $0.restingHeartRate },
         Metric(title: "Heart rate variability", unit: "ms", digits: 0) { $0.hrv },
         Metric(title: "Breathing rate", unit: "/min", digits: 1) { $0.respiratoryRate },
-        Metric(title: "Blood oxygen", unit: "%", digits: 0) { $0.bloodOxygen },
+        // No blood oxygen: a doctor may read this, and that number is experimental.
         Metric(title: "Skin temperature", unit: "°C", digits: 1) { $0.skinTemperature },
         Metric(title: "Sleep", unit: "h", digits: 1) { $0.sleepHours },
         Metric(title: "Recovery", unit: "%", digits: 0) { $0.recovery },

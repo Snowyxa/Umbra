@@ -64,6 +64,7 @@ struct DayWork: Sendable {
             steps: steps
         )
         inputs.body = bodySamples
+        inputs.extras = body.extras(from: windowStart, to: searchEnd)
         inputs.journal = journal
         inputs.window = DayWindow.make(day: day, activities: activities, isOpen: isOpen, calendar: calendar)
         return DayBuilder.build(inputs, calendar: calendar)

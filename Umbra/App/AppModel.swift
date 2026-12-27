@@ -34,8 +34,8 @@ final class AppModel {
     private var storedCycle: CycleLog
     /// The guided body check on screen (opened from the injury log or by the Coach).
     var openCheck: BodyCheck?
-    /// Steps from the iPhone (calories on days the band wasn't connected).
-    @ObservationIgnored let steps = StepCounter()
+    /// Steps from the iPhone, plus the ones only the band saw.
+    @ObservationIgnored let steps: StepCounter
     /// What Umbra asks of the iPhone, day by day.
     @ObservationIgnored let phone = PhoneMeter()
 
@@ -234,6 +234,7 @@ final class AppModel {
         readings = ReadingStore(folderName: Self.isUITesting ? "Readings-UITests" : "Readings")
         raw = RawRecorder(folderName: Self.isUITesting ? "Raw-UITests" : RawRecorder.folderName)
         body = BodyStore(folderName: Self.isUITesting ? "Body-UITests" : "Body")
+        steps = StepCounter(band: body)
         navigator = DayNavigator(today: DayKey(Date(), calendar: .current))
         let savedProfile = Self.load(UserProfile.self, key: Keys.profile)
         storedProfile = savedProfile ?? UserProfile()
@@ -651,6 +652,8 @@ final class AppModel {
             self.pendingDays.removeAll()
             self.pendingRebuild = nil
             await self.refresh(Array(days))
+            // The band may have seen steps your iPhone missed.
+            if !Self.isUITesting { self.steps.refresh(calendar: self.calendar, isQuiet: self.band.isQuiet) }
             // Last night may just have come in.
             if DayKey(Date(), calendar: self.calendar) != self.today { self.refreshToday() }
             self.checkMorningNotice()
@@ -1183,6 +1186,7 @@ final class AppModel {
         recordedDays.formUnion(days)
         markTracked(days)
         invalidateAll()
+        if !Self.isUITesting { steps.refresh(calendar: calendar, isQuiet: false) }
         AppLog.info("Re-read raw band data: \(found) readings over \(days.count) days", "app")
         return found
     }

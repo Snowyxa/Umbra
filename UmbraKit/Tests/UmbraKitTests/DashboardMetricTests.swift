@@ -92,8 +92,9 @@ final class DashboardMetricTests: XCTestCase {
     }
 
     func testEveryLineCanBeAddedOnce() {
-        let all = DashboardMetric.Group.allCases.flatMap { DashboardMetric.choices($0, without: [.hrv]) }
-        XCTAssertEqual(all.count, DashboardMetric.allCases.count - 2, "All but blood oxygen and the one you have")
+        let all = DashboardMetric.Group.allCases.flatMap { DashboardMetric.choices($0, without: [.hrv], hasBloodOxygen: true) }
+        XCTAssertEqual(all.count, DashboardMetric.allCases.count - 1, "All but the one you have")
+        XCTAssertFalse(DashboardMetric.choices(.heart, without: [], hasBloodOxygen: false).contains(.bloodOxygen), "The band never measured it")
         XCTAssertEqual(Set(all).count, all.count)
         XCTAssertEqual(DashboardMetric.defaults.count, 8, "New lines don't add themselves")
     }

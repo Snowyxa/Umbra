@@ -267,7 +267,7 @@ private struct MetricTile: View {
 
     private var chipText: String {
         switch metric.status {
-        case .calibrating, .noReading, .unavailable: return metric.range.lowercased()
+        case .calibrating, .noReading, .unavailable, .experimental: return metric.range.lowercased()
         case .inRange: return metric.range.replacingOccurrences(of: "Usually ", with: "within ")
         case .high: return "higher than usual"
         case .low: return "lower than usual"
@@ -278,6 +278,7 @@ private struct MetricTile: View {
         switch metric.status {
         case .calibrating: return "hourglass"
         case .noReading, .unavailable: return "minus"
+        case .experimental: return "flask"
         case .inRange: return "checkmark"
         case .high: return "arrow.up"
         case .low: return "arrow.down"
@@ -286,7 +287,7 @@ private struct MetricTile: View {
 
     private var chipColor: Color {
         switch metric.status {
-        case .calibrating, .noReading, .unavailable: return Theme.mist
+        case .calibrating, .noReading, .unavailable, .experimental: return Theme.mist
         case .inRange: return Theme.connected
         case .high, .low: return Theme.amber
         }

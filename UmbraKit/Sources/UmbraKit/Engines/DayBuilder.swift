@@ -26,10 +26,12 @@ public enum DayBuilder {
         /// Earlier days, in any order. Demo days are left out.
         public var history: [DaySummary]
         public var now: Date
-        /// Steps from the iPhone, when known.
+        /// Steps from the iPhone, plus the ones only the band saw (`BandSteps`), when known.
         public var steps: Int?
         /// The band's motion and skin temperature for the same span (from its stored history), oldest first.
         public var body: [BodySample] = []
+        /// Blood oxygen in the band's stored history, oldest first.
+        public var extras: [BandExtra] = []
         /// What counts for this day. nil = midnight to midnight.
         public var window: DayWindow?
         /// Your morning check-ins: recovery learns from the earlier ones.
@@ -83,12 +85,14 @@ public enum DayBuilder {
         var breathing: Double?
         var sleepDetail: SleepDetail?
         var skinTemperature: Double?
+        var bloodOxygen: Double?
         if let sleep = mainSleep {
             let nightBody = Array(input.body.between(sleep.start, sleep.end, { $0.time }))
             let earlierLevels = history.compactMap { $0.sleep?.levels }.prefix(SleepStages.nightsCompared)
             sleepDetail = SleepAnalysis.analyze(minutes: MinuteHeartRate.withMotion(input.minutes, body: nightBody),
                                                 start: sleep.start, end: sleep.end, earlier: Array(earlierLevels))
             skinTemperature = MotionSleep.skinTemperature(nightBody, from: sleep.start, to: sleep.end)
+            bloodOxygen = BloodOxygen.night(input.extras, from: sleep.start, to: sleep.end)
             let sleepMinutes = input.minutes.filter { $0.time >= sleep.start && $0.time < sleep.end }.map(\.bpm)
             restingHR = RestingHeartRate.fromSleep(minuteHeartRates: sleepMinutes).map { ($0 * 10).rounded() / 10 }
             let nightSamples = Array(input.samples.between(sleep.start, sleep.end, { $0.time }))
@@ -199,6 +203,7 @@ public enum DayBuilder {
             calories: burn?.total,
             restingCalories: burn?.resting,
             vo2Max: vo2Max,
+            bloodOxygen: bloodOxygen,
             skinTemperature: skinTemperature,
             stress: stress(awake, earlier: Array(earlierStress), calendar: calendar),
             activities: activities,

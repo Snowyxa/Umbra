@@ -363,7 +363,7 @@ struct DashboardMetricView: View {
         switch metric {
         case .hrv: return "Heart rate variability: how much the time between beats changes, measured during deep sleep. Higher than your normal usually means you're well recovered."
         case .restingHeartRate: return "Your lowest steady heart rate during sleep. Lower than usual is a sign of good recovery and fitness; a jump can mean stress, alcohol, a late meal or getting ill."
-        case .steps: return "Steps counted by your iPhone."
+        case .steps: return "Counted by your iPhone, plus the steps it missed while your band saw you walk. The band only joins in after about 5 walks with both, so Umbra knows how yours counts."
         case .hrZones13: return "Easy to moderate effort (50–80% of your heart rate reserve), added up over the last 7 days. This is where most endurance is built."
         case .hrZones45: return "Hard effort (80% of your reserve and up), added up over the last 7 days."
         case .strengthTime: return "Time logged as weightlifting."
@@ -378,7 +378,7 @@ struct DashboardMetricView: View {
         case .sleepEfficiency: return "Share of time in bed that you were asleep."
         case .sleepNeeded: return "Your baseline need plus extra for yesterday's strain and recent sleep debt."
         case .timeInBed: return "From lying down to getting up."
-        case .bloodOxygen: return "Blood oxygen during sleep, from the band's red and infrared light."
+        case .bloodOxygen: return "Blood oxygen during sleep, worked out by the band itself. Experimental: it matched WHOOP on one band and not on another. Don't use it for your health."
         case .skinTemperature: return "Average skin temperature during sleep."
         case .bedtime: return "When you went to bed. Going at about the same time every night helps your sleep more than most tricks."
         case .wakeTime: return "When you woke up for the day."
@@ -493,6 +493,10 @@ struct CustomizeDashboardView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var chosen: [DashboardMetric] = []
 
+    private var hasBloodOxygen: Bool {
+        model.healthState.metrics.contains { $0.title == "SPO₂" && $0.status != .unavailable }
+    }
+
     var body: some View {
         NavigationStack {
             List {
@@ -510,7 +514,7 @@ struct CustomizeDashboardView: View {
                 }
 
                 ForEach(DashboardMetric.Group.allCases, id: \.self) { group in
-                    let rest = DashboardMetric.choices(group, without: chosen)
+                    let rest = DashboardMetric.choices(group, without: chosen, hasBloodOxygen: hasBloodOxygen)
                     if !rest.isEmpty {
                         Section {
                             ForEach(rest) { metric in

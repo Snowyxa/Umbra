@@ -33,7 +33,16 @@
 shows less REM. The two bars (deep 1.1, REM 1.0) were set on simulated nights and four real ones. They haven't been
 checked against a sleep lab.
 
-**Not decoded yet:** blood oxygen. The bytes are already being saved (see below).
+**Steps** are the iPhone's, plus the ones it missed. The band keeps a counter in every record (`BandSteps`). Umbra only uses
+it in seconds the band says you walk or run, and leaves out impossible jumps. It isn't exactly one per step, so Umbra first
+compares it with the iPhone: at least 5 hours with 500 or more on both, from the last 90 days, and then the middle ratio.
+After that an hour gets the band's steps only when the iPhone missed at least 100 and a quarter of its own count.
+The iPhone keeps 7 days, so older days don't change anymore.
+
+**Blood oxygen is experimental.** The band works out a percentage itself, 30 seconds every 20 minutes while you sleep.
+Umbra takes the middle of each time and averages those, from 3 times on (`BloodOxygen`). Another project compared the byte with WHOOP's
+app: on one band it matched for 8 nights, on another it didn't for 2. Some bands never fill it in. So it's shown
+without a verdict, and it doesn't count for recovery, warnings or the PDF report.
 
 ## What becomes yours
 

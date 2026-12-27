@@ -93,8 +93,9 @@ final class HealthStateTests: XCTestCase {
     func testANormalNightIsWithinRange() {
         let state = HealthState.make(today: day(8), history: steadyWeek, minuteNow: 600, uses24Hour: true)
         XCTAssertEqual(state.metrics.map(\.title), ["RESP", "SPO₂", "RHR", "HRV", "TEMP"])
-        XCTAssertTrue(state.metrics.allSatisfy { $0.status == .inRange })
-        XCTAssertEqual(state.monitorSummary, "5/5 within range")
+        XCTAssertEqual(state.metrics.map(\.status), [.inRange, .experimental, .inRange, .inRange, .inRange])
+        XCTAssertEqual(state.metrics[1].value, "97.0")
+        XCTAssertEqual(state.monitorSummary, "4/4 within range", "Blood oxygen is never judged")
     }
 
     func testAnUnusualValueIsFlagged() {
@@ -102,7 +103,7 @@ final class HealthStateTests: XCTestCase {
         XCTAssertEqual(state.metrics[0].status, .high)
         XCTAssertEqual(state.metrics[0].value, "18.0")
         XCTAssertEqual(state.metrics[2].status, .low)
-        XCTAssertEqual(state.monitorSummary, "3/5 within range")
+        XCTAssertEqual(state.monitorSummary, "2/4 within range")
     }
 
     func testSkinTemperatureIsShownAsADifferenceFromBaseline() {

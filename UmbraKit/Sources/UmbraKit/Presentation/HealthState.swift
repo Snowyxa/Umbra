@@ -10,8 +10,10 @@ public struct HealthState: Equatable, Sendable {
         case low
         /// Your normal is known, but last night has no value.
         case noReading
-        /// Umbra can't read this from the band (blood oxygen).
+        /// Umbra never read this from the band (some bands don't measure blood oxygen).
         case unavailable
+        /// Shown, but never judged: nobody has proven yet that the number is right (blood oxygen).
+        case experimental
 
         /// There's a verdict.
         public var isKnown: Bool { self == .inRange || self == .high || self == .low }
@@ -126,6 +128,9 @@ public struct HealthState: Equatable, Sendable {
         let calibration = Calibration(nightsRecorded: history.count + (today == nil ? 0 : 1), nightsNeeded: Calibration.monitorNights)
         if calibration.nightsRecorded == 0, title == "SPO₂" {
             return Metric(title: title, name: name, value: Format.missing, unit: unit, range: "Not available yet", status: .unavailable)
+        }
+        if title == "SPO₂", let today {
+            return Metric(title: title, name: name, value: text(today), unit: unit, range: "Experimental", status: .experimental)
         }
         guard calibration.isDone, let mean = Statistics.mean(history) else {
             // Last night's number is already real. Only what's normal for you isn't known yet.

@@ -17,6 +17,8 @@ public struct BodySample: Equatable, Sendable {
     public var gravity: (x: Double, y: Double, z: Double)
     /// Skin temperature in °C, nil when the band reports nothing usable.
     public var skinTemperature: Double?
+    /// Steps and blood oxygen from the same record. Kept in a file of their own (`BandExtraCodec`).
+    public var extra: BandExtra?
 
     public init(time: Date, motion: Double, gravity: (x: Double, y: Double, z: Double), skinTemperature: Double?) {
         self.time = time
@@ -53,8 +55,10 @@ public enum BodySampleDecoder {
         guard let motion = float(33), let x = float(37), let y = float(41), let z = float(45),
               (0...16).contains(motion), abs(x) <= 16, abs(y) <= 16, abs(z) <= 16 else { return nil }
         let raw = Double(payload.uint16LE(at: 65) ?? 0) / 100
-        return BodySample(time: Date(timeIntervalSince1970: TimeInterval(seconds)), motion: motion,
-                          gravity: (x, y, z), skinTemperature: (20...42).contains(raw) ? raw : nil)
+        var sample = BodySample(time: Date(timeIntervalSince1970: TimeInterval(seconds)), motion: motion,
+                                gravity: (x, y, z), skinTemperature: (20...42).contains(raw) ? raw : nil)
+        sample.extra = BandExtra.read(payload, time: sample.time)
+        return sample
     }
 }
 
