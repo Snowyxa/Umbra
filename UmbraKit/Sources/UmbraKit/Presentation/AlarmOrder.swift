@@ -52,8 +52,10 @@ public enum AlarmOrder: Equatable, Sendable {
 
     /// Moments of the day as times to wake up: "6" is the morning, unless it says something else.
     static func wakeTimes(in text: String) -> [ClockTime] {
-        // Lengths first: the 8 in "8 hours" is no time.
-        let lower = ActivityDialog.spokenTimes(ActivityDialog.normalize(text)).replacingOccurrences(of: length, with: " ", options: .regularExpression)
+        // For an alarm "ten to seven" is 6:50. (For a workout it could be from ten until seven, so `spokenTimes` leaves it.)
+        let said = ActivityDialog.normalize(text).replacingOccurrences(of: minutesTo, with: "$1 before ", options: .regularExpression)
+        // Lengths go first: the 8 in "8 hours" is no time.
+        let lower = ActivityDialog.spokenTimes(said).replacingOccurrences(of: length, with: " ", options: .regularExpression)
         guard let regex = try? NSRegularExpression(pattern: moment) else { return [] }
         var found: [ClockTime] = []
         for match in regex.matches(in: lower, range: NSRange(lower.startIndex..., in: lower)) {
@@ -83,6 +85,8 @@ public enum AlarmOrder: Equatable, Sendable {
     private static let moment = #"(?:\b(at|for|to|by|around|about|until|till|from|before)\s+)?(?<![\d:.])\b(\d{1,2}|"#
         + hourWords.keys.sorted().joined(separator: "|")
         + #")\b(?:\s*[:.h]\s*([0-5]\d)\b|\s+([0-5]\d)\b(?!\s*[:.]))?\s*(am\b|pm\b|a\.m\.?|p\.m\.?|o'clock|in the morning|in the evening|in the afternoon)?"#
+    private static let minutesTo = #"(?<!from )\b(five|ten|quarter|twenty|5|10|15|20|25)\s+(?:min(?:ute)?s?\s+)?to\s+(?=(\d{1,2}|"#
+        + hourWords.keys.sorted().joined(separator: "|") + #")\b)"#
     private static let length = #"\b(?:half an? hour|quarter of an hour|(?:\d+(?:[.,]\d+)?\s*|(?:an?|one|two|three|four|five|six|seven|eight|nine|ten|fifteen|twenty|thirty|forty)\s+)(?:and a half\s*)?(?:h|hrs?|hours?|m|mins?|minutes?))\b"#
     private static let orderWords = #"\b(?:set|put|change|move|make|switch|turn|give|need|want|use|cancel|disable|enable|delete|remove|stop|skip|get me up|wake me|activate|deactivate)\b"#
     /// Something that already happened, a second order, or how hard the band buzzes.

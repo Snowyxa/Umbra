@@ -17,7 +17,7 @@ public enum CoachTopic: String, CaseIterable, Sendable {
         case .body: return ["hurt", "pain", "ache", "aching", "sore", "injur", "weigh", "weight", "height", "tall", "kg", "cm", "knee",
                             "wrist", "elbow", "shoulder", "neck", "back", "hip", "groin", "hamstring", "calf", "ankle", "stiff", "tight"]
         case .app: return ["turn", "switch", "enabl", "disabl", "hide", "theme", "colo", "dark", "light", "pink", "sakura", "matcha", "eclipse", "pearl", "open", "setting", "notif",
-                           "remind", "kitchen", "shop", "grocer", "buy", "broadcast", "undo", "app"]
+                           "remind", "kitchen", "shop", "grocer", "buy", "list", "broadcast", "undo", "app"]
         }
     }
 

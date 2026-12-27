@@ -1444,7 +1444,7 @@ final class AppModel {
     private func companionInstructions(for topics: [CoachTopic], facts: String) -> String {
         CompanionAI.instructions(name: profile.name, now: Date(), calendar: calendar, topics: topics,
                                  memory: memoryInUse.summary, today: todayReport(),
-                                 body: bodyLine, canLookUp: settings.webLookupEnabled,
+                                 body: bodyLine,
                                  training: topics.contains(.training) || topics.contains(.body) ? trainingReport() : "",
                                  facts: facts, screen: "\(visibleTab.rawValue): \(screenSummary)", isEnglishOnly: localModel.variant.isEnglishOnly)
     }

@@ -12,6 +12,7 @@ final class CoachPlanTests: XCTestCase {
         XCTAssertTrue(CoachTopic.find(in: "my weightlifting today actually ended at 11:45").contains(.log))
         XCTAssertTrue(CoachTopic.find(in: "my tennis ended at 15:00").contains(.log))
         XCTAssertEqual(CoachTopic.find(in: "I like the pink one better"), [.app])
+        XCTAssertTrue(CoachTopic.find(in: "we are out of milk, put it on my list").contains(.app))
     }
 
     func testShortAnswersKeepTheSubject() {

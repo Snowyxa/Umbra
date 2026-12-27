@@ -233,7 +233,7 @@ final class LocalCompanion {
             ]
         case .app:
             return [
-                Tool<Empty, String>(name: "changeSetting", description: "Turn a part of the app on or off.",
+                Tool<Empty, String>(name: "changeSetting", description: "Turn a part of the app on or off. broadcast sends their heart rate to other devices, like a bike computer.",
                                     parameters: [.required("name", type: .string, description: "One of: \(AppSwitch.allCases.map(\.rawValue).joined(separator: ", "))"),
                                                  .required("on", type: .bool, description: "true for on, false for off")]) { _ in "" }.schema,
                 Tool<Empty, String>(name: "setTheme", description: "Change the colours of the app.",

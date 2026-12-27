@@ -8,7 +8,7 @@ final class AlarmOrderTests: XCTestCase {
             ("alarm at 7.30", 7, 30), ("Set an alarm for half past seven", 7, 30), ("wake me at six in the evening", 18, 0),
             ("wake me up at 6 pm", 18, 0), ("Move my alarm to 8 am", 8, 0), ("I have to be up at quarter to 7", 6, 45),
             ("I need to wake up at 6 tomorrow", 6, 0), ("Set my alarm for 6 30", 6, 30), ("set the alarm to 10", 10, 0),
-            ("I want to wake up at 12", 12, 0), ("I want to sleep in, set it to 9:30 tomorrow, the alarm", 9, 30)
+            ("I want to wake up at 12", 12, 0), ("Get me up at ten to seven", 6, 50), ("wake me at 5 to 7", 6, 55), ("I want to sleep in, set it to 9:30 tomorrow, the alarm", 9, 30)
         ]
         for (text, hour, minute) in said { XCTAssertEqual(AlarmOrder.read(text), .set(hour: hour, minute: minute), text) }
     }
@@ -35,6 +35,7 @@ final class AlarmOrderTests: XCTestCase {
     func testChecksTheAI() {
         XCTAssertEqual(AlarmOrder.checked(hour: 18, minute: 15, said: "wake me up at quarter past six and turn on broadcast")?.hour, 6)
         XCTAssertEqual(AlarmOrder.checked(hour: 6, minute: 45, said: "Set my alarm to 6:45 and make it buzz stronger")?.minute, 45)
+        XCTAssertEqual(AlarmOrder.checked(hour: 8, minute: 0, said: "move my alarm from 7 to 8")?.hour, 8)
         XCTAssertNil(AlarmOrder.checked(hour: 7, minute: 0, said: "wake me early"))
         XCTAssertNil(AlarmOrder.checked(hour: 7, minute: 0, said: "wake me 8 hours after 23:00"))
     }

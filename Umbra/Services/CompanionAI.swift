@@ -39,7 +39,7 @@ enum CompanionAI {
     /// The model's standing instructions, with today's context. Only the rules and examples for what the
     /// message is about: every line costs memory (see `CoachBudget`).
     static func instructions(name: String, now: Date, calendar: Calendar, topics: [CoachTopic], memory: String = "", today: String = "",
-                             body: String = "", canLookUp: Bool = false, training: String = "", facts: String = "", screen: String = "", isEnglishOnly: Bool = false) -> String {
+                             body: String = "", training: String = "", facts: String = "", screen: String = "", isEnglishOnly: Bool = false) -> String {
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "en_US_POSIX")
         formatter.timeZone = calendar.timeZone
@@ -59,8 +59,7 @@ enum CompanionAI {
         } else {
             rules.append("Asked about an earlier day or week without numbers below: say you don't have them.")
         }
-        rules.append("General questions (training, food, supplements, what a word means): give a real answer from what you know."
-            + (canLookUp ? " Call lookUp first only when you're not sure." : ""))
+        rules.append("General questions (training, food, supplements, what a word means): you know these yourself, so give a real, useful answer right away. You don't need a tool for that.")
         rules.append("Something you have no tool for, like deleting all data or resetting the band: say you can't do that and that it's in Profile.")
         var examples = [
             "User: How did I sleep?\nCoach: 6:40 of the 7:50 you needed, a bit under your usual. Aim for bed by 23:00 tonight."
@@ -82,14 +81,14 @@ enum CompanionAI {
             case .training:
                 rules.append("What to train next or which muscles: answer with the first one of \"Gym days\" below. How to raise VO2 max: answer from the VO2 max line below.")
                 rules.append("Exercises to get better at something, jumping higher, a faster serve, stretching: call findTraining and answer from it. Never invent exercises.")
-                rules.append("They want to change their week: call planDay.")
+                rules.append("They want something else on a weekday, also \"from now on\": call planDay, not rememberFact. A day off is rest.")
                 examples.append("User: put volleyball on tuesday\nCoach: (calls planDay day=tuesday sessions=volleyball 90) Done, Tuesday is volleyball now.")
             case .body:
                 rules.append("Something hurts: first ask which side and how much from 0 to 10. Only when they have said the number: call logInjury with exactly what they said, and share what it says in short lines. "
                     + "They want to know the cause: call bodyCheck. Never diagnose. Exercises for an ache: call suggestExercises.")
                 rules.append("They tell you their weight or height: call updateBody.")
             case .app:
-                rules.append("Something in the app on, off or different: call changeSetting, setTheme, openPage or addToShoppingList. They regret your last change: call undo.")
+                rules.append("Something in the app on, off, or a part they don't want to see anymore: call changeSetting. Something in it different: setTheme, openPage or addToShoppingList. They regret your last change: call undo.")
                 examples.append("User: my knee hurts after tennis\nCoach: Sorry to hear that. Left or right, and how much from 0 to 10?\n"
                     + "User: left, 5\nCoach: (calls logInjury area=knee side=left pain=5) Saved. No jumps for 2 days, then we look again.")
             }
