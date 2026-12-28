@@ -26,7 +26,7 @@
 | Umbra Age | Sleep, regularity, VO₂ max, zones, steps, strength → years | Yin 2017, Windred 2024, Kodama 2009, Arem 2015, Banach 2023, Momma 2022 |
 | Pace of aging | Umbra Age of the last 30 days − of the last 180, only habits both have. 1× + 0.5× per year, from −1× to 3× | WHOOP's scale; the 0.5 is Umbra's choice |
 | Estimated max (weights) | kg × (1 + reps ÷ 30), up to 12 reps | Epley |
-| Sets per muscle (only the Coach uses it) | Last 7 days: main muscle 1, helping muscles ½. 10 is the mark | Schoenfeld 2017 |
+| Sets per muscle (only the Coach uses it) | Last 7 days: main muscle 1, helping muscles ½ | Schoenfeld 2017 |
 | Cycle phases | Ovulation 14 days before the next period; length = the middle one of your last 6 | Textbook, from the dates you tap |
 
 **Stages are an estimate.** Each minute is compared with that night and up to 14 nights before it, so a night with less REM

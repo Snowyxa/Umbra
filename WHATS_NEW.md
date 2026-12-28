@@ -6,6 +6,13 @@ The newest part is shown in SideStore with the update. Write it for the person u
 - Then NEW, IMPROVED and FIXED. Leave out what's empty. At most four points each, the most important first.
 - One idea per point, on one line, starting with where it is ("Home: ..."). No code words, no jokes, no explanation of how.
 
+## Skin temperature fits its tile
+
+The Health Monitor shows your normal skin temperature in full.
+
+FIXED
+• Health Monitor: the green text under skin temperature is no longer cut off.
+
 ## A smarter, more careful Coach
 
 The Coach learned from extra training, and no longer changes things when you only ask.

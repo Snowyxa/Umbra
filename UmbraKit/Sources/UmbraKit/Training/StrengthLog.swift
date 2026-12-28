@@ -200,9 +200,6 @@ public struct StrengthLog: Codable, Equatable, Sendable {
         lifts(on: day).flatMap(\.sets).reduce(0) { $0 + $1.kg * Double($1.reps) }
     }
 
-    /// Sets a week that make a muscle grow well (Schoenfeld et al. 2017: 10 or more).
-    public static let goodSets = 10.0
-
     /// How much every part got from one day to another, both included.
     public func load(from first: DayKey, to last: DayKey) -> [Load] {
         var totals: [GymFocus: Double] = [:]

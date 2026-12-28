@@ -110,7 +110,8 @@ final class HealthStateTests: XCTestCase {
         let small = HealthState.make(today: day(8, temp: 34.2), history: steadyWeek, minuteNow: 600, uses24Hour: true)
         XCTAssertEqual(small.metrics[4].value, "+0.2")
         XCTAssertEqual(small.metrics[4].status, .inRange)
-        XCTAssertEqual(small.metrics[4].range, "From your baseline 34.0°C")
+        // Short: the tile is half a screen wide, and a longer label gets cut off.
+        XCTAssertEqual(small.metrics[4].range, "normal 34.0°C")
 
         let fever = HealthState.make(today: day(8, temp: 34.6), history: steadyWeek, minuteNow: 600, uses24Hour: true)
         XCTAssertEqual(fever.metrics[4].value, "+0.6")

@@ -152,7 +152,7 @@ public struct HealthState: Equatable, Sendable {
             return Metric(
                 title: title, name: name,
                 value: text(today - mean, signed: true), unit: unit,
-                range: "From your baseline \(text(mean))\(unit)",
+                range: "normal \(text(mean))\(unit)",
                 status: status
             )
         }
