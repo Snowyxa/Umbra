@@ -1258,6 +1258,12 @@ final class AppModel {
             .map { LocalCompanion.Line(fromUser: $0.fromUser, text: String($0.text.prefix(400))) }
         chat.append(ChatMessage(fromUser: true, text: trimmed))
 
+        // Risky questions and your own alarm have one right answer: the app gives it itself.
+        if !coachNeedsModel, let answer = fixedAnswer(trimmed) {
+            say(answer)
+            return
+        }
+
         // Clear orders ("combine those activities", "undo", "turn off the shopping list") are carried out at once.
         if !coachNeedsModel, let command = CoachCommand.parse(trimmed) {
             dropDraft()
@@ -1304,10 +1310,12 @@ final class AppModel {
         followUp = nil
         draftTouched = false
         let draftBefore = pendingActivity
-        readIntoDraft(trimmed)
+        // A question or a "maybe" starts no draft either.
+        let startsNothing = draftBefore == nil && CoachGuard.refusal("logActivity", message: trimmed) != nil
+        if !startsNothing { readIntoDraft(trimmed) }
         let draftAtStart = pendingActivity
         // The message added to an open draft, or starts a new one.
-        let aboutDraft = (draftBefore != nil && draftAtStart != draftBefore) || ActivityDialog.wantsToLog(trimmed)
+        let aboutDraft = !startsNothing && ((draftBefore != nil && draftAtStart != draftBefore) || ActivityDialog.wantsToLog(trimmed))
         let topics = CoachTopic.find(in: trimmed, previous: earlier.last(where: \.fromUser)?.text ?? "", isLogging: draftAtStart != nil)
         let facts = aboutDraft ? "" : lookBack(trimmed, previous: earlier.last(where: \.fromUser)?.text) ?? ""
         var index: Int?
@@ -1332,9 +1340,18 @@ final class AppModel {
             aiStatus = nil
         }
         if localModel.isReady {
+            // General knowledge goes to the model without Umbra's extra training: it knows facts better.
+            let lastSaid = earlier.last(where: { !$0.fromUser })?.text
+            let isGeneral = localModel.hasTraining && draftAtStart == nil && facts.isEmpty
+                && CoachFacts.isGeneral(trimmed, followsUp: CoachFacts.followsUp(trimmed, coachSaid: lastSaid))
             do {
-                rawReply = try await localAI.respond(to: trimmed, instructions: { companionInstructions(for: $0, facts: facts) }, history: earlier,
-                                                      topics: topics, canLookUp: settings.webLookupEnabled, partial: show)
+                await localModel.useTraining(!isGeneral)
+                if isGeneral {
+                    rawReply = try await localAI.answerGeneral(trimmed, canLookUp: settings.webLookupEnabled, partial: show)
+                } else {
+                    rawReply = try await localAI.respond(to: trimmed, instructions: { companionInstructions(for: $0, facts: facts) }, history: earlier,
+                                                          topics: topics, canLookUp: settings.webLookupEnabled, partial: show)
+                }
             } catch LocalCompanion.Problem.notEnoughMemory {
                 rawReply = localModel.variant == .light
                     ? "There isn't enough free memory to answer right now. Close some apps and ask again."
@@ -1376,6 +1393,11 @@ final class AppModel {
             let text = followUp ?? lastCard.map { "\($0.title): \($0.detail)." } ?? "I'm not sure what you mean yet. Can you tell me a bit more?"
             say(text)
         }
+    }
+
+    private func fixedAnswer(_ text: String) -> String? {
+        if CoachGuard.asksAboutAlarm(text) { return CoachGuard.alarmAnswer(time: sleepPlan.wakeTime, isOn: settings.alarmIsOn) }
+        return CoachSure.answer(text)
     }
 
     // MARK: Logging an activity step by step

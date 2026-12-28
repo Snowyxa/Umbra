@@ -9,7 +9,8 @@ public enum CoachTopic: String, CaseIterable, Sendable {
     private var stems: [String] {
         switch self {
         case .log: return ["log", "add", "delet", "remov", "undo", "chang", "edit", "fix", "track", "record", "did", "play", "train", "ran",
-                           "run", "went", "slept", "nap", "swam", "cycl", "bik", "walk", "lift", "weightlift", "ended", "workout", "session", "activit", "combin", "merg", "join", "split"]
+                           "run", "went", "slept", "nap", "swam", "cycl", "bik", "walk", "lift", "weightlift", "ended", "workout", "session", "activit", "combin", "merg", "join", "split",
+                           "tennis", "padel", "volleyball", "squash", "badminton", "box", "climb", "hik", "yoga", "football", "basketball", "hockey", "golf", "row", "dance", "lesson", "match"]
         case .sleep: return ["alarm", "wake", "sleep", "slept", "bed", "nap", "tired", "goal", "buzz", "vibrat"]
         case .training: return ["train", "gym", "week", "plan", "exercis", "stretch", "jump", "serve", "speed", "strong", "strength", "workout",
                                 "vo2", "cardio", "rest", "volleyball", "tennis", "schedul", "monday", "tuesday", "wednesday", "thursday",
@@ -39,6 +40,9 @@ public enum CoachTopic: String, CaseIterable, Sendable {
                 .map(\.topic)
         }
         var found: [CoachTopic] = isLogging ? [.log] : []
+        // "Undo that" needs the app's tools, whatever else the message is about.
+        let undoes = message.plainApostrophes.hasMatch(#"\b(undo|revert|reverse|put (it|that) back|take (it|that) back|take back|(change|put|turn) (it|that) back|how it was|last change|last thing|you (just )?(did|changed)|changed my mind)\b"#)
+        if undoes { found.removeAll(); found.append(.app) }
         for topic in ranked(message) + ranked(previous) where !found.contains(topic) { found.append(topic) }
         // Nothing recognised (another language, or small talk): the most used ones, so it can still do things.
         if found.isEmpty { found = [.log, .sleep, .training] }

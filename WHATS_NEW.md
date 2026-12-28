@@ -6,6 +6,22 @@ The newest part is shown in SideStore with the update. Write it for the person u
 - Then NEW, IMPROVED and FIXED. Leave out what's empty. At most four points each, the most important first.
 - One idea per point, on one line, starting with where it is ("Home: ..."). No code words, no jokes, no explanation of how.
 
+## A smarter, more careful Coach
+
+The Coach learned from extra training, and no longer changes things when you only ask.
+
+NEW
+• Coach: fixed, checked answers about emergencies, medicine and amounts.
+
+IMPROVED
+• Coach: Standard understands you much better. It gets 50 MB of training the next time you chat.
+• Coach: on Large? Standard now does as well or better, and takes less memory. Tap the model's name.
+• Coach: better facts for general questions.
+
+FIXED
+• Coach: a question or a remark no longer changes your alarm, activities or settings.
+• Coach: "stop telling me when it is bedtime" now works.
+
 ## A better Coach, and more from your band
 
 The Coach gets a new, lighter AI, and Umbra reads two more numbers from your band.

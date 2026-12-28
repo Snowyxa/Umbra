@@ -5,11 +5,13 @@ import UIKit
 // The UI tests build without the AI engine (project-uitests.yml): it takes most of the build time and
 // no UI test uses it. The app you install always has it; see "check the AI engine is in" in CI.
 #if canImport(MLXLLM)
+import CryptoKit
 import HuggingFace
 import MLX
 import MLXHuggingFace
 import MLXLLM
 import MLXLMCommon
+import MLXNN
 import Tokenizers
 #endif
 
@@ -18,6 +20,8 @@ import Tokenizers
 /// at 60% of the size, and it needs less memory for each word. It only knows English and Chinese.
 /// Qwen 3 replaced Qwen 3.5 (Dec 18 2026): Qwen 3.5's newer design crashed while answering
 /// in the MLX version we can build with; Qwen 3 is the proven, well-supported one.
+/// Standard carries extra training for Umbra's Coach on top (Dec 28 2026): a 50 MB file (LoRA), made from made-up chats.
+/// The model itself stays as it is, and the app can take the training off again for general questions (`CoachFacts`).
 /// It's downloaded once, only after the user says yes, and kept in Application Support so iOS
 /// doesn't clear it. Nothing is sent anywhere when it runs.
 @MainActor
@@ -58,13 +62,13 @@ final class LocalModel {
         var folderName: String { "models--" + repo.replacingOccurrences(of: "/", with: "--") }
         var displayName: String { pick("Qwen 3 1.7B", "MiniCPM5 2B", "Qwen 3 4B") }
         var title: String { pick("Light", "Standard", "Large") }
-        var downloadSize: String { pick("1.0 GB", "1.4 GB", "2.3 GB") }
+        var downloadSize: String { pick("1.0 GB", "1.5 GB", "2.3 GB") }
         /// How smart it is, out of `mostSmart`: the dots next to its name.
         var smartness: Int { self == .light ? 1 : 2 }
         static let mostSmart = 2
         var summary: String { pick("Smallest, simpler answers", "Best choice. English only", "Slower. Also other languages") }
         /// Free memory needed to run it: the weights plus room to read a question and answer it.
-        var neededBytes: UInt64 { pick(1_500_000_000, 1_900_000_000, 2_900_000_000) }
+        var neededBytes: UInt64 { pick(1_500_000_000, 1_950_000_000, 2_900_000_000) }
         /// Memory for each token it reads or writes: layers x heads x 2 (keys, values) x 128 numbers x 2 bytes.
         var bytesPerToken: Int { pick(28 * 8, 42 * 2, 36 * 8) * 2 * 128 * 2 }
         var isEnglishOnly: Bool { self == .mini }
@@ -87,6 +91,61 @@ final class LocalModel {
                            toolCallFormat: .json)
     }
     @ObservationIgnored private(set) var container: ModelContainer?
+    @ObservationIgnored private var training: LoRAContainer?
+    @ObservationIgnored private var trainingIsOn = false
+    /// The extra training is on the phone and was put on the loaded model.
+    var hasTraining: Bool { training != nil }
+
+    /// Puts the extra training on the model, or takes it off.
+    func useTraining(_ on: Bool) async {
+        guard let container, let training, on != trainingIsOn else { return }
+        trainingIsOn = on
+        await container.perform { context in
+            if on { try? context.model.load(adapter: training) } else { context.model.unload(adapter: training) }
+        }
+    }
+
+    /// A release of Umbra's own repository (not a plain file link: GitHub limits those). The checksum makes sure
+    /// it's exactly the file that was tested.
+    private nonisolated static let trainingURL =
+        URL(string: "https://github.com/Snowyxa/Umbra/releases/download/coach-1/adapters.safetensors")!
+    private nonisolated static let trainingSHA256 = "4d542f2a0e7eeaeb5e8487f86f46288348c5eb88eefa0b3ce0ea8cc533d49930"
+
+    /// Downloads the training once and puts it on the model. Without internet the model works without it,
+    /// and Umbra tries again the next time it loads.
+    private func addTraining(to container: ModelContainer) async -> LoRAContainer? {
+        guard variant == .mini else { return nil }
+        let file = Self.folder.appendingPathComponent("coach-1.safetensors")
+        do {
+            if !FileManager.default.fileExists(atPath: file.path) { try await Self.downloadTraining(to: file) }
+            return try await withError {
+                let adapter = LoRAContainer(
+                    configuration: LoRAConfiguration(numLayers: 42, loraParameters: .init(rank: 16, scale: 2)),
+                    parameters: .unflattened(try MLX.loadArrays(url: file)))
+                try await container.perform { context in try context.model.load(adapter: adapter) }
+                return adapter
+            }
+        } catch {
+            AppLog.error("The Coach's extra training isn't on: \(error.localizedDescription)", "ai")
+            return nil
+        }
+    }
+
+    private nonisolated static func downloadTraining(to file: URL) async throws {
+        let (temporary, response) = try await URLSession.shared.download(for: URLRequest(url: trainingURL, timeoutInterval: 20))
+        defer { try? FileManager.default.removeItem(at: temporary) }
+        let data = try Data(contentsOf: temporary, options: .mappedIfSafe)
+        let status = (response as? HTTPURLResponse)?.statusCode ?? 0
+        let sum = SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
+        guard status == 200, sum == trainingSHA256 else {
+            AppLog.error("The training download is wrong: HTTP \(status), \(data.count) bytes, \(sum.prefix(8))", "ai")
+            throw URLError(.badServerResponse)
+        }
+        try FileManager.default.moveItem(at: temporary, to: file)
+    }
+    #else
+    var hasTraining: Bool { false }
+    func useTraining(_ on: Bool) async {}
     #endif
 
     /// Picks which model to download next. Removes the other one first if it's on the phone.
@@ -217,6 +276,8 @@ final class LocalModel {
     private func dropContainer() {
         guard container != nil else { return }
         container = nil
+        training = nil
+        trainingIsOn = false
         Memory.clearCache()
     }
 
@@ -250,9 +311,12 @@ final class LocalModel {
                     }
                 }
             ) }
+            let added = await addTraining(to: loaded)
             // Umbra went to the background in the meantime: let it go again.
             guard !Task.isCancelled else { return }
             container = loaded
+            training = added
+            trainingIsOn = added != nil
             AppLog.info("\(variant.displayName) ready, free memory \(AppLog.freeMemory)", "ai")
             UserDefaults.standard.set(true, forKey: Self.installedKey)
             checkDisk()
@@ -283,12 +347,13 @@ final class LocalModel {
         if state == .ready || (state == .loading && isInstalled) { state = .notInstalled }
     }
 
-    /// Loads the model if it's downloaded but asleep, and waits (up to 60 s) until it's ready.
+    /// Loads the model if it's downloaded but asleep, and waits (up to 3 min: the first time it may still
+    /// fetch the extra training) until it's ready.
     func ensureLoaded() async -> Bool {
         if isReady { return true }
         guard isInstalled else { return false }
         install()
-        for _ in 0..<300 where state == .loading || task != nil {
+        for _ in 0..<900 where state == .loading || task != nil {
             try? await Task.sleep(for: .milliseconds(200))
         }
         return isReady

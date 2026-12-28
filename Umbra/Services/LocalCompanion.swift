@@ -79,6 +79,10 @@ final class LocalCompanion {
         let writesToolsAsText = model.variant.writesToolsAsText
         let started = Date()
         var reply = ""
+        // A question or a remark may not change anything, whatever the model thinks (see `CoachGuard`).
+        let isAnswer = CoachGuard.answersCoach(text, coachSaid: history.last(where: { !$0.fromUser })?.text)
+        var refused: CoachGuard.Refusal?
+        var changed = false
         do {
             // withError turns MLX errors into Swift errors instead of closing the app.
             try await withError {
@@ -123,7 +127,15 @@ final class LocalCompanion {
                     if calls.isEmpty || calls == before || isLow || Task.isCancelled || round == Self.mostToolRounds { break }
                     before = calls
                     var results: [String] = []
-                    for call in calls.prefix(4) { results.append(await Self.run(call, actions: actions, afterWeb: hasReadWeb)) }
+                    for call in calls.prefix(4) {
+                        if !isAnswer, let no = CoachGuard.refusal(call.function.name, message: text) {
+                            refused = no
+                            results.append(no.toolText)
+                        } else {
+                            if CoachGuard.changes(call.function.name) { changed = true }
+                            results.append(await Self.run(call, actions: actions, afterWeb: hasReadWeb))
+                        }
+                    }
                     // From the next round on it has read text from the internet.
                     if calls.contains(where: { $0.function.name == "lookUp" }) { hasReadWeb = true }
                     next = String(results.joined(separator: "\n").prefix(CoachBudget.toolResultTokens * 3))
@@ -136,7 +148,49 @@ final class LocalCompanion {
             throw error
         }
         AppLog.info(String(format: "Answered in %.1f s (%d characters), free memory %@", Date().timeIntervalSince(started), reply.count, AppLog.freeMemory), "ai")
-        return Self.clean(reply)
+        return CoachGuard.reply(refused: refused, changed: changed) ?? Self.clean(reply)
+    }
+
+    /// A general knowledge question (see `CoachFacts`): a short instruction, no tools, nothing about you.
+    /// `LocalModel` has taken the extra training off for it.
+    func answerGeneral(_ question: String, canLookUp: Bool, partial: @MainActor (String) -> Void) async throws -> String {
+        guard let model, let container = model.container else { throw CancellationError() }
+        Memory.clearCache()
+        guard Int(os_proc_available_memory()) == 0 || UInt64(os_proc_available_memory()) > Self.lowestFreeBytes * 3 else {
+            throw Problem.notEnoughMemory
+        }
+        AppLog.busy(AppLog.answering)
+        defer {
+            AppLog.notBusy()
+            Memory.clearCache()
+        }
+        func ask(_ instructions: String, _ message: String, show: Bool) async throws -> String {
+            let session = ChatSession(container, instructions: instructions,
+                                      generateParameters: GenerateParameters(maxTokens: CoachBudget.answerTokens, maxKVSize: 2000,
+                                                                             temperature: 0, prefillStepSize: 128),
+                                      additionalContext: ["enable_thinking": false])
+            var reply = ""
+            try await withError {
+                for try await item in session.streamDetails(to: CoachText.withoutMarkers(message), role: .user, images: [], videos: []) {
+                    guard case .chunk(let chunk) = item else { continue }
+                    reply += chunk
+                    let shown = Self.clean(reply)
+                    if show, !shown.isEmpty { await partial(shown) }
+                    let free = UInt64(os_proc_available_memory())
+                    if free > 0, free < Self.lowestFreeBytes { break }
+                }
+            }
+            return Self.clean(reply)
+        }
+        if canLookUp, CoachFacts.wantsPage(question) {
+            let title = try await ask(CoachFacts.titlePrompt, question, show: false)
+                .prefix(while: { !$0.isNewline }).trimmingCharacters(in: CharacterSet(charactersIn: " .\""))
+            if let page = await WebLookup.summary(for: String(title.prefix(80))), CoachFacts.matches(question, page: page) {
+                let answer = try await ask(CoachFacts.prompt + CoachFacts.pageRule, question + "\n\nText from Wikipedia:\n" + page, show: false)
+                if !CoachFacts.saysNotCovered(answer) { return answer }
+            }
+        }
+        return try await ask(CoachFacts.prompt, question, show: true)
     }
 
     /// Removes any leftover thinking tags the model might print.
@@ -241,7 +295,7 @@ final class LocalCompanion {
                 Tool<Empty, String>(name: "openPage", description: "Open a page for the user.",
                                     parameters: [.required("page", type: .string, description: "\(CoachPage.allCases.map(\.rawValue).joined(separator: ", "))")]) { _ in "" }.schema,
                 Tool<Empty, String>(name: "addToShoppingList", description: "Put things on the shopping list.",
-                                    parameters: [.required("items", type: .string, description: "Comma list, e.g. milk, 6 eggs")]) { _ in "" }.schema,
+                                    parameters: [.required("items", type: .string, description: "Comma list of exactly what they named, e.g. bread, apples")]) { _ in "" }.schema,
                 Tool<Empty, String>(name: "undo", description: "Put back the last thing you changed.",
                                     parameters: []) { _ in "" }.schema
             ]
@@ -370,6 +424,9 @@ final class LocalCompanion {
         let text: String
     }
     func respond(to text: String, instructions: @MainActor ([CoachTopic]) -> String, history: [Line], topics: [CoachTopic], canLookUp: Bool, partial: @MainActor (String) -> Void) async throws -> String {
+        throw CancellationError()
+    }
+    func answerGeneral(_ question: String, canLookUp: Bool, partial: @MainActor (String) -> Void) async throws -> String {
         throw CancellationError()
     }
 }

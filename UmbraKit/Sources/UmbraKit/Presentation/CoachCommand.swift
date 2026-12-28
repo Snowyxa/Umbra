@@ -180,6 +180,9 @@ public enum CoachCommand: Equatable, Sendable {
         let words = ActivityDialog.words(lower)
         guard let first = words.first, words.count <= 9 else { return nil }
         lower = words.joined(separator: " ")
+        // Said in a way the switch words below don't catch.
+        if lower.hasPrefix("stop telling me"), words.contains("bedtime") { return .turn(.bedtimeReminder, on: false) }
+        if ["send", "share"].contains(first), words.contains("heart"), words.contains("computer") { return .turn(.broadcast, on: true) }
         // Two orders in one message: the AI does both.
         if words.contains("and") || words.contains("en") || words.contains("don't") || words.contains("not") { return nil }
 

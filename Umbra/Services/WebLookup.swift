@@ -15,7 +15,8 @@ enum WebLookup {
               let summaryURL = URL(string: "https://en.wikipedia.org/api/rest_v1/page/summary/" + encoded),
               let summary: Summary = await fetch(summaryURL) else { return nil }
         let text = summary.extract.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !text.isEmpty else { return nil }
+        // A list of everything a word can mean answers nothing.
+        guard !text.isEmpty, summary.type != "disambiguation" else { return nil }
         return "\(summary.title) (Wikipedia): " + String(text.prefix(900))
     }
 
@@ -27,6 +28,7 @@ enum WebLookup {
     private struct Summary: Decodable {
         let title: String
         let extract: String
+        let type: String?
     }
 
     private static func fetch<T: Decodable>(_ url: URL) async -> T? {

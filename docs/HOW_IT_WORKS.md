@@ -119,10 +119,22 @@ A day runs from one night to the next, like WHOOP's.
   message that needs it. It goes 30 seconds after the answer, and at once when you leave the Coach or Umbra.
 - Three models to pick from: Standard (MiniCPM5 2B, English only), Light (Qwen 3 1.7B) and, on iPhones with 8 GB of memory, Large
   (Qwen 3 4B). MiniCPM5 writes its orders in the answer itself, so `CoachToolText` reads them.
+- Standard gets extra training on top: a 50 MB add-on (LoRA), made from made-up chats and downloaded once from this
+  repository (release `coach-1`), with its checksum in the app. The model itself isn't changed, so the app can take the
+  training off again for general questions.
 - Apple's own AI reads a new recipe once: right after you save it, or when you open Kitchen.
+
+## What the Coach answers without training
+
+- **Risky questions** (emergencies, medicine, amounts) get a fixed text from the app (`CoachSure`). Checked against public
+  health pages; no doctor has read them.
+- **Your alarm** ("is my alarm on?"): the app knows that itself.
+- **General questions** ("why do muscles cramp?", `CoachFacts`): Standard answers them without the extra training and
+  without your data. "What is…?" is looked up on Wikipedia when that's on, and only used when the page title matches.
 
 ## What the Coach may change
 
+- **A question or a remark changes nothing** (`CoachGuard`): checked in code, whatever the model wanted to do.
 - Clear orders (combine, undo, on or off, theme, open a page) are carried out by the app itself, without the AI.
   Everything else goes to the AI, which can do the same things.
 - **Times of an activity** too ("it started 15 minutes earlier", `ActivityFix`): the app does the sums. The AI may only use
