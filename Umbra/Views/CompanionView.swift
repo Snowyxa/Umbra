@@ -352,7 +352,7 @@ private struct CoachModelLabel: View {
         if canSwitch {
             Menu {
                 Section("Runs on your iPhone. Switching downloads the other one.") {
-                    ForEach(LocalModel.Variant.choices) { option in
+                    ForEach(LocalModel.Variant.allCases) { option in
                         Button { model.switchModel(to: option) } label: {
                             if option == variant {
                                 Label("\(option.title) · \(option.displayName)", systemImage: "checkmark")

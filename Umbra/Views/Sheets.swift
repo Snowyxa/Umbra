@@ -199,7 +199,7 @@ struct ProfileView: View {
 
                                 ProfileSection(title: "COACH AI") {
                                     MenuRow(title: "Model", value: model.localModel.variant.title, id: "modelPicker") {
-                                        ForEach(LocalModel.Variant.choices) { variant in
+                                        ForEach(LocalModel.Variant.allCases) { variant in
                                             Button("\(variant.title) · \(variant.downloadSize)") { model.switchModel(to: variant) }
                                         }
                                     }

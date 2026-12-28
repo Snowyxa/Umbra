@@ -6,6 +6,14 @@ The newest part is shown in SideStore with the update. Write it for the person u
 - Then NEW, IMPROVED and FIXED. Leave out what's empty. At most four points each, the most important first.
 - One idea per point, on one line, starting with where it is ("Home: ..."). No code words, no jokes, no explanation of how.
 
+## A quicker start, one model less
+
+Umbra opens a bit faster, and the Coach no longer has its Large model.
+
+IMPROVED
+• Start: the logo draws itself faster.
+• Coach: Large is gone. Had it? It's deleted to free 2.3 GB. Get Standard in the Coach (1.5 GB).
+
 ## Skin temperature fits its tile
 
 The Health Monitor shows your normal skin temperature in full.

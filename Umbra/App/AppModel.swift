@@ -320,7 +320,7 @@ final class AppModel {
 
     /// How long the finished splash stays before the app appears. Longer in the splash UI test,
     /// because the test runner waits for animations to settle before it looks.
-    static var splashHoldMilliseconds: Int { ProcessInfo.processInfo.arguments.contains("-SplashTest") ? 8000 : 1000 }
+    static var splashHoldMilliseconds: Int { ProcessInfo.processInfo.arguments.contains("-SplashTest") ? 8000 : 800 }
 
     func start() {
         refreshToday()
@@ -1137,7 +1137,7 @@ final class AppModel {
 
     @ObservationIgnored private var sleepTask: Task<Void, Never>?
 
-    // The model takes 1 to 3 GB, and iOS closes other apps to make that room. So it's only in memory for a question:
+    // The model takes 1 to 2 GB, and iOS closes other apps to make that room. So it's only in memory for a question:
     // it wakes up when you send one (opening the chat isn't enough) and goes soon after the answer.
 
     /// Left the Coach: an answer may still be finished, then the model goes.

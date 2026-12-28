@@ -154,10 +154,10 @@ struct SplashView: View {
     /// iOS always opens on the dark launch screen (it can't know your theme), so a lighter page fades in.
     @State private var pageShown = AppModel.skipsAnimations
 
-    static let delay = 0.15
-    static let drawTime = 0.8
+    static let delay = 0.1
+    static let drawTime = 0.6
     /// The name starts to appear just before the blade is finished.
-    static let nameDelay = 0.85
+    static let nameDelay = 0.65
     private static let logoSize: CGFloat = 150
 
     var body: some View {
@@ -236,7 +236,7 @@ private final class SplashNameLabel: UILabel {
         rise.fromValue = 8
         rise.toValue = 0
         for animation in [fade, rise] {
-            animation.duration = 0.5
+            animation.duration = 0.4
             animation.timingFunction = CAMediaTimingFunction(name: .easeOut)
             layer.play(animation, at: SplashView.nameDelay, from: SplashClock.start)
         }
@@ -399,13 +399,13 @@ final class SplashBladeView: UIView {
         let swell = CAKeyframeAnimation(keyPath: "opacity")
         swell.values = [0, 0.55, 0.25]
         swell.keyTimes = [0, 0.3, 1]
-        swell.duration = 1.15
+        swell.duration = 0.9
         glow.play(swell, at: drawEnd, from: start)
 
         let sweep = CABasicAnimation(keyPath: "position.x")
         sweep.fromValue = -0.4 * side
         sweep.toValue = 1.4 * side
-        sweep.duration = 0.7
+        sweep.duration = 0.55
         sweep.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
         shineBand.play(sweep, at: drawEnd, from: start)
     }

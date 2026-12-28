@@ -1,4 +1,5 @@
 import SwiftUI
+import UmbraKit
 
 /// Fills the middle of the Coach until Umbra AI is on the phone. The Coach only chats
 /// with Umbra's own model, so this is the one thing to do first.
@@ -45,7 +46,9 @@ struct ModelGate: View {
                 }
             default:
                 title("Get Umbra AI")
-                body("The Coach runs on a free, open AI model that lives on your iPhone. Download it once to start chatting.")
+                body(local.lostLarge
+                     ? "The Large model is gone: Standard does as well or better, and is smaller. Download it once to go on."
+                     : "The Coach runs on a free, open AI model that lives on your iPhone. Download it once to start chatting.")
                 VStack(alignment: .leading, spacing: 12) {
                     Point(symbol: "lock", text: "Runs on your phone. Nothing leaves it.")
                     Point(symbol: "wifi.slash", text: "Works offline after the download.")

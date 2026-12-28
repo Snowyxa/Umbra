@@ -23,7 +23,7 @@
 </p>
 
 <!-- scripts/check_readme.sh checks the line below. -->
-<!-- covers: Skin temperature fits its tile -->
+<!-- covers: A quicker start, one model less -->
 ## What it does
 
 - **Home:** sleep, recovery and strain, with a dashboard you put together yourself

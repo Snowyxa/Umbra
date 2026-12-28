@@ -2,6 +2,7 @@ import Foundation
 import os
 import Observation
 import UIKit
+import UmbraKit
 // The UI tests build without the AI engine (project-uitests.yml): it takes most of the build time and
 // no UI test uses it. The app you install always has it; see "check the AI engine is in" in CI.
 #if canImport(MLXLLM)
@@ -17,7 +18,7 @@ import Tokenizers
 
 /// Umbra's own AI: an open-weight model (MiniCPM5 or Qwen 3, both Apache-2.0) that runs on the iPhone with MLX.
 /// MiniCPM5 2B is the first choice since Dec 27 2026: in a test with the Coach's own work it was as good as Qwen 3 4B
-/// at 60% of the size, and it needs less memory for each word. It only knows English and Chinese.
+/// (the old Large) at 60% of the size, and it needs less memory for each word. It only knows English and Chinese.
 /// Qwen 3 replaced Qwen 3.5 (Dec 18 2026): Qwen 3.5's newer design crashed while answering
 /// in the MLX version we can build with; Qwen 3 is the proven, well-supported one.
 /// Standard carries extra training for Umbra's Coach on top (Dec 28 2026): a 50 MB file (LoRA), made from made-up chats.
@@ -35,54 +36,16 @@ final class LocalModel {
         case failed(String)
     }
 
-    /// `light` and `large` are Qwen 3. The names in quotes are what older versions of Umbra saved.
-    enum Variant: String, CaseIterable, Identifiable {
-        case light = "standard", mini, large = "smarter"
-        var id: String { rawValue }
-        /// Large needs an iPhone with about 8 GB of memory.
-        static var choices: [Variant] {
-            allCases.filter { $0 != .large || ProcessInfo.processInfo.physicalMemory >= 7_400_000_000 }
-        }
-        private func pick<T>(_ light: T, _ mini: T, _ large: T) -> T {
-            switch self {
-            case .light: return light
-            case .mini: return mini
-            case .large: return large
-            }
-        }
-        var repo: String {
-            pick("mlx-community/Qwen3-1.7B-4bit", "mlx-community/MiniCPM5-2B-mlx-4Bit", "mlx-community/Qwen3-4B-4bit")
-        }
-        /// The exact version of the files on Hugging Face, so nobody can swap them for others later.
-        /// For Qwen it's the only version there has been since Umbra started, so a phone that already has the model keeps it.
-        var revision: String {
-            pick("3b1b1768f8f8cf8351c712464f906e86c2b8269e", "86ad5182c5a8532a4681ab972011d34c3b89477a", "4dcb3d101c2a062e5c1d4bb173588c54ea6c4d25")
-        }
-        /// The folder name the download lands in, used to check it's on disk.
-        var folderName: String { "models--" + repo.replacingOccurrences(of: "/", with: "--") }
-        var displayName: String { pick("Qwen 3 1.7B", "MiniCPM5 2B", "Qwen 3 4B") }
-        var title: String { pick("Light", "Standard", "Large") }
-        var downloadSize: String { pick("1.0 GB", "1.5 GB", "2.3 GB") }
-        /// How smart it is, out of `mostSmart`: the dots next to its name.
-        var smartness: Int { self == .light ? 1 : 2 }
-        static let mostSmart = 2
-        var summary: String { pick("Smallest, simpler answers", "Best choice. English only", "Slower. Also other languages") }
-        /// Free memory needed to run it: the weights plus room to read a question and answer it.
-        var neededBytes: UInt64 { pick(1_500_000_000, 1_950_000_000, 2_900_000_000) }
-        /// Memory for each token it reads or writes: layers x heads x 2 (keys, values) x 128 numbers x 2 bytes.
-        var bytesPerToken: Int { pick(28 * 8, 42 * 2, 36 * 8) * 2 * 128 * 2 }
-        var isEnglishOnly: Bool { self == .mini }
-        /// It writes its orders in its answer, in a way the AI engine doesn't know (see `CoachToolText`).
-        var writesToolsAsText: Bool { self == .mini }
-    }
+    typealias Variant = CoachModel
 
     private static let variantKey = "umbra.localModel.variant"
     private static let installedKey = "umbra.localModel.installed"
 
     /// The model in use (or about to be downloaded).
-    private(set) var variant: Variant = Variant(rawValue: UserDefaults.standard.string(forKey: "umbra.localModel.variant") ?? "")
-        // Older versions didn't save a choice for the light one: who has a model without a choice, has that one.
-        ?? (UserDefaults.standard.bool(forKey: "umbra.localModel.installed") ? .light : .mini)
+    private(set) var variant: Variant = Variant.saved(UserDefaults.standard.string(forKey: "umbra.localModel.variant"),
+                                                      hasModel: UserDefaults.standard.bool(forKey: "umbra.localModel.installed"))
+    /// The chosen model was Large, which is gone: the Coach says so next to its download button.
+    var lostLarge: Bool { !isInstalled && Variant.wasRemoved(UserDefaults.standard.string(forKey: Self.variantKey)) }
 
     #if canImport(MLXLLM)
     private var configuration: ModelConfiguration {
@@ -192,13 +155,12 @@ final class LocalModel {
         return false
     }
 
-    /// Deletes downloads of models Umbra no longer uses (the old Qwen 3.5), freeing their space.
+    /// Deletes downloads of models Umbra no longer uses (see `CoachModel.isUnused`), freeing their space.
     private static func removeOldModels() {
-        let current = Variant.allCases.map(\.folderName)
         guard let items = try? FileManager.default.contentsOfDirectory(atPath: root.path) else { return }
         // HubCache keeps each model in a "models--owner--name" folder (sometimes one level down).
         func sweep(_ folder: URL, names: [String]) {
-            for name in names where name.hasPrefix("models--") && !current.contains(name) {
+            for name in names where Variant.isUnused(folder: name) {
                 try? FileManager.default.removeItem(at: folder.appendingPathComponent(name))
                 AppLog.info("Removed old model \(name)", "ai")
             }
@@ -251,6 +213,8 @@ final class LocalModel {
     func install() {
         guard task == nil, state != .ready else { return }
         let isDownload = !isInstalled
+        // Also saves it when nothing was chosen, or when the saved choice was Large.
+        UserDefaults.standard.set(variant.rawValue, forKey: Self.variantKey)
         state = isDownload ? .downloading(0) : .loading
         let earlier = stopped
         task = Task { [weak self] in

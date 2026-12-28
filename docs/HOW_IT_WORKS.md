@@ -115,10 +115,10 @@ A day runs from one night to the next, like WHOOP's.
 
 ## When the AI runs
 
-- The Coach's model takes 1 to 3 GB of memory, and iOS closes other apps to make that room. So it's only loaded when you send a
+- The Coach's model takes 1 to 2 GB of memory, and iOS closes other apps to make that room. So it's only loaded when you send a
   message that needs it. It goes 30 seconds after the answer, and at once when you leave the Coach or Umbra.
-- Three models to pick from: Standard (MiniCPM5 2B, English only), Light (Qwen 3 1.7B) and, on iPhones with 8 GB of memory, Large
-  (Qwen 3 4B). MiniCPM5 writes its orders in the answer itself, so `CoachToolText` reads them.
+- Two models to pick from: Standard (MiniCPM5 2B, English only) and Light (Qwen 3 1.7B). MiniCPM5 writes its orders in
+  the answer itself, so `CoachToolText` reads them.
 - Standard gets extra training on top: a 50 MB add-on (LoRA), made from made-up chats and downloaded once from this
   repository (release `coach-1`), with its checksum in the app. The model itself isn't changed, so the app can take the
   training off again for general questions.
